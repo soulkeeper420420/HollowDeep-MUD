@@ -9,6 +9,7 @@ import os
 import re
 import stat
 import struct
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -27,6 +28,7 @@ EXIT_COUNT_OFFSET = 480
 EXIT_FLAGS_OFFSET = 22
 CLOSABLE = 1 << 5
 CLOSED = 1 << 3
+BROWSER_UNIT = "hollowdeep-browser.service"
 
 
 def digest(data):
@@ -144,6 +146,20 @@ def stage(world, builder, output):
     print("KISTA NATIVE CANDIDATE SHA256", digest(raw))
 
 
+def is_active(unit):
+    return subprocess.run(["systemctl", "is-active", "--quiet", unit], check=False).returncode == 0
+
+
+def activate_with_browser(native, deploy):
+    # The bridge requires the game unit and systemd stops it when the game stops.
+    restore_browser = is_active(BROWSER_UNIT)
+    try:
+        deploy()
+    finally:
+        if restore_browser and is_active(native.UNIT) and not is_active(BROWSER_UNIT):
+            native.read_command("systemctl", "start", BROWSER_UNIT)
+
+
 def activate(output, checksum, helpers):
     protected_dir(output)
     protected_dir(output / "rooms")
@@ -204,9 +220,12 @@ def activate(output, checksum, helpers):
         updates = native.BASE / ".updates"
         protected_dir(updates)
         release = Path(tempfile.mkdtemp(prefix="kista-entrance-", dir=updates))
-        native.activate({"engine": {}, "world_updates": files}, release, binary, account, public,
-                        presence=True, before_install=lambda: check_baseline(world, manifest["baseline"]),
-                        verify_installed=readback)
+        def install():
+            native.activate({"engine": {}, "world_updates": files}, release, binary, account, public,
+                            presence=True, before_install=lambda: check_baseline(world, manifest["baseline"]),
+                            verify_installed=readback)
+
+        activate_with_browser(native, install)
         print(f"KISTA ENTRANCE LIVE. Private rollback backup: {release / 'backup'}")
 
 
