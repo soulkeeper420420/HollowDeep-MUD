@@ -1,0 +1,38 @@
+.explorer-map {
+  margin: 14px 0;
+  border: 1px solid #40545a;
+  border-radius: 8px;
+  background: #16232a;
+  color: #e6eddf;
+}
+.explorer-map summary {
+  display: flex; align-items: center; gap: 9px; padding: 11px 14px;
+  color: #ead7a2; cursor: pointer; list-style: none; font-size: 14px;
+}
+.explorer-map summary::-webkit-details-marker { display: none; }
+.explorer-map summary > span { margin-left: auto; color: #b0c4c3; font-size: 12px; }
+.explorer-empty { padding: 1px 14px 12px; margin: 0; color: #c2cebf; font-size: 14px; }
+.explorer-layout { display: grid; grid-template-columns: minmax(0,1.4fr) minmax(175px,1fr); gap: 14px; padding: 0 14px 14px; }
+.explorer-orientation { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+.explorer-orientation span { display: inline-flex; gap: 5px; align-items: center; color: #b0c4c3; font-size: 12px; }
+.explorer-map button { background: #223940; color: #e3ece3; border: 1px solid #4d6b70; border-radius: 4px; }
+.explorer-map button:not(:disabled):hover { border-color: #f1cb7d; }
+.explorer-map :focus-visible { outline: 2px solid #f1cb7d; outline-offset: 2px; }
+.explorer-orientation button { display: inline-flex; align-items: center; gap: 5px; padding: 5px 7px; font-size: 12px; }
+.explorer-orientation button:disabled { opacity: .55; }
+.explorer-grid { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 4px; background: #101c23; border-radius: 5px; padding: 5px; }
+.explorer-grid > * { min-width: 0; min-height: 25px; display: grid; align-items: center; }
+.explorer-unknown { border: 1px dotted #354b52; border-radius: 3px; }
+.explorer-grid button { padding: 0 3px; font-size: 10px; overflow: hidden; }
+.explorer-grid button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.explorer-grid button[aria-pressed=true] { border-color: #d4ad68; }
+.explorer-grid .explorer-here { background: #ecd198; color: #191711; font-weight: 800; }
+.explorer-inspector > span { font-size: 12px; color: #b0c4c3; }
+.explorer-inspector h3 { margin: 0 0 5px; color: #f0e2bd; font: 600 23px var(--serif, Georgia); overflow-wrap: anywhere; }
+.explorer-inspector p { margin: 5px 0; font-size: 12px; color: #c2cebf; overflow-wrap: anywhere; }
+.explorer-inspector ul { margin: 7px 0; padding: 0; list-style: none; max-height: 135px; overflow: auto; }
+.explorer-inspector li + li { margin-top: 4px; }
+.explorer-inspector li button { display: flex; flex-wrap: wrap; align-items: center; text-align: left; gap: 6px; width: 100%; padding: 4px 6px; font-size: 12px; }
+.explorer-inspector li span { text-transform: capitalize; color: #ded2a5; }
+.explorer-inspector li strong { overflow-wrap: anywhere; }
+@media (max-width: 650px) { .explorer-layout { grid-template-columns: minmax(0,1fr); gap: 9px; } }

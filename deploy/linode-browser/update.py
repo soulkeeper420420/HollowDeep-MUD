@@ -42,8 +42,9 @@ def smoke():
     origin = "https://hollowdeepmud.com"
     html = capture(*args, origin + "/browser-play/workshop")
     asset = re.search(r'src="(/browser-play/assets/[^"]+\.js)"', html)
-    if not asset or "Area Studio" not in capture(*args, origin + asset.group(1)):
-        raise RuntimeError("The official workshop did not serve the Area Studio bundle.")
+    bundle = capture(*args, origin + asset.group(1)) if asset else ""
+    if "Area Studio" not in bundle or "Explorer map" not in bundle:
+        raise RuntimeError("The official client did not serve the studio and exploration tools.")
 
 
 def update(commit):
@@ -108,7 +109,7 @@ def update(commit):
             raise RuntimeError("The official homepage did not show the Area Studio link.")
         if game_pid != capture("systemctl", "show", "-p", "MainPID", "--value", "hollowdeep.service"):
             raise RuntimeError("The native game service changed during publication.")
-        print("HOLLOWDEEP AREA STUDIO PUBLISHED")
+        print("HOLLOWDEEP WEBSITE PUBLISHED")
     except BaseException:
         if home_replaced:
             publish_file(HOME, old_home, home_attrs)

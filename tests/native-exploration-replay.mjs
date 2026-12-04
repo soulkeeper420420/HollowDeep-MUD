@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createExplorationTracker } from '../lib/exploration-map.mjs';
+
+const [startingRoom, down, north] = JSON.parse(readFileSync(0, 'utf8'));
+let map;
+const tracker = createExplorationTracker({onChange: state => { map = state; }});
+tracker.receive('Please enter name: ');
+tracker.sent('Smokehero');
+tracker.receive('Please enter password: ');
+tracker.receive(startingRoom);
+assert.equal(map?.rooms.length, 1, 'The live-format starting room was not mapped');
+tracker.sent('down');
+tracker.receive(down);
+assert.equal(map.rooms.length, 2, 'The native stair movement did not reveal a second room');
+tracker.sent('north');
+tracker.receive(north);
+assert.equal(map.rooms.length, 3, 'The native north movement did not reveal a third room');
+assert.deepEqual(map.links.map(link => link.direction), ['down', 'north']);
+console.log('PASS: The website map reveals rooms from actual native runtime output.');

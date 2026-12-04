@@ -8,6 +8,7 @@ temporary. Example:
 """
 import argparse
 import importlib.util
+import json
 import os
 from pathlib import Path
 import re
@@ -387,11 +388,17 @@ def run(args):
                 hero.command('hquest survey', 'Unique places: 1.')
                 hero.command('hquest survey', 'This place is already in your chronicle.')
                 hero.command('hquest claim first-steps', 'Not complete: 1/3 places; level 1/1.')
-                hero.command('down', 'The Tree of Life')
+                map_origin = hero.command('look', 'Obvious exits:')
+                map_down = hero.command('down', 'The Tree of Life')
                 hero.command('hquest survey', 'Unique places: 2.')
                 # Room 1784 has an unrestricted north exit to room 1724.
                 hero.send('north')
-                hero.read_until((), prompt=True, label='move north')
+                map_north = hero.read_until((), prompt=True, label='move north')
+                subprocess.run(
+                    ['node', str(ROOT.parent / 'tests' / 'native-exploration-replay.mjs')],
+                    input=json.dumps([map_origin, map_down, map_north]),
+                    text=True, check=True, timeout=10,
+                )
                 hero.command('hquest survey', 'Unique places: 3.')
                 hero.command('hquest claim first-steps', 'You earned the Wayfarer badge!')
                 hero.command('hquest claim first-steps', 'You already earned that badge.')
