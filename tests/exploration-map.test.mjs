@@ -107,3 +107,61 @@ test('ordinary creation prompts do not impersonate an authenticated character', 
   f.tracker.receive(square + prompt);
   assert.equal(f.latest().character, 'newplayer');
 });
+
+test('reveals a room on the exits line while the next stat prompt is missing or delayed', () => {
+  const f = fixture();
+  login(f.tracker, 'Explorer');
+  f.tracker.sent('inventory'); // Several game commands may share one output flush.
+  f.tracker.sent('e');
+  for (const ch of 'You are carrying a lantern.\n' + road) f.tracker.receive(ch);
+  assert.equal(f.latest().rooms[f.latest().current].name, 'Kings Road');
+  assert.deepEqual(f.latest().links, [{from: 0, to: 1, direction: 'east'}]);
+  f.tracker.sent('up');
+  f.tracker.receive(prompt); // A delayed prompt for the room we already mapped.
+  f.tracker.receive(loft);
+  assert.equal(f.latest().rooms[f.latest().current].name, 'Watchtower');
+  assert.deepEqual(f.latest().links.at(-1), {from: 1, to: 2, direction: 'up'});
+});
+
+test('maps multiple moves sharing one prompt, without mapping a clairvoyance view', () => {
+  const f = fixture();
+  f.tracker.receive('Please enter name: ');
+  f.tracker.sent('Explorer');
+  f.tracker.receive('Please enter password: ');
+  f.tracker.sent('secret-pass', true);
+  f.tracker.receive(square);
+  assert.equal(f.latest().current, 0);
+  f.tracker.sent('cast clairvoyance Friend');
+  f.tracker.sent('e');
+  f.tracker.sent('up');
+  f.tracker.receive(loft + road + loft);
+  assert.equal(f.latest().rooms[f.latest().current].name, 'Watchtower');
+  assert.deepEqual(f.latest().links, [
+    {from: 0, to: 1, direction: 'east'},
+    {from: 1, to: 2, direction: 'up'},
+  ]);
+  f.tracker.receive(prompt);
+  f.tracker.receive(square); // The server can move a following player without a command.
+  assert.equal(f.latest().current, 0);
+  assert.equal(f.latest().links.length, 2);
+});
+
+test('a dark arrival clears the marker before the prompt and reveals no unseen room', () => {
+  const f = fixture();
+  login(f.tracker, 'Explorer');
+  f.tracker.sent('e');
+  f.tracker.receive(road);
+  f.tracker.sent('up');
+  f.tracker.receive("It's too dark to see.\n");
+  assert.equal(f.latest().current, null);
+  assert.equal(f.latest().rooms.length, 2);
+});
+
+test('a blocked move and successful move sharing a packet use the successful direction', () => {
+  const f = fixture();
+  login(f.tracker, 'Explorer');
+  f.tracker.sent('north');
+  f.tracker.sent('east');
+  f.tracker.receive("You can't go that way.\n" + road);
+  assert.deepEqual(f.latest().links, [{from: 0, to: 1, direction: 'east'}]);
+});
