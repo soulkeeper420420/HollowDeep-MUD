@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseStudioDraft, removeRoom, toggleExit, worldBuilderDraft } from '../lib/area-studio.mjs';
-import { compareRoomDrafts, kistaDraft, playtestCommand, playtestMap, reviewIssues, staffReviewPackage, startPlaytest } from '../lib/studio-playtest.mjs';
+import { compareRoomDrafts, kistaDraft, playtestCommand, playtestDoor, playtestMap, reviewIssues, staffReviewPackage, startPlaytest } from '../lib/studio-playtest.mjs';
 
 const yard = '0,-1,0';
 const stalls = '1,-1,0';
 const gate = '0,-1,0/1,-1,0';
 
-test('Kista playtest reveals rooms on movement and uses one door state in both directions', () => {
+test('Kista playtest reveals rooms on movement and tracks the native door state on each side', () => {
   const draft = parseStudioDraft(JSON.stringify(kistaDraft()));
   const initial = startPlaytest(draft);
   assert.equal(playtestMap(draft, initial).rooms.length, 1);
@@ -20,9 +20,15 @@ test('Kista playtest reveals rooms on movement and uses one door state in both d
   const inside = playtestCommand(draft, opened, 'east');
   assert.equal(inside.current, stalls);
   assert.deepEqual(playtestMap(draft, inside).links.at(-1), {from: 1, to: 2, direction: 'east'});
-  const closed = playtestCommand(draft, inside, 'close west');
-  assert.equal(playtestCommand(draft, closed, 'w').current, stalls);
-  assert.equal(startPlaytest(draft).doors[gate], 'closed');
+  assert.equal(playtestDoor(draft, inside, yard), 'closed');
+  assert.equal(playtestCommand(draft, inside, 'w').current, stalls);
+  const westOpened = playtestCommand(draft, inside, 'open west');
+  const returned = playtestCommand(draft, westOpened, 'w');
+  assert.equal(returned.current, yard);
+  const eastClosed = playtestCommand(draft, returned, 'close east');
+  assert.equal(playtestCommand(draft, eastClosed, 'e').current, yard);
+  assert.equal(playtestDoor(draft, {...eastClosed, current: stalls}, yard), 'open');
+  assert.equal(playtestDoor(draft, {...startPlaytest(draft), current: yard}, stalls), 'closed');
   assert.equal(draft.doors[gate], 'closed');
 });
 

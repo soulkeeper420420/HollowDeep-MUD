@@ -4,9 +4,9 @@
 
 Open [Area Studio](https://hollowdeepmud.com/browser-play/workshop) to place rooms, connect exits and stairs, and set a starting room. Use **Doors** to choose whether a linked exit starts open or closed. Use **NPC placements** with template IDs from the staff World Builder catalog. Names entered for placements are preview labels. The native engine gets the NPC name and behavior from its template.
 
-Use **Playtest draft** to walk from the starting room. Type commands such as `north`, `look`, or `open east` to see how the area reads and which rooms Explorer reveals. The browser records coverage for the current draft. Editing the draft clears that coverage.
+Use **Playtest draft** to walk from the starting room. Type commands such as `north`, `look`, or `open east` to see how the area reads and which rooms Explorer reveals. Doors start in the chosen state on both sides. Each side opens and closes independently, as it does in the native MUD. The browser records coverage for the current draft. Editing the draft clears that coverage.
 
-**Kista example** opens a separate four-room practice layout. It gives builders a gate, stalls, and an exercise track to test. The existing Kista Stables uses native room 2002. The practice layout keeps its own IDs and has no working Horse vendor.
+**Kista example** opens a separate four-room practice layout. It gives builders a gate, stalls, and an exercise track to test. The existing Kista Stables uses native room 2002. The practice layout keeps its own IDs. In the live game, use `mount buy` at Kista Stables to buy a starter Horse for 500 gold, then use `retrieve 1`. A living ridden mount returns to Kista when its rider dies.
 
 ### Review and test the native candidate
 

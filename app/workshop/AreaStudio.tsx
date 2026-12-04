@@ -9,7 +9,7 @@ import {
   toggleExit, withinMap, worldBuilderDraft,
 } from '../../lib/area-studio.mjs';
 import { ExplorerMap } from '../components/ExplorerMap';
-import { compareRoomDrafts, kistaDraft, playtestCommand, playtestMap, reviewIssues, staffReviewPackage, startPlaytest } from '../../lib/studio-playtest.mjs';
+import { compareRoomDrafts, kistaDraft, playtestCommand, playtestDoor, playtestMap, reviewIssues, staffReviewPackage, startPlaytest } from '../../lib/studio-playtest.mjs';
 import './area-studio.css';
 
 type Direction = keyof typeof directions;
@@ -296,7 +296,7 @@ export default function AreaStudio() {
             {activeRoom.npcs?.length ? <p>You see {activeRoom.npcs.map(npc => npc.count > 1 ? `${npc.name} ×${npc.count}` : npc.name).join(', ')}.</p> : null}
             <div className="area-exits">{linkedRooms(draft, session.current).map(({direction, target}) => {
               const Icon = arrows[direction as Direction];
-              const door = session.doors[edgeKey(session.current, target)];
+              const door = playtestDoor(draft, session, target);
               return <button key={target} onClick={() => play(direction)}>
                 <Icon size={15}/>{labels[direction as Direction]} {door === 'closed' && <small>Closed door</small>}
               </button>;
