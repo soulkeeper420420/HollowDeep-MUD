@@ -4,12 +4,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BookOpen, Check, ChevronRight, CircleHelp, Compass, Copy, DoorOpen, Flame, Maximize2, Minimize2, ScrollText, Send, Settings2, Shield, Sword, Swords, Terminal, Users, Volume2, VolumeX, X, Backpack, LogOut, Search, NotebookPen, EyeOff, RefreshCw, Code2, WandSparkles, Download } from 'lucide-react';
 import { CommandPalette, AdventureJournal, NativeConnectionTools } from './components/ClientTools';
 import { CommandWorkshop } from './components/CommandWorkshop';
+import { WebsiteAccountForm, type CharacterCredentials } from './components/WebsiteAccountForm';
 import { createAnsiParser } from '../lib/ansi-parser.mjs';
+import { startCharacterLogin } from '../lib/character-login.mjs';
 import { validateCommand } from '../lib/client-utils.mjs';
 import { getWorkshopProfile, resolveAlias } from '../lib/command-workshop.mjs';
 import { transcriptText, searchTranscript } from '../lib/transcript.mjs';
 
-type Session = { authenticated: boolean; configured: boolean; bridgeUrl?: string; ticket?: string | null; local?: boolean; native?: {host: string; port: number} | null };
+type Session = { configured: boolean; bridgeUrl?: string; ticket?: string; native?: {host: string; port: number} | null };
 type AnsiToken = { text: string; color?: string; bold?: boolean };
 type Entry = { id: number; text: string; tokens?: AnsiToken[]; kind: 'system' | 'output' | 'input' | 'error' };
 const COMMANDS = [
@@ -40,6 +42,7 @@ export default function Game() {
   const [logQuery, setLogQuery] = useState('');
   const [searchLog, setSearchLog] = useState(false);
   const socket = useRef<WebSocket | null>(null);
+  const browserLogin = useRef<ReturnType<typeof startCharacterLogin> | null>(null);
   const connecting = useRef(false);
   const echoEnabled = useRef(true);
   const modalRef = useRef<HTMLElement>(null);
@@ -69,7 +72,7 @@ export default function Game() {
       window.history.replaceState(null, '', url.pathname + url.search + url.hash);
     }
     checkHealth();
-    return () => { socket.current?.close(); audio.current?.context.close(); };
+    return () => { browserLogin.current?.cancel(); socket.current?.close(); audio.current?.context.close(); };
   }, []);
   useEffect(() => { if (autoScroll && outputRef.current) outputRef.current.scrollTop = outputRef.current.scrollHeight; }, [entries, autoScroll]);
   useEffect(() => {
@@ -112,25 +115,31 @@ export default function Game() {
     setModal(null); setInput(command); setTimeout(() => inputRef.current?.focus(), 0);
   }
 
-  async function connect() {
+  async function connect(credentials?: CharacterCredentials) {
     if (status !== 'offline' || connecting.current) return;
     connecting.current = true;
-    setError(''); setStatus('connecting');
+    setModal(null); setError(''); setStatus('connecting');
     try {
-      const response = await fetch('/api/session');
+      const response = await fetch('/api/session', { method: 'POST' });
       if (!response.ok) throw new Error('The realm connection is temporarily unavailable.');
       const fresh: Session = await response.json(); setSession(fresh);
-      if (!fresh.authenticated) { setStatus('offline'); connecting.current = false; setModal('login'); return; }
       if (!fresh.configured || !fresh.bridgeUrl) throw new Error('The original Mordor server is awaiting its persistent host. Your browser client is ready; the realm will open once the server is connected.');
       const target = new URL(fresh.bridgeUrl);
       if (fresh.ticket) target.searchParams.set('ticket', fresh.ticket);
       ansi.current.reset();
       const ws = new WebSocket(target); socket.current = ws;
+      const characterLogin = credentials && startCharacterLogin(credentials, data => {
+        ws.send(JSON.stringify({ type: 'input', data }));
+      });
+      browserLogin.current = characterLogin ?? null;
+      credentials = undefined;
+      const loginTimer = setTimeout(() => characterLogin?.cancel(), 15000);
       const timer = setTimeout(() => { ws.close(); setError('The realm did not respond. Please try again.'); setStatus('offline'); connecting.current = false; }, 15000);
       ws.onopen = () => { setEcho(true); echoEnabled.current = true; setInput(''); setManualHidden(false); };
       ws.onmessage = event => {
         try {
           const message = JSON.parse(event.data);
+          characterLogin?.receive(message);
           if (message.type === 'output') add(message.data ?? message.text ?? '', 'output');
           else if (message.type === 'echo') { const enabled = message.enabled !== false; echoEnabled.current = enabled; setEcho(enabled); setInput(''); }
           else if (message.type === 'error') { setError(message.message ?? message.text ?? 'The connection was interrupted.'); add(message.message ?? message.text ?? 'The connection was interrupted.', 'error'); }
@@ -141,11 +150,11 @@ export default function Game() {
         } catch { add(String(event.data), 'output'); }
       };
       ws.onerror = () => setError('Unable to reach the game server. Check the server status and try again.');
-      ws.onclose = () => { clearTimeout(timer); if (socket.current !== ws) return; setStatus('offline'); connecting.current = false; setEcho(true); echoEnabled.current = true; setInput(''); add('Disconnected from the realm. Reconnect to return to the original login prompt.'); };
+      ws.onclose = () => { clearTimeout(timer); clearTimeout(loginTimer); characterLogin?.cancel(); if (socket.current !== ws) return; browserLogin.current = null; setStatus('offline'); connecting.current = false; setEcho(true); echoEnabled.current = true; setInput(''); add('Disconnected from the realm. Sign in to reconnect.'); };
     } catch (err) { setStatus('offline'); connecting.current = false; setError(err instanceof Error ? err.message : 'Connection unavailable.'); }
   }
   function send(command: string, allowHiddenReply = false) {
-    if (socket.current?.readyState !== WebSocket.OPEN || status !== 'connected') { connect(); return; }
+    if (socket.current?.readyState !== WebSocket.OPEN || status !== 'connected') { if (!connecting.current) setModal('login'); return; }
     if ((!echoEnabled.current || manualHidden) && !allowHiddenReply) { setError('Finish the hidden reply using the command line before using game shortcuts.'); return; }
     let storage: Storage | undefined;
     try { storage = window.localStorage; } catch {}
@@ -154,6 +163,7 @@ export default function Game() {
     const line = resolved.command;
     const valid = validateCommand(line);
     if (!valid.ok) { setError(valid.error ?? 'Enter one command, up to 256 bytes.'); return; }
+    browserLogin.current?.cancel();
     socket.current.send(JSON.stringify({ type: 'input', data: line }));
     if (echoEnabled.current && !manualHidden && line) { add(`› ${line}\n`, 'input'); setHistory(old => [line, ...old.filter(c => c !== line)].slice(0, 40)); }
     setInput(''); historyIndex.current = -1; inputRef.current?.focus();
@@ -178,7 +188,7 @@ export default function Game() {
   }
   const online = status === 'connected';
   const visibleEntries: Entry[] = logQuery.trim() ? logMatches.map((match: {line: number; text: string}) => ({id: match.line, text: match.text + '\n', kind: 'output'})) : entries;
-  const actionLabel = status === 'connecting' ? 'Opening the gates…' : online ? 'Connected to Mordor' : session?.authenticated ? 'Enter the realm' : 'Sign in to enter';
+  const actionLabel = status === 'connecting' ? 'Opening the gates…' : online ? 'Connected to Mordor' : 'Sign in to play';
 
   return <div className="app-shell">
     <header className="topbar">
@@ -192,7 +202,7 @@ export default function Game() {
         <div className="section-label">YOUR ADVENTURE</div>
         <div className="character-crest"><div className="crest-ring"><Shield size={39} strokeWidth={1}/><Sword className="crest-sword" size={31} strokeWidth={1}/></div><span className="crest-star">✦</span></div>
         <h2 className="character-name">An unwritten legend</h2><p className="character-description">Every adventurer starts<br/>with a name.</p>
-        <button className="join-button" onClick={connect} disabled={status !== 'offline'}><DoorOpen size={15}/>{actionLabel}<ChevronRight size={14}/></button>
+        <button className="join-button" onClick={() => setModal('login')} disabled={status !== 'offline'}><DoorOpen size={15}/>{actionLabel}<ChevronRight size={14}/></button>
         <div className="sidebar-divider"/>
         <div className="section-label">EXPLORE</div>
         <button className="side-link selected" onClick={() => { setModal(null); inputRef.current?.focus(); }}><Compass size={18}/><span>The dungeon</span><span className="side-dot"/></button>
@@ -229,7 +239,7 @@ export default function Game() {
         <section className="terminal-panel" aria-label="Mordor game terminal">
           <div className="terminal-toolbar"><div className="terminal-title"><Terminal size={15}/><span>Adventure log</span><span className="small-tag">LIVE TERMINAL</span></div><div className="terminal-tools"><span className={'connection-state '+(online ? 'online' : '')}><i/>{online ? 'Connected' : status === 'connecting' ? 'Connecting' : 'Not connected'}</span><button className="icon-button" onClick={() => setExpanded(!expanded)} aria-label={expanded ? 'Restore terminal' : 'Expand terminal'}>{expanded ? <Minimize2 size={15}/> : <Maximize2 size={15}/>}</button></div></div>
           <div ref={outputRef} className="terminal-output" style={{ fontSize }} role="log" aria-live="polite" aria-label="Game output" onScroll={e => { const box = e.currentTarget; setAutoScroll(box.scrollHeight - box.scrollTop - box.clientHeight < 45); }}>
-            {entries.length === 0 ? <div className="terminal-welcome"><div className="welcome-symbol">✧</div><div className="terminal-welcome-copy"><p className="welcome-heading">Welcome, traveler.</p><p>Your journey begins on the other side of the gate.</p><p>Connect to create a character or return to your adventure.</p><div className="welcome-tip"><span>TIP</span> New to MUDs? The codex will show you the way.</div></div></div> : visibleEntries.map(entry => <span key={entry.id} className={'terminal-entry '+entry.kind}>{entry.tokens ? entry.tokens.map((token, index) => <span key={index} style={{color: token.color, fontWeight: token.bold ? 600 : undefined}}>{token.text}</span>) : entry.text}{entry.kind !== 'output' && !entry.text.endsWith('\n') ? '\n' : ''}</span>)}
+            {entries.length === 0 ? <div className="terminal-welcome"><div className="welcome-symbol">✧</div><div className="terminal-welcome-copy"><p className="welcome-heading">Welcome, traveler.</p><p>Your journey begins on the other side of the gate.</p><p>Use your HollowDeep character to play in your browser.</p>{status === 'offline' && <button className="secondary-button terminal-signin" onClick={() => setModal('login')}>Sign in to play</button>}<div className="welcome-tip"><span>TIP</span> New to MUDs? The codex will show you the way.</div></div></div> : visibleEntries.map(entry => <span key={entry.id} className={'terminal-entry '+entry.kind}>{entry.tokens ? entry.tokens.map((token, index) => <span key={index} style={{color: token.color, fontWeight: token.bold ? 600 : undefined}}>{token.text}</span>) : entry.text}{entry.kind !== 'output' && !entry.text.endsWith('\n') ? '\n' : ''}</span>)}
             {entries.length > 0 && visibleEntries.length === 0 && <p className="log-empty">No entries match your search.</p>}
             <div ref={terminalEnd}/>
           </div>
@@ -250,15 +260,15 @@ export default function Game() {
       </aside>
     </div>
 
-    {modal && <div className="modal-backdrop" onClick={() => setModal(null)}><section ref={modalRef} className={'modal ' + (modal === 'workshop' ? 'workshop-modal' : '')} role="dialog" aria-modal="true" aria-labelledby="modal-title" onClick={e => e.stopPropagation()}><button className="modal-close icon-button" aria-label="Close dialog" onClick={() => setModal(null)}><X size={20}/></button><div className="eyebrow">THE TRAVELER’S COMPANION</div><h2 id="modal-title">{modal === 'guide' ? 'Your field guide.' : modal === 'about' ? 'An old world. A new doorway.' : modal === 'login' ? 'Your story starts here.' : modal === 'native' ? 'Bring your favorite client.' : modal === 'commands' ? 'At your command.' : modal === 'journal' ? 'Remember the journey.' : modal === 'workshop' ? 'Your words. Your way.' : 'Make yourself at home.'}</h2>
+    {modal && <div className="modal-backdrop" onClick={() => setModal(null)}><section ref={modalRef} className={'modal ' + (modal === 'workshop' ? 'workshop-modal' : '')} role="dialog" aria-modal="true" aria-labelledby="modal-title" onClick={e => e.stopPropagation()}><button className="modal-close icon-button" aria-label="Close dialog" onClick={() => setModal(null)}><X size={20}/></button><div className="eyebrow">THE TRAVELER’S COMPANION</div><h2 id="modal-title">{modal === 'guide' ? 'Your field guide.' : modal === 'about' ? 'An old world. A new doorway.' : modal === 'login' ? 'HollowDeep account' : modal === 'native' ? 'Bring your favorite client.' : modal === 'commands' ? 'At your command.' : modal === 'journal' ? 'Remember the journey.' : modal === 'workshop' ? 'Your words. Your way.' : 'Make yourself at home.'}</h2>
       {modal === 'commands' && <CommandPalette onSelect={compose}/>}
       {modal === 'workshop' && <CommandWorkshop onPrepare={compose} hiddenInput={hiddenInput}/>}
       {modal === 'journal' && <AdventureJournal/>}
-      {modal === 'native' && <><p>Connect directly with Mudlet, MUSHclient, or another telnet MUD client. The browser bridge connects to this same original Mordor world once its setup is complete.</p><div className="health-panel"><span className={'connection-state '+(realmHealth?.online ? 'online' : '')}><i/>{checkingHealth ? 'Checking browser bridge…' : !realmHealth ? 'Browser bridge status unavailable' : !realmHealth.configured ? 'Browser bridge setup pending' : realmHealth.online ? 'Browser bridge reachable' : 'Browser bridge unavailable'}</span><button className="secondary-button" disabled={checkingHealth} onClick={checkHealth}><RefreshCw size={13}/>Check again</button></div>{session?.native ? <><NativeConnectionTools host={session.native.host} port={session.native.port}/><p>The browser bridge status above does not test this direct Telnet endpoint. Create a new connection in your client, enter this hostname and port, then connect. Follow Mordor’s prompts to create or log into your character.</p><p className="fine-print">Native clients use your Mordor character password. ChatGPT sign-in is used only by this browser client. Telnet is unencrypted; use a password unique to this game.</p></> : <div className="native-pending"><Terminal size={22}/><h3>The public server address is not configured yet.</h3><p>Direct client connection details will appear here once the original Mordor server has a public TCP endpoint.</p></div>}</>}
-      {modal === 'login' && <><p>Sign in with ChatGPT to enter the realm, then create or log into a character at the original Mordor prompt.</p><a className="join-button signin-link" href="/signin-with-chatgpt?return_to=%2F" target="_top"><DoorOpen size={16}/>Sign in with ChatGPT<ArrowRight size={16}/></a><p className="fine-print">Your character and game password are managed by the Mordor server.</p></>}
-      {modal === 'guide' && <><p>Mordor is a shared, text-based roleplaying world. Read the game’s prompts, type your reply, and press Enter.</p><div className="guide-step"><span>01</span><div><h3>Enter the realm</h3><p>Sign in with ChatGPT, then connect. Follow Mordor’s original prompts to create or log into your character. Your game password is separate from your ChatGPT account.</p></div></div><div className="guide-step"><span>02</span><div><h3>Follow the story</h3><p>Room descriptions reveal exits, creatures, and objects. Try <code>look</code> first. Move with <code>north</code>, <code>south</code>, <code>east</code>, or <code>west</code>.</p></div></div><div className="command-grid">{COMMANDS.map(c => <div key={c.command}><code>{c.command}</code><p>{c.description}</p></div>)}<div><code>say hello</code><p>Speak to adventurers in your room.</p></div><div><code>kill &lt;creature&gt;</code><p>Begin combat with a named creature.</p></div><div><code>quit</code><p>Leave the world through the game.</p></div></div><p className="fine-print">Use the server’s <code>help</code> for the authoritative command list. The browser sends your commands directly to Mordor.</p></>}
+      {modal === 'native' && <><p>Connect directly with Mudlet, MUSHclient, or another telnet MUD client. The browser bridge connects to this same original Mordor world once its setup is complete.</p><div className="health-panel"><span className={'connection-state '+(realmHealth?.online ? 'online' : '')}><i/>{checkingHealth ? 'Checking browser bridge…' : !realmHealth ? 'Browser bridge status unavailable' : !realmHealth.configured ? 'Browser bridge setup pending' : realmHealth.online ? 'Browser bridge reachable' : 'Browser bridge unavailable'}</span><button className="secondary-button" disabled={checkingHealth} onClick={checkHealth}><RefreshCw size={13}/>Check again</button></div>{session?.native ? <><NativeConnectionTools host={session.native.host} port={session.native.port}/><p>The browser bridge status above does not test this direct Telnet endpoint. Create a new connection in your client, enter this hostname and port, then connect. Follow Mordor’s prompts to create or log into your character.</p><p className="fine-print">Native clients use your Mordor character password. Telnet is unencrypted; use a password unique to this game.</p></> : <div className="native-pending"><Terminal size={22}/><h3>The public server address is not configured yet.</h3><p>Direct client connection details will appear here once the original Mordor server has a public TCP endpoint.</p></div>}</>}
+      {modal === 'login' && <WebsiteAccountForm onSignIn={credentials => void connect(credentials)} onCreate={() => void connect()}/>}
+      {modal === 'guide' && <><p>Mordor is a shared, text-based roleplaying world. Read the game’s prompts, type your reply, and press Enter.</p><div className="guide-step"><span>01</span><div><h3>Enter the realm</h3><p>Sign in with your existing HollowDeep character name and password. If you are new, create a character in the game terminal.</p></div></div><div className="guide-step"><span>02</span><div><h3>Follow the story</h3><p>Room descriptions reveal exits, creatures, and objects. Try <code>look</code> first. Move with <code>north</code>, <code>south</code>, <code>east</code>, or <code>west</code>.</p></div></div><div className="command-grid">{COMMANDS.map(c => <div key={c.command}><code>{c.command}</code><p>{c.description}</p></div>)}<div><code>say hello</code><p>Speak to adventurers in your room.</p></div><div><code>kill &lt;creature&gt;</code><p>Begin combat with a named creature.</p></div><div><code>quit</code><p>Leave the world through the game.</p></div></div><p className="fine-print">Use the server’s <code>help</code> for the authoritative command list. The browser sends your commands directly to Mordor.</p></>}
       {modal === 'about' && <><p>Hollowdeep is a browser doorway into the original Mordor 3.00 multi-user dungeon by Brett Vickers and Brooke Paul.</p><div className="about-quote">“Some stories are read.<br/>This one is yours to live.”</div><p>The original server owns the world, character creation, combat, items, and saved characters. This client adds a modern interface, command shortcuts, and an accessible way to connect.</p><p className="fine-print">Mordor’s original copyright notices and distribution terms are preserved with the server source. The dungeon artwork was created for this browser client.</p><a className="text-link" href="https://godwars.net/~mudbytes/codebases.html" target="_blank" rel="noreferrer">Mordor source archive<ArrowRight size={14}/></a></>}
-      {modal === 'settings' && <><p>A few small comforts for a long adventure.</p><label className="setting-row"><span>Terminal text size</span><select value={fontSize} onChange={e => { const size = Number(e.target.value); setFontSize(size); try { localStorage.setItem('hollowdeep-font', String(size)); } catch {} }}><option value={11}>Small</option><option value={13}>Default</option><option value={15}>Large</option><option value={18}>Extra large</option></select></label><div className="setting-row"><span>Dungeon ambience</span><button className="secondary-button" onClick={toggleSound}>{muted ? 'Turn on' : 'Turn off'}</button></div><p className="fine-print">Command history stays in this browser tab. Password replies are hidden and are never added to command history.</p>{session?.authenticated && !session.local && <a className="text-link" href="/signout-with-chatgpt?return_to=%2F" target="_top">Sign out of ChatGPT<LogOut size={14}/></a>}</>}
+      {modal === 'settings' && <><p>A few small comforts for a long adventure.</p><label className="setting-row"><span>Terminal text size</span><select value={fontSize} onChange={e => { const size = Number(e.target.value); setFontSize(size); try { localStorage.setItem('hollowdeep-font', String(size)); } catch {} }}><option value={11}>Small</option><option value={13}>Default</option><option value={15}>Large</option><option value={18}>Extra large</option></select></label><div className="setting-row"><span>Dungeon ambience</span><button className="secondary-button" onClick={toggleSound}>{muted ? 'Turn on' : 'Turn off'}</button></div><p className="fine-print">Command history stays in this browser tab. Password replies are hidden and are never added to command history.</p></>}
     </section></div>}
   </div>;
 }

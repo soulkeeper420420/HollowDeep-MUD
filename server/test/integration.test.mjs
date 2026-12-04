@@ -10,6 +10,8 @@ import path from 'node:path';
 import { WebSocket, WebSocketServer } from 'ws';
 import { createBridge } from '../index.mjs';
 import { createSessionTicket } from '../../lib/session-ticket.mjs';
+import { browserBridgeSession } from '../../lib/browser-bridge.mjs';
+import { startCharacterLogin } from '../../lib/character-login.mjs';
 
 const dependencies = { WebSocket, WebSocketServer };
 const secret = 'test-only-bridge-key-with-at-least-32-bytes';
@@ -115,6 +117,44 @@ test('password echo negotiation is ordered, fragmented, and never echoed by the 
   assert(!client.messages.some(m=>m.data?.includes('test-password-never-display')));
   peer.socket.write(Buffer.from([255,252,1]));
   await until(()=>client.messages.slice(prompt).some(m=>m.type==='echo'&&m.enabled));
+});
+
+test('the website opens a native login and sends character credentials once in prompt order', async t => {
+  const makeRequest = (method, headers) => new Request(origin + '/api/session', { method, headers });
+  const env = { BRIDGE_URL: 'wss://bridge.example/socket', BRIDGE_SECRET: secret };
+  const status = await browserBridgeSession(makeRequest('GET', {}), env);
+  assert.deepEqual(await status.json(), { configured: true, native: null });
+  const denied = await browserBridgeSession(makeRequest('POST', { Origin: 'https://another.example' }), env);
+  assert.equal(denied.status, 403);
+  const response = await browserBridgeSession(makeRequest('POST', {
+    Origin: origin, 'CF-Connecting-IP': '192.0.2.4',
+  }), env);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('Cache-Control'), 'no-store');
+
+  const f = await fixture(t);
+  const { ticket } = await response.json();
+  const client = f.client(ticket);
+  const password = 'Mordor test!';
+  const login = startCharacterLogin({ username: 'Gamehero', password }, data => {
+    client.ws.send(JSON.stringify({ type: 'input', data }));
+  });
+  client.ws.on('message', data => login.receive(JSON.parse(data)));
+  await connected(client);
+  const peer = f.peers[0];
+  peer.socket.write('Please enter ');
+  peer.socket.write('name: ');
+  await until(() => Buffer.concat(peer.received).includes(Buffer.from('Gamehero\r\n')));
+  assert(!Buffer.concat(peer.received).includes(Buffer.from(password)));
+  peer.socket.write(Buffer.from([255, 251, 1]));
+  peer.socket.write('Please enter pass');
+  peer.socket.write('word: ');
+  await until(() => Buffer.concat(peer.received).includes(Buffer.from(password + '\r\n')));
+  peer.socket.write(Buffer.from([255, 252, 1]));
+  peer.socket.write('Welcome back, Gamehero!\r\n');
+  await until(() => client.messages.some(m => m.data?.includes('Welcome back, Gamehero!')));
+  assert(!client.messages.some(m => m.data?.includes(password)));
+  assert.equal(Buffer.concat(peer.received).toString('latin1').split(password).length, 2);
 });
 
 test('origin, signed identity, expiry, and one-use session tickets are enforced', async t => {

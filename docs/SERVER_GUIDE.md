@@ -129,7 +129,7 @@ For this deployment, the browser endpoint is `wss://172.233.176.81/socket`. Conf
 
 The bridge installer carries only the public key. Keep private signing keys out of Git, downloaded source, frontend code and the hosting manifest. The earlier shared-secret mode is retained for compatibility; a new installation should use the matching signing/public-key pair.
 
-After trusted HTTPS and matching runtime configuration are confirmed, open the [website](https://hollowdeep-dungeon.soulkeeper420.chatgpt.site/), sign in with ChatGPT, connect, and log in to a Mordor character. Test a complete login and logout, not only `/health`.
+From a signed-out browser, verify that the site opens directly and that **Sign in to play** accepts an existing Mordor character. Use `save` and `quit`, then reconnect with the same character from a native MUD client. Test **Create a character** separately. The browser bridge ticket grants a connection to the native login prompt. Mordor checks the password and loads the character save. [Browser client](https://hollowdeep-dungeon.soulkeeper420.chatgpt.site/)
 
 ## Service checks
 

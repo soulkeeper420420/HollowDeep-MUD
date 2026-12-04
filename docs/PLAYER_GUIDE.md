@@ -17,7 +17,7 @@ Enter your game character name and password at the Mordor prompt. A new characte
 
 `127.0.0.1` is for commands executed **inside the Linode's Lish console**. A Telnet app on your phone needs the public address above.
 
-The [browser client](https://hollowdeep-dungeon.soulkeeper420.chatgpt.site/) uses ChatGPT sign-in before opening a game connection. You still log in to your Mordor character inside the terminal. ChatGPT sign-in does not assign game staff privileges.
+In the browser client, choose **Sign in to play** and enter your usual MUD character name and password. For a new account, choose **Create a character** and follow the terminal prompts. The same character and save work in the browser and in a native MUD client. [Browser client](https://hollowdeep-dungeon.soulkeeper420.chatgpt.site/)
 
 ## Your first session
 

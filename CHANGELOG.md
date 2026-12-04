@@ -1,5 +1,11 @@
 # HollowDeep release notes
 
+## 2026-12-04 — Sign in with your HollowDeep character
+
+The browser client accepts the same character name and password as a native MUD client. Choose **Sign in to play** to open your existing character or **Create a character** to follow the game’s creation prompts.
+
+Source validation covered the website build, bridge protocol, and sign-in against a simulated MUD. Production website deployment is pending.
+
 ## 2026-11-08 — GM Fast-track Round 2 guarded native input checks
 
 The operator completed the second consolidated nonproduction C repair pass with checksum-verified, zero-fuzz patches to `misc.c`, `io.c`, `files3.c`, and `logic.c`. The 54-object ELF32 offline build passed, including 3/3 test-only compilation guards and the disabled GM bridge. Compiler warnings reduced **29→20**, all remaining of type `unused-result`; no format/overflow warnings were reintroduced. The new mode-0600, **never executed** binary is `/root/hollowdeep-dev/gm-v5/runtime-isolation/fasttrack-r2-wwhj2JXh/bin/frp.fasttrack-r2.test-only` (SHA-256 `088cad5a4596395a007c4a8beb3c6625db9342f56a83a4eb2cd02ebca89c4819`). The production MUD remained active, unchanged and without restart, and no GM bridge or test server was started. Remaining risk work includes unchecked voting/file/socket writes and room/player backup/queue rollback semantics. A separate source review additionally found that `command11.c` uses unbounded `sscanf(...,"%d %s",...)` into `str[80]` and stale EOF-prone election reads; next batch should address this and mail/notepad writes offline before any isolated game runtime. See the [VPS operations guide](docs/VPS_INVESTIGATION_CONSOLE.md).

@@ -15,3 +15,13 @@
 .top-nav a{display:flex;align-items:center;gap:6px;color:#a8b49c;font-size:11px;text-decoration:none}.top-nav a:hover{color:#e2c488}.side-link{text-decoration:none}.realm-tool-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:14px}.realm-tool-cards>a,.realm-tool-cards>button{display:flex;align-items:center;gap:10px;text-align:left;padding:14px 11px;min-width:0;background:linear-gradient(140deg,#252e22,#1a231b);border:1px solid #3a4631;border-radius:5px;color:#b9a576;text-decoration:none;font:inherit}.realm-tool-cards>*>svg{flex-shrink:0}.realm-tool-cards>*>svg:last-child{margin-left:auto;width:11px}.realm-tool-cards strong{display:block;font-size:10px;font-weight:500;color:#d0d3bd}.realm-tool-cards small{display:block;font-size:8px;color:#8f9b82;line-height:1.5;margin-top:5px}.realm-tool-cards>a:hover,.realm-tool-cards>button:hover{border-color:#998653;background:#303a28}.workshop-modal{max-width:760px}.log-search{display:flex;align-items:center;gap:9px;padding:9px 14px;border-top:1px solid #39452f;color:#a7b18f;background:#131d14}.log-search input{min-width:0;flex:1;background:transparent;border:0;outline:none;font:12px var(--sans);color:#e3ddc4}.log-search span{font:10px var(--mono);color:#8e9d7e}.log-empty{font-size:12px;color:#acb49b}.terminal-expanded .realm-tool-cards{display:none}
 @media(max-width:1180px){.realm-tool-cards{grid-template-columns:1fr}.realm-tool-cards>a,.realm-tool-cards>button{padding:10px 13px}.realm-tool-cards span{display:flex;align-items:center;flex:1;justify-content:space-between;gap:12px}.realm-tool-cards small{margin:0}.realm-tool-cards>*>svg:last-child{margin-left:0}}
 @media(max-width:700px){.top-nav a{font-size:10px}.realm-tool-cards{gap:6px}.realm-tool-cards strong{font-size:11px}.realm-tool-cards small{font-size:9px}.top-nav button:nth-child(2){display:none}.top-nav{gap:12px}.workshop-modal{padding:25px 16px}}
+
+.website-account-form{display:grid;gap:12px;margin:18px 0}
+.website-account-form label{display:grid;gap:6px;color:#d6d6bc;font-size:.875rem}
+.website-account-form input{width:100%;min-width:0;padding:10px;border:1px solid #51583c;border-radius:4px;background:#151e14;color:#e6dec3;font:inherit;font-size:1rem}
+.website-account-form input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.website-account-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.website-account-actions button{min-height:42px;font-size:.875rem}
+.website-account-actions .join-button{width:auto;padding:8px 15px}
+.modal .website-account-error{color:#f6a899;font-size:.875rem;margin:0}
+.terminal-signin{margin:8px 0;min-height:40px;font-size:.875rem}

@@ -30,7 +30,7 @@ The browser has an ANSI terminal, password masking, command history, a searchabl
 
 The server retains Mordor's ten playable classes, world, combat and original player-file format. Hollowdeep adds persistent exploration Chronicles with cosmetic badges; compact character and training guidance; balanced, aggressive and guarded combat stances; an owner/admin/mod/implementor hierarchy with moderation and auditing; assigned builder ranges; timed monster-reward events; searchable help; existing skill guidance; and a staff-only clan. In-game help accompanies the added commands. Staff roles do not grant native DM classes or Linux access.
 
-The bridge translates authenticated WebSocket sessions into separate Telnet connections, with origin restrictions, bounded input, ticket replay protection and engine readiness checks. Browser ChatGPT sign-in is separate from the character's Mordor login.
+The bridge translates authenticated WebSocket sessions into separate Telnet connections, with origin restrictions, bounded input, ticket replay protection and engine readiness checks. Use the same HollowDeep character name and password in the browser and in a MUD client. Mordor authenticates both connections and loads the existing character save.
 
 ## Develop locally
 
