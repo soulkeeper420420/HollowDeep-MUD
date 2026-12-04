@@ -77,9 +77,10 @@ export async function createBridge(config = {}, dependencies) {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader('Cache-Control', 'no-store');
-    if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return; }
     try {
       const url = new URL(req.url || '/', 'http://bridge.local');
+      if (config.handleHttp && await config.handleHttp(req, res, url, probeEngine)) return;
+      if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return; }
       if (url.pathname === '/health') {
         const engine = await probeEngine();
         res.writeHead(engine ? 200 : 503, { 'Content-Type':'application/json' });
@@ -111,9 +112,11 @@ export async function createBridge(config = {}, dependencies) {
       const local = allowLocal && isLoopback(ip) && (!req.headers.origin || localOrigin(req.headers.origin));
       if (!local && (!req.headers.origin || !allowedOrigins.has(req.headers.origin))) return reject(socket, '403 Forbidden', 'Origin not allowed');
       const now = Date.now();
-      const attempt = ipAttempts.get(ip);
+      const proxyAddress = config.loopbackProxy && isLoopback(ip) && net.isIP(req.headers['x-hollowdeep-ip'] || '')
+        ? req.headers['x-hollowdeep-ip'] : ip;
+      const attempt = ipAttempts.get(proxyAddress);
       if (attempt && now - attempt.start < 60000 && attempt.count >= 30) return reject(socket, '429 Too Many Requests', 'Please wait before reconnecting');
-      if (!attempt || now - attempt.start >= 60000) ipAttempts.set(ip, {start:now,count:1});
+      if (!attempt || now - attempt.start >= 60000) ipAttempts.set(proxyAddress, {start:now,count:1});
       else attempt.count++;
       let claims;
       const ticket = url.searchParams.get('ticket');

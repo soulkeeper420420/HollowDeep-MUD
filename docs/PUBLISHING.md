@@ -38,6 +38,10 @@ The older `make-runtime-recovery.py` uses the pinned legacy kit and recovered te
 
 ## Publish the website
 
+Use the [official website publisher](../deploy/linode-browser/README.md) to release browser play on `hollowdeepmud.com`.
+
+### Separate Sites deployment
+
 Use the existing Sites project recorded in `.openai/hosting.json`. Build the source, push that exact commit to the project's configured source remote, save a version from that commit and its matching build artifact, then deploy the saved version. Preserve the existing public audience. Check the resulting deployment status and production URL.
 
 The GitHub repository and Sites source remote are separate. A successful GitHub push does not prove the Sites remote was updated. If source push or deployment access is unavailable, keep the build and report the blocked step instead of marking the site as published.

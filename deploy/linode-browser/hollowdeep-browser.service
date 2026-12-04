@@ -1,0 +1,20 @@
+[Unit]
+Description=HollowDeep browser client and WebSocket bridge
+After=network.target hollowdeep.service
+Requires=hollowdeep.service
+
+[Service]
+Type=simple
+DynamicUser=yes
+EnvironmentFile=/etc/hollowdeep-browser.env
+ExecStart=/srv/hollowdeep-browser/node/bin/node /srv/hollowdeep-browser/app/deploy/linode-browser/server.mjs
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -1,5 +1,6 @@
 'use client';
 
+import { browserPath } from '../lib/browser-path.mjs';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BookOpen, Check, ChevronRight, CircleHelp, Compass, Copy, DoorOpen, Flame, Maximize2, Minimize2, ScrollText, Send, Settings2, Shield, Sword, Swords, Terminal, Users, Volume2, VolumeX, X, Backpack, LogOut, Search, NotebookPen, EyeOff, RefreshCw, Code2, WandSparkles, Download } from 'lucide-react';
 import { CommandPalette, AdventureJournal, NativeConnectionTools } from './components/ClientTools';
@@ -63,7 +64,7 @@ export default function Game() {
   const logMatches = useMemo(() => searchTranscript(transcript, logQuery), [transcript, logQuery]);
 
   useEffect(() => {
-    fetch('/api/session').then(r => { if (!r.ok) throw new Error(); return r.json(); }).then(value => setSession(value as Session)).catch(() => setError('Could not check the realm connection. Try again in a moment.'));
+    fetch(browserPath('/api/session')).then(r => { if (!r.ok) throw new Error(); return r.json(); }).then(value => setSession(value as Session)).catch(() => setError('Could not check the realm connection. Try again in a moment.'));
     try { const size = Number(localStorage.getItem('hollowdeep-font')); if (size >= 11 && size <= 18) setFontSize(size); } catch {}
     const requested = new URLSearchParams(window.location.search).get('command');
     if (requested && validateCommand(requested).ok) {
@@ -104,7 +105,7 @@ export default function Game() {
 
   async function checkHealth() {
     setCheckingHealth(true);
-    try { const response = await fetch('/api/status'); if (!response.ok) throw new Error(); setRealmHealth(await response.json()); }
+    try { const response = await fetch(browserPath('/api/status')); if (!response.ok) throw new Error(); setRealmHealth(await response.json()); }
     catch { setRealmHealth(null); }
     finally { setCheckingHealth(false); }
   }
@@ -120,7 +121,7 @@ export default function Game() {
     connecting.current = true;
     setModal(null); setError(''); setStatus('connecting');
     try {
-      const response = await fetch('/api/session', { method: 'POST' });
+      const response = await fetch(browserPath('/api/session'), { method: 'POST' });
       if (!response.ok) throw new Error('The realm connection is temporarily unavailable.');
       const fresh: Session = await response.json(); setSession(fresh);
       if (!fresh.configured || !fresh.bridgeUrl) throw new Error('The original Mordor server is awaiting its persistent host. Your browser client is ready; the realm will open once the server is connected.');
@@ -192,8 +193,8 @@ export default function Game() {
 
   return <div className="app-shell">
     <header className="topbar">
-      <a className="brand" href="/" aria-label="Hollowdeep home"><div className="brand-mark"><Flame size={26} strokeWidth={1.25} /></div><div>HOLLOWDEEP<small>A MORDOR 3.0 REALM</small></div></a>
-      <nav className="top-nav" aria-label="Main navigation"><button className="active" onClick={() => setModal(null)}>Play</button><button onClick={() => setModal('native')}>MUD client</button><a href="/codex">Codex</a><a href="/guides">Guides</a><a href="/workshop">Build <ArrowRight size={13}/></a></nav>
+      <a className="brand" href={browserPath('/')} aria-label="Hollowdeep home"><div className="brand-mark"><Flame size={26} strokeWidth={1.25} /></div><div>HOLLOWDEEP<small>A MORDOR 3.0 REALM</small></div></a>
+      <nav className="top-nav" aria-label="Main navigation"><button className="active" onClick={() => setModal(null)}>Play</button><button onClick={() => setModal('native')}>MUD client</button><a href={browserPath('/codex')}>Codex</a><a href={browserPath('/guides')}>Guides</a><a href={browserPath('/workshop')}>Build <ArrowRight size={13}/></a></nav>
       <div className="top-right"><span className="realm-version">ORIGINAL ENGINE · 3.00</span><button className="icon-button" aria-label="Settings" onClick={() => setModal('settings')}><Settings2 size={18}/></button></div>
     </header>
 
@@ -212,8 +213,8 @@ export default function Game() {
         <button className="side-link" onClick={() => setModal('commands')}><Search size={18}/><span>Command palette</span><kbd>⌘K</kbd></button>
         <button className="side-link" onClick={() => setModal('workshop')}><WandSparkles size={18}/><span>Command workshop</span></button>
         <button className="side-link" onClick={() => setModal('journal')}><NotebookPen size={18}/><span>Adventure journal</span></button>
-        <a className="side-link" href="/codex"><ScrollText size={18}/><span>Realm codex</span></a>
-        <a className="side-link" href="/workshop"><Code2 size={18}/><span>Server workshop</span></a>
+        <a className="side-link" href={browserPath('/codex')}><ScrollText size={18}/><span>Realm codex</span></a>
+        <a className="side-link" href={browserPath('/workshop')}><Code2 size={18}/><span>Server workshop</span></a>
         <div className="sidebar-note"><span>✧</span><p>Some stories are read.<br/><em>This one is yours to live.</em></p></div>
         <div className="sidebar-bottom"><button onClick={toggleSound}>{muted ? <VolumeX size={16}/> : <Volume2 size={16}/>}<span>Dungeon ambience</span><span className={'toggle ' + (!muted ? 'on' : '')}/></button><button onClick={() => setModal('guide')}><CircleHelp size={16}/>Need a hand?<ArrowUp size={12}/></button></div>
       </aside>
@@ -223,16 +224,16 @@ export default function Game() {
         <div className="page-heading"><div><div className="eyebrow"><span/> THE NEXT CHAPTER IS YOURS</div><h1>Beyond the threshold.</h1></div><button className="share-button" onClick={async () => { try { await navigator.clipboard.writeText(window.location.origin); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { setError('Copy this page’s address to invite another adventurer.'); } }}>{copied ? <Check size={15}/> : <Copy size={15}/>}<span>{copied ? 'Link copied' : 'Invite a friend'}</span></button></div>
 
         <section className="scene" aria-label="Illustration of the dungeon entrance">
-          <img src="/dungeon.png" alt="An ancient stone hall lit by amber braziers, with mist drifting through a distant arch"/>
+          <img src={browserPath('/dungeon.png')} alt="An ancient stone hall lit by amber braziers, with mist drifting through a distant arch"/>
           <div className="scene-shade"/><div className="scene-top"><span className="scene-tag"><Flame size={12}/> HOLLOWDEEP</span><span className="scene-tag subtle">A SHARED WORLD</span></div>
           <div className="scene-caption"><span className="scene-flourish">— ✦ —</span><h2>The gates are waiting.</h2><p>Old magic. Unfamiliar roads. A thousand stories yet to be told.</p></div>
           <span className="scene-bottom">EXPLORE · DISCOVER · BECOME</span>
         </section>
 
         <div className="realm-tool-cards" aria-label="Realm tools">
-          <a href="/codex"><BookOpen size={19}/><span><strong>Learn your craft</strong><small>Classes, spells & commands</small></span><ArrowRight size={13}/></a>
+          <a href={browserPath('/codex')}><BookOpen size={19}/><span><strong>Learn your craft</strong><small>Classes, spells & commands</small></span><ArrowRight size={13}/></a>
           <button onClick={() => setModal('workshop')}><WandSparkles size={19}/><span><strong>Make it your own</strong><small>Aliases & command sequences</small></span><ArrowRight size={13}/></button>
-          <a href="/workshop"><Code2 size={19}/><span><strong>Shape the realm</strong><small>Edit & export server code</small></span><ArrowRight size={13}/></a>
+          <a href={browserPath('/workshop')}><Code2 size={19}/><span><strong>Shape the realm</strong><small>Edit & export server code</small></span><ArrowRight size={13}/></a>
         </div>
 
         {realmHealth && !realmHealth.configured && <div className="realm-notice" role="status"><Flame size={15}/><span>The realm is awaiting its game host. Explore the command guide and journal while the gates are closed.</span></div>}

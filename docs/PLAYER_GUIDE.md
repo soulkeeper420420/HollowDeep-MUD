@@ -17,7 +17,7 @@ Enter your game character name and password at the Mordor prompt. A new characte
 
 `127.0.0.1` is for commands executed **inside the Linode's Lish console**. A Telnet app on your phone needs the public address above.
 
-In the browser client, choose **Sign in to play** and enter your usual MUD character name and password. For a new account, choose **Create a character** and follow the terminal prompts. The same character and save work in the browser and in a native MUD client. [Browser client](https://hollowdeep-dungeon.soulkeeper420.chatgpt.site/)
+In the browser client, choose **Sign in to play** and enter your usual MUD character name and password. For a new account, choose **Create a character** and follow the terminal prompts. The same character and save work in the browser and in a native MUD client. [Browser client](https://hollowdeepmud.com/browser-play/)
 
 ## Your first session
 
@@ -140,7 +140,7 @@ The update adds `hcommands mobile` and `hcommands social` for these instructions
 - **Training denied:** check `hclass progress` after the update, then read the original `help train`. Have staff investigate approval problems.
 - **Muted:** movement, combat, help, saving and logout remain available. Ask staff to review the restriction; reconnecting does not reset a timed mute.
 
-Use the [Realm Codex](https://hollowdeep-dungeon.soulkeeper420.chatgpt.site/codex) for searchable command and class guidance.
+Use the [Realm Codex](https://hollowdeepmud.com/browser-play/codex) for searchable command and class guidance.
 
 ## Timed rewards and assigned builders
 
