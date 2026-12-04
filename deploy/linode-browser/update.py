@@ -37,7 +37,7 @@ def require_idle():
 
 def smoke():
     for host in ("hollowdeepmud.com", "www.hollowdeepmud.com"):
-        run(NODE, HERE / "smoke.mjs", host, timeout=30)
+        run(NODE, BASE / "app/deploy/linode-browser/smoke.mjs", host, timeout=30)
     args = ("curl", "-fsS", "--max-time", "8", "--resolve", "hollowdeepmud.com:443:127.0.0.1")
     origin = "https://hollowdeepmud.com"
     html = capture(*args, origin + "/browser-play/workshop")
