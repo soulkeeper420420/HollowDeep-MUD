@@ -1,0 +1,77 @@
+{
+  "entrance": {
+    "room": 2002,
+    "direction": "north",
+    "returnDirection": "south",
+    "baseline": "bfb723a65491d3c1ba091aa981c2813d8b7f6845f0912db8ece9c3451b82420c"
+  },
+  "plan": {
+    "rooms": [
+      {
+        "room_id": 8910,
+        "new_room": true,
+        "name": "Kista Stable Lane",
+        "long_description": "Hoofprints cross the lane. The scent of fresh hay drifts from the stable yard to the north.",
+        "exits": [
+          {
+            "direction": "north",
+            "destination": 8911
+          }
+        ]
+      },
+      {
+        "room_id": 8911,
+        "new_room": true,
+        "name": "Kista Training Yard",
+        "long_description": "A trough stands in the middle of the yard. A low gate separates the yard from a row of stalls to the east.",
+        "exits": [
+          {
+            "direction": "north",
+            "destination": 8913
+          },
+          {
+            "direction": "east",
+            "destination": 8912
+          },
+          {
+            "direction": "south",
+            "destination": 8910
+          }
+        ]
+      },
+      {
+        "room_id": 8912,
+        "new_room": true,
+        "name": "Kista Horse Stalls",
+        "long_description": "Clean straw covers the floor. Leather tack hangs from pegs beside an empty stall.",
+        "exits": [
+          {
+            "direction": "west",
+            "destination": 8911
+          }
+        ]
+      },
+      {
+        "room_id": 8913,
+        "new_room": true,
+        "name": "Kista Exercise Track",
+        "long_description": "A packed-earth track curves beneath the trees, worn smooth by years of hoofbeats.",
+        "exits": [
+          {
+            "direction": "south",
+            "destination": 8911
+          }
+        ]
+      }
+    ]
+  },
+  "doors": [
+    {
+      "rooms": [
+        8911,
+        8912
+      ],
+      "state": "closed"
+    }
+  ]
+}

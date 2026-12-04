@@ -55,7 +55,7 @@ test('review finds invalid room text and reports topology, door and NPC changes'
   changed.doors[gate] = 'open';
   assert.match(reviewIssues(changed)[0].message, /description/);
   assert.deepEqual(compareRoomDrafts(original, changed), [
-    'Kista Stables and Exercise Yard (0,-1,0) changed player description, NPCs, exits or doors.',
+    'Kista Training Yard (0,-1,0) changed player description, NPCs, exits or doors.',
     'Kista Horse Stalls (1,-1,0) changed exits or doors.',
   ]);
   const unlinked = toggleExit(changed, yard, stalls);

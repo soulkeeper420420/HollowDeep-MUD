@@ -6,7 +6,7 @@ Open [Area Studio](https://hollowdeepmud.com/browser-play/workshop) to place roo
 
 Use **Playtest draft** to walk from the starting room. Type commands such as `north`, `look`, or `open east` to see how the area reads and which rooms Explorer reveals. Doors start in the chosen state on both sides. Each side opens and closes independently, as it does in the native MUD. The browser records coverage for the current draft. Editing the draft clears that coverage.
 
-**Kista example** opens a separate four-room practice layout. It gives builders a gate, stalls, and an exercise track to test. The existing Kista Stables uses native room 2002. The practice layout keeps its own IDs. In the live game, use `mount buy` at Kista Stables to buy a starter Horse for 500 gold, then use `retrieve 1`. A living ridden mount returns to Kista when its rider dies.
+**Kista example** opens a separate four-room practice layout. It gives builders a gate, stalls, and an exercise track to test. In the live MUD, go north from Kista Stables (room 2002) to reach the annex. Go south from Kista Stable Lane to return to the original stables. In the live game, use `mount buy` at Kista Stables to buy a starter Horse for 500 gold, then use `retrieve 1`. A living ridden mount returns to Kista when its rider dies.
 
 ### Review and test the native candidate
 
