@@ -2,11 +2,22 @@
 
 ## Design an area on the website
 
-Open [Area Studio](https://hollowdeepmud.com/browser-play/workshop) and click a square to place the first rooms. Adding a room beside the selected room adds both exits. Use the six exit buttons to add or remove links, including stairs between floors. Set a starting room, then use **Walk the draft** to read descriptions and follow the exits as a player would.
+Open [Area Studio](https://hollowdeepmud.com/browser-play/workshop) to place rooms, connect exits and stairs, and set a starting room. Use **Doors** to choose whether a linked exit starts open or closed. Use **NPC placements** with template IDs from the staff World Builder catalog. Names entered for placements are preview labels. The native engine gets the NPC name and behavior from its template.
 
-The studio saves one working draft in your browser. **Download draft** keeps a portable copy with map positions, terrain markers, and builder notes. **World Builder export** checks that every room is reachable and prepares room names, descriptions, and reciprocal exits for staff review. Use the first ID in a range assigned by staff. Extended IDs need the extended World Builder environment. Staff validate vacant IDs and connect the area to the live world before publishing.
+Use **Playtest draft** to walk from the starting room. Type commands such as `north`, `look`, or `open east` to see how the area reads and which rooms Explorer reveals. The browser records coverage for the current draft. Editing the draft clears that coverage.
 
-These commands require the builder/event native update. Preparing a package or publishing this guide does not install it on Linode.
+**Kista example** opens a separate four-room practice layout. It gives builders a gate, stalls, and an exercise track to test. The existing Kista Stables uses native room 2002. The practice layout keeps its own IDs and has no working Horse vendor.
+
+### Review and test the native candidate
+
+1. Walk every room, resolve reported issues, then choose **Review downloads** and **Staff review package**. Enter the first room ID in the staff-assigned range. Keep a copy of the earlier draft to use with **Compare with earlier draft** when reviewing revisions.
+2. Staff verify the reserved IDs are vacant, confirm the NPC templates, and import the `native.plan` object into their private World Builder. Configure the listed `native.doorWork` entries in the native candidate and check both directions. The browser does not apply door flags to native files.
+3. Stage the area in a private native world. Test arrival, both directions of each connection, door behavior and NPC placement. For a Kista launch, also test buying a Horse, reconnecting after mounted travel, and retrieving a living mount after rider death.
+4. Keep the approved candidate and a backup of any existing rooms and entrance links it will change. Record the chosen entrance and the native test results in the release review. Publish after staff approval. To roll back, restore the backed-up room records and entrance links along with the initialized world data affected by the release.
+
+Area Studio saves one working draft in the browser. Use **Download draft** to keep a portable copy. The staff package includes the exact draft and browser walkthrough coverage. Staff verify native behavior before publishing a change to the live world.
+
+The in-game commands below require the builder/event native update.
 
 ## Assign 50-room building areas
 

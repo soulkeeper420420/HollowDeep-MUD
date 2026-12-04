@@ -134,3 +134,18 @@
   .area-map-meta { font-size: .75rem; }
   .area-grid-scroll { padding: 8px; }
 }
+.area-sample { margin: 0 0 15px; }
+.area-playtest-map { min-width: 0; }
+.area-playtest-map .explorer-map { margin: 0; }
+.area-playtest-map .explorer-grid button { min-height: 0; padding: 2px; }
+.area-placement { margin: 10px 0; padding: 9px; border: 1px solid var(--line-map); border-radius: 5px; }
+.area-placement summary { cursor: pointer; font-weight: 600; }
+.area-placement ul, .area-review-issues { padding-left: 18px; }
+.area-placement li { margin-block: 6px; }
+.area-placement li button { margin-left: 6px; }
+.area-npc-form { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.area-npc-form button { justify-self: start; }
+.area-muted { color: var(--muted-ink); font-size: .875rem; }
+.area-command { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: 7px; }
+.area-review-issues { flex: 1 0 100%; margin: 0; color: var(--muted-ink); }
+.area-review-issues li { margin-top: 5px; }

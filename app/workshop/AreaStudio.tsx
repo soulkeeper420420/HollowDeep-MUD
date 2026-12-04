@@ -4,15 +4,19 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Compass, Download, Flag, Layers, Map, Plus, RotateCcw, Upload } from 'lucide-react';
 import { browserPath } from '../../lib/browser-path.mjs';
 import {
-  directions, floorLimit, linkedRooms, neighbor, newDraft, parseStudioDraft, placeRoom, position,
+  directions, edgeKey, linkedRooms, neighbor, newDraft, npcSlotLimit, parseStudioDraft, placeRoom, position,
   radius, reachableRooms, removeRoom, roomKey, roomLimit, roomsConnected, storageKey, terrains,
   toggleExit, withinMap, worldBuilderDraft,
 } from '../../lib/area-studio.mjs';
+import { ExplorerMap } from '../components/ExplorerMap';
+import { compareRoomDrafts, kistaDraft, playtestCommand, playtestMap, reviewIssues, staffReviewPackage, startPlaytest } from '../../lib/studio-playtest.mjs';
 import './area-studio.css';
 
 type Direction = keyof typeof directions;
-type Room = { name: string; terrain: string; description: string; notes: string };
-type Draft = { format: string; version: number; name: string; rooms: Record<string, Room>; edges: string[]; start: string };
+type Npc = { name: string; id: number; count: number; respawn: number };
+type Door = 'open' | 'closed';
+type Room = { name: string; terrain: string; description: string; notes: string; npcs?: Npc[] };
+type Draft = { format: string; version: number; name: string; rooms: Record<string, Room>; edges: string[]; start: string; doors?: Record<string, Door> };
 const labels = {north: 'North', east: 'East', south: 'South', west: 'West', up: 'Up', down: 'Down'};
 const arrows = {north: ArrowUp, east: ArrowRight, south: ArrowDown, west: ArrowLeft, up: Layers, down: Layers};
 const steps = Object.keys(directions) as Direction[];
@@ -38,22 +42,32 @@ export default function AreaStudio() {
   const [saved, setSaved] = useState(true);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-  const [walk, setWalk] = useState<string | null>(null);
+  const [session, setSession] = useState<ReturnType<typeof startPlaytest> | null>(null);
+  const [tested, setTested] = useState<{draft: Draft; visited: string[]} | null>(null);
+  const [command, setCommand] = useState('');
+  const [showSample, setShowSample] = useState(false);
+  const [baseline, setBaseline] = useState<Draft | null>(null);
+  const [reviewMode, setReviewMode] = useState<'staff' | 'native'>('staff');
   const [history, setHistory] = useState<Draft[]>([]);
   const [firstId, setFirstId] = useState('8900');
   const [openExport, setOpenExport] = useState(false);
   const [showRooms, setShowRooms] = useState(false);
+  const baselineImporter = useRef<HTMLInputElement>(null);
   const importer = useRef<HTMLInputElement>(null);
   const editGroup = useRef('');
   const canAutosave = useRef(true);
   const selectedRoom = draft.rooms[selected];
+  const walk = session?.current ?? null;
   const activeKey = walk ?? selected;
   const activeRoom = draft.rooms[activeKey];
   const [x, y, z] = position(activeKey);
   const reached = reachableRooms(draft);
   const entries = Object.entries(draft.rooms);
-  const unreachable = entries.filter(([key]) => !reached.has(key));
   const exitCount = draft.edges.length;
+  const issues: {key?: string; message: string}[] = reviewIssues(draft);
+  const visited = tested?.draft === draft ? tested.visited : [];
+  const reviewChanges = baseline ? compareRoomDrafts(baseline, draft) : [];
+  const hasDoors = Object.keys(draft.doors ?? {}).length > 0;
 
   useEffect(() => {
     try {
@@ -123,7 +137,7 @@ export default function AreaStudio() {
     add(key, adjacent ? selected : undefined);
   }
 
-  function edit(field: keyof Room, value: string) {
+  function edit(field: 'name' | 'terrain' | 'description' | 'notes', value: string) {
     if (typeof value !== 'string' || !value.isWellFormed() || /[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/u.test(value)) return;
     commit({ ...draft, rooms: { ...draft.rooms, [selected]: {...selectedRoom, [field]: value} } }, selected + field);
   }
@@ -141,8 +155,51 @@ export default function AreaStudio() {
     }
   }
 
+  async function loadBaseline(file?: File) {
+    if (!file) return;
+    try {
+      if (file.size > 1_000_000) throw new Error('The review file is too large.');
+      const raw = await file.text();
+      const candidate = JSON.parse(raw);
+      setBaseline(parseStudioDraft(candidate?.format === 'hollowdeep-area-staff-review' ? JSON.stringify(candidate.draft) : raw));
+      setError('');
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : 'Could not open the review baseline.');
+    }
+  }
+
+  function addNpc(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    const npc = {name: String(fields.get('name')).trim(), id: Number(fields.get('id')),
+      count: Number(fields.get('count')), respawn: Number(fields.get('respawn'))};
+    const next = {...draft, rooms: {...draft.rooms, [selected]: {...selectedRoom, npcs: [...(selectedRoom.npcs ?? []), npc]}}};
+    try {
+      commit(parseStudioDraft(JSON.stringify(next)));
+      form.reset();
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : 'Could not add the NPC.');
+    }
+  }
+
+  function play(input: string) {
+    if (!session || !input.trim()) return;
+    const next = playtestCommand(draft, session, input);
+    setSession(next);
+    setFloor(position(next.current)[2]);
+    setTested({draft, visited: [...new Set([...visited, ...next.visited])]});
+    setCommand('');
+  }
+
   function exportWorld() {
     try {
+      if (reviewMode === 'staff') {
+        download(staffReviewPackage(draft, visited, Number(firstId)), 'hollowdeep-area-staff-review.json');
+        setError('');
+        setMessage('Review package downloaded. Give it to staff for native validation and approval.');
+        return;
+      }
       download(worldBuilderDraft(draft, Number(firstId)), 'hollowdeep-world-builder-draft.json');
       setError('');
       setMessage('World Builder draft downloaded. Staff validate the room IDs against the live world.');
@@ -160,9 +217,11 @@ export default function AreaStudio() {
       <div className="area-intro">
         <div><h1>Area Studio</h1><p>Sketch rooms on the map, link floors, and walk your draft before handing it to a builder.</p></div>
         <button className={walk ? '' : 'area-primary'} disabled={!ready} onClick={() => {
-          setWalk(walk ? null : draft.start);
+          setCommand('');
+          setSession(walk ? null : startPlaytest(draft));
+          if (!walk && tested?.draft !== draft) setTested({draft, visited: [draft.start]});
           setFloor(position(walk ? selected : draft.start)[2]);
-        }}><Compass size={17}/>{walk ? 'Back to editing' : 'Walk the draft'}</button>
+        }}><Compass size={17}/>{walk ? 'Back to editing' : 'Playtest draft'}</button>
       </div>
       <div className="area-toolbar">
         <label>Area name<input disabled={!ready || !!walk} value={draft.name} maxLength={80} onChange={event => {
@@ -171,6 +230,7 @@ export default function AreaStudio() {
         }}/></label>
         <span className="area-save" role="status">{!ready ? 'Opening draft…' : saved ? 'Saved in this browser' : 'Download a copy to keep your work'}</span>
         <div className="area-tools">
+          <button disabled={!ready || !!walk} onClick={() => setShowSample(!showSample)} aria-expanded={showSample}>Kista example</button>
           <button disabled={!ready || !!walk || !history.length} onClick={undo}><RotateCcw size={15}/>Undo</button>
           <button disabled={!ready || !!walk} onClick={() => importer.current?.click()}><Upload size={15}/>Import</button>
           <input ref={importer} type="file" accept=".json,application/json" hidden onChange={event => {
@@ -182,8 +242,20 @@ export default function AreaStudio() {
         </div>
       </div>
 
+      {showSample && !walk && <div className="area-handoff area-sample">
+        <div><h2>Try Kista Stables</h2><p>The example opens in this editor. Use Undo to return to your current draft.</p></div>
+        <button onClick={() => {
+          const next = kistaDraft();
+          commit(next);
+          select(next.start);
+          setShowSample(false);
+        }}>Load Kista draft</button>
+        <button onClick={() => setShowSample(false)}>Cancel</button>
+      </div>}
+
       <div className="area-workspace">
-        <section className="area-board" aria-label="Area map">
+        {session ? <section className="area-playtest-map" aria-label="Playtest discoveries"><ExplorerMap map={playtestMap(draft, session)} preview/></section>
+        : <section className="area-board" aria-label="Area map">
           <div className="area-map-header">
             <div><h2><Map size={18}/> Floor map</h2><span>{entries.length} {entries.length === 1 ? 'room' : 'rooms'} · {exitCount} {exitCount === 1 ? 'link' : 'links'}</span></div>
             <div className="area-floors" aria-label="Choose floor">{[-2,-1,0,1,2].map(level =>
@@ -215,20 +287,27 @@ export default function AreaStudio() {
             <button onClick={() => setShowRooms(!showRooms)} aria-expanded={showRooms}>{showRooms ? 'Hide room list' : 'Show room list'}</button>
           </div>
           {showRooms && <div className="area-room-list" aria-label="Rooms on all floors">{entries.map(([key, room]) => <button key={key} disabled={!!walk} onClick={() => select(key)}>{room.name || 'Unnamed room'} <small>{floorLabel(position(key)[2])}{reached.has(key) ? '' : ' · Unreachable'}</small></button>)}</div>}
-        </section>
+        </section>}
 
         <aside className="area-inspector" aria-label={walk ? 'Walk the draft' : 'Room editor'}>
           <div className="area-room-heading"><div><small>{walk ? 'Walking preview' : 'Selected room'}</small><h2>{activeRoom.name || 'Unnamed room'}</h2></div><span>{x}, {y}<br/>{floorLabel(z)}</span></div>
-          {walk ? <>
+          {session ? <>
             <p className="area-description">{activeRoom.description || 'This room has no description yet.'}</p>
-            <div className="area-exits">{linkedRooms(draft, walk).map(({direction, target}) => {
+            {activeRoom.npcs?.length ? <p>You see {activeRoom.npcs.map(npc => npc.count > 1 ? `${npc.name} ×${npc.count}` : npc.name).join(', ')}.</p> : null}
+            <div className="area-exits">{linkedRooms(draft, session.current).map(({direction, target}) => {
               const Icon = arrows[direction as Direction];
-              return <button key={target} onClick={() => { setWalk(target); setFloor(position(target)[2]); }}>
-                <Icon size={15}/>{labels[direction as Direction]} <small>{draft.rooms[target].name}</small>
+              const door = session.doors[edgeKey(session.current, target)];
+              return <button key={target} onClick={() => play(direction)}>
+                <Icon size={15}/>{labels[direction as Direction]} {door === 'closed' && <small>Closed door</small>}
               </button>;
             })}</div>
-            {!linkedRooms(draft, walk).length && <p>No exits from this room.</p>}
-            <button onClick={() => { setWalk(draft.start); setFloor(position(draft.start)[2]); }}>Return to entrance</button>
+            {!linkedRooms(draft, session.current).length && <p>No exits from this room.</p>}
+            <form className="area-command" onSubmit={event => { event.preventDefault(); play(command); }}>
+              <label>Playtest command<input value={command} onChange={event => setCommand(event.target.value)} maxLength={80} placeholder="look, north, open east"/></label>
+              <button type="submit" disabled={!command.trim()}>Send</button>
+            </form>
+            <p aria-live="polite">{session.message}</p>
+            <p className="area-muted">Browser preview. Walk the draft and check doors and the Explorer map.</p>
           </> : <>
             <div className="area-fields">
               <label>Room name<input disabled={!ready} maxLength={79} value={selectedRoom.name} onChange={event => edit('name', event.target.value)}/></label>
@@ -236,6 +315,24 @@ export default function AreaStudio() {
               <label>Player description<textarea disabled={!ready} maxLength={1800} value={selectedRoom.description} onChange={event => edit('description', event.target.value)} placeholder="What does a player see here?"/></label>
               <label>Builder notes<textarea disabled={!ready} maxLength={1200} value={selectedRoom.notes} onChange={event => edit('notes', event.target.value)} placeholder="Encounters, objects, or quest ideas"/></label>
             </div>
+            <details className="area-placement">
+              <summary>NPC placements ({selectedRoom.npcs?.reduce((total, npc) => total + npc.count, 0) ?? 0}/{npcSlotLimit})</summary>
+              <ul>{selectedRoom.npcs?.map((npc, index) => <li key={npc.id}>
+                <span>{npc.name} · ID {npc.id} · ×{npc.count} · {npc.respawn}s</span>
+                <button type="button" aria-label={`Remove ${npc.name}`} onClick={() => {
+                  const next = (selectedRoom.npcs ?? []).filter((_, i) => i !== index);
+                  commit({...draft, rooms: {...draft.rooms, [selected]: {...selectedRoom, npcs: next}}});
+                }}>Remove</button>
+              </li>)}</ul>
+              <form className="area-npc-form" onSubmit={addNpc} key={selected}>
+                <label>Preview name<input name="name" maxLength={79} required/></label>
+                <label>Native template ID<input name="id" type="number" min="1" max="999" required/></label>
+                <label>Count<input name="count" type="number" min="1" max={npcSlotLimit} defaultValue="1" required/></label>
+                <label>Respawn seconds<input name="respawn" type="number" min="1" max="86400" defaultValue="60" required/></label>
+                <button disabled={!ready}>Add NPC</button>
+              </form>
+              <p className="area-muted">Use an ID from the staff World Builder catalog.</p>
+            </details>
             <h3>Exits</h3>
             <div className="area-exits">{steps.map(direction => {
               const target = neighbor(selected, direction);
@@ -248,6 +345,21 @@ export default function AreaStudio() {
                 <Icon size={15}/>{labels[direction]}<small>{linked ? 'Unlink' : exists ? 'Link' : 'Add room'}</small>
               </button>;
             })}</div>
+            {linkedRooms(draft, selected).length > 0 && <details className="area-placement">
+              <summary>Doors</summary>
+              <div className="area-fields">{linkedRooms(draft, selected).map(({direction, target}) => {
+                const link = edgeKey(selected, target);
+                return <label key={link}>{labels[direction as Direction]} door
+                  <select value={draft.doors?.[link] ?? ''} onChange={event => {
+                    const doors = {...draft.doors};
+                    const value = event.target.value;
+                    if (value === 'open' || value === 'closed') doors[link] = value;
+                    else delete doors[link];
+                    commit({...draft, doors});
+                  }}><option value="">Open passage</option><option value="open">Door starts open</option><option value="closed">Door starts closed</option></select>
+                </label>;
+              })}</div>
+            </details>}
             <div className="area-room-actions">
               <button disabled={!ready || draft.start === selected} onClick={() => commit({...draft, start: selected})}><Flag size={15}/>Set start</button>
               <button disabled={!ready || draft.start === selected} onClick={() => {
@@ -261,12 +373,30 @@ export default function AreaStudio() {
       </div>
 
       <section className="area-handoff" aria-label="Review and export">
-        <div><h2>Review & export</h2><p>{unreachable.length ? `${unreachable.length} ${unreachable.length === 1 ? 'room is' : 'rooms are'} unreachable from the start.` : 'Every room is reachable from the start.'}</p></div>
-        <button disabled={!ready} onClick={() => setOpenExport(!openExport)} aria-expanded={openExport}><Download size={16}/>World Builder export</button>
-        {unreachable.length > 0 && <div className="area-problems">{unreachable.map(([key, room]) => <button key={key} disabled={!!walk} onClick={() => select(key)}>{room.name || 'Unnamed room'}</button>)}</div>}
-        {openExport && <div className="area-export-fields"><label>First room ID<input type="number" value={firstId} onChange={event => setFirstId(event.target.value)}/></label>
-          <button className="area-primary" onClick={exportWorld}>Download World Builder JSON</button>
-          <p>Use an ID range assigned by staff. Room names, descriptions, and exits transfer to World Builder. Terrain markers and notes stay in the Studio draft.</p>
+        <div><h2>Review & export</h2><p>{visited.length} of {entries.length} rooms visited in the current draft.{issues.length === 0 ? ' Area checks passed.' : ''}</p></div>
+        <button disabled={!ready} onClick={() => setOpenExport(!openExport)} aria-expanded={openExport}><Download size={16}/>Review downloads</button>
+        {issues.length > 0 && <ul className="area-review-issues" aria-label="Area checks">{issues.map(({key, message: issue}) => <li key={issue}>
+          {key && !walk ? <button onClick={() => select(key)}>{issue}</button> : issue}
+        </li>)}</ul>}
+        {openExport && <div className="area-export-fields">
+          <label>Download type<select value={reviewMode} onChange={event => setReviewMode(event.target.value === 'native' ? 'native' : 'staff')}>
+            <option value="staff">Staff review package</option><option value="native">World Builder JSON</option>
+          </select></label>
+          <label>First room ID<input type="number" value={firstId} onChange={event => setFirstId(event.target.value)}/></label>
+          <button className="area-primary" onClick={exportWorld}>Download</button>
+          <p>Use an ID range assigned by staff. {reviewMode === 'staff' && 'The package includes the draft, playtest coverage, and a native room plan for staff validation.'}</p>
+          {hasDoors && <p>Staff must configure and verify draft doors in the native game. Door instructions travel with the staff review package.</p>}
+        </div>}
+        {openExport && <div className="area-export-fields area-compare">
+          <button onClick={() => baselineImporter.current?.click()}>Compare with earlier draft</button>
+          {baseline && <button onClick={() => setBaseline(null)}>Clear comparison</button>}
+          <input ref={baselineImporter} type="file" accept=".json,application/json" hidden onChange={event => {
+            const file = event.target.files?.[0];
+            event.target.value = '';
+            void loadBaseline(file);
+          }}/>
+          {baseline && <p>Compared with {baseline.name}. {reviewChanges.length === 0 && 'No draft changes.'}</p>}
+          {reviewChanges.length > 0 && <ul className="area-review-issues">{reviewChanges.map((change, index) => <li key={index}>{change}</li>)}</ul>}
         </div>}
         {(error || message) && <p className={error ? 'area-error' : 'area-feedback'} role={error ? 'alert' : 'status'}>{error || message}</p>}
       </section>

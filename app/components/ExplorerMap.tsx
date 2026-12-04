@@ -13,7 +13,7 @@ export type Exploration = {
   exits: string[];
 };
 
-export function ExplorerMap({ map }: { map: Exploration | null }) {
+export function ExplorerMap({ map, preview = false }: { map: Exploration | null; preview?: boolean }) {
   const [focus, setFocus] = useState<{ id: number; at: number | null } | null>(null);
   const selected = focus && focus.at === map?.current && map.rooms[focus.id] ? focus.id
     : map?.current ?? (map?.rooms.length ? map.rooms.length - 1 : null);
@@ -53,7 +53,7 @@ export function ExplorerMap({ map }: { map: Exploration | null }) {
             <span>{direction}</span><strong>{map.rooms[to].name}</strong>
           </button></li>
         )}</ul>}
-        <p className="explorer-scope">{map.current === null ? 'Use look to update your position.' : 'Exploration saved for this character in this browser.'}</p>
+        <p className="explorer-scope">{map.current === null ? 'Use look to update your position.' : preview ? 'Discoveries from this playtest.' : 'Exploration saved for this character in this browser.'}</p>
       </div>
     </div>}
   </details>;
