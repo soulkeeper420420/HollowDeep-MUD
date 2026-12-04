@@ -1,5 +1,11 @@
 # Building, DM powers and bonus events
 
+## Design an area on the website
+
+Open [Area Studio](https://hollowdeepmud.com/browser-play/workshop) and click a square to place the first rooms. Adding a room beside the selected room adds both exits. Use the six exit buttons to add or remove links, including stairs between floors. Set a starting room, then use **Walk the draft** to read descriptions and follow the exits as a player would.
+
+The studio saves one working draft in your browser. **Download draft** keeps a portable copy with map positions, terrain markers, and builder notes. **World Builder export** checks that every room is reachable and prepares room names, descriptions, and reciprocal exits for staff review. Use the first ID in a range assigned by staff. Extended IDs need the extended World Builder environment. Staff validate vacant IDs and connect the area to the live world before publishing.
+
 These commands require the builder/event native update. Preparing a package or publishing this guide does not install it on Linode.
 
 ## Assign 50-room building areas

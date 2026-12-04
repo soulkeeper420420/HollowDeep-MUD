@@ -4,6 +4,7 @@ import { browserPath } from '../../lib/browser-path.mjs';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, Check, Code2, Download, FileCode2, FilePlus2, Flame, FolderOpen, Pencil, RotateCcw, Save, Search, Trash2, Upload, X } from 'lucide-react';
 import { WORKBENCH_KEY, MAX_FILE_BYTES, MAX_PROJECT_FILE_BYTES, addFile, changedFiles, createPatch, deleteFile, importTextFiles, parseProject, renameFile, serializeProject, starterProject, updateFile } from '../../lib/workbench.mjs';
+import AreaStudio from './AreaStudio';
 import './workshop.css';
 
 type ProjectFile = { path: string; content: string | null; baseContent: string | null };
@@ -17,7 +18,13 @@ function download(text: string, filename: string, type = 'text/plain;charset=utf
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export default function ServerWorkshop() {
+export default function Workshop() {
+  const [code, setCode] = useState(false);
+  useEffect(() => setCode(new URLSearchParams(location.search).get('view') === 'code'), []);
+  return code ? <ServerWorkshop /> : <AreaStudio />;
+}
+
+function ServerWorkshop() {
   const [project, setProject] = useState<Project>(() => starterProject());
   const [saved, setSaved] = useState('');
   const [selected, setSelected] = useState('WORKSHOP.md');
@@ -143,7 +150,7 @@ export default function ServerWorkshop() {
   }
 
   return <div className="workshop-shell">
-    <header className="workshop-header"><a className="brand" href={browserPath('/')}><div className="brand-mark"><Flame size={26} strokeWidth={1.25}/></div><div>HOLLOWDEEP<small>SERVER WORKSHOP</small></div></a><a className="workshop-back" href={browserPath('/')}><ArrowLeft size={15}/>Back to the dungeon</a></header>
+    <header className="workshop-header"><a className="brand" href={browserPath('/')}><div className="brand-mark"><Flame size={26} strokeWidth={1.25}/></div><div>HOLLOWDEEP<small>SERVER WORKSHOP</small></div></a><a className="workshop-back" href={browserPath('/workshop')}><ArrowLeft size={15}/>Area Studio</a></header>
     <main className="workshop-main">
       <div className="workshop-heading"><div><span className="workshop-eyebrow">BUILD YOUR REALM</span><h1>Shape the next chapter.</h1><p>Edit server source, keep a draft, and take your changes back to the original Mordor engine.</p></div><button className="workshop-guide-toggle" onClick={() => setShowGuide(value => !value)} aria-expanded={showGuide}><BookOpen size={17}/>{showGuide ? 'Close guide' : 'Development guide'}</button></div>
       <div className="workshop-local-note"><Code2 size={17}/><span><strong>Your coding workspace.</strong> Files stay in this browser until you download them. Saving here does not update the live game.</span></div>

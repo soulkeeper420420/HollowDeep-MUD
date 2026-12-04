@@ -9,14 +9,15 @@ const pages = new Set(['/codex', '/guides', '/workshop']);
 
 export async function createOfficialBrowser({ staticRoot, publicKey, privateKey, port = 8788, mordorPort = 4040 }) {
   if (!publicKey || !privateKey) throw new Error('Browser play needs its bridge key pair.');
-  const index = await readFile(new URL('index.html', pathToFileURL(staticRoot + '/')));
+  const index = new URL('index.html', pathToFileURL(staticRoot + '/'));
   return createBridge({
     host: '127.0.0.1', port, mordorPort, staticRoot, publicKeySpki: publicKey,
     allowedOrigins: [...hosts].map(host => 'https://' + host), loopbackProxy: true,
     async handleHttp(req, res, url, probeEngine) {
       if (pages.has(url.pathname.replace(/\/$/, ''))) {
+        const body = req.method === 'GET' ? await readFile(index) : undefined;
         res.writeHead(req.method === 'GET' || req.method === 'HEAD' ? 200 : 405, { 'Content-Type': 'text/html; charset=utf-8' });
-        res.end(req.method === 'GET' ? index : undefined);
+        res.end(body);
         return true;
       }
       if (url.pathname !== '/api/session' && url.pathname !== '/api/status') return false;

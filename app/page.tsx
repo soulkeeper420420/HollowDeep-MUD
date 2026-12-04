@@ -214,7 +214,7 @@ export default function Game() {
         <button className="side-link" onClick={() => setModal('workshop')}><WandSparkles size={18}/><span>Command workshop</span></button>
         <button className="side-link" onClick={() => setModal('journal')}><NotebookPen size={18}/><span>Adventure journal</span></button>
         <a className="side-link" href={browserPath('/codex')}><ScrollText size={18}/><span>Realm codex</span></a>
-        <a className="side-link" href={browserPath('/workshop')}><Code2 size={18}/><span>Server workshop</span></a>
+        <a className="side-link" href={browserPath('/workshop')}><Code2 size={18}/><span>Area Studio</span></a>
         <div className="sidebar-note"><span>✧</span><p>Some stories are read.<br/><em>This one is yours to live.</em></p></div>
         <div className="sidebar-bottom"><button onClick={toggleSound}>{muted ? <VolumeX size={16}/> : <Volume2 size={16}/>}<span>Dungeon ambience</span><span className={'toggle ' + (!muted ? 'on' : '')}/></button><button onClick={() => setModal('guide')}><CircleHelp size={16}/>Need a hand?<ArrowUp size={12}/></button></div>
       </aside>
@@ -233,7 +233,7 @@ export default function Game() {
         <div className="realm-tool-cards" aria-label="Realm tools">
           <a href={browserPath('/codex')}><BookOpen size={19}/><span><strong>Learn your craft</strong><small>Classes, spells & commands</small></span><ArrowRight size={13}/></a>
           <button onClick={() => setModal('workshop')}><WandSparkles size={19}/><span><strong>Make it your own</strong><small>Aliases & command sequences</small></span><ArrowRight size={13}/></button>
-          <a href={browserPath('/workshop')}><Code2 size={19}/><span><strong>Shape the realm</strong><small>Edit & export server code</small></span><ArrowRight size={13}/></a>
+          <a href={browserPath('/workshop')}><Code2 size={19}/><span><strong>Shape the realm</strong><small>Map rooms & walk your draft</small></span><ArrowRight size={13}/></a>
         </div>
 
         {realmHealth && !realmHealth.configured && <div className="realm-notice" role="status"><Flame size={15}/><span>The realm is awaiting its game host. Explore the command guide and journal while the gates are closed.</span></div>}
