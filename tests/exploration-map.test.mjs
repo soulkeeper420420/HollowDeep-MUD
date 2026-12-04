@@ -165,3 +165,41 @@ test('a blocked move and successful move sharing a packet use the successful dir
   f.tracker.receive("You can't go that way.\n" + road);
   assert.deepEqual(f.latest().links, [{from: 0, to: 1, direction: 'east'}]);
 });
+
+test('recognizes the live HUD and maps two Allakaren Circle rooms as soon as exits arrive', () => {
+  const f = fixture();
+  const hud = 'HP 14/14 | MP 5/5 | Breath 100/100: ';
+  const styledHud = '\x1b[1;32mHP 14/14\x1b[0m | \x1b[1;34mMP 5/5\x1b[0m | \x1b[1;36mBreath --\x1b[0m: ';
+  const room = (description, exits) =>
+    '\n\rAllakaren Circle\n\r\n\r' + description + '\n\rObvious exits: ' + exits + '.\n\r';
+  const eastern = room('You are on the eastern ridge of the Allakaren Circle in Oceancrest.', 'northwest, southwest, east');
+  const northern = room('You are in the northern section of the strange Allakaren Circle.', 'north, southeast, southwest');
+  const playerList = 'You see a laborer, a scribe.\n\r\n\r';
+  const stream = chunk => { for (const ch of chunk) f.tracker.receive(ch); };
+
+  f.tracker.receive('\x1b[36mPlease enter name: \x1b[0m');
+  f.tracker.sent('Explorer');
+  f.tracker.receive('\x1b[36mPlease enter password: \x1b[0m');
+  f.tracker.sent('hidden-test-password', true);
+  stream('\n\r' + hud); // Reconnect with no visible room in the signin response.
+  assert.equal(f.latest().character, 'explorer');
+
+  f.tracker.sent('look');
+  stream(eastern);
+  assert.equal(f.latest().current, 0);
+  stream(playerList + hud);
+  f.tracker.sent('nw');
+  stream(northern); // The northwestern move updates before the next prompt.
+  assert.deepEqual(f.latest().rooms.map(room => room.name), ['Allakaren Circle', 'Allakaren Circle']);
+  assert.equal(f.latest().current, 1);
+  assert.deepEqual(f.latest().links, [{from: 0, to: 1, direction: 'northwest'}]);
+
+  stream(playerList + styledHud);
+  f.tracker.sent('north');
+  stream('Please wait 2 more seconds.\n\r' + styledHud);
+  f.tracker.sent('se');
+  stream(eastern);
+  assert.equal(f.latest().current, 0);
+  assert.deepEqual(f.latest().links.at(-1), {from: 1, to: 0, direction: 'southeast'});
+  assert.equal(readExploration(f.storage, 'explorer').rooms.length, 2);
+});
