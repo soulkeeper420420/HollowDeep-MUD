@@ -46,7 +46,8 @@ def stage(world, output):
          "CFLAGS += -DHD_CLAN_NATIVE_DEEDS\nOBJECTS += hollowdeep_social.o")
     edit("creature.c", "obj_ptr->value = hd_bonus_gold(crt_ptr->gold);",
          "obj_ptr->value = hd_party_gold(&party, crt_ptr->gold, hd_bonus_gold(crt_ptr->gold));")
-    edit("hd_player_store.c", '#include "mstruct.h"', '#include "mstruct.h"\n#include "hollowdeep_social.h"')
+    edit("hd_player_store.c", '#include "hd79_ad_spawn_journal.h"',
+         '#include "hd79_ad_spawn_journal.h"\n#include "hollowdeep_social.h"')
     edit("hd_player_store.c", "        || !strcmp(claim, HD79_AD_SPAWN_JOURNAL_ID)",
          "        || !strcmp(claim, HD79_AD_SPAWN_JOURNAL_ID)\n        || !strcmp(claim, HD_CLAN_DEED_ID)")
     edit("hd_player_store.c", '#include "hd79_ad_buy_horse.inc"',
