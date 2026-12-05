@@ -18,7 +18,7 @@ begin = death.index('        struct hd_party_rewards party;')
 end = death.index('if(!F_ISSET(crt_ptr, MTRADE))', begin)
 xp = death[begin:end]
 begin = death.index('        if(crt_ptr->gold) {')
-end = death.index('if(F_ISSET(crt_ptr, MDMFOL)', begin)
+end = death.index('\n        }', begin) + len('\n        }')
 gold = death[begin:end]
 assert xp.count('hd_bonus_xp(') == 1 and gold.count('hd_bonus_gold(') == 1
 fixture = r'''

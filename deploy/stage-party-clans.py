@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Build the party and clans update from the verified live mount-era source."""
 import argparse
+import fcntl
 import importlib.util
 import json
 import os
 import re
 import shutil
 import subprocess
+import stat
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -119,12 +122,86 @@ def stage(world, output):
     (output / "manifest.json").write_bytes(raw)
     print("PRIVATE PARTY CLANS CANDIDATE", support.digest(raw), flush=True)
 
+def activate(output, checksum, helpers):
+    if os.geteuid() != 0:
+        raise RuntimeError("Run activation from the authorized root console")
+    support.protected_dir(output)
+    raw = support.regular(output / "manifest.json")
+    if support.digest(raw) != checksum:
+        raise RuntimeError("Candidate manifest differs from the tested checksum")
+    manifest = json.loads(raw)
+    if set(manifest["baseline"]) != TARGETS or set(manifest["candidate"]) != TARGETS:
+        raise RuntimeError("Unexpected native release file list")
+    if manifest["baseline"]["src_3.00/frp.new"] != support.ACTIVE_BINARY:
+        raise RuntimeError("Unexpected baseline executable")
+    files = {name: support.regular(output / name) for name in sorted(TARGETS)}
+    if {name: support.digest(data) for name, data in files.items()} != manifest["candidate"]:
+        raise RuntimeError("Candidate files differ from the tested manifest")
+    support.protected_dir(helpers)
+    for name, expected in support.HELPER_HASHES.items():
+        if support.digest(support.regular(helpers / name)) != expected:
+            raise RuntimeError("Native activation helper differs from the reviewed version")
+    loader = importlib.util.spec_from_file_location("mount_installer", helpers / "install-mount-release.py")
+    installer = importlib.util.module_from_spec(loader)
+    loader.loader.exec_module(installer)
+    native = installer.native
+    native.RECORD = native.CONFIG / "party-clans.json"
+    native.PAYLOAD_SHA256 = checksum
+    world = native.BASE / "world"
+    fd = os.open(native.CONFIG / "native-update.lock", os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+    with os.fdopen(fd, "wb") as lock:
+        metadata = os.fstat(lock.fileno())
+        if not stat.S_ISREG(metadata.st_mode) or metadata.st_uid != 0 or metadata.st_mode & 0o077:
+            raise RuntimeError("The native update lock is not protected")
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        account, public = installer.verify_host()
+        for name in ("native-update", "mount-release", "kista-entrance", "party-clans"):
+            record = native.CONFIG / (name + ".json")
+            if record.exists() or record.is_symlink():
+                if json.loads(support.regular(record)).get("status") not in ("complete", "rolled-back"):
+                    raise RuntimeError("A previous native activation needs review")
+
+        def verify(expected):
+            for directory in ("src_3.00", "help", "hollowdeep-data"):
+                native.directory(world / directory)
+            for name, hash_value in expected.items():
+                if hash_at(world, name) != hash_value:
+                    raise RuntimeError(f"Native release readback mismatch: {name}")
+
+        already = all(hash_at(world, name) == digest for name, digest in manifest["candidate"].items())
+        if already:
+            print("PARTY CLANS ALREADY LIVE")
+            return
+        verify(manifest["baseline"])
+        if hash_at(world, "hollowdeep-data/clans.db") is not None:
+            raise RuntimeError("An existing player clans database needs review before activation")
+        native.require_empty()
+        parent = native.BASE / ".updates"
+        support.protected_dir(parent)
+        release = Path(tempfile.mkdtemp(prefix="party-clans-", dir=parent))
+
+        def install():
+            binary = files.pop(installer.BINARY)
+            native.activate({"engine": {}, "world_updates": files}, release, binary, account,
+                            public, presence=True, before_install=lambda: verify(manifest["baseline"]),
+                            verify_installed=lambda: verify(manifest["candidate"]))
+
+        support.activate_with_browser(native, install)
+        print(f"PARTY CLANS LIVE. Private rollback backup: {release / 'backup'}")
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("world", type=Path)
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
-    stage(args.world.resolve(strict=True), args.output)
+    parser.add_argument("--apply", nargs=2, metavar=("TESTED_SHA256", "REVIEWED_HELPERS"))
+    if args.apply:
+        checksum, directory = args.apply
+        if not re.fullmatch("[0-9a-f]{64}", checksum):
+            parser.error("Supply a SHA-256 verified in the private native replay")
+        activate(args.output, checksum, Path(directory))
+    else:
+        stage(args.world.resolve(strict=True), args.output)
 
 if __name__ == "__main__":
     main()
