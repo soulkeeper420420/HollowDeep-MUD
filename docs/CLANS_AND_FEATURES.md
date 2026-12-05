@@ -1,6 +1,6 @@
 # Clans, guilds and future HollowDeep features
 
-Status: the new source implements the **HollowDeep Staff** clan (`staffclan`), with role-derived membership and private online chat. It still requires live installation. Player-created clans, profession guilds, treasuries and other proposals below remain unimplemented. Reviewed November 6, 2026. See [staff guide](STAFF_GUIDE.md) for current staff-clan rules and [updated Atlas research](ATLAS_RESEARCH_AND_QUEST_DESIGN.md) for public help findings.
+The player-clan update adds `hclan` and `hparty` to the native build. See the [player guide](PLAYER_GUIDE.md#party-bonuses-and-player-clans) for commands and scoring. The role-based HollowDeep Staff clan remains separate. The designs below describe features beyond the initial player-clan release.
 
 ## What exists and what Atlas confirms
 
@@ -18,24 +18,11 @@ Recommended initial model: one player-run clan per character, with optional memb
 
 Start with one-clan membership because invitations, chat, leadership and shared rewards are easier to understand. Alliances and multiple membership can follow after defining how conflicts and treasury rights work. Decide whether limits apply per character or account before adding competitive rewards; the current character login alone cannot reliably identify alternate characters as one person.
 
-## Recommended first clan release
+## Player clan permissions
 
-Proposed command family: `hclan`. These examples are designs, not commands available in this updater.
+A saved level 5 adventurer may found a clan. Each clan has one leader and up to 16 characters. The leader can invite, remove, or offer leadership to a member. A successor must explicitly accept before the transfer takes effect. A leader with an empty roster except for themselves can dissolve the clan and forfeits its current score. Members can leave freely. Player clan leadership grants no staff or builder access.
 
-| Capability | Proposed behavior | Who controls it |
-| --- | --- | --- |
-| Found a clan | Reserve a unique name and short tag; initially require staff approval, with no automatic gold deduction. | Admin/Owner approves a player leader. |
-| Invite and join | Invitation names a saved character and expires; the target explicitly accepts. | Leader/Officer invites; target accepts. |
-| Roster and notice | Persistent roster, ranks, description and message of the day. | Members read; Leader/Officer edits notice. |
-| Clan chat | Online members only; bounded text, spam control, existing mutes respected. | Members send; moderation remains enforced by staff. |
-| Promote or remove | Only lower clan ranks can be changed; Officers cannot create peers or replace the Leader. | Leader manages Officers; Officers manage lower ranks. |
-| Leave | Leave without deleting the character or losing ordinary possessions. | Each member; Leader transfers leadership first. |
-| Transfer leadership | The proposed successor explicitly accepts; the old leader remains until the transfer commits. | Current Leader and successor. |
-| Disband | Explicit confirmation, audit and archived record; shared assets require a settlement policy. | Leader; exceptional staff action is separately audited. |
-
-Suggested ranks: Recruit, Member, Officer and Leader. “Clan Leader” avoids confusing organization leadership with the game-wide Owner role. Clan moderation only affects membership and clan channels; it cannot kick a character off the server, assign staff, change another player's class or grant world-editing access.
-
-Example workflow for a future release: `hclan invite Aria`, `hclan accept lanterns`, `hclan roster`, `hclan say Meet at the hall`. Final syntax and help should ship together with the implementation.
+The first ranking bonuses reward cooperative monster kills. They do not grant permanent stats, treasury income, or advantages in PvP. Professions, officers, halls, and shared gold or items remain future features.
 
 ## Expansions that are possible
 
@@ -76,4 +63,4 @@ Use versioned data beside the existing saves, without changing the original seri
 
 Before deployment, test unauthorized invitations and promotions, peer protection, duplicate names, simultaneous membership changes, expired invitations, muted clan chat, leadership acceptance, reconnect/restart persistence and failed writes. Test money or item transfers with failures between every write and repeated requests; balances/items must neither disappear nor duplicate. Back up the full world and sidecar data.
 
-Recommended next build: implement the first clan release end to end, with in-game help and a player guide. Add halls and cooperative quests next; add treasury/item systems only after their recovery behavior has been proven.
+Halls and cooperative quests can come next. Treasury and item systems need their own recovery tests before they can carry shared assets.

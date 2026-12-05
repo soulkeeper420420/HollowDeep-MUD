@@ -1,0 +1,18 @@
+HCLAN - PLAYER CLANS
+hclan | hclan roster | hclan rankings
+hclan found <tag>         Found a free clan with a saved level 5 adventurer.
+hclan invite <name>      Leader invites a saved character for 48 hours.
+hclan accept <tag>       Join a clan. One clan per character, 16 per roster.
+hclan say <message>      Speak to online members. Staff mutes still apply.
+hclan kick <name>        Leader removes another clan member.
+hclan transfer <name>    Leader offers leadership to a member.
+hclan lead <tag>         Accept an offer of leadership.
+hclan leave              Leave after handing off leadership if needed.
+hclan disband confirm    Solo leaders can dissolve a clan and lose its score.
+
+Two or more clanmates who earn XP together in one party can score one
+point per monster. Each clan can earn up to 20 points per UTC day.
+Rankings reset each UTC month. Ties use alphabetical clan tags.
+Gold, Silver and Bronze banners add +3%, +2% and +1% base kill XP
+when you earn XP alongside a clanmate in your party. Rankings before
+the kill decide its bonus. Party and clan XP share the 20x event cap.

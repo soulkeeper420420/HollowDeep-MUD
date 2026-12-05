@@ -154,7 +154,15 @@ After the builder/event update, `hbonus` shows the current monster XP/gold multi
 
 If an owner assigns you a building range, `hbuild mine` shows its inclusive room IDs. You can build within that range without becoming a moderator. See [the building guide](BUILDING_GUIDE.md). Remort and specialization ideas are documented in [progression options](PROGRESSION_OPTIONS.md); they are not active character features.
 
-Clan and guild designs, housing, cooperative quests and other possible additions are covered in [clans and feature options](CLANS_AND_FEATURES.md). These are proposals; this update does not enable clan commands.
+## Party bonuses and player clans
+
+In the party and clans update, use `follow <player>` as usual and `hparty` to see your party leader. Monsters award extra XP when at least two party members in the monster's room earn kill XP. The bonus is **5% for two contributors, 10% for three, and 15% for four or more**.
+
+A saved level 5 character can found a free clan with `hclan found <tag>`. The leader invites a character with `hclan invite <name>`. The invitee uses `hclan accept <tag>` within 48 hours. Use `hclan roster` for membership and `hclan say <message>` for online clan chat. One character can belong to one clan at a time.
+
+`hclan rankings` shows the current UTC month's standings. Two clanmates earning kill XP in the same party can earn their clan one point per monster, up to 20 points per UTC day. For a qualifying kill, clanmates in first, second and third add **3%, 2% and 1%** of their base monster XP respectively. Rank is taken before the kill. Party and clan bonuses add to the XP event reward within the existing 20× limit. Tied clans are ordered by tag.
+
+See `help hclan` and `help hparty` for details, or the [clan roadmap](CLANS_AND_FEATURES.md) for later features.
 
 ## Find commands and existing skills (new update)
 

@@ -28,13 +28,14 @@ CORE = ('global files1 files2 files3 command1 command2 command3 command4 '
         'magic1 magic2 magic3 magic4 magic5 magic6 magic7 magic8 '
         'dm1 dm2 dm3 dm4 dm5 dm6 io player creature room object update post action '
         'misc special1 compress memory combat logic main hollowdeep hollowdeep_net '
-        'hollowdeep_staff hollowdeep_stance hollowdeep_build hollowdeep_ranges hollowdeep_bonus hollowdeep_help').split()
+        'hollowdeep_staff hollowdeep_stance hollowdeep_build hollowdeep_ranges hollowdeep_bonus hollowdeep_help hollowdeep_social').split()
 EXTENSION_COMMANDS = ('hcommands', 'hclass', 'hquest', 'hprofile', 'hstaff', 'hmoderate', 'hstance', 'spells', 'hbuild', 'hdm', 'hbonus', 'dmcommands', 'staffclan', 'skills')
+SOCIAL_COMMANDS = ((240, 'hclan'), (241, 'hparty'))
 EXTENSION_SOURCES = tuple(f'{name}.{suffix}' for name in
-                          ('hollowdeep', 'hollowdeep_net', 'hollowdeep_staff', 'hollowdeep_stance', 'hollowdeep_build', 'hollowdeep_ranges', 'hollowdeep_bonus', 'hollowdeep_help')
+                          ('hollowdeep', 'hollowdeep_net', 'hollowdeep_staff', 'hollowdeep_stance', 'hollowdeep_build', 'hollowdeep_ranges', 'hollowdeep_bonus', 'hollowdeep_help', 'hollowdeep_social')
                           for suffix in ('c', 'h'))
 EXTRA_HELP = tuple(f'help.{number}' for number in (14, 78, 81, 82, 83, 100, 109, 123, 147, 148, 149, -2))
-EXTENSION_HELP = tuple(f'help.{number}' for number in range(84, 84 + len(EXTENSION_COMMANDS))) + EXTRA_HELP
+EXTENSION_HELP = tuple(f'help.{number}' for number in range(84, 84 + len(EXTENSION_COMMANDS))) + tuple(f'help.{number}' for number, _ in SOCIAL_COMMANDS) + EXTRA_HELP
 
 def replace_once(text, before, after, name):
     if text.count(before) != 1:
@@ -252,18 +253,24 @@ def apply_compatibility(work, admin):
     edit('io.c', io)
     def globals_(text):
         text = replace_once(text, '#include "mstruct.h"',
-                            '#include "mstruct.h"\n#include "hollowdeep.h"\n#include "hollowdeep_staff.h"\n#include "hollowdeep_stance.h"\n#include "hollowdeep_build.h"\n#include "hollowdeep_bonus.h"\n#include "hollowdeep_help.h"',
+                            '#include "mstruct.h"\n#include "hollowdeep.h"\n#include "hollowdeep_staff.h"\n#include "hollowdeep_stance.h"\n#include "hollowdeep_build.h"\n#include "hollowdeep_bonus.h"\n#include "hollowdeep_help.h"\n#include "hollowdeep_social.h"',
                             'extension include')
         anchor = '\t{ "touch", 83, touch_of_death},'
         return replace_once(text, anchor, anchor + '\n' + ''.join(
             f'\t{{ "{command}", {number}, {command} }},\n'
-            for number, command in enumerate(EXTENSION_COMMANDS, 84)) + '\n\t{ "spell", 91, spells },\n\t{ "dmhelp", 95, dmcommands },\n\t{ "hstaffclan", 96, staffclan },', 'command table')
+            for number, command in (*enumerate(EXTENSION_COMMANDS, 84), *SOCIAL_COMMANDS)) + '\n\t{ "spell", 91, spells },\n\t{ "dmhelp", 95, dmcommands },\n\t{ "hstaffclan", 96, staffclan },', 'command table')
     edit('global.c', globals_)
     def rewards(text):
-        text = replace_once(text, '#include "mstruct.h"', '#include "mstruct.h"\n#include "hollowdeep_bonus.h"', 'bonus reward include')
-        text = replace_once(text, '                expdiv = MIN(expdiv, crt_ptr->experience);',
-            '                expdiv = MIN(expdiv, crt_ptr->experience);\n'
-            '                expdiv = hd_bonus_xp(ply_ptr, expdiv);', 'monster XP bonus')
+        text = replace_once(text, '#include "mstruct.h"', '#include "mstruct.h"\n#include "hollowdeep_bonus.h"\n#include "hollowdeep_social.h"', 'bonus reward include')
+        text = replace_once(text, '    if(crt_ptr->type == MONSTER) {\n\n        ep = crt_ptr->first_enm;',
+            '    if(crt_ptr->type == MONSTER) {\n        struct hd_party_rewards party;\n'
+            '        hd_party_begin(crt_ptr, &party);\n\n        ep = crt_ptr->first_enm;', 'party contribution snapshot')
+        text = replace_once(text, '                expdiv = (crt_ptr->experience * ep->damage) /\n'
+            '                    MAX(crt_ptr->hpmax,1);\n'
+            '                expdiv = MIN(expdiv, crt_ptr->experience);',
+            '                expdiv = hd_party_base_xp(crt_ptr, ep);\n'
+            '                expdiv = hd_party_xp(&party, ply_ptr, expdiv, hd_bonus_xp(ply_ptr, expdiv));',
+            'party and event monster XP')
         text = replace_once(text, '            sprintf(obj_ptr->name, "%d gold coins", crt_ptr->gold);',
             '            obj_ptr->value = hd_bonus_gold(crt_ptr->gold);\n'
             '            sprintf(obj_ptr->name, "%ld gold coins", obj_ptr->value);', 'monster gold bonus')
@@ -286,7 +293,7 @@ def apply_compatibility(work, admin):
                 'LDFLAGS = -m32\nLDLIBS = -lm\n'
                 'OBJECTS = ' + ' '.join(f'{name}.o' for name in CORE) + '\n\n'
                 'frp.new: $(OBJECTS)\n\t$(CC) $(LDFLAGS) $(OBJECTS) -o $@ $(LDLIBS)\n'
-                '%.o: %.c mstruct.h mtype.h mextern.h hollowdeep.h hollowdeep_net.h hollowdeep_staff.h hollowdeep_stance.h hollowdeep_build.h hollowdeep_ranges.h hollowdeep_bonus.h hollowdeep_help.h\n\t$(CC) $(CFLAGS) -c $< -o $@\n'
+                '%.o: %.c mstruct.h mtype.h mextern.h hollowdeep.h hollowdeep_net.h hollowdeep_staff.h hollowdeep_stance.h hollowdeep_build.h hollowdeep_ranges.h hollowdeep_bonus.h hollowdeep_help.h hollowdeep_social.h\n\t$(CC) $(CFLAGS) -c $< -o $@\n'
                 'clean:\n\trm -f $(OBJECTS) frp.new\n.PHONY: clean\n')
     (source / 'Makefile').write_text(makefile)
     patch.extend(difflib.unified_diff(original_make.splitlines(True), makefile.splitlines(True),
@@ -334,7 +341,7 @@ def sync_extensions(work):
     table = (source_dir / 'global.c').read_text(encoding='latin-1')
     hooks = ((source_dir / 'command5.c').read_text(encoding='latin-1').count('hd_stance_threshold('),
              (source_dir / 'combat.c').read_text(encoding='latin-1').count('hd_stance_threshold('))
-    if (any(f'{name}.o' not in makefile for name in ('hollowdeep_net', 'hollowdeep_staff', 'hollowdeep_stance', 'hollowdeep_build', 'hollowdeep_ranges', 'hollowdeep_bonus', 'hollowdeep_help'))
+    if (any(f'{name}.o' not in makefile for name in ('hollowdeep_net', 'hollowdeep_staff', 'hollowdeep_stance', 'hollowdeep_build', 'hollowdeep_ranges', 'hollowdeep_bonus', 'hollowdeep_help', 'hollowdeep_social'))
             or 'hd_staff_blocks_command(' not in dispatch or hooks != (1, 2)
             or 'hd_native_command_allowed(' not in dispatch
             or dispatch.count('if(n >= COMMANDMAX) break;') != 2
@@ -343,7 +350,7 @@ def sync_extensions(work):
             or 'hd_bonus_gold(crt_ptr->gold)' not in (source_dir / 'creature.c').read_text(encoding='latin-1')
             or (source_dir / 'command2.c').read_text(encoding='latin-1').count('hd_bonus_can_take_gold(') != 4
             or any(f'{{ "{command}", {number}, {command} }}' not in table
-                   for number, command in enumerate(EXTENSION_COMMANDS, 84))):
+                   for number, command in (*enumerate(EXTENSION_COMMANDS, 84), *SOCIAL_COMMANDS))):
         raise ValueError('This checkout predates the current commands or staff/combat-stance hooks. Use the guarded '
                          'native updater or prepare a separate fresh checkout; keep the existing world and saves intact.')
     changes = []

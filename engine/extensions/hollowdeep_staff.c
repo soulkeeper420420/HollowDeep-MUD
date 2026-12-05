@@ -370,7 +370,7 @@ int hd_staff_open_data(const char *name)
     char path[256];
     struct stat st;
     int fd;
-    if ((strcmp(name, "builders.db") && strcmp(name, "bonus.db")) || !data_directory()) return -2;
+    if ((strcmp(name, "builders.db") && strcmp(name, "bonus.db") && strcmp(name, "clans.db")) || !data_directory()) return -2;
     snprintf(path, sizeof(path), "%s/%s", HOLLOWDEEP_DATA_DIR, name);
     fd = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
     if (fd < 0) return errno == ENOENT ? -1 : -2;

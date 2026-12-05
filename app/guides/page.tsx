@@ -7,6 +7,7 @@ const guides = [
   { title: 'Your first adventure', file: 'PLAYER_GUIDE.md', icon: Sword, text: 'Connect from your phone, choose a class, train, and work through the Chronicles.' },
   { title: 'Care for the realm', file: 'STAFF_GUIDE.md', icon: Shield, text: 'Assign owners, admins, and moderators. Learn the limits of each role and review staff actions.' },
   { title: 'Build and run the server', file: 'SERVER_GUIDE.md', icon: Code2, text: 'Edit the original C engine, test changes, preserve characters, and set up the browser bridge.' },
+  { title: 'Parties and player clans', file: 'PLAYER_GUIDE.md#party-bonuses-and-player-clans', icon: Users, text: 'Earn party XP, start a clan, and compete for monthly Gold, Silver, and Bronze banners.' },
   { title: 'The Atlas comparison', file: 'ATLAS_COMPARISON.md', icon: Users, text: 'See how Hollowdeep compares with The Secret of Atlas, and which features remain on the roadmap.' },
 ];
 const commands = [
@@ -15,6 +16,7 @@ const commands = [
   ['hclass progress', 'See your next training requirements.'], ['hquest next', 'Find the next step in your Chronicles.'],
   ['hstance guarded', 'Trade physical accuracy for defense.'], ['hcommands mobile', 'Short commands for a small screen.'],
   ['hstaff whoami', 'Check your game staff role.'],
+  ['hparty', 'See your party leader and XP bonuses.'], ['hclan rankings', 'See this month’s standings and top-three bonuses.'],
 ];
 
 export default function Guides() {

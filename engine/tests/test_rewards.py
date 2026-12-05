@@ -14,7 +14,7 @@ args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 native = (args.source / 'creature.c').read_text(encoding='latin-1')
 death = native[native.index('void die('):]
-begin = death.index('        ep = crt_ptr->first_enm;')
+begin = death.index('        struct hd_party_rewards party;')
 end = death.index('if(!F_ISSET(crt_ptr, MTRADE))', begin)
 xp = death[begin:end]
 begin = death.index('        if(crt_ptr->gold) {')
@@ -24,20 +24,62 @@ assert xp.count('hd_bonus_xp(') == 1 and gold.count('hd_bonus_gold(') == 1
 fixture = r'''
 #include "mstruct.h"
 #include "hollowdeep_bonus.h"
+#include "hollowdeep_social.h"
+#include <stdarg.h>
+#include <time.h>
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
 #include <sys/stat.h>
-static creature hero, friend;
+static creature hero, friend, lyra, rowan, mira, ash;
+static char result[16384];
 static object coins;
 static long clock_now = 1800000000L;
 long hd_staff_test_now(void) { return clock_now; }
-void print(int fd, const char *format, ...) { (void)fd; (void)format; }
+time_t hd_social_test_time(time_t *out) {
+    if (out) *out = (time_t)clock_now;
+    return (time_t)clock_now;
+}
+void print(int fd, const char *format, ...) {
+    va_list args;
+    size_t used = strlen(result);
+    (void)fd;
+    va_start(args, format);
+    vsnprintf(result + used, sizeof(result) - used, format, args);
+    va_end(args);
+}
 void broadcast(const char *format, ...) { (void)format; }
 void disconnect(int fd) { (void)fd; }
 void output_buf(void) {}
-creature *find_who(char *name) { return !strcmp(name, "Hero") ? &hero : &friend; }
+creature *find_who(char *name) {
+    creature *players[] = {&hero, &friend, &lyra, &rowan, &mira, &ash};
+    unsigned i;
+    for (i = 0; i < sizeof(players) / sizeof(*players); i++)
+        if (!strcmp(players[i]->name, name)) return players[i];
+    return NULL;
+}
+static void clan(creature *player, const char *input, const char *expected) {
+    cmd command;
+    memset(&command, 0, sizeof(command));
+    strcpy(command.fullstr, input);
+    result[0] = 0;
+    hclan(player, &command);
+    if (!strstr(result, expected)) fprintf(stderr, "%s: wanted %s; got %s", input, expected, result);
+    assert(strstr(result, expected));
+}
+static void ready(creature *player, const char *name, room *where) {
+    char path[80];
+    FILE *file;
+    strcpy(player->name, name);
+    player->fd = (int)strlen(name);
+    player->level = 5;
+    player->hpcur = 10;
+    player->parent_rom = where;
+    snprintf(path, sizeof(path), "player/%s", name);
+    file = fopen(path, "w"); assert(file);
+    fputs("test save", file); fclose(file);
+}
 int load_obj(int id, object **result) { (void)id; memset(&coins, 0, sizeof(coins)); *result = &coins; return 0; }
 void add_obj_rom(object *item, room *where) { (void)where; assert(item == &coins); }
 static void kill_rewards(creature *crt_ptr) {
@@ -51,13 +93,16 @@ static void kill_rewards(creature *crt_ptr) {
 }
 int main(int argc, char **argv) {
     creature monster;
-    etag first, second;
+    room battlefield, elsewhere;
+    etag first, second, third, fourth, fifth, sixth;
+    struct hd_party_rewards share;
     FILE *file;
     (void)argc;
     assert(!chdir(argv[1])); assert(!mkdir("hollowdeep-data", 0700));
     file = fopen("hollowdeep-data/bonus.db", "w"); assert(file);
     fputs("HOLLOWDEEP_BONUS 1 2 3 1800000060 3\n", file); fclose(file);
     memset(&monster, 0, sizeof(monster)); memset(&first, 0, sizeof(first)); memset(&second, 0, sizeof(second));
+    strcpy(hero.name, "Hero"); strcpy(friend.name, "Friend");
     hero.level = friend.level = 1; hero.experience = 1000;
     monster.experience = 100; monster.hpmax = 100; monster.gold = 10;
     strcpy(first.enemy, "Hero"); first.damage = 25; first.next_tag = &second;
@@ -77,6 +122,72 @@ int main(int argc, char **argv) {
     kill_rewards(&monster);
     assert(hero.experience == 2147483647L && coins.value == 2147483647L);
     assert(!strcmp(coins.name, "2147483647 gold coins"));
+    assert(!mkdir("player", 0700));
+    ready(&hero, "Hero", &battlefield); ready(&friend, "Friend", &battlefield);
+    ready(&lyra, "Lyra", &battlefield); ready(&rowan, "Rowan", &battlefield);
+    ready(&mira, "Mira", &battlefield); ready(&ash, "Ash", &battlefield);
+    clan(&hero, "hclan found beacon", "Clan founded");
+    clan(&lyra, "hclan found amber", "Clan founded");
+    clan(&mira, "hclan found cinder", "Clan founded");
+    clan(&friend, "hclan accept beacon", "unexpired invitation");
+    clan(&hero, "hclan invite Friend", "Invitation saved");
+    clan(&friend, "hclan accept beacon", "joined");
+    clan(&friend, "hclan invite Ash", "permissions");
+    clan(&lyra, "hclan invite Rowan", "Invitation saved");
+    clan(&rowan, "hclan accept amber", "joined");
+    clan(&mira, "hclan invite Ash", "Invitation saved");
+    clan(&ash, "hclan accept cinder", "joined");
+    clan(&hero, "hclan rankings", "No clan has scored");
+    clan(&friend, "hclan say Lantern watch", "[Clan beacon] Friend: Lantern watch");
+    clan(&hero, "hclan transfer Friend", "Leadership offered");
+    clan(&friend, "hclan lead beacon", "accepted");
+    clan(&hero, "hclan roster", "Friend (Leader)");
+
+    hero.experience = friend.experience = 0;
+    monster.parent_rom = &battlefield;
+    monster.gold = 0;
+    friend.following = &hero;
+    lyra.following = &rowan;
+    ash.following = &mira;
+    second.next_tag = &third; third.next_tag = &fourth; fourth.next_tag = &fifth; fifth.next_tag = &sixth; sixth.next_tag = NULL;
+    strcpy(third.enemy, "Lyra"); strcpy(fourth.enemy, "Rowan");
+    strcpy(fifth.enemy, "Mira"); strcpy(sixth.enemy, "Ash");
+    first.damage = second.damage = third.damage = fourth.damage = fifth.damage = sixth.damage = 100;
+    hd_party_begin(&monster, &share);
+    assert(share.count == 6 && share.percent[0] == 5 && share.percent[4] == 5);
+    assert(hd_party_xp(&share, &hero, 100, 200) == 205);
+    assert(hd_party_xp(&share, &hero, 100, 2000) == 2000);
+    clan(&hero, "hclan rankings", "1. amber - 1 points - Gold Banner");
+    clan(&hero, "hclan rankings", "2. beacon - 1 points - Silver Banner");
+    clan(&hero, "hclan rankings", "3. cinder - 1 points - Bronze Banner");
+    hd_party_begin(&monster, &share);
+    assert(share.percent[0] == 7 && share.percent[2] == 8 && share.percent[4] == 6);
+    friend.parent_rom = &elsewhere;
+    rowan.hpcur = 0;
+    sixth.damage = 0;
+    hd_party_begin(&monster, &share);
+    assert(share.count == 3 && share.percent[0] == 0 && share.percent[1] == 0 && share.percent[2] == 0);
+    clan(&hero, "hclan rankings", "beacon - 2 points");
+    friend.parent_rom = &battlefield; rowan.hpcur = 10; sixth.damage = 100;
+    lyra.following = &hero; rowan.following = &hero;
+    hd_party_begin(&monster, &share);
+    assert(share.percent[0] == 17 && share.percent[2] == 18);
+    for (int n = 0; n < 25; n++) hd_party_begin(&monster, &share);
+    clan(&hero, "hclan roster", "20/20 points today | 20 this month");
+    clock_now += 86400;
+    hd_party_begin(&monster, &share);
+    clan(&hero, "hclan roster", "1/20 points today | 21 this month");
+    clock_now += 32 * 86400L;
+    clan(&hero, "hclan rankings", "No clan has scored");
+    clan(&hero, "hclan leave", "left");
+    clan(&friend, "hclan disband confirm", "disbanded");
+    clan(&mira, "hclan roster", "Ash");
+    file = fopen("hollowdeep-data/clans.db", "w"); assert(file);
+    fputs("corrupted\n", file); fclose(file);
+    clan(&hero, "hclan found beacon", "unavailable");
+    hd_party_begin(&monster, &share);
+    assert(share.percent[0] == 15);
+    puts("PASS: clan permissions, invitations, persistence, ranking perks, contribution, caps and rollover");
     puts("PASS: actual native monster rewards, contribution splits, 20x limits, overflow clamps and exact event expiry");
     return 0;
 }
@@ -87,8 +198,9 @@ with tempfile.TemporaryDirectory(prefix='hollowdeep-native-rewards-') as tempora
     source.write_text(fixture)
     executable = work / 'native-rewards'
     subprocess.run([args.cc, '-std=gnu99', '-Wall', '-Wextra', '-Werror',
-                    '-DHOLLOWDEEP_STAFF_TEST_TIME', '-I', str(args.source.resolve()),
+                    '-DHOLLOWDEEP_STAFF_TEST_TIME', '-Dtime=hd_social_test_time', '-I', str(args.source.resolve()),
                     '-I', str(root / 'extensions'), str(source),
                     str(root / 'extensions/hollowdeep_staff.c'),
-                    str(root / 'extensions/hollowdeep_bonus.c'), '-o', str(executable)], check=True)
+                    str(root / 'extensions/hollowdeep_bonus.c'),
+                    str(root / 'extensions/hollowdeep_social.c'), '-o', str(executable)], check=True)
     subprocess.run(([args.runner] if args.runner else []) + [str(executable), temporary], check=True, timeout=20)
