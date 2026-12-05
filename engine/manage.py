@@ -272,7 +272,7 @@ def apply_compatibility(work, admin):
             '                expdiv = hd_party_xp(&party, ply_ptr, expdiv, hd_bonus_xp(ply_ptr, expdiv));',
             'party and event monster XP')
         text = replace_once(text, '            sprintf(obj_ptr->name, "%d gold coins", crt_ptr->gold);',
-            '            obj_ptr->value = hd_bonus_gold(crt_ptr->gold);\n'
+            '            obj_ptr->value = hd_party_gold(&party, crt_ptr->gold, hd_bonus_gold(crt_ptr->gold));\n'
             '            sprintf(obj_ptr->name, "%ld gold coins", obj_ptr->value);', 'monster gold bonus')
         return replace_once(text, '            obj_ptr->value = crt_ptr->gold;\n', '', 'single gold bonus application')
     edit('creature.c', rewards)

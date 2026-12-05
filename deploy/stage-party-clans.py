@@ -122,7 +122,8 @@ def stage(world, output):
     (output / "manifest.json").write_bytes(raw)
     print("PRIVATE PARTY CLANS CANDIDATE", support.digest(raw), flush=True)
 
-def activate(output, checksum, helpers):
+def activate(output, checksum, helpers, *, targets=TARGETS, baseline_binary=support.ACTIVE_BINARY,
+             journal="party-clans", allow_existing_clans=False):
     if os.geteuid() != 0:
         raise RuntimeError("Run activation from the authorized root console")
     support.protected_dir(output)
@@ -130,11 +131,11 @@ def activate(output, checksum, helpers):
     if support.digest(raw) != checksum:
         raise RuntimeError("Candidate manifest differs from the tested checksum")
     manifest = json.loads(raw)
-    if set(manifest["baseline"]) != TARGETS or set(manifest["candidate"]) != TARGETS:
+    if set(manifest["baseline"]) != targets or set(manifest["candidate"]) != targets:
         raise RuntimeError("Unexpected native release file list")
-    if manifest["baseline"]["src_3.00/frp.new"] != support.ACTIVE_BINARY:
+    if manifest["baseline"]["src_3.00/frp.new"] != baseline_binary:
         raise RuntimeError("Unexpected baseline executable")
-    files = {name: support.regular(output / name) for name in sorted(TARGETS)}
+    files = {name: support.regular(output / name) for name in sorted(targets)}
     if {name: support.digest(data) for name, data in files.items()} != manifest["candidate"]:
         raise RuntimeError("Candidate files differ from the tested manifest")
     support.protected_dir(helpers)
@@ -145,7 +146,7 @@ def activate(output, checksum, helpers):
     installer = importlib.util.module_from_spec(loader)
     loader.loader.exec_module(installer)
     native = installer.native
-    native.RECORD = native.CONFIG / "party-clans.json"
+    native.RECORD = native.CONFIG / (journal + ".json")
     native.PAYLOAD_SHA256 = checksum
     world = native.BASE / "world"
     fd = os.open(native.CONFIG / "native-update.lock", os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
@@ -155,7 +156,7 @@ def activate(output, checksum, helpers):
             raise RuntimeError("The native update lock is not protected")
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         account, public = installer.verify_host()
-        for name in ("native-update", "mount-release", "kista-entrance", "party-clans"):
+        for name in dict.fromkeys(("native-update", "mount-release", "kista-entrance", "party-clans", journal)):
             record = native.CONFIG / (name + ".json")
             if record.exists() or record.is_symlink():
                 if json.loads(support.regular(record)).get("status") not in ("complete", "rolled-back"):
@@ -173,12 +174,12 @@ def activate(output, checksum, helpers):
             print("PARTY CLANS ALREADY LIVE")
             return
         verify(manifest["baseline"])
-        if hash_at(world, "hollowdeep-data/clans.db") is not None:
+        if not allow_existing_clans and hash_at(world, "hollowdeep-data/clans.db") is not None:
             raise RuntimeError("An existing player clans database needs review before activation")
         native.require_empty()
         parent = native.BASE / ".updates"
         support.protected_dir(parent)
-        release = Path(tempfile.mkdtemp(prefix="party-clans-", dir=parent))
+        release = Path(tempfile.mkdtemp(prefix=journal + "-", dir=parent))
 
         def install():
             binary = files.pop(installer.BINARY)

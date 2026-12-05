@@ -15,6 +15,7 @@ extern creature *find_who(char *name);
 #define MAX_MEMBERS 192
 #define MAX_ROSTER 16
 #define MAX_INVITES 96
+#define MAX_DEED_HOLDERS 512
 #define DAILY_POINTS 20
 #define INVITE_SECONDS (48UL * 3600)
 #define XP_LIMIT 2147483647L
@@ -28,11 +29,13 @@ struct clan {
 };
 struct member { unsigned clan; char name[NAME_BYTES]; };
 struct invitation { unsigned clan; char name[NAME_BYTES]; unsigned long expiry; };
+struct deed_use { char name[NAME_BYTES]; unsigned long serial; };
 struct clans {
-    unsigned season, day, count, members, invites;
+    unsigned season, day, count, members, invites, deed_uses;
     struct clan clan[MAX_CLANS];
     struct member member[MAX_MEMBERS];
     struct invitation invite[MAX_INVITES];
+    struct deed_use deed[MAX_DEED_HOLDERS];
 };
 
 static int playable(const creature *player)
@@ -92,6 +95,13 @@ static int invitation_index(const struct clans *data, unsigned clan, const char 
     return -1;
 }
 
+static int deed_index(const struct clans *data, const char *name)
+{
+    unsigned i;
+    for (i = 0; i < data->deed_uses; i++) if (!strcmp(name, data->deed[i].name)) return (int)i;
+    return -1;
+}
+
 static int valid_ledger(const struct clans *data)
 {
     unsigned i, j;
@@ -114,6 +124,10 @@ static int valid_ledger(const struct clans *data)
         for (j = 0; j < i; j++)
             if (data->invite[j].clan == iv->clan && !strcmp(data->invite[j].name, iv->name)) return 0;
     }
+    for (i = 0; i < data->deed_uses; i++)
+        if (!valid_name(data->deed[i].name) || !data->deed[i].serial ||
+            data->deed[i].serial > HD_CLAN_DEED_LIMIT ||
+            deed_index(data, data->deed[i].name) != (int)i) return 0;
     return 1;
 }
 
@@ -129,10 +143,12 @@ static int load_clans(struct clans *data)
     if (!(file = fdopen(fd, "r"))) { close(fd); return 0; }
     if (fscanf(file, "%23s %u %u %u %u %u %u", magic, &version, &data->season,
                &data->day, &data->count, &data->members, &data->invites) != 7 ||
-        strcmp(magic, "HOLLOWDEEP_CLANS") || version != 1 || data->count > MAX_CLANS ||
+        strcmp(magic, "HOLLOWDEEP_CLANS") || (version != 1 && version != 2) || data->count > MAX_CLANS ||
         data->members > MAX_MEMBERS || data->invites > MAX_INVITES ||
         data->season < 197001 || data->season > 203801 || data->season % 100 < 1 ||
         data->season % 100 > 12 || data->day > XP_LIMIT / 86400) goto finish;
+    if (version == 2 && (fscanf(file, "%u", &data->deed_uses) != 1 ||
+                        data->deed_uses > MAX_DEED_HOLDERS)) goto finish;
     for (i = 0; i < data->count; i++) {
         struct clan *clan = &data->clan[i];
         if (fscanf(file, "%16s %19s %19s %u %u", clan->tag, clan->leader, clan->successor,
@@ -143,6 +159,8 @@ static int load_clans(struct clans *data)
     for (i = 0; i < data->invites; i++)
         if (fscanf(file, "%u %19s %lu", &data->invite[i].clan, data->invite[i].name,
                    &data->invite[i].expiry) != 3) goto finish;
+    for (i = 0; i < data->deed_uses; i++)
+        if (fscanf(file, "%19s %lu", data->deed[i].name, &data->deed[i].serial) != 2) goto finish;
     ok = fscanf(file, " %c", &extra) == EOF && !ferror(file) && valid_ledger(data);
 finish:
     return fclose(file) == 0 && ok;
@@ -151,7 +169,7 @@ finish:
 static int save_clans(const struct clans *data)
 {
     /* All bounded records fit well below the shared sidecar limit. */
-    char buffer[16384];
+    char buffer[32768];
     unsigned i;
     size_t used = 0;
     int size;
@@ -161,8 +179,8 @@ static int save_clans(const struct clans *data)
     used += (size_t)size; \
 } while (0)
     if (!valid_ledger(data)) return 0;
-    APPEND("HOLLOWDEEP_CLANS 1 %u %u %u %u %u\n", data->season, data->day,
-           data->count, data->members, data->invites);
+    APPEND("HOLLOWDEEP_CLANS 2 %u %u %u %u %u %u\n", data->season, data->day,
+           data->count, data->members, data->invites, data->deed_uses);
     for (i = 0; i < data->count; i++) {
         const struct clan *clan = &data->clan[i];
         APPEND("%s %s %s %u %u\n", clan->tag, clan->leader, clan->successor, clan->points, clan->today);
@@ -171,6 +189,7 @@ static int save_clans(const struct clans *data)
         APPEND("%u %s\n", data->member[i].clan, data->member[i].name);
     for (i = 0; i < data->invites; i++)
         APPEND("%u %s %lu\n", data->invite[i].clan, data->invite[i].name, data->invite[i].expiry);
+    for (i = 0; i < data->deed_uses; i++) APPEND("%s %lu\n", data->deed[i].name, data->deed[i].serial);
 #undef APPEND
     return hd_staff_write_data(CLAN_FILE, buffer, used);
 }
@@ -243,7 +262,7 @@ static int clan_rank(const struct clans *data, unsigned clan)
 
 static void display_rankings(creature *player, const struct clans *data)
 {
-    static const char *banner[] = {"Gold Banner (+3%)", "Silver Banner (+2%)", "Bronze Banner (+1%)"};
+    static const char *banner[] = {"Gold Banner (+15% base XP)", "Silver Banner (+10% base monster gold)", "Bronze Banner (+3 HP after a kill)"};
     int order[MAX_CLANS], rank;
     unsigned i, count = 0;
     for (i = 0; i < data->count; i++)
@@ -261,6 +280,70 @@ static int saved(creature *player, const char *name)
     if (hd_staff_saved_name(name, canonical) && !strcmp(canonical, player->name)) return 1;
     print(player->fd, "Save your character before founding or joining a clan.\n");
     return 0;
+}
+
+static int active_deed(creature *player, const struct clans *data, unsigned long *serial,
+                       unsigned long *spent)
+{
+#ifdef HD_CLAN_NATIVE_DEEDS
+    int index = deed_index(data, player->name);
+    *spent = index < 0 ? 0 : data->deed[index].serial;
+    return hd_clan_deed_read(player->name, serial);
+#else
+    (void)player; (void)data; (void)serial; (void)spent;
+    return 0;
+#endif
+}
+
+static void buy_deed(creature *player, const struct clans *data, int buy)
+{
+    unsigned long serial, spent;
+    if (player->level < 5 || member_clan(data, player->name) >= 0) {
+        print(player->fd, "Clan deeds require a saved level 5 adventurer with no clan.\n"); return;
+    }
+    if (!saved(player, player->name)) return;
+    if (!active_deed(player, data, &serial, &spent)) {
+        print(player->fd, "Clan deed storage is unavailable.\n"); return;
+    }
+    if (serial > spent) {
+        print(player->fd, "You already hold a Clan Deed. Use hclan found <tag>.\n"); return;
+    }
+    if (!buy) {
+        print(player->fd, "Clan Deed: 100,000 gold. Use hclan deed buy.\n"); return;
+    }
+    if (player->gold < HD_CLAN_DEED_PRICE) {
+        print(player->fd, "You need 100,000 gold to buy a Clan Deed.\n"); return;
+    }
+#ifdef HD_CLAN_NATIVE_DEEDS
+    if (spent >= HD_CLAN_DEED_LIMIT || (deed_index(data, player->name) < 0 && data->deed_uses >= MAX_DEED_HOLDERS)) {
+        print(player->fd, "Clan deed capacity is unavailable.\n"); return;
+    }
+    if (hd_clan_deed_purchase(player, serial, spent + 1) == 1)
+        print(player->fd, "Clan Deed purchased for 100,000 gold. Use hclan found <tag>.\n");
+    else
+        print(player->fd, "Clan deed purchase could not be confirmed. Check hclan deed before retrying.\n");
+#endif
+}
+
+static int redeem_deed(creature *player, struct clans *data)
+{
+    unsigned long serial, spent;
+    int index = deed_index(data, player->name);
+    if (!active_deed(player, data, &serial, &spent)) {
+        print(player->fd, "Clan deed storage is unavailable.\n"); return 0;
+    }
+    if (!serial || serial <= spent) {
+        print(player->fd, "You need an unused Clan Deed. Use hclan deed buy.\n"); return 0;
+    }
+    if (index < 0) {
+        if (data->deed_uses >= MAX_DEED_HOLDERS) {
+            print(player->fd, "Clan deed capacity is unavailable.\n"); return 0;
+        }
+        index = (int)data->deed_uses++;
+        strcpy(data->deed[index].name, player->name);
+    }
+    data->deed[index].serial = serial;
+    return 1;
 }
 
 static int clan_chat(creature *player, const struct clans *data, unsigned clan, const char *text)
@@ -323,13 +406,16 @@ int hclan(creature *player, cmd *command)
         return 0;
     }
     if (!playable(player)) { print(player->fd, "Player clans are for adventurers.\n"); return 0; }
+    if ((words == 2 || (words == 3 && !strcmp(arg, "buy"))) && !strcmp(action, "deed")) {
+        buy_deed(player, &data, words == 3); return 0;
+    }
     if (words == 3 && !strcmp(action, "found")) {
         if (clan || player->level < 5 || !valid_tag(arg) || clan_by_tag(&data, arg) >= 0 ||
             data.count >= MAX_CLANS || data.members >= MAX_MEMBERS) {
             print(player->fd, "Founding requires level 5, no clan, space, and an unused 3-16 character lowercase tag.\n");
             return 0;
         }
-        if (!saved(player, player->name)) return 0;
+        if (!saved(player, player->name) || !redeem_deed(player, &data)) return 0;
         clan = &data.clan[data.count];
         strcpy(clan->tag, arg); strcpy(clan->leader, player->name); strcpy(clan->successor, "-");
         join_clan(&data, data.count++, player->name);
@@ -407,7 +493,7 @@ int hparty(creature *player, cmd *command)
     if (strnlen(command->fullstr, sizeof(command->fullstr)) != sizeof(command->fullstr) &&
         sscanf(command->fullstr, "%24s %c", verb, &extra) == 1) {
         print(player->fd, "PARTY LEADER: %s\n", leader->name);
-        print(player->fd, "Monster XP bonus: 2 contributors +5%%, 3 +10%%, 4 or more +15%%.\n");
+        print(player->fd, "Monster XP bonus: 2x for each eligible contributor when at least two party members earn XP.\n");
         print(player->fd, "Use follow <player>. Each contributor must be in the monster's room and earn XP.\n");
         print(player->fd, "Two clanmates earning XP together can score one clan point per monster.\n");
     } else print(player->fd, "Use hparty or see help hparty.\n");
@@ -436,7 +522,8 @@ static void clan_kill_rewards(struct hd_party_rewards *party)
         for (j = 0; j < party->count; j++)
             if (j != i && members[j] == clan && party->leaders[i] == party->leaders[j]) {
                 rank = ranks[clan];
-                if (rank > 0 && rank <= 3) party->percent[i] += (unsigned char)(4 - rank);
+                if (rank > 0 && rank <= 3) party->rank[i] = (unsigned char)rank;
+                if (rank == 2) party->gold_bonus = 1;
                 if (!scored[clan] && data.clan[clan].today < DAILY_POINTS) {
                     scored[clan] = 1;
                     data.clan[clan].today++;
@@ -455,6 +542,7 @@ void hd_party_begin(creature *monster, struct hd_party_rewards *party)
     etag *enemy;
     int i, j, count;
     party->count = 0;
+    party->gold_bonus = 0;
     if (!monster->parent_rom || monster->experience <= 0 ||
         F_ISSET(monster, MTRADE) || F_ISSET(monster, MDMFOL)) return;
     for (enemy = monster->first_enm; enemy && party->count < PMAX; enemy = enemy->next_tag) {
@@ -471,9 +559,15 @@ void hd_party_begin(creature *monster, struct hd_party_rewards *party)
     for (i = 0; i < party->count; i++) {
         count = 0;
         for (j = 0; j < party->count; j++) if (party->leaders[i] == party->leaders[j]) count++;
-        party->percent[i] = count > 3 ? 15 : (count - 1) * 5;
+        party->doubled[i] = count >= 2;
+        party->rank[i] = 0;
     }
     clan_kill_rewards(party);
+    for (i = 0; i < party->count; i++) {
+        player = party->players[i];
+        if (party->rank[i] == 3 && player->hpcur < player->hpmax)
+            player->hpcur = MIN((int)player->hpcur + 3, player->hpmax);
+    }
 }
 
 long hd_party_xp(const struct hd_party_rewards *party, creature *player, long base, long event)
@@ -481,8 +575,17 @@ long hd_party_xp(const struct hd_party_rewards *party, creature *player, long ba
     long long total, limit;
     int i;
     for (i = 0; i < party->count; i++) if (party->players[i] == player) break;
-    if (i == party->count || !party->percent[i] || base <= 0 || player->experience < 0) return event;
-    total = event + (long long)base * party->percent[i] / 100;
+    if (i == party->count || !party->doubled[i] || base <= 0 || player->experience < 0) return event;
+    total = 2LL * event;
+    if (party->rank[i] == 1) total += (long long)base * 15 / 100;
     limit = MIN((long long)base * 20, (long long)XP_LIMIT - player->experience);
     return (long)MIN(total, limit);
+}
+
+long hd_party_gold(const struct hd_party_rewards *party, long base, long event)
+{
+    long long limit;
+    if (!party->gold_bonus || base <= 0 || event <= 0) return event;
+    limit = MIN(20LL * base, XP_LIMIT);
+    return (long)MIN(event + (long long)base / 10, limit);
 }

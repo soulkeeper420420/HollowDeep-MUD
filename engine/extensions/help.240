@@ -1,18 +1,21 @@
 HCLAN - PLAYER CLANS
 hclan | hclan roster | hclan rankings
-hclan found <tag>         Found a free clan with a saved level 5 adventurer.
+hclan deed               Check a character-bound deed or its price.
+hclan deed buy           Buy one Clan Deed for 100,000 gold.
+hclan found <tag>        Redeem it to found a clan. Save and reach level 5.
 hclan invite <name>      Leader invites a saved character for 48 hours.
-hclan accept <tag>       Join a clan. One clan per character, 16 per roster.
-hclan say <message>      Speak to online members. Staff mutes still apply.
+hclan accept <tag>       Join. One clan per character, 16 per roster.
+hclan say <message>      Speak to online members. Staff mutes apply.
 hclan kick <name>        Leader removes another clan member.
 hclan transfer <name>    Leader offers leadership to a member.
 hclan lead <tag>         Accept an offer of leadership.
 hclan leave              Leave after handing off leadership if needed.
-hclan disband confirm    Solo leaders can dissolve a clan and lose its score.
+hclan disband confirm    Solo leaders dissolve the clan and forfeit its score.
 
-Two or more clanmates who earn XP together in one party can score one
-point per monster. Each clan can earn up to 20 points per UTC day.
-Rankings reset each UTC month. Ties use alphabetical clan tags.
-Gold, Silver and Bronze banners add +3%, +2% and +1% base kill XP
-when you earn XP alongside a clanmate in your party. Rankings before
-the kill decide its bonus. Party and clan XP share the 20x event cap.
+Two clanmates earning XP together can score one point per monster.
+Cap: 20 points per clan per UTC day. Rankings reset each UTC month.
+First: Gold Banner, +15% base kill XP for eligible clanmates.
+Second: Silver Banner, +10% base gold on eligible monster drops.
+Third: Bronze Banner, +3 HP after the kill for eligible clanmates.
+All perks use ranks before the kill and apply only to clanmates
+earning XP together in the monster's room. See help hparty.

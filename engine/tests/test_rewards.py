@@ -33,6 +33,8 @@ fixture = r'''
 #include <unistd.h>
 #include <sys/stat.h>
 static creature hero, friend, lyra, rowan, mira, ash;
+static unsigned long hero_deed, lyra_deed, mira_deed;
+static int fail_purchase;
 static char result[16384];
 static object coins;
 static long clock_now = 1800000000L;
@@ -59,6 +61,25 @@ creature *find_who(char *name) {
         if (!strcmp(players[i]->name, name)) return players[i];
     return NULL;
 }
+static unsigned long *deed_slot(const char *name) {
+    if (!strcmp(name, "Hero")) return &hero_deed;
+    if (!strcmp(name, "Lyra")) return &lyra_deed;
+    if (!strcmp(name, "Mira")) return &mira_deed;
+    return NULL;
+}
+int hd_clan_deed_read(const char *name, unsigned long *serial) {
+    unsigned long *slot = deed_slot(name);
+    if (!slot) return 0;
+    *serial = *slot;
+    return 1;
+}
+int hd_clan_deed_purchase(creature *player, unsigned long expected, unsigned long next) {
+    unsigned long *slot = deed_slot(player->name);
+    if (!slot || *slot != expected || fail_purchase) return 0;
+    player->gold -= HD_CLAN_DEED_PRICE;
+    *slot = next;
+    return 1;
+}
 static void clan(creature *player, const char *input, const char *expected) {
     cmd command;
     memset(&command, 0, sizeof(command));
@@ -75,6 +96,7 @@ static void ready(creature *player, const char *name, room *where) {
     player->fd = (int)strlen(name);
     player->level = 5;
     player->hpcur = 10;
+    player->hpmax = 20;
     player->parent_rom = where;
     snprintf(path, sizeof(path), "player/%s", name);
     file = fopen(path, "w"); assert(file);
@@ -126,8 +148,23 @@ int main(int argc, char **argv) {
     ready(&hero, "Hero", &battlefield); ready(&friend, "Friend", &battlefield);
     ready(&lyra, "Lyra", &battlefield); ready(&rowan, "Rowan", &battlefield);
     ready(&mira, "Mira", &battlefield); ready(&ash, "Ash", &battlefield);
+    clan(&hero, "hclan found beacon", "unused Clan Deed");
+    hero.gold = 99999;
+    clan(&hero, "hclan deed buy", "need 100,000 gold");
+    hero.gold = 200000;
+    fail_purchase = 1;
+    clan(&hero, "hclan deed buy", "could not be confirmed");
+    assert(hero.gold == 200000 && !hero_deed);
+    fail_purchase = 0;
+    clan(&hero, "hclan deed buy", "purchased for 100,000 gold");
+    assert(hero.gold == 100000 && hero_deed == 1);
+    clan(&hero, "hclan deed buy", "already hold");
+    assert(hero.gold == 100000);
     clan(&hero, "hclan found beacon", "Clan founded");
+    lyra.gold = mira.gold = 100000;
+    clan(&lyra, "hclan deed buy", "purchased");
     clan(&lyra, "hclan found amber", "Clan founded");
+    clan(&mira, "hclan deed buy", "purchased");
     clan(&mira, "hclan found cinder", "Clan founded");
     clan(&friend, "hclan accept beacon", "unexpired invitation");
     clan(&hero, "hclan invite Friend", "Invitation saved");
@@ -154,24 +191,30 @@ int main(int argc, char **argv) {
     strcpy(fifth.enemy, "Mira"); strcpy(sixth.enemy, "Ash");
     first.damage = second.damage = third.damage = fourth.damage = fifth.damage = sixth.damage = 100;
     hd_party_begin(&monster, &share);
-    assert(share.count == 6 && share.percent[0] == 5 && share.percent[4] == 5);
-    assert(hd_party_xp(&share, &hero, 100, 200) == 205);
+    assert(share.count == 6 && share.doubled[0] && share.doubled[4] && !share.rank[0]);
+    assert(hd_party_xp(&share, &hero, 100, 200) == 400);
     assert(hd_party_xp(&share, &hero, 100, 2000) == 2000);
     clan(&hero, "hclan rankings", "1. amber - 1 points - Gold Banner");
     clan(&hero, "hclan rankings", "2. beacon - 1 points - Silver Banner");
     clan(&hero, "hclan rankings", "3. cinder - 1 points - Bronze Banner");
     hd_party_begin(&monster, &share);
-    assert(share.percent[0] == 7 && share.percent[2] == 8 && share.percent[4] == 6);
+    assert(share.rank[0] == 2 && share.rank[2] == 1 && share.rank[4] == 3);
+    assert(hd_party_xp(&share, &hero, 100, 100) == 200);
+    assert(hd_party_xp(&share, &lyra, 100, 100) == 215);
+    assert(hd_party_xp(&share, &mira, 100, 100) == 200);
+    assert(hd_party_gold(&share, 100, 100) == 110);
+    assert(hd_party_gold(&share, 100, 2000) == 2000);
+    assert(mira.hpcur == 13 && ash.hpcur == 13 && hero.hpcur == 10);
     friend.parent_rom = &elsewhere;
     rowan.hpcur = 0;
     sixth.damage = 0;
     hd_party_begin(&monster, &share);
-    assert(share.count == 3 && share.percent[0] == 0 && share.percent[1] == 0 && share.percent[2] == 0);
+    assert(share.count == 3 && !share.doubled[0] && !share.doubled[1] && !share.doubled[2] && !share.gold_bonus);
     clan(&hero, "hclan rankings", "beacon - 2 points");
     friend.parent_rom = &battlefield; rowan.hpcur = 10; sixth.damage = 100;
     lyra.following = &hero; rowan.following = &hero;
     hd_party_begin(&monster, &share);
-    assert(share.percent[0] == 17 && share.percent[2] == 18);
+    assert(share.doubled[0] && share.doubled[2] && share.rank[2] == 1);
     for (int n = 0; n < 25; n++) hd_party_begin(&monster, &share);
     clan(&hero, "hclan roster", "20/20 points today | 20 this month");
     clock_now += 86400;
@@ -182,11 +225,16 @@ int main(int argc, char **argv) {
     clan(&hero, "hclan leave", "left");
     clan(&friend, "hclan disband confirm", "disbanded");
     clan(&mira, "hclan roster", "Ash");
+    /* A purchased deed stays spent after the original clan disbands. */
+    clan(&hero, "hclan found beacon", "unused Clan Deed");
+    clan(&hero, "hclan deed buy", "purchased");
+    assert(hero_deed == 2 && hero.gold == 0);
+    clan(&hero, "hclan found beacon", "Clan founded");
     file = fopen("hollowdeep-data/clans.db", "w"); assert(file);
     fputs("corrupted\n", file); fclose(file);
     clan(&hero, "hclan found beacon", "unavailable");
     hd_party_begin(&monster, &share);
-    assert(share.percent[0] == 15);
+    assert(share.doubled[0] && !share.rank[0]);
     puts("PASS: clan permissions, invitations, persistence, ranking perks, contribution, caps and rollover");
     puts("PASS: actual native monster rewards, contribution splits, 20x limits, overflow clamps and exact event expiry");
     return 0;
@@ -198,7 +246,7 @@ with tempfile.TemporaryDirectory(prefix='hollowdeep-native-rewards-') as tempora
     source.write_text(fixture)
     executable = work / 'native-rewards'
     subprocess.run([args.cc, '-std=gnu99', '-Wall', '-Wextra', '-Werror',
-                    '-DHOLLOWDEEP_STAFF_TEST_TIME', '-Dtime=hd_social_test_time', '-I', str(args.source.resolve()),
+                    '-DHOLLOWDEEP_STAFF_TEST_TIME', '-DHD_CLAN_NATIVE_DEEDS', '-Dtime=hd_social_test_time', '-I', str(args.source.resolve()),
                     '-I', str(root / 'extensions'), str(source),
                     str(root / 'extensions/hollowdeep_staff.c'),
                     str(root / 'extensions/hollowdeep_bonus.c'),

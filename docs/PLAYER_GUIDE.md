@@ -156,11 +156,11 @@ If an owner assigns you a building range, `hbuild mine` shows its inclusive room
 
 ## Party bonuses and player clans
 
-In the party and clans update, use `follow <player>` as usual and `hparty` to see your party leader. Monsters award extra XP when at least two party members in the monster's room earn kill XP. The bonus is **5% for two contributors, 10% for three, and 15% for four or more**.
+Use `follow <player>` to join a party and `hparty` to see your party leader. When at least two party members in the monster’s room earn kill XP, each qualifying member gets **double XP**. The combined XP reward stays within the existing 20× limit.
 
-A saved level 5 character can found a free clan with `hclan found <tag>`. The leader invites a character with `hclan invite <name>`. The invitee uses `hclan accept <tag>` within 48 hours. Use `hclan roster` for membership and `hclan say <message>` for online clan chat. One character can belong to one clan at a time.
+A saved level 5 character with no clan can buy a **Clan Deed for 100,000 gold** with `hclan deed buy`. The deed is bound to that character. Redeem it once with `hclan found <tag>`. Existing clans keep their status. Joining a clan by invitation still has no fee.
 
-`hclan rankings` shows the current UTC month's standings. Two clanmates earning kill XP in the same party can earn their clan one point per monster, up to 20 points per UTC day. For a qualifying kill, clanmates in first, second and third add **3%, 2% and 1%** of their base monster XP respectively. Rank is taken before the kill. Party and clan bonuses add to the XP event reward within the existing 20× limit. Tied clans are ordered by tag.
+Use `hclan rankings` for the current UTC month. Two clanmates earning XP together in the same party can score one point per monster, up to 20 per clan per UTC day. For those qualifying kills, first place adds 15% of base XP, second increases newly dropped monster gold by 10% of its base value, and third restores 3 HP to eligible clanmates. The rank before the kill determines the bonus.
 
 See `help hclan` and `help hparty` for details, or the [clan roadmap](CLANS_AND_FEATURES.md) for later features.
 

@@ -7,7 +7,7 @@ const guides = [
   { title: 'Your first adventure', file: 'PLAYER_GUIDE.md', icon: Sword, text: 'Connect from your phone, choose a class, train, and work through the Chronicles.' },
   { title: 'Care for the realm', file: 'STAFF_GUIDE.md', icon: Shield, text: 'Assign owners, admins, and moderators. Learn the limits of each role and review staff actions.' },
   { title: 'Build and run the server', file: 'SERVER_GUIDE.md', icon: Code2, text: 'Edit the original C engine, test changes, preserve characters, and set up the browser bridge.' },
-  { title: 'Parties and player clans', file: 'PLAYER_GUIDE.md#party-bonuses-and-player-clans', icon: Users, text: 'Earn party XP, start a clan, and compete for monthly Gold, Silver, and Bronze banners.' },
+  { title: 'Parties and player clans', file: 'PLAYER_GUIDE.md#party-bonuses-and-player-clans', icon: Users, text: 'Earn double party XP, buy a Clan Deed for 100,000 gold, and compete for monthly rank perks.' },
   { title: 'The Atlas comparison', file: 'ATLAS_COMPARISON.md', icon: Users, text: 'See how Hollowdeep compares with The Secret of Atlas, and which features remain on the roadmap.' },
 ];
 const commands = [

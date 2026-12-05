@@ -20,9 +20,9 @@ Start with one-clan membership because invitations, chat, leadership and shared 
 
 ## Player clan permissions
 
-A saved level 5 adventurer may found a clan. Each clan has one leader and up to 16 characters. The leader can invite, remove, or offer leadership to a member. A successor must explicitly accept before the transfer takes effect. A leader with an empty roster except for themselves can dissolve the clan and forfeits its current score. Members can leave freely. Player clan leadership grants no staff or builder access.
+A saved level 5 adventurer may buy a character-bound Clan Deed for 100,000 gold and redeem it to found a clan. Each clan has one leader and up to 16 characters. The leader can invite, remove, or offer leadership to a member. A successor must explicitly accept before the transfer takes effect. A leader with an empty roster except for themselves can dissolve the clan and forfeits its current score. Members can leave freely. Player clan leadership grants no staff or builder access.
 
-The first ranking bonuses reward cooperative monster kills. They do not grant permanent stats, treasury income, or advantages in PvP. Professions, officers, halls, and shared gold or items remain future features.
+The first ranking bonuses reward cooperative monster kills. The top three receive distinct kill rewards in order of rank. First gains additional XP, second increases newly dropped monster gold, and third recovers a small amount of health. These perks apply to qualifying cooperative monster kills. Professions, officers, halls, and shared gold or items remain future features.
 
 ## Expansions that are possible
 
