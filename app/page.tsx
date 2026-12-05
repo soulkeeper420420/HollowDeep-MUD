@@ -9,12 +9,15 @@ import { createExplorationTracker } from '../lib/exploration-map.mjs';
 import { CommandWorkshop } from './components/CommandWorkshop';
 import { WebsiteAccountForm, type CharacterCredentials } from './components/WebsiteAccountForm';
 import { createAnsiParser } from '../lib/ansi-parser.mjs';
+import { asciiTerminalText } from '../lib/ascii-terminal.mjs';
 import { startCharacterLogin } from '../lib/character-login.mjs';
 import { validateCommand } from '../lib/client-utils.mjs';
 import { getWorkshopProfile, resolveAlias } from '../lib/command-workshop.mjs';
 import { transcriptText, searchTranscript } from '../lib/transcript.mjs';
 
 type Session = { configured: boolean; bridgeUrl?: string; ticket?: string; native?: {host: string; port: number} | null };
+type TerminalDisplay = 'ansi' | 'ascii';
+const terminalDisplayKey = 'hollowdeep-terminal-display';
 type AnsiToken = { text: string; color?: string; bold?: boolean };
 type Entry = { id: number; text: string; tokens?: AnsiToken[]; kind: 'system' | 'output' | 'input' | 'error' };
 const COMMANDS = [
@@ -36,6 +39,7 @@ export default function Game() {
   const [modal, setModal] = useState<'guide' | 'about' | 'settings' | 'login' | 'native' | 'commands' | 'journal' | 'workshop' | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [fontSize, setFontSize] = useState(13);
+  const [display, setDisplay] = useState<TerminalDisplay>('ansi');
   const [muted, setMuted] = useState(true);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState('');
@@ -64,12 +68,16 @@ export default function Game() {
     setEntries(old => [...old, entry].slice(-400));
   };
   const hiddenInput = !echo || manualHidden;
-  const transcript = useMemo(() => transcriptText(entries), [entries]);
+  const transcript = useMemo(() => {
+    const text = transcriptText(entries);
+    return display === 'ascii' ? asciiTerminalText(text) : text;
+  }, [entries, display]);
   const logMatches = useMemo(() => searchTranscript(transcript, logQuery), [transcript, logQuery]);
 
   useEffect(() => {
     fetch(browserPath('/api/session')).then(r => { if (!r.ok) throw new Error(); return r.json(); }).then(value => setSession(value as Session)).catch(() => setError('Could not check the realm connection. Try again in a moment.'));
     try { const size = Number(localStorage.getItem('hollowdeep-font')); if (size >= 11 && size <= 18) setFontSize(size); } catch {}
+    try { if (localStorage.getItem(terminalDisplayKey) === 'ascii') setDisplay('ascii'); } catch {}
     const requested = new URLSearchParams(window.location.search).get('command');
     if (requested && validateCommand(requested).ok) {
       setInput(requested);
@@ -79,7 +87,7 @@ export default function Game() {
     checkHealth();
     return () => { browserLogin.current?.cancel(); socket.current?.close(); audio.current?.context.close(); };
   }, []);
-  useEffect(() => { if (autoScroll && outputRef.current) outputRef.current.scrollTop = outputRef.current.scrollHeight; }, [entries, autoScroll]);
+  useEffect(() => { if (autoScroll && outputRef.current) outputRef.current.scrollTop = outputRef.current.scrollHeight; }, [entries, autoScroll, display]);
   useEffect(() => {
     if (!modal) return;
     const previous = document.activeElement as HTMLElement | null;
@@ -182,7 +190,8 @@ export default function Game() {
     setInput(''); historyIndex.current = -1; inputRef.current?.focus();
   }
   function exportLog() {
-    const text = ['HOLLOWDEEP — ADVENTURE LOG', new Date().toISOString(), '', transcript].join('\n');
+    const title = display === 'ascii' ? 'HOLLOWDEEP - ADVENTURE LOG' : 'HOLLOWDEEP — ADVENTURE LOG';
+    const text = [title, new Date().toISOString(), '', transcript].join('\n');
     const url = URL.createObjectURL(new Blob([text], {type: 'text/plain;charset=utf-8'}));
     const link = document.createElement('a'); link.href = url; link.download = 'hollowdeep-adventure-log.txt';
     document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -249,17 +258,21 @@ export default function Game() {
         </div>
 
         {realmHealth && !realmHealth.configured && <div className="realm-notice" role="status"><Flame size={15}/><span>The realm is awaiting its game host. Explore the command guide and journal while the gates are closed.</span></div>}
-        <section className="terminal-panel" aria-label="Mordor game terminal">
-          <div className="terminal-toolbar"><div className="terminal-title"><Terminal size={15}/><span>Adventure log</span><span className="small-tag">LIVE TERMINAL</span></div><div className="terminal-tools"><span className={'connection-state '+(online ? 'online' : '')}><i/>{online ? 'Connected' : status === 'connecting' ? 'Connecting' : 'Not connected'}</span><button className="icon-button" onClick={() => setExpanded(!expanded)} aria-label={expanded ? 'Restore terminal' : 'Expand terminal'}>{expanded ? <Minimize2 size={15}/> : <Maximize2 size={15}/>}</button></div></div>
+        <section className="terminal-panel" data-terminal-display={display} aria-label="Mordor game terminal">
+          <div className="terminal-toolbar"><div className="terminal-title"><Terminal size={15}/><span>Adventure log</span><span className="small-tag">LIVE TERMINAL</span></div><div className="terminal-tools"><select className="terminal-display" aria-label="Terminal display" value={display} onChange={event => {
+            const mode = event.target.value === 'ascii' ? 'ascii' : 'ansi';
+            setDisplay(mode);
+            try { localStorage.setItem(terminalDisplayKey, mode); } catch {}
+          }} title="Choose ANSI colors or plain ASCII"><option value="ansi">ANSI</option><option value="ascii">ASCII</option></select><span className={'connection-state '+(online ? 'online' : '')}><i/>{online ? 'Connected' : status === 'connecting' ? 'Connecting' : 'Not connected'}</span><button className="icon-button" onClick={() => setExpanded(!expanded)} aria-label={expanded ? 'Restore terminal' : 'Expand terminal'}>{expanded ? <Minimize2 size={15}/> : <Maximize2 size={15}/>}</button></div></div>
           <div ref={outputRef} className="terminal-output" style={{ fontSize }} role="log" aria-live="polite" aria-label="Game output" onScroll={e => { const box = e.currentTarget; setAutoScroll(box.scrollHeight - box.scrollTop - box.clientHeight < 45); }}>
-            {entries.length === 0 ? <div className="terminal-welcome"><div className="welcome-symbol">✧</div><div className="terminal-welcome-copy"><p className="welcome-heading">Welcome, traveler.</p><p>Your journey begins on the other side of the gate.</p><p>Use your HollowDeep character to play in your browser.</p>{status === 'offline' && <button className="secondary-button terminal-signin" onClick={() => setModal('login')}>Sign in to play</button>}<div className="welcome-tip"><span>TIP</span> New to MUDs? The codex will show you the way.</div></div></div> : visibleEntries.map(entry => <span key={entry.id} className={'terminal-entry '+entry.kind}>{entry.tokens ? entry.tokens.map((token, index) => <span key={index} style={{color: token.color, fontWeight: token.bold ? 600 : undefined}}>{token.text}</span>) : entry.text}{entry.kind !== 'output' && !entry.text.endsWith('\n') ? '\n' : ''}</span>)}
+            {entries.length === 0 ? <div className="terminal-welcome"><div className="welcome-symbol" aria-hidden="true">{display === 'ascii' ? '*' : '✧'}</div><div className="terminal-welcome-copy"><p className="welcome-heading">Welcome, traveler.</p><p>Your journey begins on the other side of the gate.</p><p>Use your HollowDeep character to play in your browser.</p>{status === 'offline' && <button className="secondary-button terminal-signin" onClick={() => setModal('login')}>Sign in to play</button>}<div className="welcome-tip"><span>TIP</span> New to MUDs? The codex will show you the way.</div></div></div> : visibleEntries.map(entry => <span key={entry.id} className={'terminal-entry '+entry.kind}>{display === 'ascii' ? asciiTerminalText(entry.tokens?.map(token => token.text).join('') ?? entry.text) : entry.tokens ? entry.tokens.map((token, index) => <span key={index} style={{color: token.color, fontWeight: token.bold ? 600 : undefined}}>{token.text}</span>) : entry.text}{entry.kind !== 'output' && !entry.text.endsWith('\n') ? '\n' : ''}</span>)}
             {entries.length > 0 && visibleEntries.length === 0 && <p className="log-empty">No entries match your search.</p>}
             <div ref={terminalEnd}/>
           </div>
           {error && <div className="error-notice" role="alert"><CircleHelp size={16}/><span>{error}</span><button onClick={() => setError('')} aria-label="Dismiss message"><X size={14}/></button></div>}
           <div className="client-tool-strip"><button onClick={() => setModal('commands')}><Search size={12}/>Commands</button><button onClick={() => setModal('workshop')}><WandSparkles size={12}/>Aliases & macros</button><button onClick={() => setModal('journal')}><NotebookPen size={12}/>Journal</button><button aria-pressed={searchLog} onClick={() => { setSearchLog(!searchLog); setLogQuery(''); }}><Search size={12}/>Find in log</button><button disabled={!entries.length} onClick={exportLog}><Download size={12}/>Export log</button><button aria-pressed={hiddenInput} disabled={!echo} onClick={() => { setManualHidden(!manualHidden); setInput(''); }}><EyeOff size={12}/>{hiddenInput ? 'Input hidden' : 'Hide input'}</button>{!autoScroll && <button onClick={() => setAutoScroll(true)}><ArrowDown size={12}/>Latest</button>}</div>
           {searchLog && <label className="log-search"><Search size={14}/><input aria-label="Find in adventure log" value={logQuery} onChange={event => setLogQuery(event.target.value)} placeholder="Find a name, place, or message…" maxLength={100}/><span>{logQuery.trim() ? `${logMatches.length} matching lines` : 'Search this session'}</span></label>}
-          <form className="command-line" onSubmit={e => { e.preventDefault(); send(input, true); }}><span className="prompt-mark">›</span><input ref={inputRef} aria-label={hiddenInput ? 'Mordor password' : 'Mordor command'} type={hiddenInput ? 'password' : 'text'} autoComplete="off" autoCapitalize="none" spellCheck={false} value={input} maxLength={256} onChange={e => setInput(e.target.value)} placeholder={online ? hiddenInput ? 'Hidden input — excluded from command history…' : 'What will you do? Enter a command…' : 'Enter the realm to begin your adventure…'} onKeyDown={e => { if (hiddenInput) return; if (e.key === 'ArrowUp' && history.length) { e.preventDefault(); historyIndex.current = Math.min(historyIndex.current + 1, history.length - 1); setInput(history[historyIndex.current]); } else if (e.key === 'ArrowDown') { e.preventDefault(); historyIndex.current = Math.max(historyIndex.current - 1, -1); setInput(historyIndex.current >= 0 ? history[historyIndex.current] : ''); } }}/><span className="enter-key">↵</span><button aria-label={online ? 'Send command' : 'Connect to realm'} disabled={status === 'connecting'}><Send size={17}/></button></form>
+          <form className="command-line" onSubmit={e => { e.preventDefault(); send(input, true); }}><span className="prompt-mark" aria-hidden="true">{display === 'ascii' ? '>' : '›'}</span><input ref={inputRef} aria-label={hiddenInput ? 'Mordor password' : 'Mordor command'} type={hiddenInput ? 'password' : 'text'} autoComplete="off" autoCapitalize="none" spellCheck={false} value={input} maxLength={256} onChange={e => setInput(e.target.value)} placeholder={online ? hiddenInput ? 'Hidden input — excluded from command history…' : 'What will you do? Enter a command…' : 'Enter the realm to begin your adventure…'} onKeyDown={e => { if (hiddenInput) return; if (e.key === 'ArrowUp' && history.length) { e.preventDefault(); historyIndex.current = Math.min(historyIndex.current + 1, history.length - 1); setInput(history[historyIndex.current]); } else if (e.key === 'ArrowDown') { e.preventDefault(); historyIndex.current = Math.max(historyIndex.current - 1, -1); setInput(historyIndex.current >= 0 ? history[historyIndex.current] : ''); } }}/><span className="enter-key" aria-hidden="true">{display === 'ascii' ? 'Enter' : '↵'}</span><button aria-label={online ? 'Send command' : 'Connect to realm'} disabled={status === 'connecting'}><Send size={17}/></button></form>
           <div className="terminal-footer"><span><span className="footer-dot"/> {online ? 'Original Mordor 3.0 server' : 'Your next adventure is one connection away'}</span><button disabled={!online} onClick={() => socket.current?.close()}><LogOut size={12}/>Disconnect</button></div>
         </section>
         <ExplorerMap key={exploration?.character ?? "offline"} map={exploration}/>
@@ -282,7 +295,7 @@ export default function Game() {
       {modal === 'login' && <WebsiteAccountForm onSignIn={credentials => void connect(credentials)} onCreate={() => void connect()}/>}
       {modal === 'guide' && <><p>Mordor is a shared, text-based roleplaying world. Read the game’s prompts, type your reply, and press Enter.</p><div className="guide-step"><span>01</span><div><h3>Enter the realm</h3><p>Sign in with your existing HollowDeep character name and password. If you are new, create a character in the game terminal.</p></div></div><div className="guide-step"><span>02</span><div><h3>Follow the story</h3><p>Room descriptions reveal exits, creatures, and objects. Try <code>look</code> first. Move with <code>north</code>, <code>south</code>, <code>east</code>, or <code>west</code>.</p></div></div><div className="command-grid">{COMMANDS.map(c => <div key={c.command}><code>{c.command}</code><p>{c.description}</p></div>)}<div><code>say hello</code><p>Speak to adventurers in your room.</p></div><div><code>kill &lt;creature&gt;</code><p>Begin combat with a named creature.</p></div><div><code>quit</code><p>Leave the world through the game.</p></div></div><p className="fine-print">Use the server’s <code>help</code> for the authoritative command list. The browser sends your commands directly to Mordor.</p></>}
       {modal === 'about' && <><p>Hollowdeep is a browser doorway into the original Mordor 3.00 multi-user dungeon by Brett Vickers and Brooke Paul.</p><div className="about-quote">“Some stories are read.<br/>This one is yours to live.”</div><p>The original server owns the world, character creation, combat, items, and saved characters. This client adds a modern interface, command shortcuts, and an accessible way to connect.</p><p className="fine-print">Mordor’s original copyright notices and distribution terms are preserved with the server source. The dungeon artwork was created for this browser client.</p><a className="text-link" href="https://godwars.net/~mudbytes/codebases.html" target="_blank" rel="noreferrer">Mordor source archive<ArrowRight size={14}/></a></>}
-      {modal === 'settings' && <><p>A few small comforts for a long adventure.</p><label className="setting-row"><span>Terminal text size</span><select value={fontSize} onChange={e => { const size = Number(e.target.value); setFontSize(size); try { localStorage.setItem('hollowdeep-font', String(size)); } catch {} }}><option value={11}>Small</option><option value={13}>Default</option><option value={15}>Large</option><option value={18}>Extra large</option></select></label><div className="setting-row"><span>Dungeon ambience</span><button className="secondary-button" onClick={toggleSound}>{muted ? 'Turn on' : 'Turn off'}</button></div><p className="fine-print">Command history stays in this browser tab. Password replies are hidden and are never added to command history.</p></>}
+      {modal === 'settings' && <><p className="fine-print">Choose ANSI or ASCII in the Adventure log toolbar. If ANSI looks plain, type <code>set ansi</code> after signing in to enable game colors.</p><label className="setting-row"><span>Terminal text size</span><select value={fontSize} onChange={e => { const size = Number(e.target.value); setFontSize(size); try { localStorage.setItem('hollowdeep-font', String(size)); } catch {} }}><option value={11}>Small</option><option value={13}>Default</option><option value={15}>Large</option><option value={18}>Extra large</option></select></label><div className="setting-row"><span>Dungeon ambience</span><button className="secondary-button" onClick={toggleSound}>{muted ? 'Turn on' : 'Turn off'}</button></div><p className="fine-print">Command history stays in this browser tab. Password replies are hidden and are never added to command history.</p></>}
     </section></div>}
   </div>;
 }

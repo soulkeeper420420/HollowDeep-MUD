@@ -19,6 +19,8 @@ Enter your game character name and password at the Mordor prompt. A new characte
 
 In the browser client, choose **Sign in to play** and enter your usual MUD character name and password. For a new account, choose **Create a character** and follow the terminal prompts. The same character and save work in the browser and in a native MUD client. [Browser client](https://hollowdeepmud.com/browser-play/)
 
+In the browser’s Adventure log, choose **ANSI** to display game colors or **ASCII** for plain terminal text. You can switch during play. The browser remembers your choice and uses it for log downloads. If ANSI looks plain, type `set ansi` after signing in to enable game colors.
+
 ## Reveal your Explorer map
 
 In the browser client, open **Explorer map** below the game terminal. The map reveals rooms as you visit them and records the routes you take. Click a discovered room or a recorded route to browse your trail. Stairs appear with the routes for that room. Use **Center on me** to return to your location.

@@ -25,3 +25,16 @@
 .website-account-actions .join-button{width:auto;padding:8px 15px}
 .modal .website-account-error{color:#f6a899;font-size:.875rem;margin:0}
 .terminal-signin{margin:8px 0;min-height:40px;font-size:.875rem}
+
+.terminal-display {
+  border: 1px solid #53604a;
+  border-radius: 4px;
+  background: #293224;
+  color: #e6e3ce;
+  font: 600 11px var(--mono);
+  padding: 4px 5px;
+}
+.terminal-panel[data-terminal-display="ascii"] .terminal-output .terminal-entry {
+  color: inherit;
+  font-weight: inherit;
+}
