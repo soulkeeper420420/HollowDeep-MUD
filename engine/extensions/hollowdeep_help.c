@@ -68,13 +68,13 @@ static void catalog(creature *player, int mode, const char *query, int page)
 {
     const char **names;
     int i, count = 0, total = 0, pages, start, end;
-    int admin = hd_staff_rank(hd_staff_role(player)) >= hd_staff_rank(HD_ROLE_ADMIN);
     for (i = 0; cmdlist[i].cmdno; i++) total++;
     names = malloc((size_t)(total ? total : 1) * sizeof(*names));
     if (!names) { print(player->fd, "Command index is temporarily unavailable.\n"); return; }
     for (i = 0; i < total; i++) {
         int native = cmdlist[i].cmdstr[0] == '*';
-        if (!admin && (cmdlist[i].cmdno == 92 || cmdlist[i].cmdno == 93)) continue;
+        if ((cmdlist[i].cmdno == 92 || cmdlist[i].cmdno == 93) &&
+            hd_staff_rank(hd_staff_role(player)) < hd_staff_rank(HD_ROLE_ADMIN)) continue;
         if (native && !hd_native_command_allowed(player, cmdlist[i].cmdno)) continue;
         if ((mode == 1 && cmdlist[i].cmdno != 100) || (mode == 2 && !native)) continue;
         if (query && !strstr(cmdlist[i].cmdstr, query)) continue;
@@ -112,7 +112,6 @@ int help(creature *player, cmd *command)
 {
     char token[5][32], file[64];
     int count = words(command, token), i, found = 0, number = 0, exact = 0, page = 1;
-    int admin = hd_staff_rank(hd_staff_role(player)) >= hd_staff_rank(HD_ROLE_ADMIN);
     if (count == 1) {
         print(player->fd, "HOLLOWDEEP HELP\nhelp <command> | help commands <page> | help search <text> [page]\nhelp social [page] | help spells | help policy | dmcommands | skills\nThis index lists registered commands and aliases; each command enforces its requirements.\n");
         catalog(player, 0, NULL, 1); return 0;
@@ -135,7 +134,8 @@ int help(creature *player, cmd *command)
         return dmcommands(player, &guide);
     }
     for (i = 0; cmdlist[i].cmdno; i++) {
-        if (!admin && (cmdlist[i].cmdno == 92 || cmdlist[i].cmdno == 93)) continue;
+        if ((cmdlist[i].cmdno == 92 || cmdlist[i].cmdno == 93) &&
+            hd_staff_rank(hd_staff_role(player)) < hd_staff_rank(HD_ROLE_ADMIN)) continue;
         if (cmdlist[i].cmdstr[0] == '*' && !hd_native_command_allowed(player, cmdlist[i].cmdno)) continue;
         if (!strcmp(token[1], cmdlist[i].cmdstr)) { number = cmdlist[i].cmdno; found = exact = 1; break; }
         if (!strncmp(cmdlist[i].cmdstr, token[1], strlen(token[1])) && (!found || number != cmdlist[i].cmdno)) {
