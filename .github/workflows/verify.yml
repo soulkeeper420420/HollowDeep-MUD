@@ -63,7 +63,7 @@ jobs:
           chmod +x "$RUNNER_TEMP/gcc32"
       - name: Extract pinned original distribution
         run: |
-          tar -xzf public/workshop-files/hollowdeep-server-kit.tar.gz -C "$RUNNER_TEMP" hollowdeep-server-kit/Mordor_3.00.tar.gz
+          tar -xzf private/workshop-files/hollowdeep-server-kit.tar.gz -C "$RUNNER_TEMP" hollowdeep-server-kit/Mordor_3.00.tar.gz
           echo "MORDOR_ARCHIVE=$RUNNER_TEMP/hollowdeep-server-kit/Mordor_3.00.tar.gz" >> "$GITHUB_ENV"
       - name: Prepare and build original ELF32 engine
         run: |

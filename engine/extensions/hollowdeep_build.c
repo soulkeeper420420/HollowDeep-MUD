@@ -113,6 +113,7 @@ int hbuild(creature *player, cmd *command)
     room *current = player->parent_rom, *destination, candidate;
     xtag *exit_tag, **link_at;
     int id, ok;
+    if (!permission(player, HD_ROLE_ADMIN)) return 0;
     if (!arguments(command, storage, &action, &rest)) {
         print(player->fd, "Use printable text; see help hbuild.\n"); return 0;
     }
@@ -124,11 +125,7 @@ int hbuild(creature *player, cmd *command)
     id = !strcmp(action, "create") ? number(rest) : current ? current->rom_num : -1;
     ok = hd_build_access(player, id);
     if (ok < 0) { print(player->fd, "Builder assignments or staff data are unavailable; no changes allowed.\n"); return 0; }
-    if (!strcmp(action, "info")) {
-        if (hd_staff_rank(hd_staff_role(player)) < hd_staff_rank(HD_ROLE_MOD) && hd_build_access(player, -1) != 1) {
-            print(player->fd, "Moderator permission or a builder assignment required.\n"); return 0;
-        }
-    } else if (!ok) {
+    if (strcmp(action, "info") && !ok) {
         print(player->fd, "Building requires an assigned room range. Use hbuild mine; ask an owner to assign rooms.\n"); return 0;
     }
     if (!current || current->rom_num < 1 || current->rom_num >= RMAX) {
@@ -258,13 +255,13 @@ int hdm(creature *player, cmd *command)
     creature *target = player;
     room *destination = player->parent_rom;
     int id, required;
+    if (!permission(player, HD_ROLE_ADMIN)) return 0;
     if (!arguments(command, storage, &action, &rest)) { print(player->fd, "Use help hdm for syntax.\n"); return 0; }
     if (!*action || !strcmp(action, "help")) {
-        print(player->fd, "HDM: goto <room> (assigned builders, or admin+ anywhere), restore (admin+); bring <character>, restore <character> (owner).\nOther targets must be online and below your role. See help hdm.\n"); return 0;
+        print(player->fd, "HDM: goto <room> (admin+ anywhere), restore (admin+); bring <character>, restore <character> (owner).\nOther targets must be online and below your role. See help hdm.\n"); return 0;
     }
     required = (!strcmp(action, "bring") || (!strcmp(action, "restore") && *rest)) ? HD_ROLE_OWNER : HD_ROLE_ADMIN;
-    if (!strcmp(action, "goto") && number(rest) >= 1 && hd_build_access(player, number(rest)) == 1) required = HD_ROLE_PLAYER;
-    if (!permission(player, required)) return 0;
+    if (required == HD_ROLE_OWNER && !permission(player, required)) return 0;
     if (!strcmp(action, "goto")) {
         id = number(rest);
         if (id < 0 || load_rom(id, &destination) < 0) { print(player->fd, "Use hdm goto <existing room 2-8999>.\n"); return 0; }

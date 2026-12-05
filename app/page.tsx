@@ -2,7 +2,7 @@
 
 import { browserPath } from '../lib/browser-path.mjs';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BookOpen, Check, ChevronRight, CircleHelp, Compass, Copy, DoorOpen, Flame, Maximize2, Minimize2, ScrollText, Send, Settings2, Shield, Sword, Swords, Terminal, Users, Volume2, VolumeX, X, Backpack, LogOut, Search, NotebookPen, EyeOff, RefreshCw, Code2, WandSparkles, Download } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BookOpen, Check, ChevronRight, CircleHelp, Compass, Copy, DoorOpen, Flame, Maximize2, Minimize2, ScrollText, Send, Settings2, Shield, Sword, Swords, Terminal, Users, Volume2, VolumeX, X, Backpack, LogOut, Search, NotebookPen, EyeOff, RefreshCw, WandSparkles, Download } from 'lucide-react';
 import { CommandPalette, AdventureJournal, NativeConnectionTools } from './components/ClientTools';
 import { ExplorerMap, type Exploration } from './components/ExplorerMap';
 import { createExplorationTracker } from '../lib/exploration-map.mjs';
@@ -215,7 +215,7 @@ export default function Game() {
   return <div className="app-shell">
     <header className="topbar">
       <a className="brand" href={browserPath('/')} aria-label="Hollowdeep home"><div className="brand-mark"><Flame size={26} strokeWidth={1.25} /></div><div>HOLLOWDEEP<small>A MORDOR 3.0 REALM</small></div></a>
-      <nav className="top-nav" aria-label="Main navigation"><button className="active" onClick={() => setModal(null)}>Play</button><button onClick={() => setModal('native')}>MUD client</button><a href={browserPath('/codex')}>Codex</a><a href={browserPath('/guides')}>Guides</a><a href={browserPath('/workshop')}>Build <ArrowRight size={13}/></a></nav>
+      <nav className="top-nav" aria-label="Main navigation"><button className="active" onClick={() => setModal(null)}>Play</button><button onClick={() => setModal('native')}>MUD client</button><a href={browserPath('/codex')}>Codex</a><a href={browserPath('/guides')}>Guides</a></nav>
       <div className="top-right"><span className="realm-version">ORIGINAL ENGINE · 3.00</span><button className="icon-button" aria-label="Settings" onClick={() => setModal('settings')}><Settings2 size={18}/></button></div>
     </header>
 
@@ -232,10 +232,9 @@ export default function Game() {
         <button className="side-link" disabled={!online} onClick={() => send('inventory')}><Backpack size={18}/><span>Inventory</span><kbd>I</kbd></button>
         <button className="side-link" disabled={!online} onClick={() => send('who')}><Users size={18}/><span>Adventurers</span></button>
         <button className="side-link" onClick={() => setModal('commands')}><Search size={18}/><span>Command palette</span><kbd>⌘K</kbd></button>
-        <button className="side-link" onClick={() => setModal('workshop')}><WandSparkles size={18}/><span>Command workshop</span></button>
+        <button className="side-link" onClick={() => setModal('workshop')}><WandSparkles size={18}/><span>Aliases &amp; macros</span></button>
         <button className="side-link" onClick={() => setModal('journal')}><NotebookPen size={18}/><span>Adventure journal</span></button>
         <a className="side-link" href={browserPath('/codex')}><ScrollText size={18}/><span>Realm codex</span></a>
-        <a className="side-link" href={browserPath('/workshop')}><Code2 size={18}/><span>Area Studio</span></a>
         <div className="sidebar-note"><span>✧</span><p>Some stories are read.<br/><em>This one is yours to live.</em></p></div>
         <div className="sidebar-bottom"><button onClick={toggleSound}>{muted ? <VolumeX size={16}/> : <Volume2 size={16}/>}<span>Dungeon ambience</span><span className={'toggle ' + (!muted ? 'on' : '')}/></button><button onClick={() => setModal('guide')}><CircleHelp size={16}/>Need a hand?<ArrowUp size={12}/></button></div>
       </aside>
@@ -254,7 +253,6 @@ export default function Game() {
         <div className="realm-tool-cards" aria-label="Realm tools">
           <a href={browserPath('/codex')}><BookOpen size={19}/><span><strong>Learn your craft</strong><small>Classes, spells & commands</small></span><ArrowRight size={13}/></a>
           <button onClick={() => setModal('workshop')}><WandSparkles size={19}/><span><strong>Make it your own</strong><small>Aliases & command sequences</small></span><ArrowRight size={13}/></button>
-          <a href={browserPath('/workshop')}><Code2 size={19}/><span><strong>Shape the realm</strong><small>Map rooms & walk your draft</small></span><ArrowRight size={13}/></a>
         </div>
 
         {realmHealth && !realmHealth.configured && <div className="realm-notice" role="status"><Flame size={15}/><span>The realm is awaiting its game host. Explore the command guide and journal while the gates are closed.</span></div>}

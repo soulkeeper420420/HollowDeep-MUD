@@ -19,7 +19,7 @@ def original(path):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     metadata, kit = module.load_baseline()
-    if path == 'public/workshop-files/hollowdeep-server-kit.tar.gz':
+    if path == 'private/workshop-files/hollowdeep-server-kit.tar.gz':
         return kit
     name = Path(path).name
     raw = (ROOT / 'deploy/baseline' / name).read_bytes()
@@ -29,7 +29,7 @@ def original(path):
 
 
 def main():
-    kit = original('public/workshop-files/hollowdeep-server-kit.tar.gz')
+    kit = original('private/workshop-files/hollowdeep-server-kit.tar.gz')
     if hashlib.sha256(kit).hexdigest() != LEGACY_SHA:
         raise ValueError('Legacy kit hash differs from the deployed installer.')
     manifest = {}

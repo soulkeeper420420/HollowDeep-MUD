@@ -62,7 +62,9 @@ int hd_build_access(creature *player, int room_number)
     struct range_state state;
     unsigned int i;
     int role = hd_staff_role(player);
-    if (role < 0 || !load_ranges(&state)) return -1;
+    if (role < 0) return -1;
+    if (hd_staff_rank(role) < hd_staff_rank(HD_ROLE_ADMIN)) return 0;
+    if (!load_ranges(&state)) return -1;
     if (role == HD_ROLE_OWNER) return 1;
     for (i = 0; i < state.count; i++)
         if (!strcmp(player->name, state.entries[i].name)

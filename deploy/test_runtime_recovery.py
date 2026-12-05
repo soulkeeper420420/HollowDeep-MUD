@@ -36,7 +36,7 @@ class RecoveryTests(unittest.TestCase):
         package_spec = importlib.util.spec_from_file_location('recovery_package', ROOT / 'deploy/make-runtime-recovery.py')
         package = importlib.util.module_from_spec(package_spec)
         package_spec.loader.exec_module(package)
-        kit = package.original('public/workshop-files/hollowdeep-server-kit.tar.gz')
+        kit = package.original('private/workshop-files/hollowdeep-server-kit.tar.gz')
         cls.files = {}
         with tarfile.open(fileobj=io.BytesIO(kit), mode='r:gz') as archive:
             for member in archive:

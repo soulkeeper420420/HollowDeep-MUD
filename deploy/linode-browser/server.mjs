@@ -5,7 +5,7 @@ import { createBridge } from '../../server/index.mjs';
 import { browserBridgeSession } from '../../lib/browser-bridge.mjs';
 
 const hosts = new Set(['hollowdeepmud.com', 'www.hollowdeepmud.com']);
-const pages = new Set(['/codex', '/guides', '/workshop']);
+const pages = new Set(['/codex', '/guides']);
 
 export async function createOfficialBrowser({ staticRoot, publicKey, privateKey, port = 8788, mordorPort = 4040 }) {
   if (!publicKey || !privateKey) throw new Error('Browser play needs its bridge key pair.');
@@ -14,6 +14,9 @@ export async function createOfficialBrowser({ staticRoot, publicKey, privateKey,
     host: '127.0.0.1', port, mordorPort, staticRoot, publicKeySpki: publicKey,
     allowedOrigins: [...hosts].map(host => 'https://' + host), loopbackProxy: true,
     async handleHttp(req, res, url, probeEngine) {
+      if (/^\/(?:workshop|workshop-files)(?:\/|$)/.test(url.pathname)) {
+        res.writeHead(404).end(); return true;
+      }
       if (pages.has(url.pathname.replace(/\/$/, ''))) {
         const body = req.method === 'GET' ? await readFile(index) : undefined;
         res.writeHead(req.method === 'GET' || req.method === 'HEAD' ? 200 : 405, { 'Content-Type': 'text/html; charset=utf-8' });

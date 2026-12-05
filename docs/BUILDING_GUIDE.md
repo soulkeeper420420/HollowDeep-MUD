@@ -2,7 +2,7 @@
 
 ## Design an area on the website
 
-Open [Area Studio](https://hollowdeepmud.com/browser-play/workshop) to place rooms, connect exits and stairs, and set a starting room. Use **Doors** to choose whether a linked exit starts open or closed. Use **NPC placements** with template IDs from the staff World Builder catalog. Names entered for placements are preview labels. The native engine gets the NPC name and behavior from its template.
+Open [Area Studio](https://www.hollowdeepmud.com/admin/browser-tools.php) to place rooms, connect exits and stairs, and set a starting room. Use **Doors** to choose whether a linked exit starts open or closed. Use **NPC placements** with template IDs from the staff World Builder catalog. Names entered for placements are preview labels. The native engine gets the NPC name and behavior from its template.
 
 Use **Playtest draft** to walk from the starting room. Type commands such as `north`, `look`, or `open east` to see how the area reads and which rooms Explorer reveals. Doors start in the chosen state on both sides. Each side opens and closes independently, as it does in the native MUD. The browser records coverage for the current draft. Editing the draft clears that coverage.
 
@@ -33,7 +33,7 @@ These assignments cover **8000–8049** and **8050–8099**, including both endp
 
 Owners choose suitable ranges: assignment alone does not create, erase or overwrite any world content. An existing room inside an assigned range becomes editable by that builder. Use unused room numbers for a new area.
 
-Building access is independent of moderation. Any saved player can receive a range without becoming a mod or admin. Admins also need assigned ranges to edit rooms; owners may edit any room. `hbuild mine` shows your assignments.
+An in-game Admin or Owner role is required for native building commands. A saved range alone gives no access. Admins edit within assigned ranges and owners may edit any room. Use `hbuild mine` to see ranges.
 
 ## Build and connect rooms
 

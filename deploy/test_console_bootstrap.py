@@ -39,7 +39,7 @@ class ConsoleSetupTests(unittest.TestCase):
         cls.payload_sha = values['PAYLOAD_SHA256']
         cls.files = bootstrap.decode_source(cls.encoded, cls.payload_sha)
         cls.reference = {}
-        with tarfile.open(ROOT / 'public/workshop-files/hollowdeep-server-kit.tar.gz') as archive:
+        with tarfile.open(ROOT / 'private/workshop-files/hollowdeep-server-kit.tar.gz') as archive:
             for member in archive:
                 if member.isfile():
                     cls.reference[member.name] = archive.extractfile(member).read()
@@ -123,7 +123,7 @@ class ConsoleSetupTests(unittest.TestCase):
             self.assertEqual(fetch.call_count, 2)
 
     def test_pinned_mirror_extracts_only_original(self):
-        mirror = (ROOT / 'public/workshop-files/hollowdeep-server-kit.tar.gz').read_bytes()
+        mirror = (ROOT / 'private/workshop-files/hollowdeep-server-kit.tar.gz').read_bytes()
         with patch.object(bootstrap, 'PUBLISHED_KIT_SHA256', bootstrap.digest(mirror)), \
              patch.object(bootstrap, 'fetch', side_effect=[OSError('offline'), mirror]):
             self.assertEqual(bootstrap.upstream_archive(), self.original)

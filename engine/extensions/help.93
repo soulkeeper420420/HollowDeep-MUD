@@ -1,7 +1,5 @@
 HDM - Role-based DM powers
 
-Assigned builders:
-  hdm goto <room>                      Enter an existing assigned room.
 Admin and owner:
   hdm goto <room>                      Teleport yourself (room 1-8999).
   hdm restore                          Restore your own current HP and mana.

@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Compass, Download, Flag, Layers, Map, Plus, RotateCcw, Upload } from 'lucide-react';
-import { browserPath } from '../../lib/browser-path.mjs';
 import {
   directions, edgeKey, linkedRooms, neighbor, newDraft, npcSlotLimit, parseStudioDraft, placeRoom, position,
   radius, reachableRooms, removeRoom, roomKey, roomLimit, roomsConnected, storageKey, terrains,
@@ -210,8 +209,8 @@ export default function AreaStudio() {
 
   return <div className="area-studio">
     <header className="area-masthead">
-      <a href={browserPath('/')} className="area-brand"><Compass size={23}/>HollowDeep</a>
-      <nav aria-label="Workshop navigation"><a href={browserPath('/')}>Play</a><a href={browserPath('/workshop?view=code')}>Code workshop</a></nav>
+      <a href="/admin/dashboard.php" className="area-brand"><Compass size={23}/>HollowDeep</a>
+      <nav aria-label="Workshop navigation"><a href="/admin/dashboard.php">Admin dashboard</a><a href="/admin/browser-tools.php?view=code">Code workshop</a></nav>
     </header>
     <main className="area-page">
       <div className="area-intro">

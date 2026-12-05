@@ -1,7 +1,6 @@
 HBUILD - Assigned world-building ranges
 
-Everyone: hbuild mine
-Staff (including implementors) and assigned builders: hbuild info
+Admin or Owner: hbuild mine and hbuild info
 Owners manage assignments for existing saved characters:
   hbuild assign <name> <start> [count]  Default 50 rooms; count 1-500.
   hbuild unassign <name>               Remove ALL of that builder's ranges.
@@ -28,7 +27,7 @@ created separately from the other room. Keep text printable ASCII.
 Use hdm goto <room> to enter an existing assigned room. Ask an owner to
 connect your area to the public world; both ends of a builder's link must be
 assigned. New rooms are empty; existing flags and permanent contents remain.
-Assignments persist and confer no moderation or class powers. Use hbuild
+Assignments persist and are usable only while the character is an Admin or Owner. Use hbuild
 unassign to remove range access; hstaff revoke removes the role separately.
 Unassigning retains completed rooms. Corrupt data denies building access.
 The audit records authorized buildtry/rangetry attempts before effects;

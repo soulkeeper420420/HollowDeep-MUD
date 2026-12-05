@@ -10,7 +10,7 @@ const archive = process.argv[2];
 if (!archive) throw new Error('Usage: node scripts/package-server-kit.mjs /path/to/Mordor_3.00.tar.gz');
 const sha = createHash('sha256').update(await readFile(archive)).digest('hex');
 if (sha !== '05fa24e9d475636bb77020e00a3c2b77a21516af63eef7baf6779ffc1f75e0c0') throw new Error('Original distribution checksum mismatch.');
-const output = join(root, 'public/workshop-files');
+const output = join(root, 'private/workshop-files');
 await mkdir(output, {recursive:true});
 const temp = await mkdtemp(join(tmpdir(), 'hollowdeep-kit-'));
 const stage = join(temp, 'hollowdeep-server-kit');

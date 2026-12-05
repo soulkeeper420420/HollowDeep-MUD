@@ -77,7 +77,9 @@ static void catalog_check(creature *player)
         for (j = 0; j < i; j++) if (!strcmp(cmdlist[i].cmdstr, cmdlist[j].cmdstr)) seen = 1;
         if (seen) continue;
         snprintf(needle, sizeof(needle), "  %s\n", cmdlist[i].cmdstr);
-        if (cmdlist[i].cmdstr[0] == '*' && !hd_native_command_allowed(player, cmdlist[i].cmdno)) {
+        if (((cmdlist[i].cmdno == 92 || cmdlist[i].cmdno == 93) &&
+             hd_staff_rank(hd_staff_role(player)) < hd_staff_rank(HD_ROLE_ADMIN)) ||
+            (cmdlist[i].cmdstr[0] == '*' && !hd_native_command_allowed(player, cmdlist[i].cmdno))) {
             check(!strstr(all, needle)); continue;
         }
         check(strstr(all, needle) != NULL);
@@ -99,6 +101,8 @@ int main(int argc, char **argv)
     run(admin, "hstaff grant Modhero mod", hstaff); has(2, "now has the mod role");
     run(admin, "hstaff grant Implhero implementor", hstaff); has(2, "now has the implementor role");
     catalog_check(visitor); catalog_check(owner);
+    run(visitor, "help hbuild", help); check(!viewed[0]);
+    run(admin, "help hbuild", help); check(strstr(viewed, "help.92") != NULL);
     run(visitor, "help wave", help); check(strstr(viewed, "help.100") != NULL);
     run(visitor, "help spell", help); check(strstr(viewed, "help.91") != NULL);
     run(visitor, "help spells", help); check(strstr(viewed, "spellfile") != NULL);
@@ -150,7 +154,7 @@ int main(int argc, char **argv)
     run(impl, "staffclan say Private after revocation", staffclan); check(!output[3][0] && !output[4][0]);
     run(owner, "staffclan who", staffclan); has(1, "[IMPLEMENTOR] Implhero"); check(!strstr(output[1], "Modhero"));
     check(hd_build_ranges(owner, "assign", "Visitor 8850 50"));
-    check(hd_build_access(visitor, 8850) == 1);
+    check(hd_build_access(visitor, 8850) == 0);
     run(visitor, "staffclan", staffclan); has(4, "staff role is required");
     file = fopen("hollowdeep-data/staff.db", "w"); assert(file); fputs("corrupt", file); assert(!fclose(file));
     run(impl, "staffclan say No leak", staffclan); check(!output[1][0] && !output[2][0]);

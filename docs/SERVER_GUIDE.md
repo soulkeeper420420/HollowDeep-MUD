@@ -160,6 +160,6 @@ For a consistent manual backup, first have players save and quit, stop the game 
 
 ## Edit, test and publish
 
-Use the [server workshop](https://hollowdeep-dungeon.soulkeeper420.chatgpt.site/workshop) for local source drafts and patch export. It does not write to the Linode or restart services. See [the engine guide](../engine/README.md) for compilation and test commands.
+Use the [server workshop](https://www.hollowdeepmud.com/admin/browser-tools.php?view=code) for local source drafts and patch export. It does not write to the Linode or restart services. See [the engine guide](../engine/README.md) for compilation and test commands.
 
 Completed changes should include updated in-game help, this documentation, and test results before publication to [GitHub](https://github.com/soulkeeper420420/HollowDeep-MUD). Refresh the downloadable kit and website source manifest, publish the website, and separately apply a verified native/bridge deployment when relevant. A release description should distinguish source publication, website publication and live server installation.

@@ -1,6 +1,5 @@
 'use client';
 
-import { browserPath } from '../../lib/browser-path.mjs';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, Check, Code2, Download, FileCode2, FilePlus2, Flame, FolderOpen, Pencil, RotateCcw, Save, Search, Trash2, Upload, X } from 'lucide-react';
 import { WORKBENCH_KEY, MAX_FILE_BYTES, MAX_PROJECT_FILE_BYTES, addFile, changedFiles, createPatch, deleteFile, importTextFiles, parseProject, renameFile, serializeProject, starterProject, updateFile } from '../../lib/workbench.mjs';
@@ -118,7 +117,7 @@ function ServerWorkshop() {
   async function loadKit() {
     setLoadingKit(true); setError('');
     try {
-      const response = await fetch(browserPath('/workshop-files/index.json'), { cache: 'no-store' });
+      const response = await fetch('/admin/browser-tools.php?file=index.json', { cache: 'no-store' });
       if (!response.ok) throw new Error('The server kit is not available. You can still import source files.');
       const raw = await response.text();
       requestReplace(parseProject(raw), 'Load server kit');
@@ -150,11 +149,11 @@ function ServerWorkshop() {
   }
 
   return <div className="workshop-shell">
-    <header className="workshop-header"><a className="brand" href={browserPath('/')}><div className="brand-mark"><Flame size={26} strokeWidth={1.25}/></div><div>HOLLOWDEEP<small>SERVER WORKSHOP</small></div></a><a className="workshop-back" href={browserPath('/workshop')}><ArrowLeft size={15}/>Area Studio</a></header>
+    <header className="workshop-header"><a className="brand" href="/admin/dashboard.php"><div className="brand-mark"><Flame size={26} strokeWidth={1.25}/></div><div>HOLLOWDEEP<small>SERVER WORKSHOP</small></div></a><a className="workshop-back" href="/admin/browser-tools.php"><ArrowLeft size={15}/>Area Studio</a></header>
     <main className="workshop-main">
       <div className="workshop-heading"><div><span className="workshop-eyebrow">BUILD YOUR REALM</span><h1>Shape the next chapter.</h1><p>Edit server source, keep a draft, and take your changes back to the original Mordor engine.</p></div><button className="workshop-guide-toggle" onClick={() => setShowGuide(value => !value)} aria-expanded={showGuide}><BookOpen size={17}/>{showGuide ? 'Close guide' : 'Development guide'}</button></div>
       <div className="workshop-local-note"><Code2 size={17}/><span><strong>Your coding workspace.</strong> Files stay in this browser until you download them. Saving here does not update the live game.</span></div>
-      <p className="workshop-local-note"><a href={browserPath('/guides')}>Player &amp; staff guides</a> · <a href="https://github.com/soulkeeper420420/HollowDeep-MUD">Source on GitHub</a></p><div className="workshop-kit-banner"><div><strong>Take the server with you.</strong><p>Original Mordor source, editable C extensions, build tools, and the browser bridge. Requires Linux with a 32-bit GCC toolchain.</p></div><a href={browserPath('/workshop-files/hollowdeep-server-kit.tar.gz')} download><Download size={16}/>Download server kit</a></div>
+      <p className="workshop-local-note"><a href="/browser-play/guides">Player &amp; staff guides</a> · <a href="https://github.com/soulkeeper420420/HollowDeep-MUD">Source on GitHub</a></p><div className="workshop-kit-banner"><div><strong>Take the server with you.</strong><p>Original Mordor source, editable C extensions, build tools, and the browser bridge. Requires Linux with a 32-bit GCC toolchain.</p></div><a href="/admin/browser-tools.php?file=hollowdeep-server-kit.tar.gz" download><Download size={16}/>Download server kit</a></div>
       {showGuide && <section className="workshop-guide" aria-label="Server development guide"><div><span>01</span><h2>Start with the source</h2><p>Load the server kit for editable Hollowdeep command files and build instructions. Import other text files to work on your own code. Imported files become the original version used for patches.</p></div><div><span>02</span><h2>Edit and keep a copy</h2><p>Save drafts on this device with <kbd>Ctrl / ⌘ S</kbd>. Download the project to transfer it to another browser. Export a patch when you are ready to move code into your server checkout.</p></div><div><span>03</span><h2>Build, test, then update</h2><p>Use the server kit’s README to apply your patch, compile Mordor, and test on a development port. Back up the game’s player files before replacing a running server.</p></div></section>}
       <div className="workshop-actions"><div className="workshop-status"><span className={dirty ? 'unsaved' : ''}/>{!ready ? 'Loading draft…' : dirty ? 'Unsaved changes' : 'Draft up to date'}<small>{changes.length} changed file{changes.length === 1 ? '' : 's'}</small></div><button disabled={!ready} onClick={saveDraft} className="workshop-primary"><Save size={14}/>Save draft</button><button disabled={!ready} onClick={exportProject}><Download size={14}/>Download project</button><button disabled={!ready || !changes.length} onClick={exportPatch}><FileCode2 size={14}/>Export patch</button></div>
       {pending && <div className="workshop-confirm" role="alert"><div><strong>{pending.label}?</strong><p>This replaces the open workspace. Download your current project first if you want a separate copy.</p></div><button onClick={() => replace(pending.project, `${pending.label} complete. Save your draft to keep it in this browser.`)}>{pending.label}<ArrowRight size={14}/></button><button onClick={() => setPending(null)}>Cancel</button></div>}

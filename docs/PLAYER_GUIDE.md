@@ -150,11 +150,10 @@ The update adds `hcommands mobile` and `hcommands social` for these instructions
 
 Use the [Realm Codex](https://hollowdeepmud.com/browser-play/codex) for searchable command and class guidance.
 
-## Timed rewards and assigned builders
+## Timed rewards
 
 After the builder/event update, `hbonus` shows the current monster XP/gold multiplier and time remaining. Events are temporary, survive restarts and end automatically. They affect newly earned monster-kill XP and newly dropped monster gold; shops, trades, existing coins and quest/PvP rewards are unchanged. Normal training and saving still apply. The event-tier update supports whole-number multipliers up to 20× and durations up to 24 hours, depending on the initiating staff role. 1× means normal rewards.
 
-If an owner assigns you a building range, `hbuild mine` shows its inclusive room IDs. You can build within that range without becoming a moderator. See [the building guide](BUILDING_GUIDE.md). Remort and specialization ideas are documented in [progression options](PROGRESSION_OPTIONS.md); they are not active character features.
 
 ## Party bonuses and player clans
 
