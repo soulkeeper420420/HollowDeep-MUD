@@ -193,8 +193,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("world", type=Path)
     parser.add_argument("output", type=Path)
-    args = parser.parse_args()
     parser.add_argument("--apply", nargs=2, metavar=("TESTED_SHA256", "REVIEWED_HELPERS"))
+    args = parser.parse_args()
     if args.apply:
         checksum, directory = args.apply
         if not re.fullmatch("[0-9a-f]{64}", checksum):
