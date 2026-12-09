@@ -20,6 +20,7 @@ ADMIN = SITE.parent / "admin"
 DASHBOARD = ADMIN / "dashboard.php"
 TOOLS = ADMIN / "browser-tools.php"
 PRIVATE_TOOLS = SITE.parents[1] / "app/hollowdeep-admin-browser-tools"
+WORKFLOW_DATA = SITE.parents[1] / "app/area-workflow-data"
 ADMIN_LINK = '<p><a href="/admin/browser-tools.php">Area Studio</a> · <a href="/admin/browser-tools.php?view=code">Server Workshop</a></p>'
 STUDIO_LINK = '<a href="/browser-play/workshop">Design an area</a>'
 
@@ -49,6 +50,7 @@ def smoke():
             "/browser-play/workshop-files/index.json": "404",
             "/browser-play/workshop-files/hollowdeep-server-kit.tar.gz": "404",
             "/admin/browser-tools.php": "303",
+            "/admin/browser-tools.php?workflow=kista": "303",
             "/admin/browser-tools.php?file=index.json": "303",
             "/admin/browser-tools.php?file=hollowdeep-server-kit.tar.gz": "303",
         }
@@ -119,6 +121,18 @@ def update(commit):
     shutil.copytree(SOURCE / "dist/linode-browser", public_stage)
     shutil.copytree(SOURCE / "dist/admin-tools", private_stage, dirs_exist_ok=True)
     shutil.copytree(SOURCE / "private/workshop-files", private_stage / "kit")
+    workflow = private_stage / "workflow"
+    (workflow / "lib").mkdir(parents=True, mode=0o755)
+    for name in ("area-workflow.php", "area-workflow.mjs"):
+        shutil.copyfile(SOURCE / "deploy/admin-tools" / name, workflow / name)
+    for name in ("area-studio.mjs", "studio-playtest.mjs", "area-workflow.mjs"):
+        shutil.copyfile(SOURCE / "lib" / name, workflow / "lib" / name)
+    run("php", "-l", workflow / "area-workflow.php")
+    if not WORKFLOW_DATA.exists() and not WORKFLOW_DATA.is_symlink():
+        run("install", "-d", "-m", "0700", "-o", "www-data", "-g", "www-data", WORKFLOW_DATA)
+    attrs = WORKFLOW_DATA.lstat()
+    if not WORKFLOW_DATA.is_dir() or WORKFLOW_DATA.is_symlink() or attrs.st_mode & 0o077:
+        raise RuntimeError("Unexpected area workflow storage permissions.")
     private_stage.chmod(0o755)
 
     for name, contents in (("index.php", new_home), ("dashboard.php", new_dashboard), ("browser-tools.php", controller)):

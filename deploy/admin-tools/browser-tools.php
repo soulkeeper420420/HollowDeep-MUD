@@ -5,17 +5,28 @@ require '/var/www/hollowdeep/app/hollowdeep_v2/bootstrap.php';
 header('Cache-Control: private, no-store');
 header('Referrer-Policy: same-origin');
 header('X-Content-Type-Options: nosniff');
-require_admin();
-session_write_close();
+$user = require_admin();
+$root = '/var/www/hollowdeep/app/hollowdeep-admin-browser-tools';
 
 $method = $_SERVER['REQUEST_METHOD'] ?? '';
+if (array_key_exists('workflow', $_GET)) {
+    if ($_GET !== ['workflow' => 'kista']) {
+        http_response_code(404);
+        exit;
+    }
+    $csrf = token();
+    session_write_close();
+    require $root . '/workflow/area-workflow.php';
+    handle_area_workflow($user, $method, $csrf, $root, '/var/www/hollowdeep/app/area-workflow-data');
+    exit;
+}
+session_write_close();
 if ($method !== 'GET' && $method !== 'HEAD') {
     header('Allow: GET, HEAD');
     http_response_code(405);
     exit;
 }
 
-$root = '/var/www/hollowdeep/app/hollowdeep-admin-browser-tools';
 $asset = $_GET['asset'] ?? null;
 $file = $_GET['file'] ?? null;
 $files = [

@@ -149,3 +149,15 @@
 .area-command { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: 7px; }
 .area-review-issues { flex: 1 0 100%; margin: 0; color: var(--muted-ink); }
 .area-review-issues li { margin-top: 5px; }
+
+.area-workflow .area-compare {
+  flex-basis: 100%;
+}
+
+.area-workflow .area-tools {
+  margin: 0;
+}
+
+.area-workflow details {
+  margin-top: 12px;
+}

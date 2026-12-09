@@ -8,6 +8,8 @@ import {
   toggleExit, withinMap, worldBuilderDraft,
 } from '../../lib/area-studio.mjs';
 import { ExplorerMap } from '../components/ExplorerMap';
+import AreaWorkflow from './AreaWorkflow';
+import { maxWalkCommands } from '../../lib/area-workflow.mjs';
 import { compareRoomDrafts, kistaDraft, playtestCommand, playtestDoor, playtestMap, reviewIssues, staffReviewPackage, startPlaytest } from '../../lib/studio-playtest.mjs';
 import './area-studio.css';
 
@@ -15,7 +17,7 @@ type Direction = keyof typeof directions;
 type Npc = { name: string; id: number; count: number; respawn: number };
 type Door = 'open' | 'closed';
 type Room = { name: string; terrain: string; description: string; notes: string; npcs?: Npc[] };
-type Draft = { format: string; version: number; name: string; rooms: Record<string, Room>; edges: string[]; start: string; doors?: Record<string, Door> };
+export type Draft = { format: string; version: number; name: string; rooms: Record<string, Room>; edges: string[]; start: string; doors?: Record<string, Door> };
 const labels = {north: 'North', east: 'East', south: 'South', west: 'West', up: 'Up', down: 'Down'};
 const arrows = {north: ArrowUp, east: ArrowRight, south: ArrowDown, west: ArrowLeft, up: Layers, down: Layers};
 const steps = Object.keys(directions) as Direction[];
@@ -44,6 +46,7 @@ export default function AreaStudio() {
   const [session, setSession] = useState<ReturnType<typeof startPlaytest> | null>(null);
   const [tested, setTested] = useState<{draft: Draft; visited: string[]} | null>(null);
   const [command, setCommand] = useState('');
+  const [trace, setTrace] = useState<{draft: Draft; commands: string[]} | null>(null);
   const [showSample, setShowSample] = useState(false);
   const [baseline, setBaseline] = useState<Draft | null>(null);
   const [reviewMode, setReviewMode] = useState<'staff' | 'native'>('staff');
@@ -185,6 +188,9 @@ export default function AreaStudio() {
   function play(input: string) {
     if (!session || !input.trim()) return;
     const next = playtestCommand(draft, session, input);
+    setTrace(previous => previous?.draft === draft &&
+      previous.commands.length < maxWalkCommands && /^[ -~]{1,80}$/.test(input)
+      ? {draft, commands: [...previous.commands, input]} : null);
     setSession(next);
     setFloor(position(next.current)[2]);
     setTested({draft, visited: [...new Set([...visited, ...next.visited])]});
@@ -218,6 +224,7 @@ export default function AreaStudio() {
         <button className={walk ? '' : 'area-primary'} disabled={!ready} onClick={() => {
           setCommand('');
           setSession(walk ? null : startPlaytest(draft));
+          if (!walk) setTrace({draft, commands: []});
           if (!walk && tested?.draft !== draft) setTested({draft, visited: [draft.start]});
           setFloor(position(walk ? selected : draft.start)[2]);
         }}><Compass size={17}/>{walk ? 'Back to editing' : 'Playtest draft'}</button>
@@ -370,6 +377,11 @@ export default function AreaStudio() {
           </>}
         </aside>
       </div>
+
+      <AreaWorkflow draft={draft} editing={ready && !walk}
+        trace={trace?.draft === draft ? trace.commands : []}
+        onLoad={next => {commit(next); select(next.start);}}
+        onDownload={download}/>
 
       <section className="area-handoff" aria-label="Review and export">
         <div><h2>Review & export</h2><p>{visited.length} of {entries.length} rooms visited in the current draft.{issues.length === 0 ? ' Area checks passed.' : ''}</p></div>
