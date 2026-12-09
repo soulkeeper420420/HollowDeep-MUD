@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { DoorOpen } from 'lucide-react';
+import { DoorOpen, UserRoundPlus } from 'lucide-react';
+import { browserPath } from '../../lib/browser-path.mjs';
 import { validCharacterLogin } from '../../lib/character-login.mjs';
 
 export type CharacterCredentials = { username: string; password: string };
@@ -29,17 +30,28 @@ export function WebsiteAccountForm({
     onSignIn({ username, password });
   }
 
-  return <>
-    <p>Use the same character name and password you use in HollowDeep MUD.</p>
-    <form className="website-account-form" onSubmit={submit}>
-      <label>Character name<input name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} minLength={3} maxLength={19} pattern="[A-Za-z]+" required /></label>
-      <label>Password<input name="password" type="password" autoComplete="current-password" minLength={3} maxLength={14} required /></label>
-      {error && <p className="website-account-error" role="alert">{error}</p>}
-      <div className="website-account-actions">
-        <button className="join-button" type="submit"><DoorOpen size={16}/>Sign in and play</button>
-        <button className="secondary-button" type="button" onClick={onCreate}>Create a character</button>
+  return <div className="realm-login">
+    <header className="realm-login-banner">
+      <img className="realm-login-scene" src={browserPath('/hollowdeep-gate.webp')} alt="" />
+      <div className="realm-login-heading">
+        <img className="realm-login-crest" src={browserPath('/hollowdeep-crest.webp')} alt="" />
+        <h2 id="modal-title">Gates of the Realm</h2>
+        <p>HollowDeep MUD</p>
       </div>
-    </form>
-    <p>New characters are created in the game terminal and can also be played in a MUD client.</p>
-  </>;
+    </header>
+    <div className="realm-login-content">
+      <h3>Sign in</h3>
+      <p>Enter your HollowDeep character name and password.</p>
+      <form className="website-account-form" onSubmit={submit}>
+        <label>Character name<input name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} minLength={3} maxLength={19} pattern="[A-Za-z]+" required /></label>
+        <label>Password<input name="password" type="password" autoComplete="current-password" minLength={3} maxLength={14} required /></label>
+        {error && <p className="website-account-error" role="alert">{error}</p>}
+        <button className="join-button realm-login-submit" type="submit"><DoorOpen size={16}/>Sign in and play</button>
+      </form>
+      <div className="realm-login-new">
+        <p>First time in HollowDeep?</p>
+        <button className="secondary-button" type="button" onClick={onCreate}><UserRoundPlus size={16}/>Create a character</button>
+      </div>
+    </div>
+  </div>;
 }

@@ -129,7 +129,9 @@ class Client:
         return self.read_until(expected, prompt=True, label=line)
 
     def create(self, name, password):
-        self.read_until('Please enter name: ', label='new connection')
+        greeting = self.read_until('Please enter name: ', label='new connection')
+        if 'Gates of the Realm' not in greeting or 'New here?' not in greeting:
+            raise SmokeFailure('native HollowDeep welcome screen is missing')
         # Printable option IDs and TTYPE payloads must never prefix a name.
         self.connection.sendall(bytes([255, 253, 86, 255, 250, 24, 0]) +
                                 b'MUDLET' + bytes([255, 240]))

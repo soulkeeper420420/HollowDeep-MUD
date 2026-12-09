@@ -8,6 +8,7 @@ import { ExplorerMap, type Exploration } from './components/ExplorerMap';
 import { createExplorationTracker } from '../lib/exploration-map.mjs';
 import { CommandWorkshop } from './components/CommandWorkshop';
 import { WebsiteAccountForm, type CharacterCredentials } from './components/WebsiteAccountForm';
+import './components/RealmLogin.css';
 import { createAnsiParser } from '../lib/ansi-parser.mjs';
 import { asciiTerminalText } from '../lib/ascii-terminal.mjs';
 import { startCharacterLogin } from '../lib/character-login.mjs';
@@ -215,7 +216,7 @@ export default function Game() {
 
   return <div className="app-shell">
     <header className="topbar">
-      <a className="brand" href={browserPath('/')} aria-label="Hollowdeep home"><div className="brand-mark"><Flame size={26} strokeWidth={1.25} /></div><div>HOLLOWDEEP<small>A MORDOR 3.0 REALM</small></div></a>
+      <a className="brand" href={browserPath('/')} aria-label="Hollowdeep home"><img className="brand-crest" src={browserPath('/hollowdeep-crest.webp')} alt="" width={42} height={42}/><div>HOLLOWDEEP<small>A MORDOR 3.0 REALM</small></div></a>
       <nav className="top-nav" aria-label="Main navigation"><button className="active" onClick={() => setModal(null)}>Play</button><button onClick={() => setModal('native')}>MUD client</button><a href={browserPath('/codex')}>Codex</a><a href={browserPath('/guides')}>Guides</a></nav>
       <div className="top-right"><span className="realm-version">ORIGINAL ENGINE · 3.00</span><button className="icon-button" aria-label="Settings" onClick={() => setModal('settings')}><Settings2 size={18}/></button></div>
     </header>
@@ -286,7 +287,7 @@ export default function Game() {
       </aside>
     </div>
 
-    {modal && <div className="modal-backdrop" onClick={() => setModal(null)}><section ref={modalRef} className={'modal ' + (modal === 'workshop' ? 'workshop-modal' : '')} role="dialog" aria-modal="true" aria-labelledby="modal-title" onClick={e => e.stopPropagation()}><button className="modal-close icon-button" aria-label="Close dialog" onClick={() => setModal(null)}><X size={20}/></button><div className="eyebrow">THE TRAVELER’S COMPANION</div><h2 id="modal-title">{modal === 'guide' ? 'Your field guide.' : modal === 'about' ? 'An old world. A new doorway.' : modal === 'login' ? 'HollowDeep account' : modal === 'native' ? 'Bring your favorite client.' : modal === 'commands' ? 'At your command.' : modal === 'journal' ? 'Remember the journey.' : modal === 'workshop' ? 'Your words. Your way.' : 'Make yourself at home.'}</h2>
+    {modal && <div className="modal-backdrop" onClick={() => setModal(null)}><section ref={modalRef} className={'modal ' + (modal === 'workshop' ? 'workshop-modal' : modal === 'login' ? 'realm-login-modal' : '')} role="dialog" aria-modal="true" aria-labelledby="modal-title" onClick={e => e.stopPropagation()}><button className="modal-close icon-button" aria-label="Close dialog" onClick={() => setModal(null)}><X size={20}/></button>{modal !== 'login' && <><div className="eyebrow">THE TRAVELER’S COMPANION</div><h2 id="modal-title">{modal === 'guide' ? 'Your field guide.' : modal === 'about' ? 'An old world. A new doorway.' : modal === 'native' ? 'Bring your favorite client.' : modal === 'commands' ? 'At your command.' : modal === 'journal' ? 'Remember the journey.' : modal === 'workshop' ? 'Your words. Your way.' : 'Make yourself at home.'}</h2></>}
       {modal === 'commands' && <CommandPalette onSelect={compose}/>}
       {modal === 'workshop' && <CommandWorkshop onPrepare={compose} hiddenInput={hiddenInput}/>}
       {modal === 'journal' && <AdventureJournal/>}

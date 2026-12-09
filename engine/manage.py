@@ -44,6 +44,32 @@ def replace_once(text, before, after, name):
         raise ValueError(f'{name}: expected exactly one patch anchor; original source differs')
     return text.replace(before, after, 1)
 
+def apply_login_screen(text):
+    """Replace only the native welcome text before the existing login prompts."""
+    original = (
+        '\tprint(fd, "\\n  Mordor v3.00");\n'
+        '\tprint(fd, "\\nProgrammed by:");\n'
+        '\tprint(fd, "\\n  Brett J. Vickers & Brooke Paul");\n'
+        ' \tprint(fd, "\\nContributions by: ");\n'
+        '\tprint(fd, "\\n  Steve Smith & Charles Marchant\\n"); '
+    )
+    screen = (
+        '\tprint(fd, "\\n"\n'
+        '\t    "  +--------------------------------------------------+\\n"\n'
+        '\t    "  |                    HOLLOWDEEP                    |\\n"\n'
+        '\t    "  |                 Gates of the Realm               |\\n"\n'
+        '\t    "  +--------------------------------------------------+\\n"\n'
+        '\t    "\\n"\n'
+        '\t    "  Lanterns burn at the gate. The roads below await.\\n"\n'
+        '\t    "\\n"\n'
+        '\t    "  Returning? Enter your character name.\\n"\n'
+        '\t    "  New here? Enter the name of your new character.\\n"\n'
+        '\t    "\\n"\n'
+        '\t    "  Mordor v3.00 by Brett J. Vickers & Brooke Paul\\n"\n'
+        '\t    "  Contributions by Steve Smith & Charles Marchant\\n");'
+    )
+    return replace_once(text, original, screen, 'native login screen')
+
 def prepare_archive(archive, destination, admin):
     if not re.fullmatch(r'[A-Z][a-z]{2,13}', admin):
         raise ValueError('Admin must be 3–14 letters, initial capital, then lowercase, e.g. Realmkeeper.')
@@ -251,7 +277,7 @@ def apply_compatibility(work, admin):
                             "\t\tif(lastchar == '\\n')", 'normalized prompt boundary')
         text = replace_once(text, '\t\telse\n\t\t\tPly[fd].io->intrpt &= ~1;',
                             '\t\telse if(lastchar >= 0)\n\t\t\tPly[fd].io->intrpt &= ~1;', 'protocol-only prompt state')
-        return text
+        return apply_login_screen(text)
     edit('io.c', io)
     def globals_(text):
         text = replace_once(text, '#include "mstruct.h"',
