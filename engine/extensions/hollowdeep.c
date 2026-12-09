@@ -276,21 +276,32 @@ static long long training_xp_required(creature *player)
 
 int hd_report(creature *player, cmd *command)
 {
+    const char *label = F_ISSET(player, PANSIC) ? "\033[32mStatus:\033[0m" : "Status:";
     char status[128];
-    char xp[32] = "unavailable";
+    char xp[16] = "unavailable";
     long long required = training_xp_required(player);
-    long long remaining;
 
     if (command->num > 1) {
         print(player->fd, "Usage: report\n");
         return 0;
     }
     if (required >= 0 && required <= 2147483647L && player->experience >= 0) {
-        remaining = required - player->experience;
-        snprintf(xp, sizeof(xp), "%lld", remaining > 0 ? remaining : 0LL);
+        char digits[sizeof(xp)];
+        char *out = xp;
+        unsigned int remaining = required > player->experience ?
+            (unsigned int)(required - player->experience) : 0;
+        size_t i, length;
+
+        snprintf(digits, sizeof(digits), "%u", remaining);
+        length = strlen(digits);
+        for (i = 0; i < length; i++) {
+            if (i && (length - i) % 3 == 0) *out++ = ',';
+            *out++ = digits[i];
+        }
+        *out = '\0';
     }
-    snprintf(status, sizeof(status), "Status: %d/%d HP | %d/%d MP | AC %d | XP to level: %s\n",
-             player->hpcur, player->hpmax, player->mpcur, player->mpmax,
+    snprintf(status, sizeof(status), "%s %d/%d HP | %d/%d MP | AC %d | XP to level: %s\n",
+             label, player->hpcur, player->hpmax, player->mpcur, player->mpmax,
              player->armor / 10, xp);
     print(player->fd, "%s", status);
     return 0;
