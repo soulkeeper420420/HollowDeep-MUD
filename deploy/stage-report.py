@@ -9,7 +9,6 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PREVIOUS = "bf41e6726136204c2eb08c51dfdb8cef9e411148"
 BASELINE = "88d22c4ac141059e7361bd50a41b3c8dfd94eaef78c0cfb24864426ca260dfdc"
 MODULES = ("hollowdeep.c", "hollowdeep.h")
 HELP = "help.242"
@@ -34,12 +33,20 @@ def stage(world, output):
     for path in live.iterdir():
         if path.name == "Makefile" or path.suffix in (".c", ".h", ".inc", ".S"):
             (source / path.name).write_bytes(party.support.regular(path))
-    patch = subprocess.check_output(["git", "-C", str(ROOT), "diff", "-U1", PREVIOUS,
-                                     "--", *(f"engine/extensions/{name}" for name in MODULES)])
-    if not patch:
-        raise RuntimeError("The reviewed report source patch is missing.")
-    subprocess.run(["patch", "--batch", "--forward", "--fuzz=0", "-p3",
-                    "-d", str(source)], input=patch, check=True)
+    # The live training view also handles remorts. Keep its implementation
+    # and install only the new command, including its native threshold lookup.
+    shared = (party.EXTENSIONS / "hollowdeep.c").read_text()
+    start = shared.index("/* Use the same table and high-level rule as native train(). */")
+    anchor = "static int training_progress(creature *player)"
+    end = shared.index(anchor, start)
+    module = source / "hollowdeep.c"
+    module.write_text(party.replace(module.read_text(encoding="latin-1"), anchor,
+                                    shared[start:end] + anchor), encoding="latin-1")
+    header = source / "hollowdeep.h"
+    anchor = "int spells(creature *player, cmd *command);"
+    header.write_text(party.replace(header.read_text(encoding="latin-1"), anchor,
+                                    anchor + "\nint report(creature *player, cmd *command);"),
+                      encoding="latin-1")
     commands = source / "global.c"
     table = commands.read_text(encoding="latin-1")
     if re.search(r'\{\s*"repo[^"]*"\s*,|\{\s*"[^"]+"\s*,\s*242\s*,', table):

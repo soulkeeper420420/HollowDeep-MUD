@@ -262,18 +262,23 @@ static int training_room_matches(creature *player)
 }
 
 /* Use the same table and high-level rule as native train(). */
-static long long training_xp_required(unsigned int level)
+static long long training_xp_required(creature *player)
 {
+    unsigned int level = (unsigned char)player->level;
     if (level < 1) return -1;
+#ifdef HD74_PRIVATE_NATIVE
+    return hd74_xp_for_life_next((int)level, hd74_verified_remorts(player->name));
+#else
     if (level < MAXALVL) return needed_exp[level - 1];
     return (long long)needed_exp[MAXALVL - 1] * level;
+#endif
 }
 
 int report(creature *player, cmd *command)
 {
     char status[128];
     char xp[32] = "unavailable";
-    long long required = training_xp_required((unsigned char)player->level);
+    long long required = training_xp_required(player);
     long long remaining;
 
     if (command->num > 1) {
@@ -302,7 +307,7 @@ static int training_progress(creature *player)
         print(player->fd, "Training progress is available for playable classes at level 1 or above.\n");
         return 0;
     }
-    threshold = training_xp_required(level);
+    threshold = training_xp_required(player);
     if (threshold > 2147483647L) {
         print(player->fd, "Training requirements exceed the original engine's supported range.\n");
         return 0;
