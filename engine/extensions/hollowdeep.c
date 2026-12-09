@@ -261,32 +261,57 @@ static int training_room_matches(creature *player)
     return 1;
 }
 
+/* Use the same table and high-level rule as native train(). */
+static long long training_xp_required(unsigned int level)
+{
+    if (level < 1) return -1;
+    if (level < MAXALVL) return needed_exp[level - 1];
+    return (long long)needed_exp[MAXALVL - 1] * level;
+}
+
+int report(creature *player, cmd *command)
+{
+    char status[128];
+    char xp[32] = "unavailable";
+    long long required = training_xp_required((unsigned char)player->level);
+    long long remaining;
+
+    if (command->num > 1) {
+        print(player->fd, "Usage: report\n");
+        return 0;
+    }
+    if (required >= 0 && required <= 2147483647L && player->experience >= 0) {
+        remaining = required - player->experience;
+        snprintf(xp, sizeof(xp), "%lld", remaining > 0 ? remaining : 0LL);
+    }
+    snprintf(status, sizeof(status), "Status: %d/%d HP | %d/%d MP | AC %d | XP to level: %s\n",
+             player->hpcur, player->hpmax, player->mpcur, player->mpmax,
+             player->armor / 10, xp);
+    print(player->fd, "%s", status);
+    return 0;
+}
+
 static int training_progress(creature *player)
 {
     unsigned int level = (unsigned char)player->level;
     unsigned int class_number = (unsigned char)player->class;
+    long long threshold;
     long required, price, missing_exp, missing_gold;
     int correct_room, ready;
     if (class_number < 1 || class_number > 10 || level < 1) {
         print(player->fd, "Training progress is available for playable classes at level 1 or above.\n");
         return 0;
     }
-    if (level < MAXALVL) {
-        required = needed_exp[level - 1];
-    } else {
-        /* The original on-disk ABI uses signed 32-bit long values. */
-        if (needed_exp[MAXALVL - 1] < 0 ||
-            needed_exp[MAXALVL - 1] > 2147483647L / (long)level) {
-            print(player->fd, "Training requirements exceed the original engine's supported range.\n");
-            return 0;
-        }
-        required = needed_exp[MAXALVL - 1] * (long)level;
+    threshold = training_xp_required(level);
+    if (threshold > 2147483647L) {
+        print(player->fd, "Training requirements exceed the original engine's supported range.\n");
+        return 0;
     }
-    if (required < 0 || required > 2147483647L ||
-        player->experience < 0 || player->gold < 0) {
+    if (threshold < 0 || player->experience < 0 || player->gold < 0) {
         print(player->fd, "Training progress is unavailable for these character values.\n");
         return 0;
     }
+    required = (long)threshold;
     price = required / 2L;
     missing_exp = player->experience < required ? required - player->experience : 0;
     missing_gold = player->gold < price ? price - player->gold : 0;

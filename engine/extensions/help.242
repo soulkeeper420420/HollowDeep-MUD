@@ -1,0 +1,8 @@
+REPORT
+
+Usage: report (or repo)
+
+Show your current and maximum hit points and magic points, armor class,
+and the experience still needed for your next level on one line. The
+report is private. Zero XP remaining means you meet the experience
+requirement. For training costs and location, see HELP HCLASS.

@@ -1,5 +1,9 @@
 # HollowDeep release notes
 
+## Character status report
+
+Use `report` or `repo` to see HP, MP, armor class, and XP remaining to the next level on one line. The report appears only in your own terminal. Browser players can also select **Quick status**.
+
 ## 2026-12-04 — Sign in with your HollowDeep character
 
 The browser client accepts the same character name and password as a native MUD client. Choose **Sign in to play** to open your existing character or **Create a character** to follow the game’s creation prompts.

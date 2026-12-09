@@ -8,4 +8,5 @@ int hclass(creature *player, cmd *command);
 int hquest(creature *player, cmd *command);
 int hprofile(creature *player, cmd *command);
 int spells(creature *player, cmd *command);
+int report(creature *player, cmd *command);
 #endif

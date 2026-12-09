@@ -196,6 +196,24 @@ static void player_views(creature *player, room *location)
     invoke(player, "hcommands unknown", hcommands); contains("Usage:");
     *player = original; *location = original_room;
 }
+static void report_views(creature *player)
+{
+    creature original = *player;
+    player->hpcur = 8; player->hpmax = 14;
+    player->mpcur = 2; player->mpmax = 5;
+    player->armor = 87;
+    invoke(player, "report", report);
+    contains("Status: 8/14 HP | 2/5 MP | AC 8 | XP to level: 56\n");
+    player->experience = 600;
+    invoke(player, "repo", report); contains("XP to level: 0\n");
+    player->level = 25;
+    invoke(player, "report", report); contains("XP to level: 374999400\n");
+    player->level = 0;
+    invoke(player, "report", report); contains("XP to level: unavailable\n");
+    invoke(player, "report extra", report); contains("Usage: report\n"); excludes("Status:");
+    *player = original;
+}
+
 int main(int argc, char **argv)
 {
     creature player;
@@ -207,6 +225,7 @@ int main(int argc, char **argv)
     memset(&player, 0, sizeof(player)); memset(&location, 0, sizeof(location)); memset(&command, 0, sizeof(command));
     strcpy(player.name, "Tester"); player.level = 1; player.class = FIGHTER; player.fd = 1; player.parent_rom = &location;
     player.gold = 123; player.experience = 456;
+    report_views(&player);
 
     quest(&player, "hquest next"); contains("hquest accept first-steps");
     assert(access("hollowdeep-data/tester.journal", F_OK) != 0); checks++;

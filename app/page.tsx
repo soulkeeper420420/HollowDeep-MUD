@@ -24,6 +24,7 @@ const COMMANDS = [
   { command: 'look', label: 'Look around', description: 'Read the room and discover its exits.', icon: Compass },
   { command: 'inventory', label: 'Inventory', description: 'See what you are carrying.', icon: Backpack },
   { command: 'score', label: 'Character', description: 'Review your character and progress.', icon: Shield },
+  { command: 'report', label: 'Quick status', description: 'Check HP, MP, armor class, and XP to the next level.', icon: ScrollText },
   { command: 'who', label: 'Adventurers', description: 'Find other players in the realm.', icon: Users },
   { command: 'help', label: 'Game help', description: 'Read the original Mordor help files.', icon: BookOpen },
 ];

@@ -10,6 +10,7 @@ const guides = [
 ];
 const commands = [
   ['look', 'Read the room and its exits.'], ['score', 'Check your original character statistics.'],
+  ['report', 'Check HP, MP, armor class, and XP to the next level.'],
   ['hprofile status', 'A compact view of health, magic, experience, gold, and Chronicle progress.'],
   ['hclass progress', 'See your next training requirements.'], ['hquest next', 'Find the next step in your Chronicles.'],
   ['hstance guarded', 'Trade physical accuracy for defense.'], ['hcommands mobile', 'Short commands for a small screen.'],
