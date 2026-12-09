@@ -45,14 +45,14 @@ def stage(world, output):
     header = source / "hollowdeep.h"
     anchor = "int spells(creature *player, cmd *command);"
     header.write_text(party.replace(header.read_text(encoding="latin-1"), anchor,
-                                    anchor + "\nint report(creature *player, cmd *command);"),
+                                    anchor + "\nint hd_report(creature *player, cmd *command);"),
                       encoding="latin-1")
     commands = source / "global.c"
     table = commands.read_text(encoding="latin-1")
     if re.search(r'\{\s*"repo[^"]*"\s*,|\{\s*"[^"]+"\s*,\s*242\s*,', table):
         raise RuntimeError("The report command, its shorthand, or command number is already in use.")
     anchor = '\t{ "hparty", 241, hparty },'
-    commands.write_text(party.replace(table, anchor, anchor + '\n\t{ "report", 242, report },'),
+    commands.write_text(party.replace(table, anchor, anchor + '\n\t{ "report", 242, hd_report },'),
                         encoding="latin-1")
     (output / "help").mkdir(mode=0o700)
     shutil.copyfile(party.EXTENSIONS / HELP, output / "help" / HELP)
@@ -63,7 +63,7 @@ def stage(world, output):
                        check=True, stdout=log, stderr=subprocess.STDOUT, timeout=180)
     candidate = source / "frp.new"
     if (not candidate.read_bytes().startswith(b"\x7fELF\x01") or
-            party.symbols(candidate) != party.symbols(live / "frp.new") | {"report"}):
+            party.symbols(candidate) != party.symbols(live / "frp.new") | {"hd_report"}):
         raise RuntimeError("The native executable differs outside the new report symbol.")
     if any(party.hash_at(world, key) != digest for key, digest in baseline.items()):
         raise RuntimeError("Live files changed while staging.")

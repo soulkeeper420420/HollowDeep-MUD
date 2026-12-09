@@ -274,7 +274,7 @@ static long long training_xp_required(creature *player)
 #endif
 }
 
-int report(creature *player, cmd *command)
+int hd_report(creature *player, cmd *command)
 {
     char status[128];
     char xp[32] = "unavailable";

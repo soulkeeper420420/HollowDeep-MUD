@@ -30,12 +30,14 @@ CORE = ('global files1 files2 files3 command1 command2 command3 command4 '
         'misc special1 compress memory combat logic main hollowdeep hollowdeep_net '
         'hollowdeep_staff hollowdeep_stance hollowdeep_build hollowdeep_ranges hollowdeep_bonus hollowdeep_help hollowdeep_social').split()
 EXTENSION_COMMANDS = ('hcommands', 'hclass', 'hquest', 'hprofile', 'hstaff', 'hmoderate', 'hstance', 'spells', 'hbuild', 'hdm', 'hbonus', 'dmcommands', 'staffclan', 'skills')
-EXTRA_COMMANDS = ((240, 'hclan'), (241, 'hparty'), (242, 'report'))
+COMMAND_TABLE = tuple((number, name, name) for number, name in enumerate(EXTENSION_COMMANDS, 84)) + (
+    (240, 'hclan', 'hclan'), (241, 'hparty', 'hparty'), (242, 'report', 'hd_report'),
+)
 EXTENSION_SOURCES = tuple(f'{name}.{suffix}' for name in
                           ('hollowdeep', 'hollowdeep_net', 'hollowdeep_staff', 'hollowdeep_stance', 'hollowdeep_build', 'hollowdeep_ranges', 'hollowdeep_bonus', 'hollowdeep_help', 'hollowdeep_social')
                           for suffix in ('c', 'h'))
 EXTRA_HELP = tuple(f'help.{number}' for number in (14, 78, 81, 82, 83, 100, 109, 123, 147, 148, 149, -2))
-EXTENSION_HELP = tuple(f'help.{number}' for number in range(84, 84 + len(EXTENSION_COMMANDS))) + tuple(f'help.{number}' for number, _ in EXTRA_COMMANDS) + EXTRA_HELP
+EXTENSION_HELP = tuple(f'help.{number}' for number, _, _ in COMMAND_TABLE) + EXTRA_HELP
 
 def replace_once(text, before, after, name):
     if text.count(before) != 1:
@@ -257,8 +259,8 @@ def apply_compatibility(work, admin):
                             'extension include')
         anchor = '\t{ "touch", 83, touch_of_death},'
         return replace_once(text, anchor, anchor + '\n' + ''.join(
-            f'\t{{ "{command}", {number}, {command} }},\n'
-            for number, command in (*enumerate(EXTENSION_COMMANDS, 84), *EXTRA_COMMANDS)) + '\n\t{ "spell", 91, spells },\n\t{ "dmhelp", 95, dmcommands },\n\t{ "hstaffclan", 96, staffclan },', 'command table')
+            f'\t{{ "{command}", {number}, {handler} }},\n'
+            for number, command, handler in COMMAND_TABLE) + '\n\t{ "spell", 91, spells },\n\t{ "dmhelp", 95, dmcommands },\n\t{ "hstaffclan", 96, staffclan },', 'command table')
     edit('global.c', globals_)
     def rewards(text):
         text = replace_once(text, '#include "mstruct.h"', '#include "mstruct.h"\n#include "hollowdeep_bonus.h"\n#include "hollowdeep_social.h"', 'bonus reward include')
@@ -349,8 +351,8 @@ def sync_extensions(work):
             or 'hd_bonus_xp(ply_ptr, expdiv)' not in (source_dir / 'creature.c').read_text(encoding='latin-1')
             or 'hd_bonus_gold(crt_ptr->gold)' not in (source_dir / 'creature.c').read_text(encoding='latin-1')
             or (source_dir / 'command2.c').read_text(encoding='latin-1').count('hd_bonus_can_take_gold(') != 4
-            or any(f'{{ "{command}", {number}, {command} }}' not in table
-                   for number, command in (*enumerate(EXTENSION_COMMANDS, 84), *EXTRA_COMMANDS))):
+            or any(f'{{ "{command}", {number}, {handler} }}' not in table
+                   for number, command, handler in COMMAND_TABLE)):
         raise ValueError('This checkout predates the current commands or staff/combat-stance hooks. Use the guarded '
                          'native updater or prepare a separate fresh checkout; keep the existing world and saves intact.')
     changes = []

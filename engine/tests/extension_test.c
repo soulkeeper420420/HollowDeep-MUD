@@ -202,15 +202,15 @@ static void report_views(creature *player)
     player->hpcur = 8; player->hpmax = 14;
     player->mpcur = 2; player->mpmax = 5;
     player->armor = 87;
-    invoke(player, "report", report);
+    invoke(player, "report", hd_report);
     contains("Status: 8/14 HP | 2/5 MP | AC 8 | XP to level: 56\n");
     player->experience = 600;
-    invoke(player, "repo", report); contains("XP to level: 0\n");
+    invoke(player, "repo", hd_report); contains("XP to level: 0\n");
     player->level = 25;
-    invoke(player, "report", report); contains("XP to level: 374999400\n");
+    invoke(player, "report", hd_report); contains("XP to level: 374999400\n");
     player->level = 0;
-    invoke(player, "report", report); contains("XP to level: unavailable\n");
-    invoke(player, "report extra", report); contains("Usage: report\n"); excludes("Status:");
+    invoke(player, "report", hd_report); contains("XP to level: unavailable\n");
+    invoke(player, "report extra", hd_report); contains("Usage: report\n"); excludes("Status:");
     *player = original;
 }
 
