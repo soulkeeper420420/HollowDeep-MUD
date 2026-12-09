@@ -38,7 +38,7 @@ test('prepared command links cannot encode control characters, malformed Unicode
 
 test('Chronicles are explicitly separate extensions with bounded cosmetic goals', () => {
   const chronicles = searchCodex('', 'Chronicles');
-  assert.deepEqual(chronicles.map(entry => entry.command), ['hcommands', 'hclass', 'hquest', 'hprofile']);
+  assert.deepEqual(chronicles.map(entry => entry.command), ['hcommands', 'hclass', 'hquest', 'hquest kista-pennant', 'hprofile']);
   for (const entry of chronicles) {
     assert.equal(entry.extension, true);
     assert.ok(entry.tags.includes('Hollowdeep extension'));

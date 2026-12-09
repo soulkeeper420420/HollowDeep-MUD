@@ -6,6 +6,13 @@ Syntax: hquest
         hquest survey
         hquest claim <id>
 
+KISTA EXPEDITION
+Accept at Kista Stables or the trailhead with hquest accept kista-pennant.
+Go down from the stables. Either route reaches the Old Survey Lookout.
+At the lookout, use hquest recover kista-pennant. Go back to the trailhead,
+then up to the stables. Use hquest claim kista-pennant there to earn the
+Kista Trailfinder badge. Use hquest kista-pennant to check your saved progress.
+
 Accept one or more chronicles, explore the original world, and survey each
 new room. Survey records the room your character is actually in. A room
 counts once; repeated surveys do not increase your count. Earlier surveys
@@ -22,8 +29,9 @@ Claim checks your recorded places and your actual current character level.
 Each badge is awarded once. These are cosmetic journal honors: no gold,
 experience, character title, or class is changed. Use hprofile to read them.
 
-Hquest next first shows an accepted chronicle whose badge you can claim.
-Otherwise it shows the first unfinished active chronicle and its remaining
+Hquest next shows the current Kista objective while that expedition is
+active. Otherwise it first shows a chronicle whose badge you can claim.
+It can also show the first unfinished active chronicle and its remaining
 places and levels. With no active chronicles, it suggests the next one to
 accept. This view does not accept, survey, or claim anything automatically.
 

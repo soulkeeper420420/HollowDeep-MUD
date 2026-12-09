@@ -36,6 +36,11 @@ extern struct {
 #define HD_PATH_BYTES 512
 #define HD_QUEST_COUNT 4
 #define HD_ALL_QUESTS ((1U << HD_QUEST_COUNT) - 1)
+#define HD_KISTA_STABLE 2002
+#define HD_KISTA_TRAILHEAD 8940
+#define HD_KISTA_LOOKOUT 8946
+#define HD_KISTA_QUEST "kista-pennant"
+#define HD_KISTA_BADGE "Kista Trailfinder"
 
 struct hd_quest {
     const char *id;
@@ -78,7 +83,7 @@ static const char *CLASS_GUIDES[] = {
 };
 
 /* Character names are an engine field, but still validate before using a path. */
-static int state_path(creature *player, char *path, size_t size)
+static int state_path(creature *player, const char *suffix, char *path, size_t size)
 {
     size_t i, length = 0;
     char name[81];
@@ -90,7 +95,7 @@ static int state_path(creature *player, char *path, size_t size)
         name[i] = (char)tolower(c);
     }
     name[length] = '\0';
-    return snprintf(path, size, "%s/%s.journal", HOLLOWDEEP_DATA_DIR, name) < (int)size;
+    return snprintf(path, size, "%s/%s.%s", HOLLOWDEEP_DATA_DIR, name, suffix) < (int)size;
 }
 
 static int ensure_directory(void)
@@ -104,7 +109,7 @@ static int ensure_directory(void)
 }
 
 /* Return 1 on a valid/new journal; corrupt files are never silently overwritten. */
-static int load_state(creature *player, struct hd_state *state)
+static int load_journal(creature *player, struct hd_state *state, const char *suffix, unsigned int mask)
 {
     char path[HD_PATH_BYTES], magic[16], extra;
     unsigned int version, i, j, room_number;
@@ -112,7 +117,7 @@ static int load_state(creature *player, struct hd_state *state)
     FILE *file;
     int fd;
     memset(state, 0, sizeof(*state));
-    if (!state_path(player, path, sizeof(path)) || !ensure_directory()) return 0;
+    if (!state_path(player, suffix, path, sizeof(path)) || !ensure_directory()) return 0;
     fd = open(path, O_RDONLY | O_NOFOLLOW);
     if (fd < 0) return errno == ENOENT;
     if (fstat(fd, &st) < 0 || !S_ISREG(st.st_mode) || st.st_size > 4096) { close(fd); return 0; }
@@ -120,8 +125,8 @@ static int load_state(creature *player, struct hd_state *state)
     if (!file) { close(fd); return 0; }
     if (fscanf(file, "%15s %u %u %u %u", magic, &version, &state->accepted,
                &state->claimed, &state->room_count) != 5 || strcmp(magic, "HOLLOWDEEP") || version != 1 ||
-        state->room_count > HD_MAX_ROOMS || (state->accepted & ~HD_ALL_QUESTS) ||
-        (state->claimed & ~HD_ALL_QUESTS) || (state->claimed & ~state->accepted)) { fclose(file); return 0; }
+        state->room_count > HD_MAX_ROOMS || (state->accepted & ~mask) ||
+        (state->claimed & ~mask) || (state->claimed & ~state->accepted)) { fclose(file); return 0; }
     for (i = 0; i < state->room_count; i++) {
         if (fscanf(file, "%u", &room_number) != 1 || room_number < 1 || room_number > 32767) { fclose(file); return 0; }
         for (j = 0; j < i; j++) if (state->rooms[j] == room_number) { fclose(file); return 0; }
@@ -132,13 +137,13 @@ static int load_state(creature *player, struct hd_state *state)
 }
 
 /* mkstemp + fsync + rename publishes the complete journal in one operation. */
-static int save_state(creature *player, const struct hd_state *state)
+static int save_journal(creature *player, const struct hd_state *state, const char *suffix)
 {
     char path[HD_PATH_BYTES], temporary[HD_PATH_BYTES];
     FILE *file;
     unsigned int i;
     int fd, ok;
-    if (!state_path(player, path, sizeof(path)) || !ensure_directory() ||
+    if (!state_path(player, suffix, path, sizeof(path)) || !ensure_directory() ||
         snprintf(temporary, sizeof(temporary), "%s/.journal-XXXXXX", HOLLOWDEEP_DATA_DIR) >= (int)sizeof(temporary)) return 0;
     fd = mkstemp(temporary);
     if (fd < 0) return 0;
@@ -152,9 +157,69 @@ static int save_state(creature *player, const struct hd_state *state)
     return 1;
 }
 
+static int load_state(creature *player, struct hd_state *state)
+{
+    return load_journal(player, state, "journal", HD_ALL_QUESTS);
+}
+
+static int save_state(creature *player, const struct hd_state *state)
+{
+    return save_journal(player, state, "journal");
+}
+
+static int load_kista(creature *player, struct hd_state *state)
+{
+    return load_journal(player, state, "kista", 1U) &&
+        state->room_count <= 1 &&
+        (!state->room_count || (state->accepted && state->rooms[0] == HD_KISTA_LOOKOUT)) &&
+        (!state->claimed || state->room_count == 1);
+}
+
 static void storage_error(creature *player)
 {
     print(player->fd, "Your chronicle could not be read or saved. Ask the game host to check hollowdeep-data. No achievement was granted.\n");
+}
+
+static int kista_status(creature *player, const struct hd_state *state)
+{
+    if (state->claimed) {
+        print(player->fd, "Kista Expedition complete. Badge: " HD_KISTA_BADGE ".\n");
+    } else if (state->room_count) {
+        print(player->fd, "Pennant recovered. Return to Kista Stables and use hquest claim " HD_KISTA_QUEST ".\n");
+    } else if (state->accepted) {
+        print(player->fd, "Take the ridge or stream route to the Old Survey Lookout. Use hquest recover " HD_KISTA_QUEST " there.\n");
+    } else {
+        print(player->fd, "At Kista Stables or the trailhead, use hquest accept " HD_KISTA_QUEST ". The trailhead is down from the stables.\n");
+    }
+    return 0;
+}
+
+static int kista_quest(creature *player, const char *action)
+{
+    struct hd_state state;
+    int here = player->parent_rom ? player->parent_rom->rom_num : 0;
+    if (!load_kista(player, &state)) { storage_error(player); return 0; }
+    if (!strcmp(action, "status") || state.claimed) return kista_status(player, &state);
+
+    if (!strcmp(action, "accept")) {
+        if (state.accepted || (here != HD_KISTA_STABLE && here != HD_KISTA_TRAILHEAD))
+            return kista_status(player, &state);
+        state.accepted = 1;
+        if (!save_journal(player, &state, "kista")) { storage_error(player); return 0; }
+        print(player->fd, "Accepted: Kista Expedition. The survey pennant is missing.\n");
+    } else if (!strcmp(action, "recover")) {
+        if (!state.accepted || state.room_count || here != HD_KISTA_LOOKOUT)
+            return kista_status(player, &state);
+        state.rooms[state.room_count++] = HD_KISTA_LOOKOUT;
+        if (!save_journal(player, &state, "kista")) { storage_error(player); return 0; }
+        print(player->fd, "You free your survey pennant from the lookout rail.\n");
+    } else {
+        if (!state.room_count || here != HD_KISTA_STABLE) return kista_status(player, &state);
+        state.claimed = 1;
+        if (!save_journal(player, &state, "kista")) { storage_error(player); return 0; }
+        print(player->fd, "You return the pennant and earn the " HD_KISTA_BADGE " badge!\n");
+    }
+    return kista_status(player, &state);
 }
 
 static int quest_index(const char *id)
@@ -372,7 +437,8 @@ int hclass(creature *player, cmd *command)
 int hprofile(creature *player, cmd *command)
 {
     struct hd_state state;
-    int i, badges = 0, compact = 0;
+    int i, badges = 0, compact = 0, kista_badge;
+    struct hd_state kista;
     unsigned int class_number = (unsigned char)player->class;
     if (command->num > 1) {
         if (strcmp(command->str[1], "status")) {
@@ -382,6 +448,7 @@ int hprofile(creature *player, cmd *command)
         compact = 1;
     }
     if (!load_state(player, &state)) { storage_error(player); return 0; }
+    kista_badge = load_kista(player, &kista) && kista.claimed;
     if (compact) {
         print(player->fd, "STATUS - %s | Level %u | %s\n", player->name,
               (unsigned int)(unsigned char)player->level,
@@ -391,12 +458,14 @@ int hprofile(creature *player, cmd *command)
         for (i = 0; i < HD_QUEST_COUNT; i++) if (state.claimed & (1U << i)) badges++;
         print(player->fd, "Chronicle: %u/%u places | %d/%d badges\n",
               state.room_count, (unsigned int)HD_MAX_ROOMS, badges, HD_QUEST_COUNT);
+        if (kista_badge) print(player->fd, "Badge: " HD_KISTA_BADGE "\n");
         print(player->fd, "Training: hclass progress | Next goal: hquest next\n");
         return 0;
     }
     print(player->fd, "HOLLOWDEEP CHRONICLE - %s\n", player->name);
     print(player->fd, "Recorded places: %u. Current character level: %u.\n", state.room_count, (unsigned char)player->level);
     for (i = 0; i < HD_QUEST_COUNT; i++) if (state.claimed & (1U << i)) { print(player->fd, "Badge: %s\n", QUESTS[i].badge); badges++; }
+    if (kista_badge) { print(player->fd, "Badge: " HD_KISTA_BADGE "\n"); badges++; }
     if (!badges) print(player->fd, "No badges yet. Start with hquest accept first-steps.\n");
     print(player->fd, "Badges are cosmetic journal honors. They do not modify your class, title, gold, or experience.\n");
     return 0;
@@ -446,8 +515,17 @@ int hquest(creature *player, cmd *command)
     int index, i;
     unsigned int bit, room_number;
     const char *action = command->num > 1 ? command->str[1] : "list";
+    if (!strcmp(action, HD_KISTA_QUEST) && command->num == 2) return kista_quest(player, "status");
+    if (command->num == 3 && !strcmp(command->str[2], HD_KISTA_QUEST) &&
+        (!strcmp(action, "accept") || !strcmp(action, "recover") || !strcmp(action, "claim")))
+        return kista_quest(player, action);
     if (!load_state(player, &state)) { storage_error(player); return 0; }
-    if (!strcmp(action, "next")) return next_quest(player, &state);
+    if (!strcmp(action, "next")) {
+        struct hd_state expedition;
+        if (load_kista(player, &expedition) && expedition.accepted && !expedition.claimed)
+            return kista_status(player, &expedition);
+        return next_quest(player, &state);
+    }
     if (!strcmp(action, "survey")) {
         if (!state.accepted) { print(player->fd, "Accept a chronicle first: hquest accept first-steps.\n"); return 0; }
         if (!player->parent_rom || player->parent_rom->rom_num < 1) { print(player->fd, "You cannot survey this location.\n"); return 0; }
@@ -490,6 +568,7 @@ int hquest(creature *player, cmd *command)
         print(player->fd, "  Places %u/%u; level %u/%u. Badge: %s.\n", state.room_count, QUESTS[i].rooms,
               (unsigned char)player->level, QUESTS[i].level, QUESTS[i].badge);
     }
+    print(player->fd, "Kista Expedition: hquest " HD_KISTA_QUEST "\n");
     print(player->fd, "hquest accept <id> | hquest survey | hquest claim <id> | hprofile\n");
     return 0;
 }

@@ -222,6 +222,39 @@ static void report_views(creature *player)
     *player = original;
 }
 
+static void kista_views(void)
+{
+    creature player = {0}, returning = {0};
+    room location = {0};
+    strcpy(player.name, "Surveyor");
+    player.parent_rom = &location;
+    quest(&player, "hquest accept kista-pennant"); contains("At Kista Stables");
+    location.rom_num = 8946;
+    quest(&player, "hquest recover kista-pennant"); contains("At Kista Stables"); excludes("You free");
+    assert(access("hollowdeep-data/surveyor.kista", F_OK) != 0);
+    location.rom_num = 8940;
+    quest(&player, "hquest accept kista-pennant"); contains("Accepted: Kista Expedition");
+    quest(&player, "hquest recover kista-pennant"); contains("Take the ridge or stream route"); excludes("You free");
+    location.rom_num = 2002;
+    quest(&player, "hquest claim kista-pennant"); contains("Take the ridge or stream route"); excludes("You return");
+    location.rom_num = 8946;
+    quest(&player, "hquest recover kista-pennant"); contains("You free your survey pennant");
+    quest(&player, "hquest recover kista-pennant"); contains("Pennant recovered"); excludes("You free");
+
+    strcpy(returning.name, "Surveyor");
+    returning.parent_rom = &location;
+    quest(&returning, "hquest kista-pennant"); contains("Pennant recovered");
+    quest(&returning, "hquest next"); contains("Pennant recovered");
+    quest(&returning, "hquest claim kista-pennant"); contains("Return to Kista Stables"); excludes("You return");
+    location.rom_num = 2002;
+    quest(&returning, "hquest claim kista-pennant"); contains("You return the pennant and earn");
+    quest(&player, "hquest claim kista-pennant"); contains("Kista Expedition complete"); excludes("You return");
+    invoke(&returning, "hprofile", hprofile); contains("Badge: Kista Trailfinder");
+    assert(access("hollowdeep-data/surveyor.journal", F_OK) != 0);
+    strcpy(returning.name, "Another");
+    quest(&returning, "hquest kista-pennant"); contains("At Kista Stables"); excludes("complete");
+}
+
 int main(int argc, char **argv)
 {
     creature player;
@@ -234,6 +267,7 @@ int main(int argc, char **argv)
     strcpy(player.name, "Tester"); player.level = 1; player.class = FIGHTER; player.fd = 1; player.parent_rom = &location;
     player.gold = 123; player.experience = 456;
     report_views(&player);
+    kista_views();
 
     quest(&player, "hquest next"); contains("hquest accept first-steps");
     assert(access("hollowdeep-data/tester.journal", F_OK) != 0); checks++;
