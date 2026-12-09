@@ -123,7 +123,7 @@ def stage(world, output):
     print("PRIVATE PARTY CLANS CANDIDATE", support.digest(raw), flush=True)
 
 def activate(output, checksum, helpers, *, targets=TARGETS, baseline_binary=support.ACTIVE_BINARY,
-             journal="party-clans", allow_existing_clans=False):
+             journal="party-clans", allow_existing_clans=False, verify_world=None):
     if os.geteuid() != 0:
         raise RuntimeError("Run activation from the authorized root console")
     support.protected_dir(output)
@@ -169,11 +169,16 @@ def activate(output, checksum, helpers, *, targets=TARGETS, baseline_binary=supp
                 if hash_at(world, name) != hash_value:
                     raise RuntimeError(f"Native release readback mismatch: {name}")
 
+        def verify_baseline():
+            verify(manifest["baseline"])
+            if verify_world is not None:
+                verify_world(world)
+
         already = all(hash_at(world, name) == digest for name, digest in manifest["candidate"].items())
         if already:
             print("PARTY CLANS ALREADY LIVE")
             return
-        verify(manifest["baseline"])
+        verify_baseline()
         if not allow_existing_clans and hash_at(world, "hollowdeep-data/clans.db") is not None:
             raise RuntimeError("An existing player clans database needs review before activation")
         native.require_empty()
@@ -184,7 +189,7 @@ def activate(output, checksum, helpers, *, targets=TARGETS, baseline_binary=supp
         def install():
             binary = files.pop(installer.BINARY)
             native.activate({"engine": {}, "world_updates": files}, release, binary, account,
-                            public, presence=True, before_install=lambda: verify(manifest["baseline"]),
+                            public, presence=True, before_install=verify_baseline,
                             verify_installed=lambda: verify(manifest["candidate"]))
 
         support.activate_with_browser(native, install)

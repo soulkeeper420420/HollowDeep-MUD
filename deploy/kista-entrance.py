@@ -58,7 +58,7 @@ def replace_exits(data, records, parser):
     return edited
 
 
-def check_builder_ranges(world):
+def check_builder_ranges(world, rooms=ROOMS):
     store = world / "hollowdeep-data/builders.db"
     if not store.exists() and not store.is_symlink():
         return
@@ -73,7 +73,7 @@ def check_builder_ranges(world):
         first, last = map(int, fields[n+1:n+3])
         if not 2 <= first <= last:
             raise RuntimeError("Invalid builder room range")
-        if any(first <= room <= last for room in ROOMS):
+        if any(first <= room <= last for room in rooms):
             raise RuntimeError("A builder assignment overlaps the Kista release")
 
 
