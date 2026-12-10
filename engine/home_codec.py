@@ -160,6 +160,13 @@ def patch_compressor_capacity(data):
     data = replace_once(data, b"#include <string.h>\n",
                         b'#include <string.h>\n#include "hd_home_record.h"\n',
                         "shared bounded compression capacities")
+    # The legacy hash squares values above 65,535. Signed long overflows on
+    # ELF32, and -O2 can miscompile the compressor. Only bits 6..17 of that
+    # square reach the wire hash; defined uint32 arithmetic retains those
+    # exact bits on both ABIs, including every legacy compressed stream.
+    data = replace_once(data, b"\tlong i, j;\n",
+                        b"\tuint32_t i, j; /* Defined legacy hash modulo 2^32. */\n",
+                        "defined 32-bit compression hash")
     data = replace_once(data, b"in_size > 100000 || cap <= 0",
                         b"(unsigned)in_size > HD_HOME_PLAYER_RAW_CAPACITY || cap <= 0",
                         "compress input boundary")
