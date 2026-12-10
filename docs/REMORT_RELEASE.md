@@ -157,6 +157,26 @@ Live verification checked files, services and the login boundary. Production
 characters were not remorted or used as test fixtures. The activation retained
 its private backup and rollback path.
 
+### Publication completed
+
+The browser client and admin tools were published from
+`c5086994d46a003c63bbf3e537028ff04b2260ad`. Its
+[CI run 48463324173](https://github.com/soulkeeper420420/HollowDeep-MUD/actions/runs/48463324173)
+passed both native and website jobs. Publication verified HTTPS, the signed
+WebSocket connection and the native character prompt on both official domains.
+The native process stayed running throughout the website update.
+
+The installed Server Workshop index contains the approved **67 files** and
+matches the published source bundle. Its source kit SHA-256 is
+`53353c18c14fd50f8cb9a2a1f52c57f3057403e56ae6c38bcd79d26dbe642f6b`.
+Unauthenticated public workshop routes return 404; admin routes require login.
+
+The [website announcement](https://www.hollowdeepmud.com/hollowdeep-site/news.php#remort-bard-training)
+and homepage notice are live. The release was posted once in
+[#change-log-hollowdeep](https://discord.com/channels/1556872250198851604/1560679491469312070/1580424013694369864).
+
+![Published Remort and Bard Training announcement](verification/remort-live.jpg)
+
 ## Following milestone
 
 Player ownership comes next: homes with durable storage and explicit guest

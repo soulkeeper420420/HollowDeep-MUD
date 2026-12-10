@@ -25,9 +25,14 @@
     "candidate_unchanged": true
   },
   "publication": {
-    "website": "pending",
+    "website": "published and verified",
+    "website_source_commit": "c5086994d46a003c63bbf3e537028ff04b2260ad",
+    "website_news_url": "https://www.hollowdeepmud.com/hollowdeep-site/news.php#remort-bard-training",
     "github": "merged to main through PR 9",
-    "discord": "pending"
+    "discord": "published",
+    "discord_channel_id": "1560679491469312070",
+    "discord_message_id": "1580424013694369864",
+    "verified_ci_run": 48463324173
   },
   "artifact_use": "The generic standalone installers contain the current maintained portable source and target the named historical predecessors below. Native remort requires the live atomic store. The current realm uses the guarded native adapter; these generic installers must not be run over it.",
   "native_predecessors": {
