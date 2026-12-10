@@ -21,10 +21,10 @@ BINARY = "src_3.00/frp.new"
 FORMAT = "hollowdeep-remort-progression-v1"
 NEW_MODULES = ("hollowdeep_remort.c", "hollowdeep_remort.h",
                "hd_remort_store.inc", "hd_remort_store.h")
-PUBLIC_DIFF_MODULES = ("hollowdeep.c", "hollowdeep_help.c")
+PUBLIC_DIFF_MODULES = ("hollowdeep.c",)
 PATCHED_MODULES = ("global.c", "Makefile", "hd_player_store.c", "io.c", "player.c", "command1.c",
                    "atomic_player_snapshot.c", "hd_necro_skeleton.c", "hd_conjure_runtime.c",
-                   *PUBLIC_DIFF_MODULES)
+                   "hollowdeep_help.c", *PUBLIC_DIFF_MODULES)
 HELP_NAMES = ("help.201", "help.243", "help.85", "help.46")
 NEW_HELP_NAMES = ("help.201", "help.243")
 ROOM_PATH = "rooms/r02048"
@@ -35,10 +35,13 @@ TARGETS = {BINARY, ROOM_PATH,
 NEW_TARGETS = {*(f"src_3.00/{name}" for name in NEW_MODULES),
                *(f"help/{name}" for name in NEW_HELP_NAMES)}
 REVIEWED_PATHS = {f"engine/extensions/{name}"
-                  for name in (*NEW_MODULES, *PUBLIC_DIFF_MODULES, *HELP_NAMES)}
+                  for name in (*NEW_MODULES, *PUBLIC_DIFF_MODULES, "hollowdeep_help.c", *HELP_NAMES)}
 BUILDER_PATH = "engine/bard_trainer.py"
 PREVIOUS_JOURNAL = Path("/etc/hollowdeep/class-progression.json")
 PREVIOUS_PAYLOAD_SHA256 = "67a45eebdf01572212be7b8f5ac33e7aba852ab9950ab027e17f76590df6069d"
+HELP_PROGRESSION_LINE = b"Progression: hclass progress | hclass trainer | hprogress | remort status\\n"
+HELP_BANNER_END = b"This index lists registered commands and aliases; each command enforces its requirements.\\n"
+NATIVE_HELP_BANNER_PREFIX = b"Skills: skills | Staff/building: dmcommands | Rules: help policy\\n"
 
 # These whole-file pins refer to the checked current private source, not to the
 # older portable source kit. An incomplete configuration stops every stage or
@@ -169,6 +172,9 @@ def reviewed_inputs(parent):
     files = {name: git("show", f"{commit}:engine/extensions/{name}")
              for name in (*NEW_MODULES, *HELP_NAMES)}
     files["reviewed_hollowdeep.c"] = git("show", f"{commit}:engine/extensions/hollowdeep.c")
+    files["reviewed_hollowdeep_help.c"] = git("show", f"{commit}:engine/extensions/hollowdeep_help.c")
+    validate_reviewed_help(git("show", f"{parent}:engine/extensions/hollowdeep_help.c"),
+                           files["reviewed_hollowdeep_help.c"])
     files["bard_trainer.py"] = git("show", f"{commit}:{BUILDER_PATH}")
     if any(not data for data in files.values()):
         raise RuntimeError("A reviewed release input is empty.")
@@ -188,6 +194,25 @@ def replace_once(data, before, after, label):
     if data.count(before) != 1:
         raise RuntimeError(f"The reviewed native source boundary changed: {label}")
     return data.replace(before, after, 1)
+
+
+def validate_reviewed_help(before, after):
+    # The portable helper has a shorter banner than the current native game.
+    # Accept only this exact reviewed public addition, then adapt the pinned
+    # native banner separately rather than applying a mismatched public hunk.
+    if HELP_PROGRESSION_LINE in before or after != replace_once(
+            before, HELP_BANNER_END, HELP_PROGRESSION_LINE + HELP_BANNER_END,
+            "reviewed public help banner"):
+        raise RuntimeError("The public help helper changed outside the reviewed progression line.")
+
+
+def patch_help(data):
+    pinned_source("hollowdeep_help.c", data)
+    if HELP_PROGRESSION_LINE in data:
+        raise RuntimeError("The native help banner already contains progression guidance.")
+    return replace_once(data, NATIVE_HELP_BANNER_PREFIX + HELP_BANNER_END,
+                        NATIVE_HELP_BANNER_PREFIX + HELP_PROGRESSION_LINE + HELP_BANNER_END,
+                        "expanded native help banner")
 
 
 def patch_commands(data):
@@ -317,6 +342,9 @@ def validate_native_linkage(source):
 
 def check_live_dependencies(world, manifest, output, bard):
     previous.check_live_source(world, manifest["source_inputs"])
+    helper = "src_3.00/hollowdeep_help.c"
+    if party.support.regular(output / helper) != patch_help(party.support.regular(world / helper)):
+        raise RuntimeError("The candidate help helper is not the exact reviewed native banner transformation.")
     updates, baselines = world_inputs(world, bard)
     if baselines != manifest["world_inputs"]:
         raise RuntimeError("The public trainer route changed after staging.")
@@ -345,7 +373,8 @@ def stage(world, output, parent):
     edited = {"global.c": patch_commands(snapshot["global.c"]),
               "Makefile": patch_makefile(snapshot["Makefile"]),
               "hd_player_store.c": patch_store(snapshot["hd_player_store.c"]),
-              "atomic_player_snapshot.c": patch_atomic_snapshot(snapshot["atomic_player_snapshot.c"])}
+              "atomic_player_snapshot.c": patch_atomic_snapshot(snapshot["atomic_player_snapshot.c"]),
+              "hollowdeep_help.c": patch_help(snapshot["hollowdeep_help.c"])}
     edited.update({name: patch_runtime(name, snapshot[name]) for name in CORE_REPLACEMENTS})
     bard = trainer_adapter()
     rooms, room_inputs = world_inputs(world, bard)

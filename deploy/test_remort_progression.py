@@ -63,14 +63,21 @@ CONJURE = (b'#include "mextern.h"\nvoid hd_cj_logout(creature *owner) {\n'
            b'    sync_vitals(s);\n    destroy(s);\n    memset(s,0,sizeof *s);\n}\n')
 GUIDANCE_BEFORE = b"static const short TRAINER_ROOMS[] = {\n    128, 1938, 2265\n};\nint keep_guidance = 7;\n"
 GUIDANCE_AFTER = b"static const short TRAINER_ROOMS[] = {\n    128, 1938, 2048, 2265\n};\nint keep_guidance = 7;\n"
-HELP_BEFORE = b'const char *progression_help = "pending";\nint live_only_help = 1;\n'
-HELP_AFTER = b'const char *progression_help = "remort";\nint live_only_help = 1;\n'
+HELP_BEFORE = (b'print(player->fd, "HOLLOWDEEP HELP\\nStart here: welcome | help topics | hcommands mobile\\n'
+               b'help <command> | help commands [page] | help search <text> [page]\\n'
+               b'help hollowdeep | help social [page] | help spells [page]\\n'
+               b'Skills: skills | Staff/building: dmcommands | Rules: help policy\\n'
+               b'This index lists registered commands and aliases; each command enforces its requirements.\\n");\n'
+               b'#ifdef HD_NECROMANCER_PLAYTEST\n'
+               b'print(player->fd, "Class guide: help necromancer | help raise corpse | help conjure\\n");\n'
+               b'#endif\nint live_only_help = 1;\n')
+HELP_AFTER = HELP_BEFORE.replace(
+    b'This index lists registered commands and aliases;',
+    b'Progression: hclass progress | hclass trainer | hprogress | remort status\\n'
+    b'This index lists registered commands and aliases;')
 GUIDANCE_PATCH = (b"--- a/engine/extensions/hollowdeep.c\n+++ b/engine/extensions/hollowdeep.c\n"
                   b"@@ -1,3 +1,3 @@\n static const short TRAINER_ROOMS[] = {\n"
-                  b"-    128, 1938, 2265\n+    128, 1938, 2048, 2265\n };\n"
-                  b"--- a/engine/extensions/hollowdeep_help.c\n+++ b/engine/extensions/hollowdeep_help.c\n"
-                  b'@@ -1,2 +1,2 @@\n-const char *progression_help = "pending";\n'
-                  b'+const char *progression_help = "remort";\n int live_only_help = 1;\n')
+                  b"-    128, 1938, 2265\n+    128, 1938, 2048, 2265\n };\n")
 
 
 def elf32(payload=b"fixture"):
@@ -189,12 +196,47 @@ class RemortReleaseTests(unittest.TestCase):
         operations = {"global.c": release.patch_commands, "Makefile": release.patch_makefile,
                       "hd_player_store.c": release.patch_store,
                       "atomic_player_snapshot.c": release.patch_atomic_snapshot,
+                      "hollowdeep_help.c": release.patch_help,
                       **{name: lambda data, name=name: release.patch_runtime(name, data)
                          for name in release.CORE_REPLACEMENTS}}
         with self.configured():
             for name, operation in operations.items():
                 with self.subTest(name=name), self.assertRaises(RuntimeError):
                     operation(self.originals[name] + b"/* unreviewed change */\n")
+
+    def test_native_help_preserves_expanded_banner_and_private_handlers_exactly(self):
+        with self.configured():
+            result = release.patch_help(HELP_BEFORE)
+        self.assertEqual(result, HELP_AFTER)
+        self.assertEqual(result.replace(release.HELP_PROGRESSION_LINE, b""), HELP_BEFORE)
+        self.assertEqual(result.count(release.HELP_PROGRESSION_LINE), 1)
+        self.assertIn(b"help topics | hcommands mobile", result)
+        self.assertIn(b"help spells [page]", result)
+        self.assertIn(b"help necromancer | help raise corpse | help conjure", result)
+        self.assertEqual(release.PUBLIC_DIFF_MODULES, ("hollowdeep.c",))
+        for data in (HELP_BEFORE.replace(release.NATIVE_HELP_BANNER_PREFIX, b"changed"),
+                     HELP_BEFORE + release.NATIVE_HELP_BANNER_PREFIX + release.HELP_BANNER_END, HELP_AFTER):
+            with self.subTest(data=data), self.configured(), \
+                    patch.dict(release.LIVE_SOURCE_SHA256, {"hollowdeep_help.c": release.digest(data)}), \
+                    self.assertRaises(RuntimeError):
+                release.patch_help(data)
+
+    def test_public_help_change_is_limited_to_the_single_reviewed_progression_line(self):
+        before = b'print(player->fd, "HOLLOWDEEP HELP\\n' + release.HELP_BANNER_END + b'");\n'
+        after = before.replace(release.HELP_BANNER_END, release.HELP_PROGRESSION_LINE + release.HELP_BANNER_END)
+        release.validate_reviewed_help(before, after)
+        for original, changed in ((before, before), (before, after + b"unreviewed command\n"),
+                                  (before, after.replace(b"HOLLOWDEEP HELP", b"other help")),
+                                  (before * 2, after * 2), (after, after)):
+            with self.subTest(original=original, changed=changed), self.assertRaises(RuntimeError):
+                release.validate_reviewed_help(original, changed)
+
+    def test_build_cannot_replace_native_help_with_the_short_portable_helper(self):
+        with self.staged_environment(build_effect=lambda: (self.output / "src_3.00/hollowdeep_help.c").write_bytes(
+                b"short portable helper without native topics\n")), self.assertRaises(RuntimeError):
+            self.stage()
+        self.assertFalse((self.output / "manifest.json").exists())
+        self.assertEqual((self.source / "hollowdeep_help.c").read_bytes(), HELP_BEFORE)
 
     def test_command_registration_preserves_existing_handlers_and_protects_help_number(self):
         with self.configured():
