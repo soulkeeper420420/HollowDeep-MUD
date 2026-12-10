@@ -23,6 +23,8 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 PROMPT = re.compile(r'\(-?\d+ H -?\d+ M\): ')
 PLAIN_PROMPT = re.compile(r'^: ', re.MULTILINE)
+PAGER_PROMPT = '[Hit Return, Q to Quit]: '
+MAX_PAGER_ADVANCES = 8
 ANSI = re.compile(r'\x1b\[[0-?]*[ -/]*[@-~]')
 TIMEOUT = 12
 QUIT_TIMEOUT = 45
@@ -80,8 +82,9 @@ class Client:
                 self.telnet = 'text' if byte == 240 else 'subnegotiation'
         return output.decode('latin-1').replace('\r', '')
 
-    def read_until(self, expected, *, prompt=False, label='server response', timeout=TIMEOUT):
+    def read_until(self, expected, *, prompt=False, paginate=False, label='server response', timeout=TIMEOUT):
         deadline = time.monotonic() + timeout
+        pager_end, pager_advances = 0, 0
         pattern = expected if isinstance(expected, re.Pattern) else None
         if pattern is None:
             expected = (expected,) if isinstance(expected, str) else tuple(expected)
@@ -110,6 +113,14 @@ class Client:
                 for password in self.passwords:
                     excerpt = excerpt.replace(password, '[redacted]')
                 raise SmokeFailure(f'{label}: timed out waiting for {expected!r}; received {excerpt!r}')
+            if paginate:
+                pager = visible.find(PAGER_PROMPT, pager_end)
+                if pager >= 0:
+                    if pager_advances >= MAX_PAGER_ADVANCES:
+                        raise SmokeFailure(f'{label}: excessive help pagination')
+                    pager_end = pager + len(PAGER_PROMPT)
+                    pager_advances += 1
+                    self.send('')
             try:
                 self.connection.settimeout(min(0.2, remaining))
                 data = self.connection.recv(8192)
@@ -124,9 +135,9 @@ class Client:
     def send(self, line):
         self.connection.sendall(line.encode('ascii') + b'\r\n')
 
-    def command(self, line, expected):
+    def command(self, line, expected, *, paginate=False):
         self.send(line)
-        return self.read_until(expected, prompt=True, label=line)
+        return self.read_until(expected, prompt=True, paginate=paginate, label=line)
 
     def create(self, name, password):
         greeting = self.read_until('Please enter name: ', label='new connection')
@@ -284,7 +295,20 @@ def run(args):
                 hero.command('spells', ('YOUR KNOWN SPELLS', 'Spells known:', 'Mana:'))
                 hero.command('spell', 'YOUR KNOWN SPELLS')
                 hero.command('spells fireball', 'Usage: spells')
-                hero.command('help spell', 'SPELLS - Your learned spells')
+                hero.command('help spell', ('SPELLS - Your spellbook and carried scrolls',
+                                           'spells scrolls', 'saved lesson consumes exactly that one scroll.',
+                                           'invalid scrolls are preserved.',
+                                           'help spells retains the full magic catalog.'), paginate=True)
+                hero.command('help study', ('STUDY / LEARN - Learn a spell from a scroll',
+                                           'consumes exactly one scroll.',
+                                           'inventory after reconnecting before retrying.',
+                                           'spellcasting requirements.'), paginate=True)
+                hero.command('help train', ('TRAIN - Advance one character level',
+                                           'Your accumulated XP is retained.',
+                                           'after reconnecting before attempting another train.'), paginate=True)
+                hero.command('help hclass', ('HCLASS - Class guidance and training',
+                                            'hclass trainers', 'entry-level',
+                                            'they do not train, spend gold, or change flags.'), paginate=True)
                 hero.command('hstance', 'Combat stance: balanced.')
                 hero.command('hstaff whoami', 'role: player')
                 hero.command('help', 'HOLLOWDEEP HELP')

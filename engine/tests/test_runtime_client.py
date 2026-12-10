@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise smoke-client prompts and quit recovery without sockets or real sleeps."""
+"""Exercise smoke-client prompts, help paging and quit recovery without sockets or sleeps."""
 from collections import deque
 import importlib.util
 from pathlib import Path
@@ -157,6 +157,56 @@ class QuitTests(unittest.TestCase):
         result = client.read_until(('Alpha', 'Beta'), prompt=True)
         self.assertEqual(result, 'Alpha\nBeta\n(10 H 10 M): ')
         self.assertEqual(client.pending, 'after')
+
+    def test_updated_help_pages_reach_their_final_text_and_game_prompt(self):
+        for number, command in ((39, 'study'), (46, 'train'), (85, 'hclass'), (91, 'spell')):
+            with self.subTest(help_page=number):
+                lines = (runtime.ROOT / 'extensions' / f'help.{number}').read_text().splitlines(keepends=True)
+                # Native view_file pauses after 21 lines, including exactly 21
+                # lines at EOF, when one more Return resumes an empty last page.
+                pages = [''.join(lines[start:start + 21]) for start in range(0, len(lines), 21)]
+                if len(lines) % 21 == 0:
+                    pages.append('')
+                replies = [(page + (runtime.PAGER_PROMPT if index < len(pages) - 1
+                                    else '(10 H 10 M): after')).encode('ascii')
+                           for index, page in enumerate(pages)]
+                client, connection = self.client(replies)
+                expected = (lines[0].strip(), lines[-1].strip())
+                response = client.command(f'help {command}', expected, paginate=True)
+                self.assertTrue(all(token in response for token in expected))
+                self.assertTrue(response.endswith('(10 H 10 M): '))
+                self.assertEqual(client.pending, 'after')
+                self.assertEqual(connection.sent, [f'help {command}\r\n'.encode('ascii')]
+                                 + [b'\r\n'] * (len(pages) - 1))
+
+    def test_fragmented_pager_is_advanced_once_and_keeps_earlier_page_text(self):
+        client, connection = self.client([
+            [b'SPELLS - Your spellbook and carried scrolls\n[Hit Return, Q', b' to Quit]: '],
+            [b'Final saving guidance.\n', b'(10 H 10 M): '],
+        ])
+        response = client.command('help spell', ('SPELLS - Your spellbook', 'Final saving guidance.'), paginate=True)
+        self.assertIn('SPELLS - Your spellbook', response)
+        self.assertIn('Final saving guidance.', response)
+        self.assertEqual(connection.sent, [b'help spell\r\n', b'\r\n'])
+
+    def test_paging_does_not_replace_missing_text_or_final_prompt_gates(self):
+        for final in (b'Missing the required guidance.\n(10 H 10 M): ', b'Required guidance.\n'):
+            with self.subTest(final=final):
+                client, connection = self.client([b'Heading\n' + runtime.PAGER_PROMPT.encode('ascii'), final])
+                with self.assertRaisesRegex(runtime.SmokeFailure, 'timed out'):
+                    client.command('help spell', ('Heading', 'Required guidance.'), paginate=True)
+                self.assertEqual(connection.sent, [b'help spell\r\n', b'\r\n'])
+
+    def test_pager_advancement_is_opt_in_and_bounded(self):
+        marker = runtime.PAGER_PROMPT.encode('ascii')
+        client, connection = self.client([b'Heading\n' + marker])
+        with self.assertRaisesRegex(runtime.SmokeFailure, 'timed out'):
+            client.command('help spell', 'Heading')
+        self.assertEqual(connection.sent, [b'help spell\r\n'])
+        client, connection = self.client([b'Heading\n' + marker] + [marker] * runtime.MAX_PAGER_ADVANCES)
+        with self.assertRaisesRegex(runtime.SmokeFailure, 'excessive help pagination'):
+            client.command('help spell', 'Heading', paginate=True)
+        self.assertEqual(connection.sent, [b'help spell\r\n'] + [b'\r\n'] * runtime.MAX_PAGER_ADVANCES)
 
     def test_founder_plain_prompt_can_arrive_in_fragments(self):
         client, connection = self.client([
