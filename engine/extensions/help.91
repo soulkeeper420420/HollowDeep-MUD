@@ -1,16 +1,25 @@
-SPELLS - Your learned spells
+SPELLS - Your spellbook and carried scrolls
 
 Syntax: spells
-        spell
+        spells scrolls
+        spell [scrolls]
 
-Lists the spells your character currently knows, alphabetically, one per line.
-Also shows your current and maximum mana. Spell is the short form of spells.
+Spells lists the spells your character knows, alphabetically, and shows your
+current and maximum mana. Spell is an alias of spells.
+
+Spells scrolls inspects visible scrolls carried in your inventory. It shows
+whether each scroll can teach a spell, is already learned, is restricted,
+or has an invalid spell. Remove an equipped scroll and take a scroll out of
+its container before studying it. Previewing never consumes a scroll or
+teaches a spell.
+
+To learn, use study <scroll> [#] or learn <scroll> [#]. The optional number
+selects among ALL visible inventory objects matching your search. A successful
+saved lesson consumes exactly that one scroll. Already-known, restricted and
+invalid scrolls are preserved. Read help study for saving and retry guidance.
 
 Use cast <spell> [target] to cast and help <spell-name> for a spell's rules.
-Learning and casting retain the original class, level, mana and condition
-requirements. A learned spell is not necessarily ready to cast right now.
-If you know no spells, use help study to learn about studying scrolls.
-
-This command only reads your character. It does not cast, spend mana, teach
-spells, change cooldowns or save anything. Help spell shows this page;
-help spells retains the original catalog of all spells in the game.
+A known spell still requires the class, level, mana and conditions needed
+to cast it. These inspection commands do not cast, spend mana, change
+cooldowns, teach spells, or save anything. Help spell shows this page;
+help spells retains the full magic catalog.

@@ -1,0 +1,21 @@
+TRAIN - Advance one character level
+
+Syntax: train
+
+Earn experience and gold, then visit a training hall for your class. Use
+hclass progress to see the running game's XP requirement, gold fee and
+readiness checks. Use hclass trainer for listed public training halls and
+their entry-level limits. Ask staff if no hall is listed for your class.
+
+Training requires the correct class training room, sufficient XP and gold,
+training approval, and sight. When ready, train advances one level and charges
+that level's gold fee. Your accumulated XP is retained. Having enough XP for
+several levels still requires a separate train action and fee for each level.
+
+Requirements follow the running game's progression rules, including your
+current life. When level training is complete, read help remort for the
+separate rebirth requirements. Reaching a training limit does not by itself
+confirm eligibility for remort.
+
+If the game asks you to reconnect to confirm a save, inspect your level,
+gold and hclass progress after reconnecting before attempting another train.

@@ -11,6 +11,10 @@
  */
 #include "mstruct.h"
 #include "hollowdeep.h"
+#include "hollowdeep_learning.h"
+#ifdef HD74_PRIVATE_NATIVE
+#include "hd74_xp.h"
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -239,8 +243,10 @@ int spells(creature *player, cmd *command)
     const char *known[sizeof(player->spells) * 8];
     size_t count = 0, i;
     int id;
+    if (command->num == 2 && command->val[1] == 1 && !strcmp(command->str[1], "scrolls"))
+        return hd_scrolls(player, command);
     if (command->num > 1) {
-        print(player->fd, "Usage: spells (or spell). To cast, use cast <spell> [target].\n");
+        print(player->fd, "Usage: spells [scrolls] (or spell [scrolls]). To cast, use cast <spell> [target].\n");
         return 0;
     }
     for (i = 0; spllist[i].splno != -1; i++) {
@@ -274,8 +280,9 @@ int hcommands(creature *player, cmd *command)
         print(player->fd, "Help: ? <command> | Save: save | Leave: quit\n");
         print(player->fd, "If quit asks you to wait, wait and enter quit again.\n");
         print(player->fd, "Compact status: hprofile status\n");
-        print(player->fd, "Known spells: spells (or spell)\n");
-        print(player->fd, "Training: hclass progress | Next goal: hquest next\n");
+        print(player->fd, "Known spells: spells | Carried scrolls: spells scrolls\n");
+        print(player->fd, "Training: hclass progress | Trainers: hclass trainer\n");
+        print(player->fd, "Next goal: hquest next\n");
         return 0;
     }
     if (!strcmp(topic, "social")) {
@@ -300,12 +307,12 @@ int hcommands(creature *player, cmd *command)
     print(player->fd, "Fight: kill <creature>, cast <spell> [target], flee\n");
     print(player->fd, "Warning: original Mordor's flee can drop your wielded weapon.\n");
     print(player->fd, "Character: score, equipment, inventory, train, study <scroll>\n");
-    print(player->fd, "Known magic: spells (or spell); help <spell> for its rules\n");
+    print(player->fd, "Known magic: spells | Inspect carried scrolls: spells scrolls\n");
     print(player->fd, "Staff world tools: hbuild | Role-based DM powers: hdm\n");
     print(player->fd, "Timed monster XP/gold events: hbonus\n");
     print(player->fd, "Together: who, say <message>, tell <name> <message>, follow <name>, group, gtalk <message>\n");
     print(player->fd, "Chronicles: hquest, hquest accept <id>, hquest survey, hquest claim <id>, hprofile\n");
-    print(player->fd, "Class guide: hclass [class-name]. Original rules: help <command>.\n");
+    print(player->fd, "Class guide: hclass [class-name] | Trainers: hclass trainer\n");
     print(player->fd, "Quick views: hprofile status, hclass progress, hquest next\n");
     print(player->fd, "Find commands: help commands | help search <text> | skills [all] | dmcommands\n");
     print(player->fd, "Staff channel: staffclan who | staffclan say <message>\n");
@@ -313,20 +320,25 @@ int hcommands(creature *player, cmd *command)
     return 0;
 }
 
-static int training_room_matches(creature *player)
+static int room_trains_class(const room *location, unsigned int class_number)
 {
-    unsigned int i, class_number = (unsigned char)player->class;
-    if (!player->parent_rom) return 0;
+    unsigned int i;
+    if (!location) return 0;
     /* Match original train(): class bit 0 maps to RTRAIN+3. */
     for (i = 0; i < 4; i++) {
         int class_bit = (class_number & (1U << i)) != 0;
-        int room_bit = F_ISSET(player->parent_rom, RTRAIN + 3 - i) != 0;
+        int room_bit = F_ISSET(location, RTRAIN + 3 - i) != 0;
         if (class_bit != room_bit) return 0;
     }
     return 1;
 }
 
-/* Use the same table and high-level rule as native train(). */
+static int training_room_matches(creature *player)
+{
+    return room_trains_class(player->parent_rom, (unsigned char)player->class);
+}
+
+/* Use the same table and life-specific rule as native train(). */
 static long long training_xp_required(creature *player)
 {
     unsigned int level = (unsigned char)player->level;
@@ -337,6 +349,24 @@ static long long training_xp_required(creature *player)
     if (level < MAXALVL) return needed_exp[level - 1];
     return (long long)needed_exp[MAXALVL - 1] * level;
 #endif
+}
+
+/* 0: valid costs; 1: no further training; -1: invalid; -2: native overflow. */
+static int training_costs(creature *player, long *required, long *price)
+{
+#ifdef HD74_PRIVATE_NATIVE
+    if (hd74_training_cost_for_remorts((int)(unsigned char)player->level,
+            hd74_verified_remorts(player->name), required, price) != 0)
+        return 1;
+    if (*required < 0 || *price < 0) return -1;
+#else
+    long long threshold = training_xp_required(player);
+    if (threshold > 2147483647L) return -2;
+    if (threshold < 0) return -1;
+    *required = (long)threshold;
+    *price = *required / 2L;
+#endif
+    return 0;
 }
 
 int hd_report(creature *player, cmd *command)
@@ -376,24 +406,26 @@ static int training_progress(creature *player)
 {
     unsigned int level = (unsigned char)player->level;
     unsigned int class_number = (unsigned char)player->class;
-    long long threshold;
     long required, price, missing_exp, missing_gold;
-    int correct_room, ready;
+    int correct_room, ready, costs;
     if (class_number < 1 || class_number > 10 || level < 1) {
         print(player->fd, "Training progress is available for playable classes at level 1 or above.\n");
         return 0;
     }
-    threshold = training_xp_required(player);
-    if (threshold > 2147483647L) {
+    costs = training_costs(player, &required, &price);
+    if (costs == 1) {
+        print(player->fd, "No further level training is available for your current life.\n");
+        print(player->fd, "Read help remort for the separate rebirth requirements.\n");
+        return 0;
+    }
+    if (costs == -2) {
         print(player->fd, "Training requirements exceed the original engine's supported range.\n");
         return 0;
     }
-    if (threshold < 0 || player->experience < 0 || player->gold < 0) {
+    if (costs < 0 || player->experience < 0 || player->gold < 0) {
         print(player->fd, "Training progress is unavailable for these character values.\n");
         return 0;
     }
-    required = (long)threshold;
-    price = required / 2L;
     missing_exp = player->experience < required ? required - player->experience : 0;
     missing_gold = player->gold < price ? price - player->gold : 0;
     correct_room = training_room_matches(player);
@@ -404,7 +436,7 @@ static int training_progress(creature *player)
           player->experience, required, missing_exp);
     print(player->fd, "Gold: %ld / %ld cost; %ld more needed.\n",
           player->gold, price, missing_gold);
-    print(player->fd, "Training room: %s.\n", correct_room ? "matches your class" : "find your class's training room");
+    print(player->fd, "Training room: %s.\n", correct_room ? "matches your class" : "find your class's training room with hclass trainer");
     if (F_ISSET(player, PBLIND)) print(player->fd, "Training is blocked while you are blind.\n");
     if (!F_ISSET(player, PSECOK)) print(player->fd, "Training approval is pending. Try again shortly.\n");
     if (ready) print(player->fd, "Ready: use train here to advance one level.\n");
@@ -413,11 +445,91 @@ static int training_progress(creature *player)
     return 0;
 }
 
+/* Curated public training halls from the native world, not a scan of hidden
+ * or staff rooms. Re-read the room header each time so removed/reassigned
+ * halls are not advertised. Do not call load_rom: it can evict and save rooms.
+ * This first directory intentionally does not claim complete class coverage. */
+static const short TRAINER_ROOMS[] = {
+    128, 291, 293, 294, 307, 310, 312, 314,
+    1812, 1845, 1851, 1853, 1855, 1857, 1859,
+    1930, 1932, 1934, 1937, 1938,
+    2265, 2267, 2270, 2272, 2273, 2295, 2297,
+    2465, 2467, 2469, 2471, 2473, 2476, 2478, 2480, 2482, 2484,
+    3595, 3743, 3745, 3747, 3910, 3939, 3949, 3976, 3977, 3978
+};
+
+static int read_trainer_room(int number, room *location)
+{
+    char path[HD_PATH_BYTES];
+    struct stat info;
+    size_t length, i;
+    int fd;
+    ssize_t bytes;
+    if (snprintf(path, sizeof(path), "%s/r%05d", ROOMPATH, number) >= (int)sizeof(path))
+        return 0;
+    fd = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+    if (fd < 0) return 0;
+    if (fstat(fd, &info) != 0 || !S_ISREG(info.st_mode)) {
+        close(fd);
+        return 0;
+    }
+    bytes = read(fd, location, sizeof(*location));
+    close(fd);
+    if (bytes != (ssize_t)sizeof(*location) || location->rom_num != number) return 0;
+    length = strnlen(location->name, sizeof(location->name));
+    if (!length || length == sizeof(location->name)) return 0;
+    for (i = 0; i < length; i++)
+        if ((unsigned char)location->name[i] < 32 || (unsigned char)location->name[i] > 126)
+            return 0;
+    if (location->lolevel < 0 || location->hilevel < 0 ||
+        (location->hilevel && location->lolevel > location->hilevel)) return 0;
+    return 1;
+}
+
+static int training_locations(creature *player)
+{
+    unsigned int class_number = (unsigned char)player->class;
+    size_t i;
+    unsigned int count = 0;
+    room location;
+    if (class_number < 1 || class_number > 10 || (unsigned char)player->level < 1)
+        return training_progress(player);
+    training_progress(player);
+    print(player->fd, "LISTED CLASS TRAINING HALLS - %s\n", CLASSES[class_number]);
+    for (i = 0; i < sizeof(TRAINER_ROOMS) / sizeof(TRAINER_ROOMS[0]); i++) {
+        if (!read_trainer_room(TRAINER_ROOMS[i], &location) ||
+            !room_trains_class(&location, class_number)) continue;
+        count++;
+        print(player->fd, "  %s", location.name);
+        if (location.lolevel && location.hilevel)
+            print(player->fd, " (entry levels %u-%u)",
+                  (unsigned int)(unsigned char)location.lolevel,
+                  (unsigned int)(unsigned char)location.hilevel);
+        else if (location.lolevel)
+            print(player->fd, " (entry level %u or above)", (unsigned int)(unsigned char)location.lolevel);
+        else if (location.hilevel)
+            print(player->fd, " (entry through level %u)", (unsigned int)(unsigned char)location.hilevel);
+        if (player->parent_rom && player->parent_rom->rom_num == location.rom_num)
+            print(player->fd, " - you are here");
+        print(player->fd, "\n");
+    }
+    if (!count) print(player->fd, "No training hall is listed for your class. Ask staff for guidance.\n");
+    print(player->fd, "This directory lists known public halls; other trainers may exist.\n");
+    print(player->fd, "Entry limits do not guarantee an open route. Check hclass progress when you arrive.\n");
+    return 0;
+}
+
 int hclass(creature *player, cmd *command)
 {
     int i, selected = (unsigned char)player->class;
+    if (command->num > 2 || (command->num == 2 && command->val[1] != 1)) {
+        print(player->fd, "Usage: hclass [class-name|progress|trainer|trainers]\n");
+        return 0;
+    }
     if (command->num > 1 && !strcmp(command->str[1], "progress"))
         return training_progress(player);
+    if (command->num > 1 && (!strcmp(command->str[1], "trainer") || !strcmp(command->str[1], "trainers")))
+        return training_locations(player);
     if (command->num > 1) {
         char lower[20]; size_t j;
         selected = -1;
@@ -427,10 +539,11 @@ int hclass(creature *player, cmd *command)
             if (!strcmp(lower, command->str[1])) selected = i;
         }
     }
-    print(player->fd, "Original Mordor classes: assassin, barbarian, cleric, fighter, mage, paladin, ranger, thief, bard, monk.\n");
+    print(player->fd, "Core native class reference: assassin, barbarian, cleric, fighter, mage, paladin, ranger, thief, bard, monk.\n");
     if (selected < 1 || selected > 10) { print(player->fd, "Use hclass <class-name> for a playable class guide.\n"); return 0; }
     print(player->fd, "%s: %s\n", CLASSES[selected], CLASS_GUIDES[selected]);
     print(player->fd, "Train in your class's training room when you have enough experience and gold. Class and level restrictions still apply.\n");
+    print(player->fd, "Requirements: hclass progress | Training halls: hclass trainer\n");
     return 0;
 }
 

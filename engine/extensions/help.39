@@ -1,0 +1,25 @@
+STUDY / LEARN - Learn a spell from a scroll
+
+Syntax: study <scroll> [#]
+        learn <scroll> [#]
+
+Use spells scrolls to inspect visible scrolls in your inventory, then study
+one you want to learn. The optional positive number selects among ALL visible
+carried objects matching your search; for example, study scroll 2 selects the
+second matching object. Remove equipped scrolls first and take scrolls out of
+containers before studying them.
+
+A successful lesson adds the scroll's registered spell to your spellbook,
+saves the result, and consumes exactly one scroll. Use spells to check your
+learned spells. Casting still has its own class, level, mana and condition
+requirements.
+
+Already-known, restricted and invalid scrolls stay in your inventory. If a
+save is definitely rejected, the spellbook and scroll are restored. If saving
+cannot be confirmed, the game asks you to reconnect: check both spells and
+inventory after reconnecting before retrying. Do not assume either success
+or failure when that message appears.
+
+Studying while blind is blocked. Existing alignment, kingdom and class
+restrictions still apply. This command does not add skill points or bypass
+spellcasting requirements.

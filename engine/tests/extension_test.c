@@ -1,6 +1,10 @@
 /* Integration harness: compile the real extension against original engine types. */
 #include "mstruct.h"
 #include "hollowdeep.h"
+#include "hollowdeep_learning.h"
+#ifdef HD74_PRIVATE_NATIVE
+#include "hd74_xp.h"
+#endif
 #include <assert.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -11,6 +15,7 @@
 
 static char output[16000];
 static int checks;
+static int scroll_delegations;
 /* Original Mordor global.c table: link the extension against the native values. */
 long needed_exp[MAXALVL] = {
     512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 100000,
@@ -18,6 +23,41 @@ long needed_exp[MAXALVL] = {
     1739616, 2203457, 2799000, 3505139, 4465120, 5792661, 7319072,
     8874375, 15000000
 };
+#ifdef HD74_PRIVATE_NATIVE
+/* Controlled helpers establish which API the view uses; they do not model
+ * the private engine's balance curve. */
+static int remorts = 2, cost_override, cost_status, cost_calls, observed_remorts;
+static long override_xp, override_gold;
+int hd74_verified_remorts(const char *name)
+{
+    assert(name && name[0]);
+    return remorts;
+}
+long hd74_xp_for_life_next(int level, int count)
+{
+    long long threshold;
+    assert(count == remorts);
+    if (level < 1) return -1;
+    threshold = level < MAXALVL ? needed_exp[level - 1] :
+        (long long)needed_exp[MAXALVL - 1] * level;
+    return threshold > 2147483647L ? -1 : (long)threshold;
+}
+int hd74_training_cost_for_remorts(int level, int count, long *xp, long *gold)
+{
+    observed_remorts = count;
+    cost_calls++;
+    if (cost_override) {
+        if (cost_status) return cost_status;
+        *xp = override_xp;
+        *gold = override_gold;
+        return 0;
+    }
+    if (level > 127) return 1;
+    *xp = hd74_xp_for_life_next(level, count);
+    *gold = *xp / 2;
+    return 0;
+}
+#endif
 /* Deliberately reordered: the handler must use spell IDs, not table indexes. */
 struct {
     char *splstr;
@@ -42,6 +82,14 @@ void print(int fd, const char *format, ...)
     vsnprintf(output + used, sizeof(output) - used, format, args);
     va_end(args);
 }
+int hd_scrolls(creature *player, cmd *command)
+{
+    assert(player && command && command->num == 2);
+    assert(!strcmp(command->str[1], "scrolls"));
+    scroll_delegations++;
+    print(player->fd, "SCROLL DELEGATE\n");
+    return 0;
+}
 static void contains(const char *text)
 {
     if (!strstr(output, text)) { fprintf(stderr, "Expected %s in:\n%s\n", text, output); exit(1); }
@@ -62,8 +110,10 @@ static void invoke(creature *player, const char *words, int (*handler)(creature 
     if (has_room) location = *player->parent_rom;
     memset(&command, 0, sizeof(command));
     snprintf(copy, sizeof(copy), "%s", words);
+    snprintf(command.fullstr, sizeof(command.fullstr), "%s", words);
     part = strtok(copy, " ");
     while (part && command.num < COMMANDMAX) {
+        command.val[command.num] = 1;
         snprintf(command.str[command.num++], sizeof(command.str[0]), "%s", part);
         part = strtok(NULL, " ");
     }
@@ -75,6 +125,25 @@ static void invoke(creature *player, const char *words, int (*handler)(creature 
 static void quest(creature *player, const char *words)
 {
     invoke(player, words, hquest);
+}
+static void invoke_number(creature *player, const char *verb, const char *argument,
+                          long number, int (*handler)(creature *, cmd *))
+{
+    cmd command;
+    creature before = *player;
+    room location;
+    int has_room = player->parent_rom != NULL;
+    if (has_room) location = *player->parent_rom;
+    memset(&command, 0, sizeof(command));
+    command.num = 2;
+    command.val[0] = 1; command.val[1] = number;
+    snprintf(command.str[0], sizeof(command.str[0]), "%s", verb);
+    snprintf(command.str[1], sizeof(command.str[1]), "%s", argument);
+    snprintf(command.fullstr, sizeof(command.fullstr), "%s %s %ld", verb, argument, number);
+    output[0] = 0;
+    handler(player, &command);
+    assert(!memcmp(&before, player, sizeof(before)));
+    if (has_room) assert(!memcmp(&location, player->parent_rom, sizeof(location)));
 }
 static void training_room(room *location, unsigned int class_number)
 {
@@ -121,6 +190,22 @@ static void spell_views(creature *player)
     excludes("invalid-"); excludes("after-sentinel");
     invoke(player, "spells fireball", spells);
     contains("Usage: spells"); excludes("YOUR KNOWN SPELLS");
+    scroll_delegations = 0;
+    invoke(player, "spells scrolls", spells); contains("SCROLL DELEGATE");
+    assert(scroll_delegations == 1);
+    invoke(player, "spell scrolls", spells); contains("SCROLL DELEGATE");
+    assert(scroll_delegations == 2);
+    invoke(player, "spells scrolls extra", spells); contains("Usage: spells");
+    invoke(player, "spell scrolls extra", spells); contains("Usage: spells");
+    invoke(player, "spells scroll", spells); contains("Usage: spells");
+    assert(scroll_delegations == 2);
+    invoke_number(player, "spells", "scrolls", 2, spells); contains("Usage: spells");
+    invoke_number(player, "spell", "scrolls", 0, spells); contains("Usage: spells");
+    invoke_number(player, "spells", "scrolls", -1, spells); contains("Usage: spells");
+    assert(scroll_delegations == 2);
+    invoke_number(player, "spell", "scrolls", 1, spells); contains("SCROLL DELEGATE");
+    assert(scroll_delegations == 3);
+    checks += 3;
     *player = original;
 }
 static void player_views(creature *player, room *location)
@@ -175,7 +260,13 @@ static void player_views(creature *player, room *location)
     player->level = 127;
     invoke(player, "hclass progress", hclass); contains("1905000000 required");
     player->level = (char)255;
-    invoke(player, "hclass progress", hclass); contains("supported range"); excludes("Ready:");
+    invoke(player, "hclass progress", hclass);
+#ifdef HD74_PRIVATE_NATIVE
+    contains("No further level training");
+#else
+    contains("supported range");
+#endif
+    excludes("Ready:");
     player->level = 0;
     invoke(player, "hclass progress", hclass); contains("level 1 or above");
     player->level = 1; player->class = DM;
@@ -196,6 +287,144 @@ static void player_views(creature *player, room *location)
     invoke(player, "hcommands unknown", hcommands); contains("Usage:");
     *player = original; *location = original_room;
 }
+
+static void write_hall(int number, unsigned int class_number, const char *name,
+                       int low, int high)
+{
+    char path[200];
+    room hall;
+    FILE *file;
+    memset(&hall, 0, sizeof(hall));
+    hall.rom_num = number;
+    hall.lolevel = low;
+    hall.hilevel = high;
+    snprintf(hall.name, sizeof(hall.name), "%s", name);
+    training_room(&hall, class_number);
+    snprintf(path, sizeof(path), "%s/r%05d", ROOMPATH, number);
+    file = fopen(path, "wb"); assert(file);
+    assert(fwrite(&hall, sizeof(hall), 1, file) == 1);
+    assert(fclose(file) == 0);
+}
+
+static void trainer_views(creature *player, room *location)
+{
+    creature original = *player;
+    room original_room = *location, before_hall, after_hall;
+    FILE *file;
+    assert(mkdir(ROOMPATH, 0700) == 0);
+    player->parent_rom = location;
+    player->class = FIGHTER; player->level = 3;
+    player->experience = 2048; player->gold = 1024;
+    F_SET(player, PSECOK);
+    training_room(location, FIGHTER); location->rom_num = 2270;
+
+    invoke(player, "hclass trainer", hclass);
+    contains("Ready: use train here");
+    contains("LISTED CLASS TRAINING HALLS - Fighter");
+    contains("No training hall is listed for your class");
+    write_hall(1938, ASSASSIN, "Assassin Practice Hall", 0, 0);
+    write_hall(3939, MAGE, "Mage Study Hall", 0, 0);
+    write_hall(2270, FIGHTER, "Fighter Practice Hall", 2, 10);
+    write_hall(1812, FIGHTER, "Advanced Fighter Hall", 20, 0);
+    write_hall(3595, FIGHTER, "Novice Fighter Hall", 0, 5);
+    write_hall(3976, FIGHTER, "Open Fighter Hall", 0, 0);
+
+    file = fopen(ROOMPATH "/r02270", "rb"); assert(file);
+    assert(fread(&before_hall, sizeof(before_hall), 1, file) == 1); assert(fclose(file) == 0);
+    invoke(player, "hclass trainers", hclass);
+    contains("Fighter Practice Hall (entry levels 2-10) - you are here");
+    contains("Advanced Fighter Hall (entry level 20 or above)");
+    contains("Novice Fighter Hall (entry through level 5)");
+    contains("Open Fighter Hall\n");
+    excludes("Assassin Practice Hall"); excludes("Mage Study Hall");
+    excludes("No training hall");
+    file = fopen(ROOMPATH "/r02270", "rb"); assert(file);
+    assert(fread(&after_hall, sizeof(after_hall), 1, file) == 1); assert(fclose(file) == 0);
+    assert(!memcmp(&before_hall, &after_hall, sizeof(before_hall))); checks++;
+
+    player->class = MAGE;
+    invoke(player, "hclass trainer", hclass);
+    contains("Mage Study Hall"); excludes("Fighter Practice Hall"); excludes("Assassin Practice Hall");
+    player->class = ASSASSIN;
+    invoke(player, "hclass trainer", hclass);
+    contains("Assassin Practice Hall"); excludes("Mage Study Hall");
+    player->class = BARD;
+    invoke(player, "hclass trainer", hclass);
+    contains("No training hall is listed for your class. Ask staff for guidance.");
+    excludes("Open Fighter Hall");
+
+    /* Reassignment, a missing file, and invalid headers must disappear on
+     * the next read. A symlink and FIFO must not be followed or opened. */
+    player->class = FIGHTER;
+    assert(unlink(ROOMPATH "/r01812") == 0);
+    assert(unlink(ROOMPATH "/r03595") == 0);
+    assert(symlink("r02270", ROOMPATH "/r03595") == 0);
+    file = fopen(ROOMPATH "/r03976", "wb"); assert(file);
+    assert(fwrite("short", 5, 1, file) == 1); assert(fclose(file) == 0);
+    write_hall(1938, FIGHTER, "Wrong Identifier Hall", 0, 0);
+    file = fopen(ROOMPATH "/r01938", "r+b"); assert(file);
+    assert(fread(&after_hall, sizeof(after_hall), 1, file) == 1);
+    after_hall.rom_num = 1939; rewind(file);
+    assert(fwrite(&after_hall, sizeof(after_hall), 1, file) == 1); assert(fclose(file) == 0);
+    write_hall(3939, FIGHTER, "Invalid\033Hall", 0, 0);
+    invoke(player, "hclass trainer", hclass);
+    contains("Fighter Practice Hall");
+    excludes("Advanced Fighter Hall"); excludes("Novice Fighter Hall");
+    excludes("Open Fighter Hall"); excludes("Wrong Identifier Hall"); excludes("Invalid");
+
+    write_hall(1938, FIGHTER, "Invalid Range Hall", 10, 2);
+    write_hall(3939, FIGHTER, "Negative Range Hall", -1, 0);
+    write_hall(2270, MAGE, "Reassigned Hall", 0, 0);
+    assert(unlink(ROOMPATH "/r01812") == -1);
+    assert(mkfifo(ROOMPATH "/r01812", 0600) == 0);
+    invoke(player, "hclass trainer", hclass);
+    contains("No training hall is listed for your class");
+    excludes("Invalid Range Hall"); excludes("Negative Range Hall"); excludes("Reassigned Hall");
+
+    invoke(player, "hclass trainer extra", hclass); contains("Usage: hclass"); excludes("LISTED CLASS");
+    invoke(player, "hclass progress extra", hclass); contains("Usage: hclass"); excludes("TRAINING PROGRESS");
+    invoke(player, "hclass mage extra", hclass); contains("Usage: hclass"); excludes("Mage:");
+    invoke_number(player, "hclass", "trainer", 2, hclass); contains("Usage: hclass"); excludes("LISTED CLASS");
+    invoke_number(player, "hclass", "progress", 0, hclass); contains("Usage: hclass"); excludes("TRAINING PROGRESS");
+    invoke_number(player, "hclass", "mage", -1, hclass); contains("Usage: hclass"); excludes("Mage:");
+    *player = original; *location = original_room;
+}
+
+#ifdef HD74_PRIVATE_NATIVE
+static void private_training_views(creature *player, room *location)
+{
+    creature original = *player;
+    room original_room = *location;
+    int calls_before;
+    player->parent_rom = location;
+    player->class = FIGHTER; player->level = 7;
+    player->experience = 1000; player->gold = 36;
+    F_SET(player, PSECOK);
+    training_room(location, FIGHTER);
+    remorts = 4; cost_override = 1; cost_status = 0;
+    override_xp = 700; override_gold = 37;
+    calls_before = cost_calls;
+    invoke(player, "hclass progress", hclass);
+    contains("XP: 1000 / 700 required; 0 more needed.");
+    contains("Gold: 36 / 37 cost; 1 more needed.");
+    excludes("350 cost"); excludes("Ready:");
+    assert(cost_calls == calls_before + 1 && observed_remorts == 4); checks++;
+    player->gold = 37;
+    invoke(player, "hclass progress", hclass);
+    contains("Ready: use train here");
+    assert(player->experience == 1000 && player->gold == 37); checks++;
+    cost_status = 1;
+    invoke(player, "hclass progress", hclass);
+    contains("No further level training is available for your current life.");
+    contains("help remort"); excludes("Ready:"); excludes("Gold:");
+    cost_status = 0; override_gold = -1;
+    invoke(player, "hclass progress", hclass); contains("unavailable for these character values");
+    override_gold = 37; override_xp = -1;
+    invoke(player, "hclass progress", hclass); contains("unavailable for these character values");
+    cost_override = 0; remorts = 2;
+    *player = original; *location = original_room;
+}
+#endif
 static void report_views(creature *player)
 {
     creature original = *player;
@@ -309,6 +538,10 @@ int main(int argc, char **argv)
     output[0] = '\0'; hcommands(&player, &command); contains("hquest"); contains("flee can drop");
     player_views(&player, &location);
     spell_views(&player);
+    trainer_views(&player, &location);
+#ifdef HD74_PRIVATE_NATIVE
+    private_training_views(&player, &location);
+#endif
 
     /* Bad journals are rejected, and symlinks are never followed. */
     file = fopen("hollowdeep-data/tester.journal", "w"); assert(file); fputs("HOLLOWDEEP 1 1 1 2\n1\n1\n", file); fclose(file);
@@ -321,6 +554,10 @@ int main(int argc, char **argv)
     file = fopen("outside", "r"); assert(file); { char buffer[30]; assert(fgets(buffer, sizeof(buffer), file)); assert(!strcmp(buffer, "unchanged")); } fclose(file); checks++;
     strcpy(player.name, "../outside"); quest(&player, "hquest accept first-steps"); contains("could not be read or saved");
     memset(player.name, 'A', sizeof(player.name)); quest(&player, "hquest"); contains("could not be read or saved");
-    printf("%d extension behavior checks passed.\n", checks);
+#ifdef HD74_PRIVATE_NATIVE
+    printf("%d private-progression extension behavior checks passed.\n", checks);
+#else
+    printf("%d portable extension behavior checks passed.\n", checks);
+#endif
     return 0;
 }

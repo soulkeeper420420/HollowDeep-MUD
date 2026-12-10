@@ -73,6 +73,7 @@ jobs:
       - name: Exercise native behavior with 32-bit types
         run: |
           CC="$RUNNER_TEMP/gcc32" python3 engine/tests/test_extensions.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
+          CC="$RUNNER_TEMP/gcc32" python3 engine/tests/test_learning.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
           for suite in staff stance build rewards parser help network input; do
             python3 "engine/tests/test_${suite}.py" --source "$RUNNER_TEMP/hollowdeep-world/src_3.00" --cc "$RUNNER_TEMP/gcc32"
           done
@@ -96,6 +97,7 @@ jobs:
           python3 deploy/test_simple_update.py
           python3 deploy/test_bridge_installer.py
           python3 deploy/test_runtime_recovery.py
+          python3 -B deploy/test_class_progression.py
       - name: Keep reviewed installation artifacts
         uses: actions/upload-artifact@v4
         with:

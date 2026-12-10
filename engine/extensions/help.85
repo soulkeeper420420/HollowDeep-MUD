@@ -1,21 +1,26 @@
-HCLASS - original Mordor class guide
+HCLASS - Class guidance and training
 
 Syntax: hclass [class-name]
         hclass progress
+        hclass trainer
+        hclass trainers
 
-With no argument, shows guidance for your current class. Supply assassin,
+With no argument, shows guidance for your core native class. Supply assassin,
 barbarian, cleric, fighter, mage, paladin, ranger, thief, bard, or monk to
-read that class's guide. This command does not change your class or stats.
+read that class's guide. This reference does not change your class or stats.
 
-Train in the proper class training room after earning enough experience
-and gold. The original engine controls abilities and progression.
+Hclass progress shows the XP requirement and gold fee used by the running
+game, including its current-life progression rules. It shows your shortfall,
+checks the current training room, blindness and training approval, and tells
+you when further level training is unavailable. Remort has separate rules;
+read help remort before planning a rebirth.
 
-Hclass progress shows your actual XP requirement, training gold cost, and
-remaining XP and gold. It also checks whether this room trains your class,
-whether blindness blocks training, and whether the engine has approved your
-character for training. Requirements come from the original engine's level
-table. Higher levels use its original extended-level calculation.
+Hclass trainer also lists known public training halls for your class. The
+directory checks each listed hall's current class flags and entry-level
+limits. Other trainers may exist. A missing entry does not let you train in
+an arbitrary room; ask staff for guidance. Entry limits do not guarantee an
+open route, so check hclass progress again when you arrive.
 
 When every requirement is met, use train to advance one level. Training
-spends gold and retains your accumulated XP. This guide only reads your
-character; it does not train you, grant XP, spend gold, or change any flags.
+spends gold and retains your accumulated XP. These guides only read your
+character and the listed halls; they do not train, spend gold, or change flags.
