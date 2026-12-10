@@ -1,0 +1,57 @@
+REMORT / REBIRTH - Begin another life
+
+Syntax: remort [status]
+        remort preview <class> [STR DEX CON INT PIE]
+        remort cancel
+        remort confirm <code>
+
+Rebirth accepts the same subcommands. Spell out remort or rebirth in full.
+Only preview followed by your exact confirmation code can reset a life.
+
+Reach level 60 and visit your CURRENT class's training hall. Choose a
+DIFFERENT core class: assassin, barbarian, cleric, fighter, mage, paladin,
+ranger, thief, bard or monk. Staff classes, Necromancers and Warlocks are
+not eligible for this first remort release. Your life record must be
+verified; ask staff if the game cannot verify it.
+
+Before previewing, leave combat and following groups, remove all worn or
+readied equipment into your inventory, dismiss active companions and stable
+every living mount you own. Let temporary effects end. Finish quests for
+temporary quest scrolls: those scrolls expire on reconnect. Pending recovery
+or login training approval also prevents remort. Status explains the first
+requirement that still needs attention.
+
+Five base stats are optional, in STR DEX CON INT PIE order. Each must be
+3 through 18 and their total cannot exceed 65. With no stats supplied,
+all five start at 13. Your existing race's adjustments apply afterward.
+
+RESET: level 1, zero XP, an empty learned spellbook, your selected class's
+starting health/mana and unarmed combat values, and the starting location.
+Armor and accuracy are recalculated. Class abilities follow the new class.
+Learn spells again through eligible scrolls. Daily maximum uses return to
+level-one values; existing uses are capped, not refilled. Cooldowns remain.
+
+KEEP: character name and login, race, ordinary carried items and containers,
+gold, weapon and magic-realm proficiencies, alignment, preferences, quest
+progress, clan membership and existing ownership. Stabled mounts and inactive
+companion records remain. There is no extra gold fee for the remort itself.
+Retained equipment still has its normal class and level requirements.
+
+Preview displays the chosen result and a one-use code valid for two minutes
+on this connection. Review it, then enter exactly the command it gives you.
+Cancel discards the preview. Changing relevant character state requires a
+new preview. Status, preview and cancel do not save a new life.
+
+After a saved remort the game disconnects you. Reconnect, then check score,
+inventory, spells and hprogress. If the save result is uncertain, reconnect
+and inspect these before trying again. The character reset and life count
+are saved together, so retrying cannot apply the same preview twice.
+
+New-life training uses the realm's standard reborn costs. The first advance
+requires 1,050 XP and costs 525 gold. Use hclass progress for later costs.
+Bards train at Kista's Amphitheater Stage; use hclass trainer for its listing
+and current entry restrictions. No past-class mastery or bonus remort item
+is granted in this release.
+
+Remort requires the live realm's verified atomic save integration. Portable
+development worlds without that integration report it as unavailable.

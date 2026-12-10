@@ -1,6 +1,6 @@
 # Registered command reference
 
-This lists all 315 unique registered command names and aliases in the help/staff source registry. Names sharing a handler are grouped. The game indexes the actual table dynamically; duplicate registrations are displayed once. Verified native class-progression deployment is recorded in the [progression release notes](CLASS_PROGRESSION_RELEASE.md).
+This groups command names and aliases in the maintained help/staff source registry. The game indexes its actual table dynamically; duplicate registrations are displayed once. Verified native class-progression deployment is recorded in the [progression release notes](CLASS_PROGRESSION_RELEASE.md). The next-life commands and their deployment status are documented in [Remort and Bard Training](REMORT_RELEASE.md).
 
 Use `help commands [page]`, `help search <text> [page]`, `help social [page]`, and `help <command>`. `help spells` retains the full magic catalog; `help spell` describes learned-spell listing. `help search` alone describes room searching.
 
@@ -167,5 +167,10 @@ status and the distinction between the portable kit and the live atomic store.
 | `*possess` | `help.147` |
 | `*tell` | `help.148` |
 | `*memory` | `help.149` |
+| `hprogress` | `help.201` |
+| `hclan` | `help.240` |
+| `hparty` | `help.241` |
+| `report` | `help.242` |
+| `rebirth`, `remort` | `help.243` |
 
 Original shared social actions use help.100. Every registered handler has a bundled help file. Named operator-only `*flushrooms` remains unavailable when its configured operator name is empty. Command discovery does not execute the listed actions.

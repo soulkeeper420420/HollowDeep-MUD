@@ -15,6 +15,11 @@ checks the current training room, blindness and training approval, and tells
 you when further level training is unavailable. Remort has separate rules;
 read help remort before planning a rebirth.
 
+At level 60, remort status explains next-life readiness. Hprogress shows
+your verified completed lives. A remort preview never resets your character;
+the one-use confirmation command is required. Bards have a public training
+hall at Kista's Amphitheater Stage.
+
 Hclass trainer also lists known public training halls for your class. The
 directory checks each listed hall's current class flags and entry-level
 limits. Other trainers may exist. A missing entry does not let you train in

@@ -12,12 +12,22 @@ An editable extension kit for the **original Mordor 3.00** by Brett Vickers and 
 - `extensions/hollowdeep_build.c`, `hollowdeep_ranges.c`: assigned world-building ranges and role-based DM tools.
 - `extensions/hollowdeep_bonus.c`: persistent timed monster XP/gold events with bounded multipliers.
 - `extensions/hollowdeep_help.c`: command-table help, role-aware DM guide and native skill eligibility.
+- `extensions/hollowdeep_remort.c`: next-life preview and confirmation, enabled only with the live native atomic life store; portable builds report remort as unavailable.
+- `bard_trainer.py`: a pinned, bounded Bard hall transformation used only during fresh world preparation and reviewed native staging.
 - `extensions/help.84` through `help.97`, plus repaired original pages: in-game help for every registered command.
 - `tests/`: native extension behavior tests and source preparation checks.
 - `bridge/` in the download: the Node.js WebSocket-to-Telnet bridge, including its dependency lockfile.
 - Original copyright and disclaimer notices. The downloadable kit also includes the unmodified `Mordor_3.00.tar.gz` distribution.
 
 The original ten classes, combat, spells, world and player-file format remain in Mordor. Atlas inspired the emphasis on class guidance, exploration, party tools and an accessible help library. This kit does not copy Atlas content or implement its remort classes, player housing or shop ownership.
+
+The live realm's first player remort uses its existing private atomic save
+integration. The portable kit includes the maintained module, interfaces, help
+and independent tests, but does not fabricate that store or verified life
+records. Fresh prepared worlds have the Bard hall; generic historical source
+updaters and extension synchronization do not change existing world rooms.
+Use the repository's `docs/REMORT_RELEASE.md` for the native release policy and
+verification status.
 
 ## Requirements and verification
 

@@ -4,6 +4,7 @@ import argparse
 import importlib.util
 from pathlib import Path
 import re
+import tarfile
 import tempfile
 import unittest
 
@@ -60,6 +61,17 @@ class PrepareTests(unittest.TestCase):
         self.assertIn('hollowdeep_build.o', makefile)
         self.assertIn('hollowdeep_ranges.o', makefile)
         self.assertIn('hollowdeep_bonus.o', makefile)
+        self.assertIn('hollowdeep_remort.o', makefile)
+        self.assertNotIn('HD74_PRIVATE_NATIVE', makefile)
+        self.assertNotIn('hd_player_store.o', makefile)
+        self.assertIn('#include "hollowdeep_remort.h"', table)
+        for number, command, handler in ((243, 'remort', 'hd_remort'),
+                                         (243, 'rebirth', 'hd_remort'),
+                                         (201, 'hprogress', 'hd_remort_progress')):
+            self.assertIn(f'{{ "{command}", {number}, {handler} }}', table)
+            self.assertTrue((self.world / 'help' / f'help.{number}').is_file())
+        self.assertEqual((source / 'hollowdeep_remort.c').read_bytes(),
+                         (manage.ROOT / 'extensions/hollowdeep_remort.c').read_bytes())
         self.assertEqual((source / 'creature.c').read_text().count('hd_bonus_xp('), 1)
         self.assertEqual((source / 'creature.c').read_text().count('hd_bonus_gold('), 1)
         self.assertEqual((source / 'command2.c').read_text().count('hd_bonus_can_take_gold('), 4)
@@ -87,6 +99,16 @@ class PrepareTests(unittest.TestCase):
         self.assertEqual(marker.read_text(), 'saved character')
         marker.unlink()
 
+    def test_fresh_world_has_bard_stage_and_preserves_public_route(self):
+        stage = (self.world / 'rooms/r02048').read_bytes()
+        self.assertEqual(stage[184], 0x48)
+        self.assertIn(b'Bards may train here when they have enough experience and gold.', stage)
+        self.assertIn(b'Use hclass progress to review the requirements, then use train.', stage)
+        with tarfile.open(args.archive) as archive:
+            for number in (2034, 2047):
+                name = f'rooms/r{number:05d}'
+                self.assertEqual((self.world / name).read_bytes(), archive.extractfile(name).read())
+
     def test_bad_archive_and_invalid_admin_fail_before_creation(self):
         damaged = self.root / 'damaged.tar.gz'
         damaged.write_bytes(b'not the verified source archive')
@@ -110,6 +132,46 @@ class PrepareTests(unittest.TestCase):
         self.assertEqual(len(backups), 1)
         self.assertEqual(backups[0].read_bytes(), edited)
         self.assertEqual((self.world / 'src_3.00/global.c').read_bytes(), core)
+
+    def test_extension_sync_does_not_apply_bard_patch_to_existing_rooms(self):
+        room = self.world / 'rooms/r02048'
+        prepared = room.read_bytes()
+        with tarfile.open(args.archive) as archive:
+            previous_room = archive.extractfile('rooms/r02048').read()
+        try:
+            room.write_bytes(previous_room)
+            manage.sync_extensions(self.world)
+            self.assertEqual(room.read_bytes(), previous_room)
+        finally:
+            room.write_bytes(prepared)
+
+    def test_old_remort_build_or_dispatch_requires_guarded_update(self):
+        source = self.world / 'src_3.00'
+        table = source / 'global.c'
+        makefile = source / 'Makefile'
+        original_table, original_make = table.read_text(), makefile.read_text()
+        stage = (self.world / 'rooms/r02048').read_bytes()
+        cases = ((makefile, 'hollowdeep_remort.o', ''),
+                 (table, '#include "hollowdeep_remort.h"', ''),
+                 (table, '{ "remort", 243, hd_remort }', '{ "remort", 243, old_remort }'),
+                 (table, '{ "rebirth", 243, hd_remort }', '{ "rebirth", 243, old_remort }'),
+                 (table, '{ "hprogress", 201, hd_remort_progress }', '{ "hprogress", 201, old_progress }'))
+        try:
+            for path, before, after in cases:
+                with self.subTest(path=path.name, missing=before):
+                    table.write_text(original_table)
+                    makefile.write_text(original_make)
+                    original = path.read_text()
+                    self.assertIn(before, original)
+                    path.write_text(original.replace(before, after, 1))
+                    backups = set(self.world.glob('extension-backup-*'))
+                    with self.assertRaisesRegex(ValueError, 'guarded'):
+                        manage.sync_extensions(self.world)
+                    self.assertEqual(set(self.world.glob('extension-backup-*')), backups)
+                    self.assertEqual((self.world / 'rooms/r02048').read_bytes(), stage)
+        finally:
+            table.write_text(original_table)
+            makefile.write_text(original_make)
 
 
 if __name__ == '__main__':

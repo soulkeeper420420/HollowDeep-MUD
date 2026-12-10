@@ -1,0 +1,14 @@
+HPROGRESS - Your current life
+
+Syntax: hprogress
+
+Shows your class, level, verified completed lives and next-life readiness.
+Before level 60, check the displayed XP and gold requirements and use
+hclass trainer to find your current class's training hall. Train advances
+one level at a time and charges the displayed gold fee.
+
+At level 60, use remort status and help remort to review a new life.
+Hprogress does not change your character or spend resources.
+
+The live realm's verified life records provide remort support. A portable
+development world without that save integration cannot perform a remort.

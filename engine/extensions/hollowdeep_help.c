@@ -113,7 +113,7 @@ int help(creature *player, cmd *command)
     char token[5][32], file[64];
     int count = words(command, token), i, found = 0, number = 0, exact = 0, page = 1;
     if (count == 1) {
-        print(player->fd, "HOLLOWDEEP HELP\nhelp <command> | help commands <page> | help search <text> [page]\nhelp social [page] | help spells | help policy | dmcommands | skills\nThis index lists registered commands and aliases; each command enforces its requirements.\n");
+        print(player->fd, "HOLLOWDEEP HELP\nhelp <command> | help commands <page> | help search <text> [page]\nhelp social [page] | help spells | help policy | dmcommands | skills\nProgression: hclass progress | hclass trainer | hprogress | remort status\nThis index lists registered commands and aliases; each command enforces its requirements.\n");
         catalog(player, 0, NULL, 1); return 0;
     }
     if (count < 2) goto usage;

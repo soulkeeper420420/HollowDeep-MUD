@@ -75,6 +75,27 @@ The trainer directory covers a curated set of public legacy training halls and v
 
 `skills` and `skills all` do not introduce skill points or grant abilities. An eligible skill can still depend on equipment, a valid target, cooldowns, and your character's condition. Use `help <skill>` for its rules.
 
+## Your next life
+
+The [Remort and Bard Training guide](REMORT_RELEASE.md) records this milestone's
+deployment status and full rules. On a realm with this release installed, use
+`hprogress` to check your life count and `remort status` to check readiness.
+At level 60, visit your current class's trainer and preview a different core
+class with `remort preview <class>`. Nothing resets until you enter the exact,
+one-use confirmation command displayed by that preview.
+
+A confirmed new life starts at level 1 with zero XP and an empty spellbook.
+Ordinary carried items, gold, race, weapon and realm proficiencies, quests,
+memberships and existing ownership remain. Remove equipped gear, leave combat
+and following groups, dismiss companions, stable living mounts and allow
+temporary effects to end first. Read `help remort` for the remaining eligibility
+rules and optional stat allocation. Reconnect after the save, then inspect
+`score`, `inventory`, `spells` and `hprogress` before continuing.
+
+Bards gain a training hall at Kista's Amphitheater Stage in this release.
+The first reborn training requires 1,050 XP and costs 525 gold. Check
+`hclass progress` for later levels and relearn magic through scrolls.
+
 ## Your available spells
 
 Enter `spells` (or `spell`) to see your learned spells alphabetically, one per
