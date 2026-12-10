@@ -43,7 +43,9 @@ LIVE_SOURCE_PINS = {
 ADDED_SYMBOLS = {"hd_home_record_valid", "hd_home_record_wire_valid",
                  "hd_home_record_encode", "hd_home_record_decode"}
 FORBIDDEN_MARKERS = (b"adfixture", b"hd79_ad_four_store_test_award", b"HD79_AD_SPAWN_FAIL",
-                     b"HOLLOWDEEP_SYNTHETIC_REMORT_REPLAY", b"HOLLOWDEEP_SYNTHETIC_HOME_REPLAY")
+                     b"HOLLOWDEEP_SYNTHETIC_REMORT_REPLAY", b"HOLLOWDEEP_SYNTHETIC_HOME_REPLAY",
+                     b"HOLLOWDEEP_SYNTHETIC_HOME_COMPATIBILITY",
+                     b"HOLLOWDEEP_SYNTHETIC_HOME_OWNERSHIP")
 
 
 def module(name, path):
