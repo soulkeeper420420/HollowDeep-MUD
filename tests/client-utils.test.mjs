@@ -95,7 +95,7 @@ test('preferences use persistent storage when available and tolerate invalid ini
 
 test('expanded catalog exposes source-backed class actions and meaningful costs', () => {
   const progress = filterCommands('', 'Progression');
-  assert.deepEqual(progress.map(c => c.id), ['hclass', 'hclass-progress', 'hclass-trainer', 'spells', 'spells-scrolls', 'skills', 'skills-all', 'train', 'study', 'pray', 'save']);
+  assert.deepEqual(progress.map(c => c.id), ['hclass', 'hclass-progress', 'hprogress', 'remort-status', 'hclass-trainer', 'spells', 'spells-scrolls', 'skills', 'skills-all', 'train', 'study', 'pray', 'save']);
   assert.match(filterCommands('flee', 'Combat')[0].description, /drops your wielded weapon/);
   assert.match(filterCommands('backstab', 'Combat')[0].description, /Hidden thieves and assassins/);
   assert.match(filterCommands('group', 'Social').find(c => c.id === 'group').description, /following you/);

@@ -1,0 +1,145 @@
+# Remort and Bard Training
+
+**Status: release candidate; native deployment verification is pending.**
+
+This milestone adds HollowDeep's first player-facing remort transaction and
+a Bard training hall at Kista's Amphitheater Stage. It follows the accepted
+Atlas-inspired order: class progression, trainers and scroll learning, then
+remort, followed by player ownership.
+
+The previous release already used verified life counts when calculating
+training costs. Its native audit found no registered player remort command
+or reset transaction. Earlier references to an existing playable remort
+system were incorrect; this release supplies that missing action.
+
+## Begin another life
+
+Reach **level 60**, then visit the training hall for your **current** class.
+Choose a different core class: assassin, barbarian, cleric, fighter, mage,
+paladin, ranger, thief, bard or monk.
+
+| Command | Purpose |
+| --- | --- |
+| `hprogress` | Read current class, level, completed lives and progression readiness. |
+| `remort` or `remort status` | Check the requirements without changing your character. |
+| `remort preview bard` | Preview a Bard life with five base stats of 13. |
+| `remort preview bard 12 16 12 14 11` | Preview explicitly chosen STR, DEX, CON, INT and PIE. |
+| `remort cancel` | Discard the current preview. |
+| `remort confirm <code>` | Confirm exactly the preview identified by the game's code. |
+| `rebirth ...` | Alias for the same remort commands. |
+
+Optional base stats must each be **3–18** and total **no more than 65**.
+The existing adjustments for your retained race apply afterward. The preview
+shows the result before any save occurs.
+
+The confirmation code is valid for **two minutes**, is tied to the current
+connection and preview, and can be used only once. Copy the exact confirmation
+command the game displays. Changing relevant character state requires another
+preview. Status, preview and cancel do not write a new life.
+
+## What changes and what stays
+
+| Character state | Result after a confirmed remort |
+| --- | --- |
+| Level and experience | Level 1, zero XP. |
+| Core class | The different class you previewed. |
+| Base attributes | Your selected allocation, with existing racial adjustments. |
+| Health, mana and unarmed damage | The selected class's native starting values. |
+| Armor and accuracy | Recalculated for the new character state. |
+| Learned spellbook | Cleared; eligible spells must be learned again. |
+| Class abilities | Follow the new class's normal level and class requirements. |
+| Location | The realm's starting location after reconnecting. |
+| Name, login, race and preferences | Retained. |
+| Ordinary carried items and containers | Retained; item class and level requirements still apply. |
+| Gold | Retained, with no additional fee for remort itself. |
+| Weapon and magic-realm proficiencies | Retained. |
+| Alignment, quest progress and memberships | Retained. |
+| Existing ownership and valid stabled mount records | Retained. |
+| Daily abilities and cooldowns | Level-one daily maxima; remaining uses are capped, not refilled. Existing cooldowns remain. |
+
+This release does not grant past-class mastery, a special remort class,
+legacy points, a bonus remort item, or automatic per-life stat multipliers.
+
+### Prepare before confirming
+
+Remove all worn, held and readied equipment into your inventory. Leave combat
+and following groups, dismiss active companions, stable every living mount you
+own, and allow temporary effects to end. A pending recovery operation must
+finish first. Wait for ordinary login/training approval if you just connected.
+
+Temporary quest scrolls expire during ordinary reconnect handling, so remort
+refuses to begin while you carry one, including inside a container. Finish the
+associated quest first. Ordinary learning scrolls remain in inventory, subject
+to the normal item rules.
+
+The first release supports the ten core classes. Native staff classes,
+Necromancers and Warlocks are excluded. Missing, unverified or malformed life
+records require staff review rather than an automatic conversion. The game
+explains the first requirement that still needs attention.
+
+### Reconnect and continue
+
+A saved remort disconnects you. Reconnect and inspect `score`, `inventory`,
+`spells` and `hprogress`. If the game reports that the outcome could not be
+confirmed, reconnect and inspect those commands before attempting another
+remort. A definite rejected save leaves the character unchanged.
+
+Reborn training uses the existing standard-cost curve. The first advance
+requires **1,050 XP** and costs **525 gold**. Use `hclass progress` for every
+later requirement; `train` still advances only one level at a time. Use
+`spells scrolls` and `study <scroll>` to rebuild your spellbook.
+
+## Bard training in Kista
+
+The native audit found no room with the Bard class's training flags. The
+Amphitheater Stage now supplies that missing hall. Its existing room identity,
+exits, entry limits and contents remain; the update adds Bard training flags
+and guidance to its description. The public route through the amphitheater
+approach was checked, and `hclass trainer` lists the stage for Bards.
+
+## Save and release design
+
+The native transaction writes the level-one character and incremented life
+receipt together through the existing locked atomic player snapshot. It
+rechecks the saved class, level, identity and life count under that lock.
+Inventory and other receipts stay in the same record; no independent life
+counter is introduced.
+
+After a confirmed, uncertain or conflicting save, the old in-memory creature
+is used only for normal room unlinking and memory cleanup. Its ordinary logout
+save and persistent companion callbacks are suppressed until reload. A
+name-based snapshot fence also prevents nested cleanup writes from overwriting
+the committed result. Temporary session caches still detach and free normally.
+
+The release adapter checks the exact current native source and binary, applies
+only reviewed source differences, and stages one reviewed room change. It
+retains the existing activation helpers, empty-server check, backups and
+rollback. The exact candidate must pass isolated native replay before activation.
+Production player characters are not used as test fixtures.
+
+### Portable kit boundary
+
+Fresh portable worlds include the command help, a clear unavailable response
+for remort, and the Bard hall. They do not contain the live realm's private
+atomic player store. The public remort/store interfaces and tests are maintained
+with the kit, but a portable install cannot fabricate verified life records or
+perform a remort without that native integration.
+
+Generic historical updaters preserve existing world rooms. The live Bard room
+change is delivered only through the guarded release adapter. Never apply a
+portable original-engine kit over a newer live world.
+
+## Verification record
+
+The handler, transaction, Bard transformation and release adapter have separate
+tests. The native replay additionally checks preview/cancel without character
+writes, denials, confirmation, retention, reconnection, duplicate tokens,
+interrupted sessions, restart recovery, Bard training and post-remort spell
+learning. Final build, replay and live evidence will be recorded here after
+the candidate passes and is installed.
+
+## Following milestone
+
+Player ownership comes next: homes with durable storage and explicit guest
+permissions, then shops and further clan property. Deed costs, ownership
+transfers and item persistence should be settled before those purchases go live.

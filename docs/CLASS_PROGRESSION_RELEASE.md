@@ -6,7 +6,12 @@ installer packages, and the HollowDeep Discord changelog are published.
 This is the first implementation slice toward the requested classic Atlas
 direction: class progression and trainers, scroll-based learning, then further
 remort and player ownership development. It builds on the current native game
-instead of replacing its remort, archetype, mount, clan, or quest systems.
+instead of replacing its existing progression, archetype, mount, clan, or quest systems.
+
+**Correction after the next milestone's native audit:** this release had
+remort-aware training costs and life-count save groundwork, but no callable
+player remort transaction. The first playable remort is documented separately
+in [Remort and Bard Training](REMORT_RELEASE.md).
 
 ## Player behavior
 
@@ -116,7 +121,7 @@ final game prompt. Its timeout and output limits remain enforced.
 
 ## Following milestones
 
-Complete trainer coverage and class advancement content first. Then document
-and expand the existing remort requirements and retention rules. Player homes,
+Complete trainer coverage and implement the first player-facing remort with
+explicit requirements and retention rules. Player homes,
 storage, shops and further clan property can follow with reviewed deed prices,
 ownership transfers, permissions and economy tests.

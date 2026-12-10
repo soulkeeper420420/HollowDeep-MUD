@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CHRONICLE_QUESTS, CODEX_CATEGORIES, CODEX_CLASS_COUNT, CODEX_ENTRIES, CODEX_SPELL_COUNT, commandHref, searchCodex } from '../lib/realm-codex.mjs';
-import { PROGRESSION_RELEASE_STATUS, filterCommands, validateCommand } from '../lib/client-utils.mjs';
+import { PROGRESSION_RELEASE_STATUS, REMORT_RELEASE_STATUS, filterCommands, validateCommand } from '../lib/client-utils.mjs';
 
 test('library retains the ten core native class references', () => {
   assert.equal(CODEX_CLASS_COUNT, 10);
@@ -32,6 +32,19 @@ test('updated guides share the release status while unrelated entries keep their
   }
   assert.ok(searchCodex('', 'Spells').every(entry => entry.releaseStatus === PROGRESSION_RELEASE_STATUS));
   for (const id of ['command-look', 'extension-hquest']) assert.equal(CODEX_ENTRIES.find(entry => entry.id === id)?.releaseStatus, undefined, id);
+});
+
+test('remort shortcuts inspect the character and never prepare a reset confirmation', () => {
+  const palette = filterCommands('', 'Progression');
+  for (const command of ['hprogress', 'remort status']) {
+    const entry = searchCodex('', 'Progression').find(item => item.command === command);
+    assert.equal(entry?.releaseStatus, REMORT_RELEASE_STATUS);
+    assert.ok(palette.some(item => item.command === command));
+  }
+  for (const entry of palette) assert.doesNotMatch(entry.command, /^(?:remort|rebirth) confirm\b/);
+  for (const entry of CODEX_ENTRIES)
+    for (const command of [entry.command, ...entry.relatedCommands])
+      assert.doesNotMatch(command, /^(?:remort|rebirth) confirm\b/);
 });
 
 test('every topic has a unique ID, recognized category, source and valid prepared commands', () => {
