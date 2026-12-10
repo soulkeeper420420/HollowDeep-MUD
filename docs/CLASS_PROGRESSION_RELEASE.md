@@ -1,8 +1,7 @@
 # Class progression and scroll learning
 
-Status: live on the native realm. The official website refresh, final GitHub
-release publication and Discord announcement are in progress and remain
-unverified here.
+Status: live on the native realm. The official website, GitHub source and
+installer packages, and the HollowDeep Discord changelog are published.
 
 This is the first implementation slice toward the requested classic Atlas
 direction: class progression and trainers, scroll-based learning, then further
@@ -62,8 +61,8 @@ wholesale over the newer live native source.
 
 ### Standalone installer publication
 
-Publication of the prepared installer package and matching deployment-source
-updates is approved. The three native variants in `deploy/artifacts/` contain
+The prepared installer package and matching deployment-source updates are
+published on GitHub. The three native variants in `deploy/artifacts/` contain
 the current maintained portable source, including class progression and scroll
 learning, and retain their named historical predecessor checks. The one-file
 selector bundles those exact variants; the browser installer packages the
@@ -99,10 +98,21 @@ Live verification checked the installed target hashes, the running executable
 through `/proc`, service state and the login greeting. Reconnect and restart
 behavior was exercised in the isolated replay, not with production characters.
 
-Native activation, the official website refresh, final GitHub publication and
-the Discord announcement are separate outcomes. Native activation is verified;
-the other three publication outcomes remain in progress until their own
-readbacks are recorded.
+## Website, source and changelog publication
+
+| Surface | Verified outcome |
+| --- | --- |
+| Official website | The browser update passed HTTPS, signed WebSocket and native-character-prompt checks on both `hollowdeepmud.com` and `www.hollowdeepmud.com`. |
+| Player guidance | The homepage links to the [live progression announcement](https://www.hollowdeepmud.com/hollowdeep-site/news.php#class-progression-scroll-learning), with the training and scroll-learning command guide. Both public page responses and the rendered notice were checked. |
+| Staff tools | The updated source kit remains available through the admin panel. Unauthenticated access checks passed for the private tools, assets and kit routes. |
+| GitHub | The progression source, tests, guides and checksum-matched portable installer packages are published in the project repository. |
+| Discord | The update was posted and read back in [#change-log-hollowdeep](https://discord.com/channels/1556872250198851604/1560679491469312070/1580395315452846187). |
+
+The portable multiplayer replay explicitly follows the native help pager and
+checks the complete spell, study, train and class guidance before accepting a
+final game prompt. Its timeout and output limits remain enforced.
+
+![Published progression announcement](verification/class-progression-live.png)
 
 ## Following milestones
 
