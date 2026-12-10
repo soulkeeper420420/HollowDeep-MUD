@@ -200,6 +200,26 @@ def runtime_libraries(executable):
     return sorted(libraries)
 
 
+def create_random_device(rootfs):
+    """Expose only Linux urandom, read-only, inside the fresh synthetic root."""
+    host = Path("/dev/urandom").lstat()
+    if (not stat.S_ISCHR(host.st_mode) or host.st_uid != 0 or host.st_gid != 0 or
+            (os.major(host.st_rdev), os.minor(host.st_rdev)) != (1, 9)):
+        raise RuntimeError("The host urandom device is not the expected root-owned Linux character device.")
+    destination = rootfs / "dev/urandom"
+    contained_path(destination, rootfs)
+    if destination.exists() or destination.is_symlink():
+        raise RuntimeError("Refusing an existing synthetic urandom entry.")
+    system_directory(destination.parent, rootfs)
+    os.mknod(destination, stat.S_IFCHR | 0o444, host.st_rdev)
+    os.chown(destination, 0, 0, follow_symlinks=False)
+    destination.chmod(0o444)
+    installed = destination.lstat()
+    if (not stat.S_ISCHR(installed.st_mode) or installed.st_rdev != host.st_rdev or
+            installed.st_uid != 0 or installed.st_gid != 0 or stat.S_IMODE(installed.st_mode) != 0o444):
+        raise RuntimeError("The synthetic read-only urandom node did not pass verification.")
+
+
 def prepare_rootfs(candidate, fixture, output):
     rootfs = output / "rootfs"
     rootfs.mkdir(mode=0o755)
@@ -231,6 +251,7 @@ def prepare_rootfs(candidate, fixture, output):
     (rootfs / "etc/nsswitch.conf").write_text("hosts: files\npasswd: files\ngroup: files\n")
     for name in ("passwd", "group", "hosts", "nsswitch.conf"):
         (rootfs / "etc" / name).chmod(0o444)
+    create_random_device(rootfs)
     if digest(rootfs / "bin/hollowdeep") != digest(candidate / stage.BINARY):
         raise RuntimeError("The isolated engine copy differs from the tested candidate.")
     return rootfs

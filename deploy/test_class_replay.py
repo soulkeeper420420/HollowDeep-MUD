@@ -4,7 +4,9 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import stat
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -165,7 +167,8 @@ class ClassReplayIsolationTests(unittest.TestCase):
         previous = os.umask(0o077)
         try:
             with patch.object(replay, "runtime_libraries", return_value=[]), \
-                    patch.object(replay.os, "chown") as ownership:
+                    patch.object(replay.os, "chown") as ownership, \
+                    patch.object(replay, "create_random_device") as entropy:
                 rootfs = replay.prepare_rootfs(self.candidate, fixture, output)
         finally:
             os.umask(previous)
@@ -179,6 +182,61 @@ class ClassReplayIsolationTests(unittest.TestCase):
             self.assertEqual((rootfs / "etc" / name).stat().st_mode & 0o777, 0o444)
         self.assertEqual((rootfs / ".class-progression-replay").read_bytes(), replay.SIGNATURE)
         self.assertTrue(all(call.args[1:] == (65534, 65534) for call in ownership.call_args_list))
+        entropy.assert_called_once_with(rootfs)
+
+    def test_only_root_owned_readonly_urandom_character_node_is_created(self):
+        rootfs = self.root / "rootfs"
+        rootfs.mkdir()
+        destination = rootfs / "dev/urandom"
+        host = Path("/dev/urandom")
+        device = os.makedev(1, 9)
+        metadata = SimpleNamespace(st_mode=stat.S_IFCHR | 0o444, st_rdev=device, st_uid=0, st_gid=0)
+        original_lstat = Path.lstat
+
+        def lstat(path, *args, **kwargs):
+            if path == host or (path == destination and path.exists()):
+                return metadata
+            return original_lstat(path, *args, **kwargs)
+
+        def mknod(path, mode, dev):
+            self.assertEqual((path, mode, dev), (destination, stat.S_IFCHR | 0o444, device))
+            path.touch(exist_ok=False)  # No real device is created by this test.
+
+        with patch.object(Path, "lstat", new=lstat), \
+                patch.object(replay.os, "mknod", side_effect=mknod) as create, \
+                patch.object(replay.os, "chown") as owner:
+            replay.create_random_device(rootfs)
+        create.assert_called_once()
+        owner.assert_called_once_with(destination, 0, 0, follow_symlinks=False)
+        self.assertEqual(destination.stat().st_mode & 0o777, 0o444)
+        self.assertEqual([path.name for path in destination.parent.iterdir()], ["urandom"])
+
+    def test_urandom_setup_rejects_wrong_host_device_and_existing_target(self):
+        rootfs = self.root / "rootfs"
+        rootfs.mkdir()
+        host = Path("/dev/urandom")
+        original_lstat = Path.lstat
+        cases = ((stat.S_IFLNK | 0o777, 0, 0, os.makedev(1, 9)),
+                 (stat.S_IFCHR | 0o666, 65534, 0, os.makedev(1, 9)),
+                 (stat.S_IFCHR | 0o666, 0, 0, os.makedev(1, 8)))
+        for mode, uid, gid, device in cases:
+            metadata = SimpleNamespace(st_mode=mode, st_uid=uid, st_gid=gid, st_rdev=device)
+            def lstat(path, *args, **kwargs):
+                return metadata if path == host else original_lstat(path, *args, **kwargs)
+            with self.subTest(mode=mode, uid=uid, device=device), patch.object(Path, "lstat", new=lstat), \
+                    patch.object(replay.os, "mknod") as create, self.assertRaises(RuntimeError):
+                replay.create_random_device(rootfs)
+            create.assert_not_called()
+        (rootfs / "dev").mkdir()
+        destination = rootfs / "dev/urandom"
+        destination.write_text("existing entry")
+        metadata = SimpleNamespace(st_mode=stat.S_IFCHR | 0o666, st_uid=0, st_gid=0, st_rdev=os.makedev(1, 9))
+        def lstat(path, *args, **kwargs):
+            return metadata if path == host else original_lstat(path, *args, **kwargs)
+        with patch.object(Path, "lstat", new=lstat), patch.object(replay.os, "mknod") as create, self.assertRaises(RuntimeError):
+            replay.create_random_device(rootfs)
+        create.assert_not_called()
+        self.assertEqual(destination.read_text(), "existing entry")
 
     def test_nonroot_replay_cannot_build_fixture_or_launch_anything(self):
         with patch.object(replay.os, "geteuid", return_value=1000), \

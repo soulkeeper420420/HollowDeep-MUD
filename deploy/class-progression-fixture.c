@@ -8,6 +8,7 @@
 #include "hd_player_store.h" /* supplies the native creature/room definitions */
 #include "mextern.h"
 #include "hd74_xp.h"
+#include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -127,7 +128,7 @@ static void seed(void)
     char password[80];
     long required, fee;
     struct stat existing;
-    int result;
+    int result, store_errno;
     if (!lstat("player/" REPLAY_NAME, &existing)) fail("a synthetic player already exists");
     if (!fgets(password, sizeof(password), stdin)) fail("missing synthetic password");
     password[strcspn(password, "\r\n")] = '\0';
@@ -173,8 +174,13 @@ static void seed(void)
     item = scroll(&player, "aligned", SFIREB);
     F_SET(item, OGOODO);
     scroll(&player, "invalid", -1);
+    errno = 0;
     result = hd_store_create_player(player.name, &player);
-    if (result != HD_STORE_OK) fail("native store did not confirm synthetic player creation");
+    store_errno = errno;
+    if (result != HD_STORE_OK) {
+        fprintf(stderr, "Synthetic create status=%d errno=%d\n", result, store_errno);
+        fail("native store did not confirm synthetic player creation");
+    }
     printf("{\"required_xp\":%ld,\"training_fee\":%ld,\"initial_gold\":%ld,\"initial_xp\":%ld,"
            "\"light_spell_id\":%d,\"vigor_spell_id\":%d,\"fortune_spell_id\":%d}\n",
            required, fee, player.gold, player.experience, SLIGHT, SVIGOR, SFORTU);
