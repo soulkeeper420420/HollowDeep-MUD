@@ -37,6 +37,13 @@ STUDY_START = b"int study(ply_ptr, cmnd)\ncreature    *ply_ptr;\ncmd     *cmnd;\
 STUDY_LENGTH = 2171
 STUDY_SHA256 = "35e6d803d2528a78185c35a20cf01d1ea59d57f3402ab76a1ef99fb4db7a5c90"
 STUDY_WRAPPER = (STUDY_START + b"    return hd_study(ply_ptr, cmnd);\n}\n\n")
+PROGRESS_START = b"static int training_progress(creature *player)\n"
+LIVE_PROGRESS_LENGTH = 2782
+LIVE_PROGRESS_SHA256 = "c244b76538e440dd239536c9d767fc3c78c58d1fd329c37cb7aa3a4b35ef8d5b"
+PARENT_PROGRESS_LENGTH = 2155
+PARENT_PROGRESS_SHA256 = "423bead363fd2deab3cecb7e1316844b9157c32e129ba88d950bf0012f71a895"
+COMPATIBILITY = {"live_training_progress_sha256": LIVE_PROGRESS_SHA256,
+                 "parent_training_progress_sha256": PARENT_PROGRESS_SHA256}
 
 spec = importlib.util.spec_from_file_location("class_progression_party_release", ROOT / "deploy/stage-party-clans.py")
 party = importlib.util.module_from_spec(spec)
@@ -78,6 +85,14 @@ def reviewed_inputs(parent):
              for name in (*NEW_MODULES, *HELP_NAMES)}
     if any(not data for data in files.values()):
         raise RuntimeError("A reviewed native module or help file is empty.")
+    previous = git("show", f"{parent}:engine/extensions/hollowdeep.c")
+    if previous.count(PROGRESS_START) != 1:
+        raise RuntimeError("The reviewed parent training function is missing or duplicated.")
+    offset = previous.index(PROGRESS_START)
+    files["parent_training_progress"] = previous[offset:offset + PARENT_PROGRESS_LENGTH]
+    if digest(files["parent_training_progress"]) != PARENT_PROGRESS_SHA256:
+        raise RuntimeError("The reviewed parent training function differs from its exact checksum.")
+    files["reviewed_hollowdeep.c"] = git("show", f"{commit}:engine/extensions/hollowdeep.c")
     return commit, patch, files
 
 
@@ -99,6 +114,48 @@ def patch_makefile(data):
     if data.count(anchor) != 1 or b"hollowdeep_learning.o" in data:
         raise RuntimeError("The native object-list boundary changed.")
     return data.replace(anchor, b"OBJECTS += hollowdeep_learning.o\n\n" + anchor, 1)
+
+
+def normalize_training_progress(data, previous):
+    """Normalize one exactly reviewed live function only inside the candidate.
+
+    The live function already has remort-aware fees. Its pinned parent text is
+    only a temporary patch input; validation below requires the final native
+    implementation to use the authoritative remort-aware training-cost helper.
+    """
+    if len(previous) != PARENT_PROGRESS_LENGTH or digest(previous) != PARENT_PROGRESS_SHA256:
+        raise RuntimeError("The compatibility input is not the exact reviewed parent training function.")
+    if data.count(PROGRESS_START) != 1:
+        raise RuntimeError("The live training function signature is missing or duplicated.")
+    offset = data.index(PROGRESS_START)
+    actual = data[offset:offset + LIVE_PROGRESS_LENGTH]
+    if digest(actual) != LIVE_PROGRESS_SHA256 or not actual.endswith(b"\n}\n\n"):
+        raise RuntimeError("The complete live training function differs from the reviewed compatibility checksum.")
+    return data[:offset] + previous + data[offset + LIVE_PROGRESS_LENGTH:]
+
+
+def function_bytes(data, signature):
+    # This only reads trusted committed source or verifies the resulting staged
+    # source. It never selects an unknown live function for replacement.
+    if data.count(signature) != 1:
+        raise RuntimeError("A reviewed class-guidance function is missing or duplicated.")
+    offset = data.index(signature)
+    end = data.find(b"\n}\n", offset)
+    if end < 0:
+        raise RuntimeError("A reviewed class-guidance function has no exact closing boundary.")
+    return data[offset:end + 3]
+
+
+def validate_guidance_source(data, reviewed):
+    signatures = (b"static int training_costs(creature *player, long *required, long *price)\n", PROGRESS_START)
+    for signature in signatures:
+        if function_bytes(data, signature) != function_bytes(reviewed, signature):
+            raise RuntimeError("The staged training guidance differs from the reviewed final implementation.")
+    costs = function_bytes(data, signatures[0])
+    progress = function_bytes(data, PROGRESS_START)
+    if (b"hd74_training_cost_for_remorts(" not in costs or
+            b"costs = training_costs(player, &required, &price);" not in progress):
+        raise RuntimeError("The candidate does not use the authoritative remort-aware training-cost helper.")
 
 
 def check_aliases(data):
@@ -142,6 +199,9 @@ def validate_native_learning(source):
     references = undefined_symbols(source / "hollowdeep_learning.o")
     if "hd_store_save_live_player" not in references or "save_ply" in references:
         raise RuntimeError("The learning object did not compile against the native transactional player store.")
+    guidance = undefined_symbols(source / "hollowdeep.o")
+    if "hd74_training_cost_for_remorts" not in guidance or "hd74_gold_for_life_next" in guidance:
+        raise RuntimeError("The training view did not compile against the authoritative native training-cost helper.")
 
 
 def check_live_source(world, expected):
@@ -168,6 +228,7 @@ def stage(world, output, parent):
     # Validate both replacements before creating any candidate files.
     magic = patch_study(snapshot["magic1.c"])
     makefile = patch_makefile(snapshot["Makefile"])
+    guidance = normalize_training_progress(snapshot["hollowdeep.c"], reviewed["parent_training_progress"])
     inputs = source_hashes(snapshot)
 
     output.mkdir(mode=0o700)
@@ -175,8 +236,10 @@ def stage(world, output, parent):
     source.mkdir(mode=0o700)
     for name, data in snapshot.items():
         (source / name).write_bytes(data)
+    (source / "hollowdeep.c").write_bytes(guidance)
     subprocess.run(["patch", "--batch", "--forward", "--fuzz=0", "-p3", "-d", str(source)],
                    input=patch, check=True, timeout=30)
+    validate_guidance_source((source / "hollowdeep.c").read_bytes(), reviewed["reviewed_hollowdeep.c"])
     (source / "magic1.c").write_bytes(magic)
     (source / "Makefile").write_bytes(makefile)
     for name in NEW_MODULES:
@@ -195,6 +258,7 @@ def stage(world, output, parent):
         raise RuntimeError("Live release inputs changed during staging.")
     manifest = {"format": FORMAT, "parent_commit": parent, "source_commit": commit,
                 "source_patch_sha256": digest(patch), "source_inputs": inputs,
+                "compatibility": COMPATIBILITY,
                 "baseline": baseline,
                 "candidate": {name: party.hash_at(output, name) for name in sorted(TARGETS)}}
     serialized = (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode()
@@ -211,6 +275,7 @@ def tested_manifest(output, checksum):
         raise RuntimeError("The candidate manifest differs from the privately tested checksum.")
     manifest = json.loads(raw)
     if (manifest.get("format") != FORMAT or manifest.get("parent_commit") != PARENT or
+            manifest.get("compatibility") != COMPATIBILITY or
             not re.fullmatch(r"[0-9a-f]{40}", manifest.get("source_commit", "")) or
             not re.fullmatch(r"[0-9a-f]{64}", manifest.get("source_patch_sha256", ""))):
         raise RuntimeError("The candidate release provenance differs from this adapter.")

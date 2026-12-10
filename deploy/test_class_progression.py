@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise class-progression release boundaries without touching a game host."""
 import contextlib
+import difflib
 import importlib.util
 import io
 import json
@@ -39,15 +40,133 @@ def elf32(label):
     return bytes(header) + label
 
 
-GUIDANCE_PATCH = b'''diff --git a/engine/extensions/hollowdeep.c b/engine/extensions/hollowdeep.c
---- a/engine/extensions/hollowdeep.c
-+++ b/engine/extensions/hollowdeep.c
-@@ -1,3 +1,3 @@
- /* class guidance */
--int guidance = 0;
-+int guidance = 1;
- /* end guidance */
+# Exact reviewed compatibility fixtures. The live version already has
+# remort-aware XP and gold; normalization is only a private patching step.
+LIVE_PROGRESS = br'''static int training_progress(creature *player)
+{
+    unsigned int level = (unsigned char)player->level;
+    unsigned int class_number = (unsigned char)player->class;
+    long required, price, missing_exp, missing_gold;
+    int correct_room, ready;
+    if (class_number < 1 || class_number > 10 || level < 1) {
+        print(player->fd, "Training progress is available for playable classes at level 1 or above.\n");
+        return 0;
+    }
+#ifdef HD74_PRIVATE_NATIVE
+    required = hd74_xp_for_life_next((int)level, hd74_verified_remorts(player->name));
+    if (required < 0) {
+        print(player->fd, "Round 74 private level cap reached; training disabled here.\n");
+        return 0;
+    }
+#else
+    if (level < MAXALVL) {
+        required = needed_exp[level - 1];
+    } else {
+        /* The original on-disk ABI uses signed 32-bit long values. */
+        if (needed_exp[MAXALVL - 1] < 0 ||
+            needed_exp[MAXALVL - 1] > 2147483647L / (long)level) {
+            print(player->fd, "Training requirements exceed the original engine's supported range.\n");
+            return 0;
+        }
+        required = needed_exp[MAXALVL - 1] * (long)level;
+    }
+#endif
+    if (required < 0 || required > 2147483647L ||
+        player->experience < 0 || player->gold < 0) {
+        print(player->fd, "Training progress is unavailable for these character values.\n");
+        return 0;
+    }
+#ifdef HD74_PRIVATE_NATIVE
+    price = hd74_gold_for_life_next((int)level, hd74_verified_remorts(player->name));
+#else
+    price = required / 2L;
+#endif
+    missing_exp = player->experience < required ? required - player->experience : 0;
+    missing_gold = player->gold < price ? price - player->gold : 0;
+    correct_room = training_room_matches(player);
+    ready = !missing_exp && !missing_gold && correct_room &&
+            !F_ISSET(player, PBLIND) && F_ISSET(player, PSECOK);
+    print(player->fd, "TRAINING PROGRESS - %s level %u\n", CLASSES[class_number], level);
+    print(player->fd, "XP: %ld / %ld required; %ld more needed.\n",
+          player->experience, required, missing_exp);
+    print(player->fd, "Gold: %ld / %ld cost; %ld more needed.\n",
+          player->gold, price, missing_gold);
+    print(player->fd, "Training room: %s.\n", correct_room ? "matches your class" : "find your class's training room");
+    if (F_ISSET(player, PBLIND)) print(player->fd, "Training is blocked while you are blind.\n");
+    if (!F_ISSET(player, PSECOK)) print(player->fd, "Training approval is pending. Try again shortly.\n");
+    if (ready) print(player->fd, "Ready: use train here to advance one level.\n");
+    else print(player->fd, "Meet the requirements above, then use train.\n");
+    print(player->fd, "Training spends gold. Your accumulated XP is retained.\n");
+    return 0;
+}
+
 '''
+PARENT_PROGRESS = br'''static int training_progress(creature *player)
+{
+    unsigned int level = (unsigned char)player->level;
+    unsigned int class_number = (unsigned char)player->class;
+    long long threshold;
+    long required, price, missing_exp, missing_gold;
+    int correct_room, ready;
+    if (class_number < 1 || class_number > 10 || level < 1) {
+        print(player->fd, "Training progress is available for playable classes at level 1 or above.\n");
+        return 0;
+    }
+    threshold = training_xp_required(player);
+    if (threshold > 2147483647L) {
+        print(player->fd, "Training requirements exceed the original engine's supported range.\n");
+        return 0;
+    }
+    if (threshold < 0 || player->experience < 0 || player->gold < 0) {
+        print(player->fd, "Training progress is unavailable for these character values.\n");
+        return 0;
+    }
+    required = (long)threshold;
+    price = required / 2L;
+    missing_exp = player->experience < required ? required - player->experience : 0;
+    missing_gold = player->gold < price ? price - player->gold : 0;
+    correct_room = training_room_matches(player);
+    ready = !missing_exp && !missing_gold && correct_room &&
+            !F_ISSET(player, PBLIND) && F_ISSET(player, PSECOK);
+    print(player->fd, "TRAINING PROGRESS - %s level %u\n", CLASSES[class_number], level);
+    print(player->fd, "XP: %ld / %ld required; %ld more needed.\n",
+          player->experience, required, missing_exp);
+    print(player->fd, "Gold: %ld / %ld cost; %ld more needed.\n",
+          player->gold, price, missing_gold);
+    print(player->fd, "Training room: %s.\n", correct_room ? "matches your class" : "find your class's training room");
+    if (F_ISSET(player, PBLIND)) print(player->fd, "Training is blocked while you are blind.\n");
+    if (!F_ISSET(player, PSECOK)) print(player->fd, "Training approval is pending. Try again shortly.\n");
+    if (ready) print(player->fd, "Ready: use train here to advance one level.\n");
+    else print(player->fd, "Meet the requirements above, then use train.\n");
+    print(player->fd, "Training spends gold. Your accumulated XP is retained.\n");
+    return 0;
+}
+
+'''
+GUIDANCE_BEFORE = b"/* class guidance */\nint guidance = 0;\n/* end guidance */\n"
+NATIVE_PREFIX = b"/* live remort implementation */\nint remort_guard = 1;\n"
+GUIDANCE_AFTER = b'''static int training_costs(creature *player, long *required, long *price)
+{
+    return hd74_training_cost_for_remorts(1, 0, required, price);
+}
+
+static int training_progress(creature *player)
+{
+    long required, price;
+    int costs;
+    costs = training_costs(player, &required, &price);
+    return costs;
+}
+
+/* class guidance */
+int guidance = 1;
+/* end guidance */
+'''
+GUIDANCE_PATCH = "".join(difflib.unified_diff(
+    (NATIVE_PREFIX + PARENT_PROGRESS + GUIDANCE_BEFORE).decode().splitlines(keepends=True),
+    (NATIVE_PREFIX + GUIDANCE_AFTER).decode().splitlines(keepends=True),
+    fromfile="a/engine/extensions/hollowdeep.c", tofile="b/engine/extensions/hollowdeep.c", n=1)).encode()
+
 
 
 class ClassProgressionReleaseTests(unittest.TestCase):
@@ -66,8 +185,7 @@ class ClassProgressionReleaseTests(unittest.TestCase):
         self.magic = b'#include "mextern.h"\n\n' + self.study + b"int keep_other_magic(void) { return 7; }\n"
         files = {
             "magic1.c": self.magic,
-            "hollowdeep.c": (b"/* live remort implementation */\nint remort_guard = 1;\n"
-                            b"/* class guidance */\nint guidance = 0;\n/* end guidance */\n"),
+            "hollowdeep.c": NATIVE_PREFIX + LIVE_PROGRESS + GUIDANCE_BEFORE,
             "global.c": (b'{ "study", 39, study },\n{ "learn", 39, study },\n'
                          b'{ "train", 46, train },\n{ "hclass", 85, hclass },\n'
                          b'{ "spells", 91, spells },\n{ "spell", 91, spells },\n'),
@@ -84,6 +202,8 @@ class ClassProgressionReleaseTests(unittest.TestCase):
         self.baseline = release.digest(files["frp.new"])
         self.reviewed = {name: ("reviewed " + name + "\n").encode()
                          for name in (*release.NEW_MODULES, *release.HELP_NAMES)}
+        self.reviewed["parent_training_progress"] = PARENT_PROGRESS
+        self.reviewed["reviewed_hollowdeep.c"] = GUIDANCE_AFTER
         self.build_calls = []
         self.real_run = subprocess.run
 
@@ -102,11 +222,15 @@ class ClassProgressionReleaseTests(unittest.TestCase):
             base = {"main", "study", "spells", "hclass", "live_remort"}
             return base | release.ADDED_SYMBOLS if Path(path) == self.output / release.BINARY else base
 
+        def undefined(path):
+            return {"print", "hd_store_save_live_player" if Path(path).name == "hollowdeep_learning.o"
+                    else "hd74_training_cost_for_remorts"}
+
         with patch.object(release, "BASELINE_BINARY", self.baseline), \
                 patch.object(release, "reviewed_inputs", return_value=("b" * 40, guidance, self.reviewed)), \
                 patch.object(release.subprocess, "run", side_effect=run), \
                 patch.object(release.party, "symbols", side_effect=symbols), \
-                patch.object(release, "undefined_symbols", return_value={"hd_store_save_live_player", "print"}), \
+                patch.object(release, "undefined_symbols", side_effect=undefined), \
                 contextlib.redirect_stdout(io.StringIO()):
             yield
 
@@ -131,6 +255,35 @@ class ClassProgressionReleaseTests(unittest.TestCase):
         for data in variants:
             with self.subTest(variant=len(data)), self.assertRaises(RuntimeError):
                 release.patch_study(data)
+
+    def test_exact_live_training_normalization_preserves_all_surrounding_source(self):
+        before = b"/* unrelated native remort logic */\n"
+        after = b"/* unrelated class and world logic */\n"
+        self.assertEqual(len(LIVE_PROGRESS), release.LIVE_PROGRESS_LENGTH)
+        self.assertEqual(release.digest(LIVE_PROGRESS), release.LIVE_PROGRESS_SHA256)
+        self.assertEqual(release.digest(PARENT_PROGRESS), release.PARENT_PROGRESS_SHA256)
+        self.assertIn(b"hd74_gold_for_life_next", LIVE_PROGRESS)
+        self.assertEqual(release.normalize_training_progress(before + LIVE_PROGRESS + after, PARENT_PROGRESS),
+                         before + PARENT_PROGRESS + after)
+
+    def test_unknown_live_training_function_or_parent_stops_before_candidate_creation(self):
+        source = self.source / "hollowdeep.c"
+        source.write_bytes(source.read_bytes().replace(b"price = hd74_gold_for_life_next", b"price = other_native_fee", 1))
+        with self.staged_environment(), self.assertRaises(RuntimeError):
+            self.stage()
+        self.assertFalse(self.output.exists())
+        self.assertFalse(self.build_calls)
+        with self.assertRaises(RuntimeError):
+            release.normalize_training_progress(LIVE_PROGRESS, PARENT_PROGRESS + b"\n")
+        with self.assertRaises(RuntimeError):
+            release.normalize_training_progress(LIVE_PROGRESS + LIVE_PROGRESS, PARENT_PROGRESS)
+
+    def test_final_training_semantics_must_match_reviewed_native_cost_helper(self):
+        release.validate_guidance_source(GUIDANCE_AFTER, GUIDANCE_AFTER)
+        for modified in (GUIDANCE_AFTER.replace(b"hd74_training_cost_for_remorts", b"other_fee"),
+                         GUIDANCE_AFTER.replace(b"costs = training_costs(player, &required, &price);", b"costs = 0;")):
+            with self.assertRaises(RuntimeError):
+                release.validate_guidance_source(modified, GUIDANCE_AFTER)
 
     def test_stage_preserves_live_extensions_and_builds_only_candidate(self):
         before = {p.name: p.read_bytes() for p in self.source.iterdir()}
@@ -228,7 +381,11 @@ class ClassProgressionReleaseTests(unittest.TestCase):
             with self.subTest(symbols=symbols), \
                     patch.object(release, "undefined_symbols", return_value=symbols), self.assertRaises(RuntimeError):
                 release.validate_native_learning(self.source)
-        with patch.object(release, "undefined_symbols", return_value={"hd_store_save_live_player", "print"}):
+        with patch.object(release, "undefined_symbols", side_effect=lambda path: {"hd_store_save_live_player"}
+                          if Path(path).name == "hollowdeep_learning.o" else {"hd74_training_cost_for_remorts"}):
+            release.validate_native_learning(self.source)
+        with patch.object(release, "undefined_symbols", side_effect=lambda path: {"hd_store_save_live_player"}
+                          if Path(path).name == "hollowdeep_learning.o" else {"hd74_gold_for_life_next"}), self.assertRaises(RuntimeError):
             release.validate_native_learning(self.source)
 
     def test_missing_native_store_header_stops_before_staging(self):
