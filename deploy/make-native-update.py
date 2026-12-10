@@ -47,6 +47,24 @@ def source_files(path):
     return result
 
 
+def maintained_engine_files(path):
+    """Package current engine source and tests without historical experiments."""
+    result = {}
+    for item in path.iterdir():
+        if item.name.startswith('.') or item.name in ('__pycache__', 'experiments'):
+            continue
+        if item.is_symlink():
+            raise ValueError('Linked source files are not supported.')
+        if item.is_dir():
+            if item.name not in ('extensions', 'tests'):
+                raise ValueError('Review the new engine directory before packaging: ' + item.name)
+            result.update({item.name + '/' + name: content
+                           for name, content in source_files(item).items()})
+        elif item.is_file():
+            result[item.name] = item.read_bytes()
+    return result
+
+
 def prepared_files(world):
     result = {'src_3.00/' + name: content for name, content in source_files(world / 'src_3.00').items()}
     result.update({'help/' + name: content for name, content in source_files(world / 'help').items()})
@@ -93,7 +111,7 @@ def main():
         old_kit.update(previous['engine'])
         if {name: hashlib.sha256(raw).hexdigest() for name, raw in old_kit.items()} != previous_manifests[0]:
             raise ValueError('The previous updater has an unsupported kit history.')
-    engine = source_files(ROOT / 'engine')
+    engine = maintained_engine_files(ROOT / 'engine')
     with tempfile.TemporaryDirectory(prefix='hollowdeep-update-package-') as temporary:
         temp = Path(temporary)
         for name, content in old_kit.items():
@@ -124,7 +142,7 @@ def main():
         ['/usr/bin/python3', '{kit}/tests/test_runtime.py', '--archive', '{archive}', '--cc', '{cc}'],
     ]
     # Optional new native modules use the same explicit source/compiler interface.
-    for name in ('test_staff.py', 'test_stance.py', 'test_build.py', 'test_rewards.py', 'test_parser.py', 'test_help.py'):
+    for name in ('test_staff.py', 'test_stance.py', 'test_build.py', 'test_rewards.py', 'test_parser.py', 'test_help.py', 'test_learning.py'):
         if 'tests/' + name in engine:
             tests.insert(-1, ['/usr/bin/python3', '{kit}/tests/' + name, '--source', '{source}', '--cc', '{cc}'])
     data = {

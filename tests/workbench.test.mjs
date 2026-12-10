@@ -28,6 +28,15 @@ test('corrupt, duplicate, binary and oversized imports fail without partial proj
   assert.throws(() => importTextFiles(start, [{ path: 'new.c', content: 'ok' }, { path: '../bad.c', content: 'no' }]));
   assert.equal(start.files.length, 1);
 });
+test('C include fragments retain the same path, text, and size checks as other source files', () => {
+  const path = 'extensions/hd_clan_deed_store.inc';
+  const content = '/* C include fragment */\n';
+  const imported = importTextFiles(project([]), [{ path, content }]);
+  assert.deepEqual(parseProject(serializeProject(imported)).files, [file(path, content)]);
+  for (const invalid of ['../store.inc', '/tmp/store.inc', 'extensions/.private.inc', 'extensions/store.inc.exe']) assert.throws(() => validatePath(invalid), invalid);
+  assert.throws(() => importTextFiles(project([]), [{ path, content: '\0binary' }]));
+  assert.throws(() => importTextFiles(project([]), [{ path, content: 'x'.repeat(MAX_FILE_BYTES + 1) }]));
+});
 test('JSON round trips preserve original copies and pending file deletions', () => {
   let draft = project([file('src/commands.c', 'original\n')]);
   draft = updateFile(draft, 'src/commands.c', 'edited\n');

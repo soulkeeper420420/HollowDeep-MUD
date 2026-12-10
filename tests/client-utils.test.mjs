@@ -95,7 +95,7 @@ test('preferences use persistent storage when available and tolerate invalid ini
 
 test('expanded catalog exposes source-backed class actions and meaningful costs', () => {
   const progress = filterCommands('', 'Progression');
-  assert.deepEqual(progress.map(c => c.id), ['train', 'study', 'pray', 'save']);
+  assert.deepEqual(progress.map(c => c.id), ['hclass', 'hclass-progress', 'hclass-trainer', 'spells', 'spells-scrolls', 'skills', 'skills-all', 'train', 'study', 'pray', 'save']);
   assert.match(filterCommands('flee', 'Combat')[0].description, /drops your wielded weapon/);
   assert.match(filterCommands('backstab', 'Combat')[0].description, /Hidden thieves and assassins/);
   assert.match(filterCommands('group', 'Social').find(c => c.id === 'group').description, /following you/);
@@ -103,6 +103,19 @@ test('expanded catalog exposes source-backed class actions and meaningful costs'
   const all = filterCommands('');
   assert.equal(new Set(all.map(c => c.id)).size, all.length);
   assert.ok(all.every(c => validateCommand(c.command).ok));
+});
+
+test('progression inspection is discoverable separately from actions that spend resources', () => {
+  const progress = filterCommands('', 'Progression');
+  for (const command of ['hclass progress', 'hclass trainer', 'spells', 'spells scrolls', 'skills', 'skills all']) {
+    const entry = progress.find(item => item.command === command);
+    assert.ok(entry, command);
+    assert.ok(!entry.template && !entry.caution, command);
+  }
+  assert.equal(filterCommands('class training halls', 'Progression').find(item => item.id === 'hclass-trainer')?.command, 'hclass trainer');
+  assert.equal(filterCommands('carried scrolls', 'Progression').find(item => item.id === 'spells-scrolls')?.command, 'spells scrolls');
+  for (const id of ['train', 'study']) assert.equal(progress.find(item => item.id === id)?.caution, true);
+  assert.equal(progress.find(item => item.id === 'study')?.template, true);
 });
 
 test('group chat and roleplay compose real Mordor commands and keep injection limits', () => {

@@ -13,7 +13,7 @@ The public repository is [soulkeeper420420/HollowDeep-MUD](https://github.com/so
    ```
 
 4. Review the resulting kit SHA-256 and update the expected kit digest in `deploy/install-ubuntu.sh`, `deploy/enable-public.py`, `deploy/console-bootstrap.py` and `deploy/make-console-setup.py` together. Their pins intentionally reject an unreviewed replacement. Do not change the separate legacy baseline pins to match a new kit.
-5. Generate and test the console setup, native updater and browser installer. Copy the reviewed matching native updater variants and browser installer from `outputs/` into `deploy/artifacts/`, then refresh `deploy/artifacts/SHA256SUMS` from all reviewed files. These tracked artifacts let mobile host operators download the release without building it. Exclude credentials, player files, private backups and host logs from publication.
+5. Generate and test the console setup, native updater and browser installer. Copy the reviewed matching native updater variants and browser installer from `outputs/` into `deploy/artifacts/`, then refresh `deploy/artifacts/SHA256SUMS` from all reviewed files. These tracked artifacts let host operators download the approved package without building it. Exclude credentials, player files, private backups and host logs from publication.
 6. Commit the complete source state and push it to `main`, or use a pull request for review. The GitHub verification workflow runs on pushes and pull requests and retains installer artifacts after successful checks. A queued workflow is not a passed check.
 
 The workflow tests on Ubuntu 24.04 with multilib GCC, Python 3.12 and Node 22. It builds the original engine as ELF32 and starts disposable local test worlds. It has read-only repository permissions and does not restart the live Linode or publish the website.
@@ -28,13 +28,13 @@ python3 deploy/make-native-update.py --from-update deploy/baseline/spells-update
 python3 deploy/make-bridge-installer.py
 ```
 
-- `outputs/hollowdeep-native-update.py` updates the known working installation after checking its baseline and preserving its world and saves. The command above targets the confirmed spells installation. See the server guide for repair and legacy alternatives. Pinned predecessor sources are bundled under `deploy/baseline/`; generation does not require private Git history.
+- `outputs/hollowdeep-native-update.py` updates installations matching the pinned historical spells predecessor after checking their baseline and preserving world and saves. See the server guide for repair and legacy alternatives. Pinned predecessor sources are bundled under `deploy/baseline/`; generation does not require private Git history.
 - `outputs/hollowdeep-browser-setup.py` installs the separate bridge and TLS services, carrying only the public verification key.
 - `outputs/hollowdeep-console-setup.html` and `.txt` are for a **fresh host**, not an update over the working world.
 
-Reviewed copies of the native and browser installers are also published in [`deploy/artifacts/`](../deploy/artifacts/) with `SHA256SUMS`. Their contents must match the generated source at the published commit.
+The approved copies in [`deploy/artifacts/`](../deploy/artifacts/) include the current maintained portable source, including class progression and scroll learning, with matching `SHA256SUMS`. Their native variants target the named historical predecessors. The newer live realm was updated through the guarded adapter recorded in the [class progression release report](CLASS_PROGRESSION_RELEASE.md); these generic installers were not run there. Published installers must match the generated source at their published commit.
 
-The older `make-runtime-recovery.py` uses the pinned legacy kit and recovered test from `deploy/baseline/`. CI verifies it separately. It repairs the earlier installation failure; use the native feature updater for the already working server.
+The older `make-runtime-recovery.py` uses the pinned legacy kit and recovered test from `deploy/baseline/`. CI verifies it separately. It repairs the earlier installation failure; choose a native update using the server guide's predecessor compatibility table.
 
 ## Publish the website
 
@@ -59,3 +59,6 @@ A release note should identify the source commit, checks that actually passed, w
 ## One-file native update
 
 After reviewing the variant artifacts and `deploy/artifacts/RELEASE.json`, run `python3 deploy/make-simple-update.py` and `python3 deploy/test_simple_update.py`. The generator verifies the existing artifacts before embedding them in `outputs/hollowdeep-update.py`. Publish that file in `deploy/artifacts/` with its checksum and release-metadata entry. It changes packaging and selection, not the native game payloads.
+
+The selector bundles the three approved variants and keeps their historical
+predecessor checks. It was not used for the newer live realm's guarded update.

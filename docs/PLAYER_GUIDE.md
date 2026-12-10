@@ -2,7 +2,7 @@
 
 Hollowdeep runs the original Mordor 3.00 world with additional commands for exploration, character guidance, combat stances and staff moderation.
 
-The native connection below has been confirmed by the host. New commands described as **update commands** become available after the native update is installed. Browser play also needs its separate bridge installation; a published website alone does not establish that connection.
+The native connection below has been confirmed by the host. Class progression, trainer lookup and scroll learning are live. See the [progression release notes](CLASS_PROGRESSION_RELEASE.md) for the deployment checks. Browser play connects through its separate bridge.
 
 ## Connect from a phone or MUD client
 
@@ -55,25 +55,32 @@ If the game asks you to wait before quitting, wait for the displayed interval an
 
 ## Character progression
 
-Mordor has ten playable classes: assassin, barbarian, bard, cleric, fighter, mage, monk, paladin, ranger and thief. Skills and spells retain their original class, level, equipment and target requirements.
+**Progression release live:** trainer lookup, scroll inspection, and protected learning are installed on the native realm. The exact deployed build passed 40 isolated replay checks, including character reconnect and a full game restart. Live verification checked the installed files, running binary, services and login greeting; it did not replay those tests with production characters.
 
-Earn experience and gold through the game, then use `train` in the appropriate class training room. Training spends gold and retains accumulated experience. Spell learning uses the original scroll and `study` rules.
+The core native class reference covers assassin, barbarian, bard, cleric, fighter, mage, monk, paladin, ranger and thief. The running game determines your character's available class paths and current requirements. Use `hclass` to review your character and `skills` to see native abilities allowed by its class and level.
 
-The update adds two compact views:
+Earn experience and gold through the world, check your next advancement, and travel to your class's training location. The browser and native MUD client use the same character and progression rules.
 
-| Update command | What it shows |
+| Command | What it does |
 | --- | --- |
 | `hprofile status` | Current health/mana, class, level, XP, gold and Chronicle totals. |
-| `hclass progress` | XP requirement, training cost, remaining resources and the current training-room checks. |
+| `hclass progress` | Read the actual current XP requirement, gold fee, readiness, and any level-cap restriction. |
+| `hclass trainer` | Check listed public class training halls, their actual names and level entry limits, and your training readiness. `hclass trainers` is an alias. |
+| `train` | Advance one level at the correct location when the game's requirements are met. |
+| `skills` / `skills all` | View eligible native skills or compare the native skill reference and requirements. |
 
-`hclass progress` uses the original progression table. Its readiness check also considers blindness and the engine's character-approval flag. It reads your state; use `train` to perform the actual level advancement.
+`hclass progress` and `hclass trainer` only provide guidance. They do not advance your character or spend resources. Read the current game response for your XP requirement and fee, including any restriction that prevents training. Travel to a matching training room, then use `train` when ready. Successful training spends the listed gold and retains your accumulated XP.
+
+The trainer directory covers a curated set of public legacy training halls and verifies each listed room's current name and level entry limits. It may have no verified hall for your class. A missing entry means the directory cannot point you to one; you still need a training room that matches your class. It does not allow training in ordinary rooms or bypass entry limits.
+
+`skills` and `skills all` do not introduce skill points or grant abilities. An eligible skill can still depend on equipment, a valid target, cooldowns, and your character's condition. Use `help <skill>` for its rules.
 
 ## Your available spells
 
-After installing the source update that adds this command, enter `spells` (or
-`spell`) to see your learned spells alphabetically, one per line, together with
-your current and maximum mana. The list uses your character's actual learned
-spells, including spells learned from scrolls; it does not guess from your class.
+Enter `spells` (or `spell`) to see your learned spells alphabetically, one per
+line, together with your current and maximum mana. The list uses your character's
+actual learned spells, including spells learned from scrolls. A spell's presence
+in the website codex does not mean your character knows it.
 
 Use `cast <spell> [target]` to cast and `help <spell-name>` for that spell's rules.
 Knowing a spell does not guarantee you can cast it immediately: mana, class,
@@ -83,6 +90,26 @@ them, spend mana or change your character.
 
 `help spell` explains the new command. `help spells` retains the original catalog
 of all game spells, including spells your character has not learned.
+
+### Learn from a scroll
+
+1. Obtain a magical scroll and check `inventory`. If it is equipped, use `remove <scroll>` first.
+2. Enter `spells scrolls` to inspect your carried scrolls. This does not teach a spell or consume an item.
+3. Choose the intended item and enter `study <scroll> [number]`. `learn <scroll> [number]` is an alias; use the numeric selector when similar scrolls share a name.
+4. After successful learning, check `spells`. The learned spell is saved and exactly one carried, unequipped scroll is consumed.
+
+The scroll inspection uses these statuses:
+
+| Status | Meaning |
+| --- | --- |
+| Known | Your character has already learned the spell. Studying it again retains the scroll. |
+| Available | A valid scroll for a spell you have not learned. Studying still checks current conditions. |
+| Restricted | Your character cannot study this scroll under the game's current rules. It is retained. |
+| Invalid | The scroll cannot provide a valid spell. It is retained. |
+
+Invalid, already-known, and restricted scrolls are not consumed. Equipped scrolls must be removed before studying. Learning spends one scroll only when the spell and inventory change save successfully.
+
+If the game reports that learning could not be saved, follow its retry instructions. If it disconnects you while checking a save, reconnect and inspect both `spells` and `inventory` before trying again.
 
 ## Exploration Chronicles
 
@@ -142,10 +169,10 @@ The update adds `hcommands mobile` and `hcommands social` for these instructions
 
 ## When something does not work
 
-- **Unknown update command:** the game host may still run the earlier build. Existing `help`, `hcommands`, `hclass`, `hquest` and `hprofile` remain the starting points.
+- **Unknown command:** start with `help`, `hcommands`, `hclass`, `hquest` and `hprofile`. Check the command's spelling and your character's requirements.
 - **Connection refused or timed out:** verify the public IP, port 4040 and Telnet mode. Tell the host the exact error and client name.
 - **Browser says the host is disconnected:** native play and browser bridging are separate. The host must install and verify the bridge.
-- **Training denied:** check `hclass progress` after the update, then read the original `help train`. Have staff investigate approval problems.
+- **Training denied:** check `hclass progress`, then read `help train`. Have staff investigate approval problems.
 - **Muted:** movement, combat, help, saving and logout remain available. Ask staff to review the restriction; reconnecting does not reset a timed mute.
 
 Use the [Realm Codex](https://hollowdeepmud.com/browser-play/codex) for searchable command and class guidance.

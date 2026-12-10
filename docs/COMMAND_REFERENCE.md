@@ -1,12 +1,21 @@
 # Registered command reference
 
-This lists all 315 unique registered command names and aliases in the help/staff release. Names sharing a handler are grouped. It describes published source, not proof of live installation. The game indexes the actual table dynamically; duplicate registrations are displayed once.
+This lists all 315 unique registered command names and aliases in the help/staff source registry. Names sharing a handler are grouped. The game indexes the actual table dynamically; duplicate registrations are displayed once. Verified native class-progression deployment is recorded in the [progression release notes](CLASS_PROGRESSION_RELEASE.md).
 
 Use `help commands [page]`, `help search <text> [page]`, `help social [page]`, and `help <command>`. `help spells` retains the full magic catalog; `help spell` describes learned-spell listing. `help search` alone describes room searching.
 
 The ordinary index includes class-specific and staff-role commands for reference. Each action still enforces its own requirements. Original `*` commands appear only for eligible native caretaker/DM classes. Role-only Owners do not receive those native classes. `dmcommands` shows assigned role/builder powers; `dmcommands native [page]` lists eligible original class powers. Target restrictions still apply.
 
 `skills` lists class/level-eligible native abilities; `skills all` lists all 18 catalogued abilities. Readiness also depends on equipment, targets, cooldowns and conditions. This does not add trainable skill points.
+
+The live class-progression release extends existing commands without registering new
+top-level names. `hclass progress` reads the active training XP and fee;
+`hclass trainer` / `hclass trainers` list curated public halls and their entry
+limits. `spells scrolls` / `spell scrolls` inspect carried scrolls. `study` and
+`learn` retain help ID 39 and now preserve duplicate, invalid, and restricted
+scrolls; confirmed learning saves the learned spell and one-scroll consumption.
+See [the progression release notes](CLASS_PROGRESSION_RELEASE.md) for deployment
+status and the distinction between the portable kit and the live atomic store.
 
 | Names and aliases | Native help page |
 | --- | --- |

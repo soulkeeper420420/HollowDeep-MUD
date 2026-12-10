@@ -1,6 +1,32 @@
 {
-  "release": "2026-11-06-help-staff",
-  "live_installation": "not verified",
+  "release": "class-progression",
+  "live_installation": "verified through the guarded native adapter",
+  "native_deployment": {
+    "status": "live",
+    "adapter": "deploy/stage-class-progression.py",
+    "source_commit": "2afb48eb1bbfa308550d14c7b9d800459511406f",
+    "candidate_manifest_sha256": "67a45eebdf01572212be7b8f5ac33e7aba852ab9950ab027e17f76590df6069d",
+    "running_binary_sha256": "b78681e8d2335749e31965db53996d3189f31e7c2e8848eceafbf48316dc1a8f",
+    "activation_exit_code": 0,
+    "journal_status": "complete",
+    "target_hashes_matched": 10,
+    "target_hashes_expected": 10,
+    "services": "both active",
+    "login_greeting_bytes": 501
+  },
+  "isolated_replay": {
+    "run": "replay-v6",
+    "scope": "Exact candidate in an isolated synthetic world; no production player files",
+    "passed": 40,
+    "failed": 0,
+    "reconnect_and_restart": "passed"
+  },
+  "publication": {
+    "website": "in progress",
+    "github": "in progress",
+    "discord": "in progress"
+  },
+  "artifact_use": "The generic standalone installers contain the current maintained portable source and target the named historical predecessors below. The newer live realm was updated through the guarded native adapter; these generic installers were not run there.",
   "native_predecessors": {
     "hollowdeep-native-update.py": "6b7331917578a7963453245ee2b64d5e3ab929cddbe64635aa5008fb46f734ee",
     "hollowdeep-native-update-from-repair.py": "5017286c11aeaba8b539a8c9be841c815db56f63561bf4ff976838657da7dccb",
@@ -9,28 +35,31 @@
   "artifacts": [
     {
       "file": "hollowdeep-native-update.py",
-      "sha256": "1fd537243002c2a62fc764a48257d8cf0768b3469687f23dda4406c797e9f6cc",
-      "payload_sha256": "ee83715cd08e7af0926355dc52d0e9a462c82d675f7051f22b82565913764860"
+      "sha256": "4b42aac3dbd18f52f365eb145afef3ebbd5b05ebbdb33f005b10762008b59dda",
+      "payload_sha256": "daa4a5e4214341137f004b835e47532dad3585c2228ce5da5ed606d462efc3d0"
     },
     {
       "file": "hollowdeep-native-update-from-repair.py",
-      "sha256": "0a4e83ea3f6fd52cff9a436fad2a1b31d4647770b788755458fd66a7f9c4b576",
-      "payload_sha256": "1b9a14fcca8c3747f69c2919a31cd327695ccad4180ee19600e386611904bfab"
+      "sha256": "cafc508395044eccf6f9f2e8288325235a19792030fd3efda6dd909436199b8c",
+      "payload_sha256": "114cf2debdf9e3ab1b5bad9e393c326d40c3363234445c19de27b2f6f4656de8"
     },
     {
       "file": "hollowdeep-native-update-from-legacy.py",
-      "sha256": "806cfcfe6c93509afb9827658b7d6cb693858df5e571efee68b4ad0bbd58f58c",
-      "payload_sha256": "200f4ba569f7ea12ed275731e7f374c21a573b7d6ba6d55e046e71b30679d310"
+      "sha256": "8063a3df1bf9cd125f933652ddb224f69850354334d62e956ef158a309ee61be",
+      "payload_sha256": "3b5f4d97048d29aea5fcef03d2f7ab78aff467e68e1b9905b456d0ef03ce81f2"
     },
     {
       "file": "hollowdeep-browser-setup.py",
-      "sha256": "251252338c392c6e538defa32234664a8486ab59a1392756c940ff1333c85aa3",
-      "payload_sha256": "df8dc3aa53d5fd3b4d4a98fbe7f983fee3cda83cc47cc42649fed0f829203fb2"
+      "sha256": "376ab8780a5c903263eabf19267f765c89179c0f9f7e9de242af98d8535409c8",
+      "payload_sha256": "4c514b4e99a2b58f51fb8fd086c95827717768d620656f8cbb2ea053700436ed"
     },
     {
       "file": "hollowdeep-update.py",
-      "sha256": "61804c8559c6726a7046fa02d963055c09e620aab953e97b2466f6de7146ebd1",
+      "sha256": "862f1673ed562ec721896452a448c04435faeea60b0dc16b7b8b9f87a113c224",
       "kind": "automatic selector with all three reviewed native installers"
     }
-  ]
+  ],
+  "installer_publication": {
+    "status": "approved"
+  }
 }

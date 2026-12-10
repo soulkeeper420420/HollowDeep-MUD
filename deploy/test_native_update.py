@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 from types import SimpleNamespace
+import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -20,6 +21,44 @@ def load(name, path):
 
 update = load('native_update', ROOT / 'deploy/update-native.py')
 generator = load('native_update_generator', ROOT / 'deploy/make-native-update.py')
+
+
+class SourcePackagingTests(unittest.TestCase):
+    def test_current_engine_matches_maintained_kit_and_keeps_all_tests(self):
+        with tarfile.open(ROOT / 'private/workshop-files/hollowdeep-server-kit.tar.gz') as archive:
+            expected = {}
+            for member in archive:
+                name = member.name.removeprefix('hollowdeep-server-kit/')
+                if member.isfile() and name != 'Mordor_3.00.tar.gz' and not name.startswith('bridge/'):
+                    expected[name] = archive.extractfile(member).read()
+        actual = generator.maintained_engine_files(ROOT / 'engine')
+        self.assertEqual(actual, expected)
+        self.assertFalse(any(name.startswith('experiments/') for name in actual))
+        self.assertIn('extensions/hd_clan_deed_store.inc', actual)
+        tests = {item.relative_to(ROOT / 'engine').as_posix(): item.read_bytes()
+                 for item in (ROOT / 'engine/tests').rglob('*')
+                 if item.is_file() and '__pycache__' not in item.parts and not item.name.startswith('.')}
+        self.assertEqual({name: content for name, content in actual.items() if name.startswith('tests/')}, tests)
+        self.assertIn('tests/test_learning.py', tests)
+
+    def test_historical_experiments_are_excluded_and_new_directories_require_review(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / 'manage.py').write_bytes(b'maintained root')
+            (root / 'extensions').mkdir()
+            (root / 'extensions/runtime.inc').write_bytes(b'maintained include')
+            (root / 'tests').mkdir()
+            (root / 'tests/test_runtime.py').write_bytes(b'maintained test')
+            (root / 'experiments/archive').mkdir(parents=True)
+            (root / 'experiments/archive/old.py').write_bytes(b'historical source')
+            self.assertEqual(generator.maintained_engine_files(root), {
+                'manage.py': b'maintained root',
+                'extensions/runtime.inc': b'maintained include',
+                'tests/test_runtime.py': b'maintained test',
+            })
+            (root / 'unreviewed').mkdir()
+            with self.assertRaisesRegex(ValueError, 'Review the new engine directory'):
+                generator.maintained_engine_files(root)
 
 
 class PayloadTests(unittest.TestCase):

@@ -62,6 +62,8 @@ python3 manage.py fetch --output Mordor_3.00.tar.gz
 
 Sign in to the website admin panel and open **Server Workshop** and choose **Load server kit**. Edit `extensions/hollowdeep.c` to change quest thresholds, class guidance or command behavior. Save a local draft and export a patch. Downloading the whole workshop JSON preserves original versions for future patches.
 
+The downloadable kit includes all maintained engine source, help, tests, bridge files, and the original distribution. The browser workshop loads the runtime source, help, and bridge files within its existing 80-file and 4 MB limits; the complete test suite remains in the downloadable kit for local verification. C include fragments (`.inc`) are supported source files. Historical experiments stay in the repository and are excluded from the release kit.
+
 From the matching kit directory, apply your exported patch and sync the edited extensions into your prepared world:
 
 ```sh
