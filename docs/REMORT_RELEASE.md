@@ -1,6 +1,6 @@
 # Remort and Bard Training
 
-**Status: release candidate; native deployment verification is pending.**
+**Status: live on the official realm — December 9, 2026.**
 
 This milestone adds HollowDeep's first player-facing remort transaction and
 a Bard training hall at Kista's Amphitheater Stage. It follows the accepted
@@ -35,7 +35,8 @@ shows the result before any save occurs.
 The confirmation code is valid for **two minutes**, is tied to the current
 connection and preview, and can be used only once. Copy the exact confirmation
 command the game displays. Changing relevant character state requires another
-preview. Status, preview and cancel do not write a new life.
+preview. A rejected or malformed confirmation also consumes the preview; make a
+fresh preview before trying again. Status, preview and cancel do not write a new life.
 
 ## What changes and what stays
 
@@ -131,12 +132,30 @@ portable original-engine kit over a newer live world.
 
 ## Verification record
 
-The handler, transaction, Bard transformation and release adapter have separate
-tests. The native replay additionally checks preview/cancel without character
-writes, denials, confirmation, retention, reconnection, duplicate tokens,
-interrupted sessions, restart recovery, Bard training and post-remort spell
-learning. Final build, replay and live evidence will be recorded here after
-the candidate passes and is installed.
+The exact candidate passed **33 of 33 isolated native replay checks** before
+activation. The playthrough remorted a synthetic Mage into a Bard, trained at
+the new hall, learned from a retained scroll, then remorted back into a Mage.
+It checked preview/cancel without writes, eligibility denials, one-use tokens,
+retained items and receipts, the 1,050 XP / 525 gold training cost, forced and
+ordinary disconnects, and persistence across a killed process and restart.
+The replay used a disposable world and synthetic characters.
+
+| Release evidence | Verified result |
+| --- | --- |
+| Native source commit | `2ae151f345eee3bdf86c6cbb895662890f9e4dc8` |
+| Reviewed publication | [PR 9](https://github.com/soulkeeper420420/HollowDeep-MUD/pull/9), merged as `c34ee104eaa2dc1fe7d072ba95694f5415e9cedb` |
+| Candidate manifest SHA-256 | `e8f0b86ca616b172ecd09b744b8968053e5fbf06aabeb01ee259011e8d28467a` |
+| Running native binary SHA-256 | `6c55f1cfc1f6a8692003b722396dbed2334a025f5710b5dac76b455e3ed8c68d` |
+| Native 32-bit behavior checks | 4,923 handler checks, 640 portable checks and 2,409 store checks passed. |
+| Exact native replay | 33 / 33 passed; the candidate executable stayed unchanged throughout. |
+| CI | [Run 48462482337](https://github.com/soulkeeper420420/HollowDeep-MUD/actions/runs/48462482337): native build, behavior, multiplayer persistence, artifact parity, client tests, type checking and website build passed. |
+| Guarded activation | Exit 0; release journal complete with the tested manifest. |
+| Installed native files | All 21 target hashes matched the candidate, including the Bard room and help. |
+| Live checks | Native and browser services active; running executable matched; native login greeting returned. |
+
+Live verification checked files, services and the login boundary. Production
+characters were not remorted or used as test fixtures. The activation retained
+its private backup and rollback path.
 
 ## Following milestone
 

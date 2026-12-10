@@ -2,7 +2,7 @@
 
 Hollowdeep runs the original Mordor 3.00 world with additional commands for exploration, character guidance, combat stances and staff moderation.
 
-The native connection below has been confirmed by the host. Class progression, trainer lookup and scroll learning are live. See the [progression release notes](CLASS_PROGRESSION_RELEASE.md) for the deployment checks. Browser play connects through its separate bridge.
+The native connection below has been confirmed by the host. Class progression, trainer lookup, scroll learning, remort and Bard training are live. See the [progression release notes](CLASS_PROGRESSION_RELEASE.md) and [remort guide](REMORT_RELEASE.md) for the deployment checks. Browser play connects through its separate bridge.
 
 ## Connect from a phone or MUD client
 
@@ -55,7 +55,7 @@ If the game asks you to wait before quitting, wait for the displayed interval an
 
 ## Character progression
 
-**Progression release live:** trainer lookup, scroll inspection, and protected learning are installed on the native realm. The exact deployed build passed 40 isolated replay checks, including character reconnect and a full game restart. Live verification checked the installed files, running binary, services and login greeting; it did not replay those tests with production characters.
+**Progression release live:** trainer lookup, scroll inspection, and protected learning are installed on the native realm. The earlier class-progression release passed 40 isolated replay checks, including character reconnect and a full game restart. The current remort release passed 33 further checks described in the [remort guide](REMORT_RELEASE.md). Live verification checked the installed files, running binary, services and login greeting; it did not replay those tests with production characters.
 
 The core native class reference covers assassin, barbarian, bard, cleric, fighter, mage, monk, paladin, ranger and thief. The running game determines your character's available class paths and current requirements. Use `hclass` to review your character and `skills` to see native abilities allowed by its class and level.
 
@@ -77,8 +77,8 @@ The trainer directory covers a curated set of public legacy training halls and v
 
 ## Your next life
 
-The [Remort and Bard Training guide](REMORT_RELEASE.md) records this milestone's
-deployment status and full rules. On a realm with this release installed, use
+**Remort is live on the official realm.** The [Remort and Bard Training guide](REMORT_RELEASE.md)
+records the deployment checks and full rules. Use
 `hprogress` to check your life count and `remort status` to check readiness.
 At level 60, visit your current class's trainer and preview a different core
 class with `remort preview <class>`. Nothing resets until you enter the exact,
@@ -92,7 +92,7 @@ temporary effects to end first. Read `help remort` for the remaining eligibility
 rules and optional stat allocation. Reconnect after the save, then inspect
 `score`, `inventory`, `spells` and `hprogress` before continuing.
 
-Bards gain a training hall at Kista's Amphitheater Stage in this release.
+Bards can train at Kista's Amphitheater Stage; use `hclass trainer` to find it.
 The first reborn training requires 1,050 XP and costs 525 gold. Check
 `hclass progress` for later levels and relearn magic through scrolls.
 
@@ -216,7 +216,7 @@ See `help hclan` and `help hparty` for details, or the [clan roadmap](CLANS_AND_
 ## Find commands and existing skills (new update)
 
 - `help` shows the first command-index page and usage.
-- `help commands 2` or `help all 2` moves through the alphabetical index. There are 315 unique registered names/aliases in this source; native staff-class entries are filtered for your character.
+- `help commands 2` or `help all 2` moves through the alphabetical index. The game displays its registered commands and aliases; native staff-class entries are filtered for your character.
 - `help search spell` finds matching command names. Search is a substring match, not typo correction.
 - `help social` lists social actions; `help wave` explains their usage.
 - `help search` alone explains the original room-search command.

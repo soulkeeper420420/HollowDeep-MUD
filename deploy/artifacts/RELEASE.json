@@ -1,24 +1,32 @@
 {
   "release": "remort-progression",
-  "live_installation": "candidate; guarded native replay and activation pending",
+  "live_installation": "live; guarded native activation verified December 9, 2026",
   "native_deployment": {
-    "status": "candidate",
+    "status": "complete",
     "adapter": "deploy/stage-remort-progression.py",
     "source_commit": "2ae151f345eee3bdf86c6cbb895662890f9e4dc8",
     "candidate_manifest_sha256": "e8f0b86ca616b172ecd09b744b8968053e5fbf06aabeb01ee259011e8d28467a",
     "candidate_binary_sha256": "6c55f1cfc1f6a8692003b722396dbed2334a025f5710b5dac76b455e3ed8c68d",
-    "previous_running_binary_sha256": "b78681e8d2335749e31965db53996d3189f31e7c2e8848eceafbf48316dc1a8f"
+    "previous_running_binary_sha256": "b78681e8d2335749e31965db53996d3189f31e7c2e8848eceafbf48316dc1a8f",
+    "installed_targets_verified": 21,
+    "running_binary_verified": true,
+    "native_service_active": true,
+    "browser_service_active": true,
+    "login_greeting_verified": true
   },
   "isolated_replay": {
-    "status": "pending",
+    "status": "passed",
     "scope": "Exact candidate in an isolated synthetic world; no production player files",
     "elf32_handler_checks": 4923,
     "elf32_portable_checks": 640,
-    "elf32_store_checks": 2409
+    "elf32_store_checks": 2409,
+    "runtime_phases_passed": 33,
+    "runtime_phases_total": 33,
+    "candidate_unchanged": true
   },
   "publication": {
     "website": "pending",
-    "github": "candidate branch",
+    "github": "merged to main through PR 9",
     "discord": "pending"
   },
   "artifact_use": "The generic standalone installers contain the current maintained portable source and target the named historical predecessors below. Native remort requires the live atomic store. The current realm uses the guarded native adapter; these generic installers must not be run over it.",
@@ -55,7 +63,9 @@
     }
   ],
   "installer_publication": {
-    "status": "candidate"
+    "status": "published to main",
+    "workshop_index_files": 67,
+    "workshop_index_sha256": "c3506b73a9b1fa8e778f3cb8ad501a1f487a2a8f75ca2540c1787e7b553bad02"
   },
   "source_kit_sha256": "53353c18c14fd50f8cb9a2a1f52c57f3057403e56ae6c38bcd79d26dbe642f6b"
 }
