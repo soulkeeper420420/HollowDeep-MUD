@@ -280,9 +280,8 @@ int hcommands(creature *player, cmd *command)
         print(player->fd, "Help: ? <command> | Save: save | Leave: quit\n");
         print(player->fd, "If quit asks you to wait, wait and enter quit again.\n");
         print(player->fd, "Compact status: hprofile status\n");
-        print(player->fd, "Known spells: spells | Carried scrolls: spells scrolls\n");
-        print(player->fd, "Training: hclass progress | Trainers: hclass trainer\n");
-        print(player->fd, "Next goal: hquest next\n");
+        print(player->fd, "Known spells: spells (or spell)\n");
+        print(player->fd, "Training: hclass progress | Next goal: hquest next\n");
         return 0;
     }
     if (!strcmp(topic, "social")) {
@@ -307,12 +306,12 @@ int hcommands(creature *player, cmd *command)
     print(player->fd, "Fight: kill <creature>, cast <spell> [target], flee\n");
     print(player->fd, "Warning: original Mordor's flee can drop your wielded weapon.\n");
     print(player->fd, "Character: score, equipment, inventory, train, study <scroll>\n");
-    print(player->fd, "Known magic: spells | Inspect carried scrolls: spells scrolls\n");
+    print(player->fd, "Known magic: spells (or spell); help <spell> for its rules\n");
     print(player->fd, "Staff world tools: hbuild | Role-based DM powers: hdm\n");
     print(player->fd, "Timed monster XP/gold events: hbonus\n");
     print(player->fd, "Together: who, say <message>, tell <name> <message>, follow <name>, group, gtalk <message>\n");
     print(player->fd, "Chronicles: hquest, hquest accept <id>, hquest survey, hquest claim <id>, hprofile\n");
-    print(player->fd, "Class guide: hclass [class-name] | Trainers: hclass trainer\n");
+    print(player->fd, "Class guide: hclass [class-name]. Original rules: help <command>.\n");
     print(player->fd, "Quick views: hprofile status, hclass progress, hquest next\n");
     print(player->fd, "Find commands: help commands | help search <text> | skills [all] | dmcommands\n");
     print(player->fd, "Staff channel: staffclan who | staffclan say <message>\n");

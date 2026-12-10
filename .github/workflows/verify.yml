@@ -98,6 +98,7 @@ jobs:
           python3 deploy/test_bridge_installer.py
           python3 deploy/test_runtime_recovery.py
           python3 -B deploy/test_class_progression.py
+          python3 -B deploy/test_class_replay.py
       - name: Keep reviewed installation artifacts
         uses: actions/upload-artifact@v4
         with:
