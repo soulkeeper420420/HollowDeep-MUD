@@ -236,6 +236,62 @@ class RemortReplayTests(unittest.TestCase):
             self.runner.wait_preview("bard")
         pause.assert_not_called()
 
+    def test_movement_retries_only_after_explicit_native_cooldown_and_its_delay(self):
+        prompt = "HP 15/15 | MP 3/3 | Breath 100/100: "
+        room = "Kista Amphitheater Stage"
+        self.runner.client = Mock()
+        success = "\n" + room + "\n\nA public stage.\n" + prompt
+        self.runner.client.read_until.side_effect = ["Please wait 1 more second.\n" + prompt, success]
+        with patch.object(replay.time, "sleep") as pause:
+            self.assertEqual(self.runner.move("north", room), success)
+        pause.assert_called_once_with(1)
+        self.assertEqual([call.args for call in self.runner.client.send.call_args_list], [("north",), ("north",)])
+        for call in self.runner.client.read_until.call_args_list:
+            self.assertIs(call.kwargs["prompt"], True)
+            self.assertLessEqual(call.kwargs["timeout"], 12)
+            self.assertIsNotNone(call.args[0].search(success))
+            self.assertIsNotNone(call.args[0].search("Please wait 2 more seconds.\n" + prompt))
+
+    def test_movement_never_retries_wrong_ambiguous_or_missing_responses(self):
+        room = "Kista Amphitheater Stage"
+        prompt = "HP 15/15 | MP 3/3 | Breath 100/100: "
+        replies = ["A different room\n" + prompt,
+                   "The route leads toward " + room + ".\n" + prompt,
+                   "Please wait 1 more second.\n" + room + "\n" + prompt,
+                   "A different room\nPlease wait 1 more second.\n" + prompt,
+                   "Please wait 0 more seconds.\n" + prompt,
+                   "Please wait 99 more seconds.\n" + prompt,
+                   "Please wait 1 more second.\nPlease wait 1 more second.\n" + prompt]
+        for reply in replies:
+            self.runner.client = Mock()
+            self.runner.client.read_until.return_value = reply
+            with self.subTest(reply=reply), patch.object(replay.time, "sleep") as pause, self.assertRaises(RuntimeError):
+                self.runner.move("north", room)
+            self.runner.client.send.assert_called_once_with("north")
+            pause.assert_not_called()
+        self.runner.client = Mock()
+        self.runner.client.read_until.side_effect = replay.telnet.SmokeFailure("connection closed")
+        with patch.object(replay.time, "sleep") as pause, self.assertRaises(replay.telnet.SmokeFailure):
+            self.runner.move("north", room)
+        self.runner.client.send.assert_called_once_with("north")
+        pause.assert_not_called()
+
+    def test_movement_cooldown_has_attempt_and_elapsed_time_limits(self):
+        prompt = "HP 15/15 | MP 3/3 | Breath 100/100: "
+        self.runner.client = Mock()
+        self.runner.client.read_until.return_value = "Please wait 1 more second.\n" + prompt
+        with patch.object(replay.time, "sleep") as pause, self.assertRaises(RuntimeError):
+            self.runner.move("north", "Kista Amphitheater Stage")
+        self.assertEqual(self.runner.client.send.call_count, replay.MOVE_MAX_ATTEMPTS)
+        self.assertEqual(pause.call_count, replay.MOVE_MAX_ATTEMPTS - 1)
+        self.runner.client = Mock()
+        self.runner.client.read_until.return_value = "Please wait 1 more second.\n" + prompt
+        with patch.object(replay.time, "monotonic", side_effect=[10, 10, 30]), \
+                patch.object(replay.time, "sleep") as pause, self.assertRaises(RuntimeError):
+            self.runner.move("north", "Kista Amphitheater Stage")
+        self.runner.client.send.assert_called_once_with("north")
+        pause.assert_not_called()
+
     def test_success_text_without_socket_close_never_counts_as_completed_remort(self):
         self.runner.client = Mock()
         self.runner.process = SimpleNamespace(poll=lambda: None)

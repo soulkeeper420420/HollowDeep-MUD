@@ -37,6 +37,10 @@ MUTATION_SIGNATURE = b"HOLLOWDEEP_STOPPED_SYNTHETIC_REMORT_WORLD\n"
 MUTATION_MARKER = ".remort-fixture-mutation-window"
 TOKEN_LINE = re.compile(r"(?m)^To confirm: remort confirm ([0-9a-f]{32})[ \t]*$")
 REMORT_RESPONSE = re.compile(r"(?i)(?:remort|rebirth|class|level|preview|cancel|confirm|new life)")
+MOVE_WAIT = re.compile(r"(?m)^Please wait ([1-9][0-9]*) more seconds?\.[ \t]*$")
+MOVE_MAX_ATTEMPTS = 4
+MOVE_WAIT_LIMIT = 5
+MOVE_TIMEOUT = 20
 SUCCESS = "Remort saved. Reconnect to begin your new life."
 FORMAT = "hollowdeep-remort-progression-replay-v1"
 PROVENANCE = ("candidate_manifest_sha256", "candidate_binary_sha256", "candidate_room_sha256",
@@ -235,6 +239,35 @@ class Replay:
     def command(self, line, expected):
         return self.client.command(line, expected)
 
+    def move(self, direction, room):
+        destination = re.compile(r"(?m)^" + re.escape(room) + r"[ \t]*$")
+        expected = re.compile(destination.pattern + "|" + MOVE_WAIT.pattern.replace("(?m)", ""))
+        deadline = time.monotonic() + MOVE_TIMEOUT
+        for attempt in range(MOVE_MAX_ATTEMPTS):
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise RuntimeError("Native movement exceeded its bounded replay window.")
+            self.client.send(direction)
+            response = self.client.read_until(expected, prompt=True,
+                                              label="native movement to " + room,
+                                              timeout=min(12, remaining))
+            arrived = destination.search(response)
+            waits = list(MOVE_WAIT.finditer(response))
+            if arrived and not waits:
+                return response
+            # Retry only a complete native no-move response. A wrong room,
+            # unrelated output, ambiguous result, timeout or disconnect must
+            # fail instead of risking another movement after an unseen move.
+            remainder = MOVE_WAIT.sub("", PROMPT.sub("", response)).strip()
+            if arrived or len(waits) != 1 or remainder:
+                raise RuntimeError("Native movement did not confirm its destination or an unambiguous wait.")
+            delay = int(waits[0].group(1))
+            if (delay > MOVE_WAIT_LIMIT or attempt + 1 == MOVE_MAX_ATTEMPTS or
+                    delay >= deadline - time.monotonic()):
+                raise RuntimeError("Native movement cooldown exceeded its bounded replay allowance.")
+            time.sleep(delay)
+        raise RuntimeError("Native movement did not reach its expected room.")
+
     def snapshot(self, name=CHARACTER):
         return self.fixture("inspect", name)
 
@@ -382,10 +415,10 @@ class Replay:
         self.check("canceled-token-denial", self.denied("remort confirm " + canceled),
                    "A canceled preview token cannot be confirmed")
         stale, _ = self.preview("bard")
-        self.command("south", "Remort Replay Arrival")
+        self.move("south", "Remort Replay Arrival")
         self.check("stale-preview-denial", self.denied("remort confirm " + stale),
                    "Leaving the current class trainer invalidates a preview without a saved change")
-        self.command("north", "Replay Mage Training Hall")
+        self.move("north", "Replay Mage Training Hall")
         first_token, _ = self.preview("bard")
         before_first = self.snapshot()
         self.confirm(first_token)
@@ -423,7 +456,7 @@ class Replay:
                                 ("east", "Tower Lane/Ivory Way Intersection"),
                                 ("east", "Kista Amphitheater Main Seating"),
                                 ("north", "Kista Amphitheater Stage")):
-            self.command(direction, room)
+            self.move(direction, room)
         self.check("bard-public-route", "Kista Amphitheater Stage" in self.command("look", "Kista Amphitheater Stage"),
                    "Ordinary movement reaches the exact Bard stage through its reviewed public approach")
         deadline = time.monotonic() + 35
