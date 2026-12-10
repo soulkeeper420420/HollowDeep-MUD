@@ -23,6 +23,7 @@ with tempfile.TemporaryDirectory(prefix='hollowdeep-learning-test-') as temporar
     # real private store header and uses its atomic save implementation.
     (work / 'hd_player_store.h').write_text(
         '#ifndef LEARNING_TEST_STORE_H\n#define LEARNING_TEST_STORE_H\n'
+        '#include "mstruct.h"\n'
         '#define HD_STORE_OK 0\n#define HD_STORE_UNCERTAIN (-2)\n'
         'int hd_store_save_live_player(const char *name, creature *player);\n'
         '#endif\n'

@@ -5,11 +5,13 @@
  * inventory tag is reversible until the character store reports its result.
  * Native builds use the same transactional store as their train() handler.
  */
-#include "mstruct.h"
-#include "hollowdeep_learning.h"
 #ifdef HD74_PRIVATE_NATIVE
+/* The live store header supplies mstruct.h, which has no include guard. */
 #include "hd_player_store.h"
+#else
+#include "mstruct.h"
 #endif
+#include "hollowdeep_learning.h"
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>

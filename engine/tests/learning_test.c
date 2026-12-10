@@ -1,9 +1,10 @@
 /* Exercise the real learning module with native types and a controlled store. */
-#include "mstruct.h"
-#include "hollowdeep_learning.h"
 #ifdef HD74_PRIVATE_NATIVE
 #include "hd_player_store.h"
+#else
+#include "mstruct.h"
 #endif
+#include "hollowdeep_learning.h"
 #include <assert.h>
 #include <limits.h>
 #include <stdarg.h>
