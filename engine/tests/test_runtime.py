@@ -82,7 +82,8 @@ class Client:
                 self.telnet = 'text' if byte == 240 else 'subnegotiation'
         return output.decode('latin-1').replace('\r', '')
 
-    def read_until(self, expected, *, prompt=False, paginate=False, label='server response', timeout=TIMEOUT):
+    def read_until(self, expected, *, prompt=False, paginate=False, empty_page_eof=False,
+                   label='server response', timeout=TIMEOUT):
         deadline = time.monotonic() + timeout
         pager_end, pager_advances = 0, 0
         pattern = expected if isinstance(expected, re.Pattern) else None
@@ -121,6 +122,13 @@ class Client:
                     pager_end = pager + len(PAGER_PROMPT)
                     pager_advances += 1
                     self.send('')
+                    if empty_page_eof and complete:
+                        # view_file prints nothing when the last page ended
+                        # exactly at its 21-line boundary. RETURN only changes
+                        # handlers, and output_buf skips the empty buffer.
+                        # After EOF, one empty command emits the real prompt.
+                        self.send('')
+                        empty_page_eof = False
             try:
                 self.connection.settimeout(min(0.2, remaining))
                 data = self.connection.recv(8192)
@@ -135,9 +143,10 @@ class Client:
     def send(self, line):
         self.connection.sendall(line.encode('ascii') + b'\r\n')
 
-    def command(self, line, expected, *, paginate=False):
+    def command(self, line, expected, *, paginate=False, empty_page_eof=False):
         self.send(line)
-        return self.read_until(expected, prompt=True, paginate=paginate, label=line)
+        return self.read_until(expected, prompt=True, paginate=paginate,
+                               empty_page_eof=empty_page_eof, label=line)
 
     def create(self, name, password):
         greeting = self.read_until('Please enter name: ', label='new connection')
@@ -305,7 +314,8 @@ def run(args):
                                            'spellcasting requirements.'), paginate=True)
                 hero.command('help train', ('TRAIN - Advance one character level',
                                            'Your accumulated XP is retained.',
-                                           'after reconnecting before attempting another train.'), paginate=True)
+                                           'after reconnecting before attempting another train.'),
+                             paginate=True, empty_page_eof=True)
                 hero.command('help hclass', ('HCLASS - Class guidance and training',
                                             'hclass trainers', 'entry-level',
                                             'they do not train, spend gold, or change flags.'), paginate=True)

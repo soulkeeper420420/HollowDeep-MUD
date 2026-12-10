@@ -162,22 +162,37 @@ class QuitTests(unittest.TestCase):
         for number, command in ((39, 'study'), (46, 'train'), (85, 'hclass'), (91, 'spell')):
             with self.subTest(help_page=number):
                 lines = (runtime.ROOT / 'extensions' / f'help.{number}').read_text().splitlines(keepends=True)
-                # Native view_file pauses after 21 lines, including exactly 21
-                # lines at EOF, when one more Return resumes an empty last page.
+                # Native view_file pauses after 21 lines. At exact EOF the
+                # first Return produces no bytes; a second empty command is
+                # needed because output_buf skips the empty output buffer.
                 pages = [''.join(lines[start:start + 21]) for start in range(0, len(lines), 21)]
-                if len(lines) % 21 == 0:
+                empty_page_eof = len(lines) % 21 == 0
+                if empty_page_eof:
                     pages.append('')
                 replies = [(page + (runtime.PAGER_PROMPT if index < len(pages) - 1
                                     else '(10 H 10 M): after')).encode('ascii')
                            for index, page in enumerate(pages)]
+                if empty_page_eof:
+                    replies.insert(-1, [])  # Silent EOF is not a closed socket.
                 client, connection = self.client(replies)
                 expected = (lines[0].strip(), lines[-1].strip())
-                response = client.command(f'help {command}', expected, paginate=True)
+                response = client.command(f'help {command}', expected, paginate=True,
+                                          empty_page_eof=empty_page_eof)
                 self.assertTrue(all(token in response for token in expected))
                 self.assertTrue(response.endswith('(10 H 10 M): '))
                 self.assertEqual(client.pending, 'after')
                 self.assertEqual(connection.sent, [f'help {command}\r\n'.encode('ascii')]
-                                 + [b'\r\n'] * (len(pages) - 1))
+                                 + [b'\r\n'] * (len(pages) - 1 + int(empty_page_eof)))
+
+    def test_silent_eof_recovery_still_requires_complete_text_and_real_prompt(self):
+        cases = ((b'TRAIN\n', 1), (b'TRAIN\nFinal guidance.\n', 2))
+        for page, returns in cases:
+            with self.subTest(page=page):
+                client, connection = self.client([page + runtime.PAGER_PROMPT.encode('ascii'), [], []])
+                with self.assertRaisesRegex(runtime.SmokeFailure, 'timed out'):
+                    client.command('help train', ('TRAIN', 'Final guidance.'),
+                                   paginate=True, empty_page_eof=True)
+                self.assertEqual(connection.sent, [b'help train\r\n'] + [b'\r\n'] * returns)
 
     def test_fragmented_pager_is_advanced_once_and_keeps_earlier_page_text(self):
         client, connection = self.client([
