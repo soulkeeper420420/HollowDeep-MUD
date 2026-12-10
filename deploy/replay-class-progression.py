@@ -33,7 +33,10 @@ SCRIPT = Path(__file__).resolve()
 FIXTURE = SCRIPT.with_name("class-progression-fixture.c")
 CHARACTER = "Classreplay"
 SIGNATURE = b"HOLLOWDEEP_SYNTHETIC_CLASS_REPLAY\n"
-PROMPT = re.compile(r"\(\s*-?\d+\s*H\s*-?\d+\s*M\s*\)\s*:?\s*")
+PROMPT = re.compile(
+    r"(?:\(\s*-?\d+\s*H\s*-?\d+\s*M\s*\)\s*:?\s*|"
+    r"HP -?\d+/\d+ \| MP -?\d+/\d+ \| Breath \d+/\d+: )"
+)
 FORBIDDEN_ROOTS = (Path("/srv/hollowdeep"), Path("/var/www"), Path("/etc"), Path("/var/lib/hollowdeep"))
 LIBRARY_ROOTS = tuple(map(Path, ("/lib", "/lib32", "/lib64", "/usr/lib", "/usr/lib32", "/usr/lib64")))
 LIBRARY_DIRS = tuple(map(Path, ("/lib/i386-linux-gnu", "/usr/lib/i386-linux-gnu",
@@ -499,6 +502,17 @@ def worker(config_path):
     print(f"CLASS PROGRESSION PRIVATE REPLAY: {receipt['passed']} passed, 0 failed", flush=True)
 
 
+def validate_receipt(receipt, config):
+    fields = ("candidate_manifest_sha256", "candidate_binary_sha256", "source_commit", "runner_sha256", "fixture_source_sha256")
+    checks = receipt.get("checks")
+    if (receipt.get("format") != "hollowdeep-class-progression-replay-v1" or receipt.get("status") != "passed"
+            or receipt.get("failed") != 0 or not isinstance(checks, list) or not checks
+            or receipt.get("passed") != len(checks)
+            or any(not isinstance(check, dict) or check.get("passed") is not True for check in checks)
+            or any(receipt.get(field) != config[field] for field in fields)):
+        raise RuntimeError("The private replay did not produce a complete matching passed receipt.")
+
+
 def run(candidate, checksum, output):
     if os.geteuid() != 0:
         raise RuntimeError("Prepare this isolated native replay as root on the reviewed build host.")
@@ -532,8 +546,7 @@ def run(candidate, checksum, output):
     if result:
         raise RuntimeError(f"Private replay failed; inspect {output / 'replay.log'} and fixture-build.log.")
     receipt = json.loads(regular(output / "replay.json").read_text())
-    if receipt.get("status") != "passed" or receipt.get("failed") or receipt.get("candidate_manifest_sha256") != checksum:
-        raise RuntimeError("The private replay did not produce a matching passed receipt.")
+    validate_receipt(receipt, config)
     print(f"CLASS PROGRESSION PRIVATE REPLAY PASSED: {receipt['passed']} checks", flush=True)
     print(f"Tested candidate manifest: {checksum}", flush=True)
     print(f"Private receipt: {output / 'replay.json'}", flush=True)

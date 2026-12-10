@@ -128,10 +128,24 @@ class ClassReplayIsolationTests(unittest.TestCase):
             with self.subTest(number=number), self.assertRaises(RuntimeError):
                 replay.add_spell_bit(encoded, number)
 
+    def test_prompt_recognizes_current_numeric_hud_and_legacy_format(self):
+        for prompt in ("HP 30/30 | MP 30/30 | Breath 100/100: ",
+                       "HP -2/300 | MP 0/130 | Breath 0/100: ", "(30 H 30 M): "):
+            with self.subTest(prompt=prompt):
+                self.assertIsNotNone(replay.PROMPT.fullmatch(prompt))
+        for prompt in ("HP 30/30 | MP 30/30 | Breath 100/100:",
+                       "HP 30/30 | MP 30/30 | Breath 100/",
+                       "HP 30/30 | MP 30/30: ",
+                       "HP 30/max | MP 30/30 | Breath 100/100: "):
+            with self.subTest(prompt=prompt):
+                self.assertIsNone(replay.PROMPT.search(prompt))
+
     def test_command_waits_past_a_buffered_prompt_for_its_own_response(self):
         class Connection:
-            received = False
-            sent = []
+            def __init__(self, prompt):
+                self.prompt = prompt
+                self.received = False
+                self.sent = []
             def settimeout(self, timeout):
                 pass
             def sendall(self, data):
@@ -140,18 +154,32 @@ class ClassReplayIsolationTests(unittest.TestCase):
                 if self.received:
                     raise AssertionError("Command response was not recognized")
                 self.received = True
-                return b"TRAINING PROGRESS - Mage level 1\n(30 H 30 M): "
+                return ("TRAINING PROGRESS - Mage level 1\n" + self.prompt).encode("ascii")
         class Process:
             def poll(self):
                 return None
-        connection = Connection()
-        runner = replay.Replay({}, self.root)
-        runner.client = replay.telnet.Client(connection, Process(), [], prompt_pattern=replay.PROMPT)
-        runner.client.pending = "An unrelated message.\n(30 H 30 M): "
-        response = runner.command("hclass progress", "TRAINING PROGRESS")
-        self.assertIn("TRAINING PROGRESS - Mage level 1", response)
-        self.assertTrue(connection.received)
-        self.assertEqual(connection.sent, [b"hclass progress\r\n"])
+        for prompt in ("(30 H 30 M): ", "HP 30/30 | MP 30/30 | Breath 100/100: "):
+            with self.subTest(prompt=prompt):
+                connection = Connection(prompt)
+                runner = replay.Replay({}, self.root)
+                runner.client = replay.telnet.Client(connection, Process(), [], prompt_pattern=replay.PROMPT)
+                runner.client.pending = "An unrelated message.\n" + prompt
+                response = runner.command("hclass progress", "TRAINING PROGRESS")
+                self.assertIn("TRAINING PROGRESS - Mage level 1", response)
+                self.assertTrue(connection.received)
+                self.assertEqual(connection.sent, [b"hclass progress\r\n"])
+
+    def test_final_receipt_requires_complete_pass_and_exact_provenance(self):
+        config = {"candidate_manifest_sha256": "1" * 64, "candidate_binary_sha256": "2" * 64,
+                  "source_commit": "3" * 40, "runner_sha256": "4" * 64, "fixture_source_sha256": "5" * 64}
+        receipt = {**config, "format": "hollowdeep-class-progression-replay-v1", "status": "passed",
+                   "checks": [{"name": "synthetic replay completed", "passed": True}], "passed": 1, "failed": 0}
+        replay.validate_receipt(receipt, config)
+        for change in ({"status": "failed"}, {"format": "other"}, {"failed": 1}, {"passed": 2},
+                       {"checks": [], "passed": 0}, {"checks": [{"passed": False}]},
+                       *({field: "0" * len(value)} for field, value in config.items())):
+            with self.subTest(change=change), self.assertRaises(RuntimeError):
+                replay.validate_receipt({**receipt, **change}, config)
 
     def test_rootfs_modes_work_under_private_umask_and_no_existing_world_is_copied(self):
         binary = self.candidate / replay.stage.BINARY
