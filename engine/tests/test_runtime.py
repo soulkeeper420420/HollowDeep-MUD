@@ -31,6 +31,13 @@ QUIT_TIMEOUT = 45
 QUIT_RESPONSE = re.compile(r'Goodbye!|Please wait ([1-9][0-9]*) more seconds?\.\n')
 
 
+def help_pattern(*phrases):
+    """Require ordered literal phrases, allowing native whitespace wrapping."""
+    patterns = [r'(?<!\S)' + r'\s+'.join(re.escape(word) for word in phrase.split()) + r'(?!\S)'
+                for phrase in phrases]
+    return re.compile(r'.*?'.join(patterns), re.DOTALL)
+
+
 class SmokeFailure(Exception):
     pass
 
@@ -304,21 +311,21 @@ def run(args):
                 hero.command('spells', ('YOUR KNOWN SPELLS', 'Spells known:', 'Mana:'))
                 hero.command('spell', 'YOUR KNOWN SPELLS')
                 hero.command('spells fireball', 'Usage: spells')
-                hero.command('help spell', ('SPELLS - Your spellbook and carried scrolls',
-                                           'spells scrolls', 'saved lesson consumes exactly that one scroll.',
-                                           'invalid scrolls are preserved.',
-                                           'help spells retains the full magic catalog.'), paginate=True)
-                hero.command('help study', ('STUDY / LEARN - Learn a spell from a scroll',
-                                           'consumes exactly one scroll.',
-                                           'inventory after reconnecting before retrying.',
-                                           'spellcasting requirements.'), paginate=True)
-                hero.command('help train', ('TRAIN - Advance one character level',
-                                           'Your accumulated XP is retained.',
-                                           'after reconnecting before attempting another train.'),
+                hero.command('help spell', help_pattern('SPELLS - Your spellbook and carried scrolls',
+                                                       'spells scrolls', 'saved lesson consumes exactly that one scroll.',
+                                                       'invalid scrolls are preserved.',
+                                                       'help spells retains the full magic catalog.'), paginate=True)
+                hero.command('help study', help_pattern('STUDY / LEARN - Learn a spell from a scroll',
+                                                       'consumes exactly one scroll.',
+                                                       'inventory after reconnecting before retrying.',
+                                                       'spellcasting requirements.'), paginate=True)
+                hero.command('help train', help_pattern('TRAIN - Advance one character level',
+                                                       'Your accumulated XP is retained.',
+                                                       'after reconnecting before attempting another train.'),
                              paginate=True, empty_page_eof=True)
-                hero.command('help hclass', ('HCLASS - Class guidance and training',
-                                            'hclass trainers', 'entry-level',
-                                            'they do not train, spend gold, or change flags.'), paginate=True)
+                hero.command('help hclass', help_pattern('HCLASS - Class guidance and training',
+                                                        'hclass trainers', 'entry-level',
+                                                        'they do not train, spend gold, or change flags.'), paginate=True)
                 hero.command('hstance', 'Combat stance: balanced.')
                 hero.command('hstaff whoami', 'role: player')
                 hero.command('help', 'HOLLOWDEEP HELP')

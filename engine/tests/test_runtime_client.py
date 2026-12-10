@@ -176,13 +176,42 @@ class QuitTests(unittest.TestCase):
                     replies.insert(-1, [])  # Silent EOF is not a closed socket.
                 client, connection = self.client(replies)
                 expected = (lines[0].strip(), lines[-1].strip())
-                response = client.command(f'help {command}', expected, paginate=True,
+                response = client.command(f'help {command}', runtime.help_pattern(*expected), paginate=True,
                                           empty_page_eof=empty_page_eof)
                 self.assertTrue(all(token in response for token in expected))
                 self.assertTrue(response.endswith('(10 H 10 M): '))
                 self.assertEqual(client.pending, 'after')
                 self.assertEqual(connection.sent, [f'help {command}\r\n'.encode('ascii')]
                                  + [b'\r\n'] * (len(pages) - 1 + int(empty_page_eof)))
+
+    def test_native_wrapped_help_guidance_preserves_content_and_final_prompt(self):
+        lines = (runtime.ROOT / 'extensions' / 'help.85').read_text().splitlines(keepends=True)
+        first = ''.join(lines[:21]) + runtime.PAGER_PROMPT
+        last = ''.join(lines[21:]).replace('change flags.', 'change\n  flags.')
+        self.assertIn('character and the listed halls; they do not train, spend gold, or change\n  flags.\n', last)
+        expected = runtime.help_pattern('HCLASS - Class guidance and training', 'hclass trainers',
+                                        'entry-level', 'they do not train, spend gold, or change flags.')
+        client, connection = self.client([first.encode('ascii'), (last + '(22 H 2 M): after').encode('ascii')])
+        response = client.command('help hclass', expected, paginate=True)
+        self.assertRegex(response, expected)
+        self.assertTrue(response.endswith('(22 H 2 M): '))
+        self.assertEqual(client.pending, 'after')
+        self.assertEqual(connection.sent, [b'help hclass\r\n', b'\r\n'])
+
+    def test_wrapping_never_accepts_missing_words_punctuation_order_or_prompt(self):
+        heading = 'HCLASS - Class guidance and training\n'
+        guidance = 'they do not train, spend gold, or change\n  flags.\n'
+        prompt = '(22 H 2 M): '
+        expected = runtime.help_pattern(heading, 'they do not train, spend gold, or change flags.')
+        for response in (heading + guidance.replace('not ', '') + prompt,
+                         heading + guidance.replace('flags.', 'flags!') + prompt,
+                         guidance + heading + prompt,
+                         heading + guidance):
+            with self.subTest(response=response):
+                client, connection = self.client([response.encode('ascii')])
+                with self.assertRaisesRegex(runtime.SmokeFailure, 'timed out'):
+                    client.command('help hclass', expected, paginate=True)
+                self.assertEqual(connection.sent, [b'help hclass\r\n'])
 
     def test_silent_eof_recovery_still_requires_complete_text_and_real_prompt(self):
         cases = ((b'TRAIN\n', 1), (b'TRAIN\nFinal guidance.\n', 2))
