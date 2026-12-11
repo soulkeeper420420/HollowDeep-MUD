@@ -22,6 +22,7 @@ int hd_staff_authorize_action(creature *player, int required, const char *action
 int hd_staff_saved_name(const char *input, char *canonical);
 /* Restricted sidecar access: -1 means absent, -2 means unsafe/unavailable. */
 int hd_staff_open_data(const char *name);
+int hd_staff_sync_data(void);
 int hd_staff_write_data(const char *name, const char *data, unsigned long size);
 int hd_staff_can_chat(creature *player);
 int hd_staff_can_read_game_log(creature *player);

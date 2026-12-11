@@ -23,12 +23,25 @@ extern creature *find_who(char *name);
 #define NAME_BYTES 20
 #define TAG_BYTES 17
 #define HALL_NOTICE_BYTES 121
+#ifdef HD_CLAN_EXPEDITIONS
+#include "hd_home_store.h"
+#define VAULT_HISTORY 6
+#define VAULT_CAP 10000000UL
+
+struct vault_entry { char actor[NAME_BYTES]; long delta; unsigned long balance, time; };
+struct vault_pending { char actor[NAME_BYTES]; unsigned clan; long delta; unsigned long serial, time; };
+#endif
 
 struct clan {
     char tag[TAG_BYTES], leader[NAME_BYTES], successor[NAME_BYTES];
     unsigned points, today;
     unsigned hall_plot;
     char hall_notice[HALL_NOTICE_BYTES];
+#ifdef HD_CLAN_EXPEDITIONS
+    unsigned week, checkpoint, renown, activity_count;
+    unsigned long vault_gold;
+    struct vault_entry activity[VAULT_HISTORY];
+#endif
 };
 struct member { unsigned clan; char name[NAME_BYTES]; };
 struct invitation { unsigned clan; char name[NAME_BYTES]; unsigned long expiry; };
@@ -39,6 +52,9 @@ struct clans {
     struct member member[MAX_MEMBERS];
     struct invitation invite[MAX_INVITES];
     struct deed_use deed[MAX_DEED_HOLDERS];
+#ifdef HD_CLAN_EXPEDITIONS
+    struct vault_pending pending;
+#endif
 };
 
 static int playable(const creature *player)
@@ -135,6 +151,37 @@ static void notice_encode(char encoded[2 * HALL_NOTICE_BYTES], const char *text)
     *encoded = '\0';
 }
 
+#ifdef HD_CLAN_EXPEDITIONS
+static int valid_transfer(long delta)
+{
+    return delta && delta >= -(long)VAULT_CAP && delta <= (long)VAULT_CAP;
+}
+
+/* Positive delta adds gold to the clan vault and removes it from the player. */
+static int valid_vault_change(unsigned long balance, long delta)
+{
+    return valid_transfer(delta) && (long long)balance + delta >= 0 &&
+        (long long)balance + delta <= (long long)VAULT_CAP;
+}
+
+static int valid_clan_progress(const struct clan *clan, unsigned day)
+{
+    unsigned i;
+    if (clan->week > (day + 3) / 7 + 1 || clan->checkpoint > 4 ||
+        (clan->checkpoint && !clan->week) || clan->renown > clan->week ||
+        clan->vault_gold > VAULT_CAP || clan->activity_count > VAULT_HISTORY ||
+        (!clan->hall_plot && clan->week) ||
+        (!clan->renown && (clan->vault_gold || clan->activity_count))) return 0;
+    for (i = 0; i < clan->activity_count; i++) {
+        const struct vault_entry *entry = &clan->activity[i];
+        if (!valid_name(entry->actor) || !valid_transfer(entry->delta) ||
+            entry->balance > VAULT_CAP || !entry->time || entry->time > XP_LIMIT ||
+            (i && (long long)clan->activity[i - 1].balance + entry->delta != (long long)entry->balance)) return 0;
+    }
+    return !clan->activity_count || clan->activity[clan->activity_count - 1].balance == clan->vault_gold;
+}
+#endif
+
 static int valid_ledger(const struct clans *data)
 {
     unsigned i, j;
@@ -147,6 +194,9 @@ static int valid_ledger(const struct clans *data)
             clan->points > DAILY_POINTS * 31 || clan->today > DAILY_POINTS ||
             clan->today > clan->points || roster_size(data, i) > MAX_ROSTER ||
             clan->hall_plot > HD_CLAN_HALL_PLOTS || (!clan->hall_plot && *clan->hall_notice)) return 0;
+#ifdef HD_CLAN_EXPEDITIONS
+        if (!valid_clan_progress(clan, data->day)) return 0;
+#endif
         for (j = 0; clan->hall_plot && j < i; j++)
             if (data->clan[j].hall_plot == clan->hall_plot) return 0;
     }
@@ -164,6 +214,14 @@ static int valid_ledger(const struct clans *data)
         if (!valid_name(data->deed[i].name) || !data->deed[i].serial ||
             data->deed[i].serial > HD_CLAN_DEED_LIMIT ||
             deed_index(data, data->deed[i].name) != (int)i) return 0;
+#ifdef HD_CLAN_EXPEDITIONS
+    if (*data->pending.actor && (!valid_name(data->pending.actor) ||
+        data->pending.clan >= data->count || !data->clan[data->pending.clan].renown ||
+        member_clan(data, data->pending.actor) != (int)data->pending.clan ||
+        data->pending.serial >= HD_CLAN_VAULT_LIMIT || !data->pending.time ||
+        data->pending.time > XP_LIMIT ||
+        !valid_vault_change(data->clan[data->pending.clan].vault_gold, data->pending.delta))) return 0;
+#endif
     return 1;
 }
 
@@ -171,7 +229,10 @@ static int load_clans(struct clans *data)
 {
     int fd, ok = 0;
     FILE *file;
-    unsigned i, version;
+    unsigned i, version, max_version = 3;
+#ifdef HD_CLAN_EXPEDITIONS
+    max_version = 4;
+#endif
     char extra, magic[24];
     memset(data, 0, sizeof(*data));
     fd = hd_staff_open_data(CLAN_FILE);
@@ -179,7 +240,7 @@ static int load_clans(struct clans *data)
     if (!(file = fdopen(fd, "r"))) { close(fd); return 0; }
     if (fscanf(file, "%23s %u %u %u %u %u %u", magic, &version, &data->season,
                &data->day, &data->count, &data->members, &data->invites) != 7 ||
-        strcmp(magic, "HOLLOWDEEP_CLANS") || (version < 1 || version > 3) || data->count > MAX_CLANS ||
+        strcmp(magic, "HOLLOWDEEP_CLANS") || (version < 1 || version > max_version) || data->count > MAX_CLANS ||
         data->members > MAX_MEMBERS || data->invites > MAX_INVITES ||
         data->season < 197001 || data->season > 203801 || data->season % 100 < 1 ||
         data->season % 100 > 12 || data->day > XP_LIMIT / 86400) goto finish;
@@ -189,7 +250,7 @@ static int load_clans(struct clans *data)
         struct clan *clan = &data->clan[i];
         if (fscanf(file, "%16s %19s %19s %u %u", clan->tag, clan->leader, clan->successor,
                    &clan->points, &clan->today) != 5) goto finish;
-        if (version == 3) {
+        if (version >= 3) {
             char encoded[2 * HALL_NOTICE_BYTES];
             if (fscanf(file, "%u %240s", &clan->hall_plot, encoded) != 2 ||
                 !notice_decode(clan->hall_notice, encoded)) goto finish;
@@ -202,6 +263,29 @@ static int load_clans(struct clans *data)
                    &data->invite[i].expiry) != 3) goto finish;
     for (i = 0; i < data->deed_uses; i++)
         if (fscanf(file, "%19s %lu", data->deed[i].name, &data->deed[i].serial) != 2) goto finish;
+#ifdef HD_CLAN_EXPEDITIONS
+    if (version == 4) {
+        char pending[NAME_BYTES];
+        for (i = 0; i < data->count; i++) {
+            unsigned j;
+            struct clan *clan = &data->clan[i];
+            if (fscanf(file, "%u %u %u %lu %u", &clan->week, &clan->checkpoint,
+                       &clan->renown, &clan->vault_gold, &clan->activity_count) != 5 ||
+                clan->activity_count > VAULT_HISTORY) goto finish;
+            for (j = 0; j < clan->activity_count; j++) {
+                struct vault_entry *entry = &clan->activity[j];
+                if (fscanf(file, "%19s %ld %lu %lu", entry->actor, &entry->delta,
+                           &entry->balance, &entry->time) != 4) goto finish;
+            }
+        }
+        if (fscanf(file, "%19s", pending) != 1) goto finish;
+        if (strcmp(pending, "-")) {
+            strcpy(data->pending.actor, pending);
+            if (fscanf(file, "%u %ld %lu %lu", &data->pending.clan, &data->pending.delta,
+                       &data->pending.serial, &data->pending.time) != 4) goto finish;
+        }
+    }
+#endif
     ok = fscanf(file, " %c", &extra) == EOF && !ferror(file) && valid_ledger(data);
 finish:
     return fclose(file) == 0 && ok;
@@ -221,12 +305,15 @@ static int save_clans(const struct clans *data)
 } while (0)
     if (!valid_ledger(data)) return 0;
     for (i = 0; i < data->count; i++) if (data->clan[i].hall_plot) version = 3;
+#ifdef HD_CLAN_EXPEDITIONS
+    for (i = 0; i < data->count; i++) if (data->clan[i].week) version = 4;
+#endif
     APPEND("HOLLOWDEEP_CLANS %u %u %u %u %u %u %u\n", version, data->season, data->day,
            data->count, data->members, data->invites, data->deed_uses);
     for (i = 0; i < data->count; i++) {
         const struct clan *clan = &data->clan[i];
         APPEND("%s %s %s %u %u", clan->tag, clan->leader, clan->successor, clan->points, clan->today);
-        if (version == 3) {
+        if (version >= 3) {
             char encoded[2 * HALL_NOTICE_BYTES];
             notice_encode(encoded, clan->hall_notice);
             APPEND(" %u %s", clan->hall_plot, encoded);
@@ -238,6 +325,23 @@ static int save_clans(const struct clans *data)
     for (i = 0; i < data->invites; i++)
         APPEND("%u %s %lu\n", data->invite[i].clan, data->invite[i].name, data->invite[i].expiry);
     for (i = 0; i < data->deed_uses; i++) APPEND("%s %lu\n", data->deed[i].name, data->deed[i].serial);
+#ifdef HD_CLAN_EXPEDITIONS
+    if (version == 4) {
+        for (i = 0; i < data->count; i++) {
+            unsigned j;
+            const struct clan *clan = &data->clan[i];
+            APPEND("%u %u %u %lu %u\n", clan->week, clan->checkpoint, clan->renown,
+                   clan->vault_gold, clan->activity_count);
+            for (j = 0; j < clan->activity_count; j++) {
+                const struct vault_entry *entry = &clan->activity[j];
+                APPEND("%s %ld %lu %lu\n", entry->actor, entry->delta, entry->balance, entry->time);
+            }
+        }
+        if (*data->pending.actor) APPEND("%s %u %ld %lu %lu\n", data->pending.actor,
+            data->pending.clan, data->pending.delta, data->pending.serial, data->pending.time);
+        else APPEND("-\n");
+    }
+#endif
 #undef APPEND
     return hd_staff_write_data(CLAN_FILE, buffer, used);
 }
@@ -438,6 +542,197 @@ int hd_clan_hall_member(const creature *player, int number)
         (unsigned)((number - HD_CLAN_HALL_FIRST) / HD_CLAN_HALL_WINGS + 1);
 }
 
+#ifdef HD_CLAN_EXPEDITIONS
+static creature *leader_of(creature *player);
+
+static int expedition_partner(creature *player, const struct clans *data, unsigned clan, int grouped)
+{
+    unsigned i;
+    for (i = 0; i < data->members; i++) {
+        creature *partner;
+        char name[NAME_BYTES];
+        const struct member *member = &data->member[i];
+        if (member->clan != clan || !strcmp(member->name, player->name)) continue;
+        strcpy(name, member->name);
+        partner = find_who(name);
+        if (playable(partner) && !strcmp(partner->name, member->name) &&
+            partner->hpcur > 0 && partner->parent_rom == player->parent_rom &&
+            partner->rom_num == player->rom_num && (!grouped || leader_of(player) == leader_of(partner))) return 1;
+    }
+    return 0;
+}
+#endif
+
+#ifdef HD_CLAN_EXPEDITIONS
+/* A vault intent is durable before changing a player's gold. After restart,
+ * the next clan command settles it exactly once using the player receipt. */
+static int settle_vault(struct clans *data)
+{
+    struct vault_pending *pending = &data->pending;
+    unsigned long serial;
+    struct clan *clan;
+    struct vault_entry *entry;
+    if (!*pending->actor) return 1;
+    if (!hd_clan_vault_receipt(pending->actor, &serial) ||
+        (serial != pending->serial && serial != pending->serial + 1)) return 0;
+    if (serial == pending->serial + 1) {
+        clan = &data->clan[pending->clan];
+        clan->vault_gold = (unsigned long)((long long)clan->vault_gold + pending->delta);
+        if (clan->activity_count == VAULT_HISTORY) {
+            memmove(clan->activity, clan->activity + 1, (VAULT_HISTORY - 1) * sizeof(*entry));
+            clan->activity_count--;
+        }
+        entry = &clan->activity[clan->activity_count++];
+        strcpy(entry->actor, pending->actor);
+        entry->delta = pending->delta;
+        entry->balance = clan->vault_gold;
+        entry->time = pending->time;
+    }
+    memset(pending, 0, sizeof(*pending));
+    return save_clans(data) && hd_staff_sync_data();
+}
+
+static long vault_amount(const char *text)
+{
+    unsigned long amount = 0;
+    if (!*text) return 0;
+    for (; *text; text++) {
+        if (*text < '0' || *text > '9') return 0;
+        amount = 10 * amount + (unsigned)(*text - '0');
+        if (amount > VAULT_CAP) return 0;
+    }
+    return (long)amount;
+}
+
+static int clan_vault(creature *player, struct clans *data, struct clan *clan,
+                      int leader, unsigned long now, const char *tail)
+{
+    char action[25], amount[25], extra;
+    int words = sscanf(tail, "%24s %24s %c", action, amount, &extra), i, result;
+    long value, delta;
+    unsigned long serial;
+    if (!clan->hall_plot || !player->parent_rom ||
+        player->rom_num != hall_entry(clan->hall_plot) + 1 ||
+        player->parent_rom->rom_num != player->rom_num) {
+        print(player->fd, "Use the guild vault in your hall's commons.\n"); return 0;
+    }
+    if (!clan->renown) {
+        print(player->fd, "Complete Oceancrest's Lantern Watch expedition to unlock the guild vault.\n"); return 0;
+    }
+    if (words == EOF || (words == 1 && !strcmp(action, "status"))) {
+        print(player->fd, "GUILD VAULT | %lu gold | Renown %u\n", clan->vault_gold, clan->renown);
+        print(player->fd, "hclan vault deposit <gold> | withdraw <gold> (leader) | history\n");
+        return 0;
+    }
+    if (words == 1 && !strcmp(action, "history")) {
+        print(player->fd, "GUILD VAULT HISTORY (newest first)\n");
+        for (i = (int)clan->activity_count - 1; i >= 0; i--) {
+            const struct vault_entry *entry = &clan->activity[i];
+            char date[24];
+            time_t stamp = (time_t)entry->time;
+            struct tm utc;
+            if (!gmtime_r(&stamp, &utc) || !strftime(date, sizeof date, "%Y-%m-%d %H:%M UTC", &utc))
+                strcpy(date, "Unknown date");
+            print(player->fd, "%s: %s %+ld gold (%lu balance)\n", date, entry->actor, entry->delta, entry->balance);
+        }
+        if (!clan->activity_count) print(player->fd, "No transfers recorded.\n");
+        return 0;
+    }
+    if (words != 2 || (strcmp(action, "deposit") && strcmp(action, "withdraw")) ||
+        !(value = vault_amount(amount))) {
+        print(player->fd, "Use hclan vault deposit <gold>, withdraw <gold> or history.\n"); return 0;
+    }
+    if (action[0] == 'w' && !leader) {
+        print(player->fd, "Only the current clan leader can withdraw gold.\n"); return 0;
+    }
+    delta = action[0] == 'd' ? value : -value;
+    if (player->hpcur <= 0 || player->gold < 0 || !valid_vault_change(clan->vault_gold, delta) ||
+        (long long)player->gold - delta < 0 || (long long)player->gold - delta > (long long)HD_CLAN_VAULT_LIMIT) {
+        print(player->fd, "Transfer exceeds available gold or the balance limit.\n"); return 0;
+    }
+    if (!hd_clan_vault_receipt(player->name, &serial) || serial >= HD_CLAN_VAULT_LIMIT) {
+        print(player->fd, "Your saved vault receipt is unavailable.\n"); return 0;
+    }
+    data->pending.clan = (unsigned)(clan - data->clan);
+    data->pending.serial = serial;
+    data->pending.delta = delta;
+    data->pending.time = now;
+    strcpy(data->pending.actor, player->name);
+    if (!save_clans(data) || !hd_staff_sync_data()) {
+        print(player->fd, "Could not confirm the vault intent. No carried gold was moved.\n"); return 0;
+    }
+    result = hd_clan_vault_gold(player, serial, -delta);
+    if (result == HD_HOME_UNCERTAIN || result == HD_HOME_CONFLICT) return hd_clan_vault_reload(player);
+    if (!settle_vault(data)) {
+        print(player->fd, "Vault settlement is pending. Check the history before retrying.\n"); return 0;
+    }
+    if (result != HD_HOME_OK) {
+        print(player->fd, "Transfer could not be saved. Your carried gold is unchanged.\n"); return 0;
+    }
+    print(player->fd, "Transfer recorded. Guild vault balance: %lu gold.\n", clan->vault_gold);
+    return 0;
+}
+
+static int clan_expedition(creature *player, struct clans *data, struct clan *clan,
+                           int leader, const char *action)
+{
+    static const int survey_rooms[] = {758, 760, 759};
+    static const char *const checkpoints[] = {
+        "the southeast rim of Oceancrest Circle",
+        "the southern rim of Oceancrest Circle",
+        "the southwest rim of Oceancrest Circle"
+    };
+    unsigned week = (data->day + 3) / 7 + 1;
+    unsigned step = clan->week == week ? clan->checkpoint : 0;
+    int meeting, required;
+    if (!clan->hall_plot) {
+        print(player->fd, "Claim an Oceancrest hall to start Lantern Watch.\n"); return 0;
+    }
+    meeting = hall_entry(clan->hall_plot) + 2;
+    if (!*action || !strcmp(action, "status")) {
+        print(player->fd, "LANTERN WATCH | Clan renown: %u\n", clan->renown);
+        if (step && step <= 3) print(player->fd, "Survey %s with a clanmate.\n", checkpoints[step - 1]);
+        else if (step == 4) print(player->fd, "Stop following, then meet a clanmate in your hall's meeting room to report.\n");
+        else if (clan->week == week) print(player->fd, "Completed this week. Resets Monday at 00:00 UTC.\n");
+        else print(player->fd, "Your clan leader can start the expedition in the hall's meeting room.\n");
+        print(player->fd, "hclan expedition start | survey | report\n");
+        return 0;
+    }
+    if (!strcmp(action, "start")) {
+        if (!leader || !player->parent_rom || player->rom_num != meeting ||
+            player->parent_rom->rom_num != meeting || player->hpcur <= 0 || clan->week == week) {
+            print(player->fd, "The clan leader can start once per week in the hall's meeting room.\n"); return 0;
+        }
+        clan->week = week;
+        clan->checkpoint = 1;
+        print(player->fd, save_clans(data) ? "Lantern Watch started. Check hclan expedition for your first checkpoint.\n" :
+              "The expedition could not be started.\n");
+        return 0;
+    }
+    if (!step || (step == 4 ? strcmp(action, "report") : strcmp(action, "survey"))) {
+        print(player->fd, "Check hclan expedition for your current objective.\n"); return 0;
+    }
+    required = step == 4 ? meeting : survey_rooms[step - 1];
+    if (!player->parent_rom || player->parent_rom->rom_num != required || player->rom_num != required ||
+        player->hpcur <= 0 || !expedition_partner(player, data, (unsigned)(clan - data->clan), step < 4)) {
+        print(player->fd, step < 4 ? "Meet a living clanmate in your follow group at the current checkpoint.\n" :
+                                    "Meet a living clanmate in your hall's meeting room.\n"); return 0;
+    }
+    if (step < 4) {
+        clan->checkpoint++;
+        print(player->fd, save_clans(data) ? "Checkpoint recorded. Check hclan expedition for your next objective.\n" :
+              "The checkpoint could not be saved.\n");
+        return 0;
+    }
+    clan->checkpoint = 0;
+    clan->renown++;
+    print(player->fd, save_clans(data) ?
+          (clan->renown == 1 ? "Lantern Watch complete. Guild vault unlocked in the commons.\n" :
+           "Lantern Watch complete. Your clan earned 1 renown.\n") : "The expedition reward could not be saved.\n");
+    return 0;
+}
+#endif
+
 static int clan_hall(creature *player, struct clans *data, struct clan *clan,
                      int leader, const char *action, const char *command)
 {
@@ -453,6 +748,9 @@ static int clan_hall(creature *player, struct clans *data, struct clan *clan,
         if (clan->hall_plot) print(player->fd, "Your Oceancrest hall is plot %u.\n", clan->hall_plot);
         else print(player->fd, "Your clan has no hall in Oceancrest.\n");
         print(player->fd, "Use hclan hall claim, enter, entry, commons, meeting, notice, post <text>, clear or leave.\n");
+#ifdef HD_CLAN_EXPEDITIONS
+        print(player->fd, "Use hclan expedition for Lantern Watch and hclan vault for the guild vault.\n");
+#endif
         return 0;
     }
     if (!strcmp(action, "post")) {
@@ -522,6 +820,11 @@ int hclan(creature *player, cmd *command)
     if (!load_clans(&data) || !(now = refresh(&data))) {
         print(player->fd, "Clan data is unavailable; no change was made.\n"); return 0;
     }
+#ifdef HD_CLAN_EXPEDITIONS
+    if (*data.pending.actor && !settle_vault(&data)) {
+        print(player->fd, "A guild vault transfer is awaiting recovery. Clan changes are paused.\n"); return 0;
+    }
+#endif
     member = member_index(&data, player->name);
     id = member < 0 ? -1 : (int)data.member[member].clan;
     clan = id < 0 ? NULL : &data.clan[id];
@@ -575,12 +878,28 @@ int hclan(creature *player, cmd *command)
     } else if (words >= 2 && !strcmp(action, "hall")) {
         return clan_hall(player, &data, clan, leader, words >= 3 ? arg : "", command->fullstr);
 #endif
+#ifdef HD_CLAN_EXPEDITIONS
+    } else if (words >= 2 && !strcmp(action, "vault")) {
+        const char *tail = command->fullstr + strspn(command->fullstr, " \t");
+        for (i = 0; i < 2; i++) {
+            tail += strcspn(tail, " \t");
+            tail += strspn(tail, " \t");
+        }
+        return clan_vault(player, &data, clan, leader, now, tail);
+    } else if ((words == 2 || words == 3) && !strcmp(action, "expedition")) {
+        return clan_expedition(player, &data, clan, leader, words == 3 ? arg : "");
+#endif
     } else if (words >= 2 && !strcmp(action, "say")) {
         if (!clan_chat(player, &data, id, command->fullstr))
             print(player->fd, "Use hclan say <1-160 printable characters>.\n");
         return 0;
     } else if (words == 3 && leader && !strcmp(action, "disband") && !strcmp(arg, "confirm") &&
                roster_size(&data, id) == 1) {
+#ifdef HD_CLAN_EXPEDITIONS
+        if (clan->vault_gold) {
+            print(player->fd, "Withdraw the guild vault gold before disbanding.\n"); return 0;
+        }
+#endif
         remove_member(&data, member);
         disband_clan(&data, id);
 #ifdef HD_CLAN_HALLS

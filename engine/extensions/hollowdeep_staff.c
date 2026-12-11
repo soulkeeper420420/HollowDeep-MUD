@@ -387,6 +387,17 @@ int hd_staff_open_data(const char *name)
     return fd;
 }
 
+int hd_staff_sync_data(void)
+{
+    int fd, ok;
+    if (!data_directory()) return 0;
+    fd = open(HOLLOWDEEP_DATA_DIR, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (fd < 0) return 0;
+    ok = fsync(fd) == 0;
+    if (close(fd)) ok = 0;
+    return ok;
+}
+
 int hd_staff_write_data(const char *name, const char *data, unsigned long size)
 {
     char path[256], temporary[] = HOLLOWDEEP_DATA_DIR "/.powers-XXXXXX";

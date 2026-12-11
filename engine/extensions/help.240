@@ -30,3 +30,19 @@ hclan hall post <text> or erase it with hclan hall clear.
 Use out or hclan hall leave to return to the Guild Registry.
 Leaving or being removed revokes hall access. The hall stays with the clan
 through a leadership transfer and returns to the registry on disbanding.
+
+LANTERN WATCH (where enabled)
+At your hall's meeting room, the leader uses hclan expedition start.
+Use hclan expedition to see the next objective. Follow a clanmate and
+use hclan expedition survey at each marked rim of Oceancrest Circle.
+Travel separately back into the hall. Followers use follow <own name>
+to stop following before entering. Meet in the meeting room and use
+hclan expedition report. Complete it once per clan each UTC week,
+resetting Monday at 00:00 UTC. Each completion awards 1 clan renown.
+Your first completion unlocks the shared gold vault in the commons.
+
+hclan vault                  Show balance and renown.
+hclan vault deposit <gold>   Any current member can deposit carried gold.
+hclan vault withdraw <gold>  Only the current leader can withdraw.
+hclan vault history          Latest six transfers, with actor and UTC time.
+The vault holds up to 10,000,000 gold. Empty it before disbanding.

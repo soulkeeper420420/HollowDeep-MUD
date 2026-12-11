@@ -18,6 +18,7 @@ parser.add_argument("--source", required=True, type=Path)
 parser.add_argument("--receipt-source", type=Path)
 parser.add_argument("--cc", default=os.environ.get("CC", "cc"))
 parser.add_argument("--runner")
+parser.add_argument("--clan-vault", action="store_true")
 parser.add_argument("--sanitize", action="store_true")
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
@@ -50,6 +51,8 @@ with tempfile.TemporaryDirectory(prefix="hollowdeep-home-store-") as temporary:
     (work / "hd_pet_roster.h").write_bytes((receipt_source / "hd_pet_roster.h").read_bytes())
     flags = ['-std=gnu99', '-Wall', '-Wextra', '-Werror', '-O2', '-DHD74_PRIVATE_NATIVE',
              '-I', str(work), '-I', str(root / 'extensions')]
+    if args.clan_vault:
+        flags.append("-DHD_CLAN_EXPEDITIONS")
     if args.sanitize:
         flags += ['-g', '-O1', '-fsanitize=address,undefined', '-fno-omit-frame-pointer']
     old_flags = [flag for flag in flags if flag != '-Werror']
