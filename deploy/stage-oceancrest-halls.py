@@ -10,7 +10,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 PARENT = "588ab43fa6857de5d7c187622e3f013ba753c04f"
 sys.path.insert(0, str(ROOT / "engine"))
-from clan_hall_rooms import plan_world_update
+from clan_hall_rooms import APPROACH, REGISTRY, END, plan_world_update
 
 BASELINE_MANIFEST = "6c126f521a7a915df34dde4991abda1865fdab0b2b73544a5d6d31cc5d061dcf"
 BINARY = "src_3.00/frp.new"
@@ -19,10 +19,15 @@ NEW_SYMBOLS = {"hd_clan_hall_room", "hd_clan_hall_member", "hd_clan_hall_plot_re
                "hd_clan_hall_move", "hd_clan_hall_recheck"}
 
 
-def stage(world, output, baseline_manifest):
+def home_stage():
     spec = importlib.util.spec_from_file_location("home_stage", ROOT / "deploy/stage-home-ownership.py")
     homes = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(homes)
+    return homes
+
+
+def stage(world, output, baseline_manifest):
+    homes = home_stage()
     party, previous = homes.party, homes.previous
     raw = party.support.regular(baseline_manifest)
     if homes.digest(raw) != BASELINE_MANIFEST:
@@ -87,10 +92,66 @@ def stage(world, output, baseline_manifest):
     print(f"Oceancrest candidate built with {len(targets)} targets. Isolated replay pending.")
 
 
+REPLAY_CHECKS = {
+    "native public entrance", "outsider access and nonleader claims denied",
+    "one plot, no gold deducted, legacy ledger migrated", "leader and member reach verified saved entry",
+    "navigation stays inside the owned plot", "notice editing follows clan leadership",
+    "leadership transfer retains the same plot", "claim, notice and private room survive restart",
+    "offline revocation redirects and persists", "online revocation ejects and persists",
+    "disband clears plot and returns the leader",
+}
+
+
+def activate(output, baseline_manifest, replay_receipt, helpers):
+    homes = home_stage()
+    party, previous = homes.party, homes.previous
+    output = output.resolve(strict=True)
+    party.support.protected_dir(output)
+    party.support.protected_dir(replay_receipt.parent)
+    baseline_raw = party.support.regular(baseline_manifest)
+    if homes.digest(baseline_raw) != BASELINE_MANIFEST:
+        raise RuntimeError("The player-homes baseline manifest changed.")
+    baseline = json.loads(baseline_raw)
+    raw = party.support.regular(output / "manifest.json")
+    checksum = homes.digest(raw)
+    manifest = json.loads(raw)
+    replay = json.loads(party.support.regular(replay_receipt))
+    expected = {BINARY, "help/help.240", *(f"src_3.00/{n}" for n in (*MODULES, "Makefile")),
+                f"rooms/r{APPROACH:05d}", *(f"rooms/r{n:05d}" for n in range(REGISTRY, END))}
+    if (manifest["format"] != "hollowdeep-oceancrest-halls-candidate" or
+            manifest["previous_release"] != BASELINE_MANIFEST or set(manifest["candidate"]) != expected or
+            replay["status"] != "passed" or replay["candidate_manifest_sha256"] != checksum or
+            replay["candidate_binary_sha256"] != manifest["candidate"][BINARY] or
+            len(replay["checks"]) != len(REPLAY_CHECKS) or set(replay["checks"]) != REPLAY_CHECKS or
+            previous.source_hashes(previous.snapshot_source(output)) != manifest["candidate_source_inputs"]):
+        raise RuntimeError("The exact Oceancrest candidate and replay receipt must agree.")
+
+    def verify_world(world):
+        journal = json.loads(party.support.regular(Path("/etc/hollowdeep/home-ownership.json")))
+        if journal["status"] != "complete" or journal["payload_sha256"] != BASELINE_MANIFEST:
+            raise RuntimeError("The native player-homes release is not verified.")
+        if previous.source_hashes(previous.snapshot_source(world)) != baseline["candidate_source_inputs"]:
+            raise RuntimeError("Live native source changed after Oceancrest staging.")
+        rooms, inputs = plan_world_update(world)
+        if inputs != manifest["world_inputs"] or any(
+                party.support.regular(output / path) != data for path, data in rooms.items()):
+            raise RuntimeError("The staged Oceancrest rooms no longer match the reviewed world.")
+
+    party.activate(output, checksum, helpers, targets=expected,
+                   baseline_binary=baseline["candidate"][BINARY], journal="oceancrest-guild-halls",
+                   allow_existing_clans=True, verify_world=verify_world)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("world", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("baseline_manifest", type=Path)
+    parser.add_argument("--apply", nargs=2, type=Path, metavar=("REPLAY_RECEIPT", "REVIEWED_HELPERS"))
     args = parser.parse_args()
-    stage(args.world, args.output, args.baseline_manifest)
+    if args.apply:
+        if args.world.resolve() != Path("/srv/hollowdeep/world"):
+            parser.error("Activation uses the official HollowDeep world.")
+        activate(args.output, args.baseline_manifest, *args.apply)
+    else:
+        stage(args.world, args.output, args.baseline_manifest)
