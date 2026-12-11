@@ -83,6 +83,14 @@
       "passed": 11,
       "failed": 0
     },
-    "activation_adapter": "deploy/stage-oceancrest-halls.py"
+    "activation_adapter": "deploy/stage-oceancrest-halls.py",
+    "live": true,
+    "native_baseline_manifest_sha256": "daeb980bf72924852d678aceebcc64abdfe92c7bce7c5de758232c3142e599e3",
+    "tested_manifest_sha256": "77469973a07cdc8eb71d88f42cdb40ab250fcf3ad580e277dbc1d5d82d5d5907",
+    "running_binary_sha256": "628f42ac7aa00935d4ddf588668582a4e0566a8d563bca3544c4d710d60c013b",
+    "installed_targets_verified": 80,
+    "website_news_url": "https://www.hollowdeepmud.com/hollowdeep-site/news.php#oceancrest-guild-halls",
+    "github_release_url": "https://github.com/soulkeeper420420/HollowDeep-MUD/releases/tag/oceancrest-guild-halls",
+    "discord_changelog": "Published and verified"
   }
 }

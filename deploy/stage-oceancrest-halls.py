@@ -13,6 +13,7 @@ sys.path.insert(0, str(ROOT / "engine"))
 from clan_hall_rooms import APPROACH, REGISTRY, END, plan_world_update
 
 BASELINE_MANIFEST = "6c126f521a7a915df34dde4991abda1865fdab0b2b73544a5d6d31cc5d061dcf"
+GAME_COMMANDS_MANIFEST = "daeb980bf72924852d678aceebcc64abdfe92c7bce7c5de758232c3142e599e3"
 BINARY = "src_3.00/frp.new"
 MODULES = ("hollowdeep_home.c", "hollowdeep_social.c", "hollowdeep_social.h")
 NEW_SYMBOLS = {"hd_clan_hall_room", "hd_clan_hall_member", "hd_clan_hall_plot_ready",
@@ -26,21 +27,33 @@ def home_stage():
     return homes
 
 
+def reviewed_baseline(path, homes):
+    raw = homes.party.support.regular(path)
+    fingerprint = homes.digest(raw)
+    manifest = json.loads(raw)
+    if fingerprint == BASELINE_MANIFEST:
+        sources = manifest["candidate_source_inputs"]
+    elif fingerprint == GAME_COMMANDS_MANIFEST:
+        sources = dict(manifest["source_inputs"])
+        sources.update({name: sha for name, sha in manifest["candidate"].items()
+                        if name.startswith("src_3.00/") and name != BINARY})
+    else:
+        raise RuntimeError("Supply a verified native baseline manifest.")
+    return fingerprint, manifest["candidate"][BINARY], sources
+
+
 def stage(world, output, baseline_manifest):
     homes = home_stage()
     party, previous = homes.party, homes.previous
-    raw = party.support.regular(baseline_manifest)
-    if homes.digest(raw) != BASELINE_MANIFEST:
-        raise RuntimeError("Supply the verified native player-homes release manifest.")
-    baseline = json.loads(raw)
+    baseline_id, baseline_binary, baseline_sources = reviewed_baseline(baseline_manifest, homes)
     world = world.resolve(strict=True)
     output = output.resolve()
     if output == world or world in output.parents or output.exists():
         raise RuntimeError("Use a new candidate directory outside the world.")
-    if party.hash_at(world, BINARY) != baseline["candidate"][BINARY]:
+    if party.hash_at(world, BINARY) != baseline_binary:
         raise RuntimeError("The native housing binary differs from the reviewed release.")
     snapshot = previous.snapshot_source(world)
-    if previous.source_hashes(snapshot) != baseline["candidate_source_inputs"]:
+    if previous.source_hashes(snapshot) != baseline_sources:
         raise RuntimeError("Native source differs from the reviewed housing release.")
     # Preserve local native-only transformations. Never replace a module that
     # has diverged from the public version used when player homes shipped.
@@ -76,14 +89,14 @@ def stage(world, output, baseline_manifest):
             any(marker in data for marker in homes.reader.FORBIDDEN_MARKERS) or
             party.symbols(output / BINARY) != party.symbols(world / BINARY) | NEW_SYMBOLS):
         raise RuntimeError("Unexpected symbols or format in the Oceancrest ELF32 executable.")
-    if (previous.source_hashes(previous.snapshot_source(world)) != baseline["candidate_source_inputs"] or
+    if (previous.source_hashes(previous.snapshot_source(world)) != baseline_sources or
             plan_world_update(world)[1] != inputs or
             party.hash_at(world, help_path) != homes.digest(prior_help) or
-            party.hash_at(world, BINARY) != baseline["candidate"][BINARY]):
+            party.hash_at(world, BINARY) != baseline_binary):
         raise RuntimeError("The native world changed while the Oceancrest candidate was built.")
     targets = {*updates, BINARY, *(f"src_3.00/{n}" for n in (*MODULES, "Makefile"))}
     receipt = {"format": "hollowdeep-oceancrest-halls-candidate",
-               "previous_release": BASELINE_MANIFEST,
+               "previous_release": baseline_id,
                "world_inputs": inputs,
                "candidate_source_inputs": previous.source_hashes(snapshot),
                "baseline": {name: party.hash_at(world, name) for name in sorted(targets)},
@@ -108,10 +121,7 @@ def activate(output, baseline_manifest, replay_receipt, helpers):
     output = output.resolve(strict=True)
     party.support.protected_dir(output)
     party.support.protected_dir(replay_receipt.parent)
-    baseline_raw = party.support.regular(baseline_manifest)
-    if homes.digest(baseline_raw) != BASELINE_MANIFEST:
-        raise RuntimeError("The player-homes baseline manifest changed.")
-    baseline = json.loads(baseline_raw)
+    baseline_id, baseline_binary, baseline_sources = reviewed_baseline(baseline_manifest, homes)
     raw = party.support.regular(output / "manifest.json")
     checksum = homes.digest(raw)
     manifest = json.loads(raw)
@@ -119,7 +129,7 @@ def activate(output, baseline_manifest, replay_receipt, helpers):
     expected = {BINARY, "help/help.240", *(f"src_3.00/{n}" for n in (*MODULES, "Makefile")),
                 f"rooms/r{APPROACH:05d}", *(f"rooms/r{n:05d}" for n in range(REGISTRY, END))}
     if (manifest["format"] != "hollowdeep-oceancrest-halls-candidate" or
-            manifest["previous_release"] != BASELINE_MANIFEST or set(manifest["candidate"]) != expected or
+            manifest["previous_release"] != baseline_id or set(manifest["candidate"]) != expected or
             replay["status"] != "passed" or replay["candidate_manifest_sha256"] != checksum or
             replay["candidate_binary_sha256"] != manifest["candidate"][BINARY] or
             len(replay["checks"]) != len(REPLAY_CHECKS) or set(replay["checks"]) != REPLAY_CHECKS or
@@ -130,7 +140,11 @@ def activate(output, baseline_manifest, replay_receipt, helpers):
         journal = json.loads(party.support.regular(Path("/etc/hollowdeep/home-ownership.json")))
         if journal["status"] != "complete" or journal["payload_sha256"] != BASELINE_MANIFEST:
             raise RuntimeError("The native player-homes release is not verified.")
-        if previous.source_hashes(previous.snapshot_source(world)) != baseline["candidate_source_inputs"]:
+        if baseline_id == GAME_COMMANDS_MANIFEST:
+            commands = json.loads(party.support.regular(Path("/etc/hollowdeep/game-commands.json")))
+            if commands["status"] != "complete" or commands["payload_sha256"] != baseline_id:
+                raise RuntimeError("The native game-command release is not verified.")
+        if previous.source_hashes(previous.snapshot_source(world)) != baseline_sources:
             raise RuntimeError("Live native source changed after Oceancrest staging.")
         rooms, inputs = plan_world_update(world)
         if inputs != manifest["world_inputs"] or any(
@@ -138,7 +152,7 @@ def activate(output, baseline_manifest, replay_receipt, helpers):
             raise RuntimeError("The staged Oceancrest rooms no longer match the reviewed world.")
 
     party.activate(output, checksum, helpers, targets=expected,
-                   baseline_binary=baseline["candidate"][BINARY], journal="oceancrest-guild-halls",
+                   baseline_binary=baseline_binary, journal="oceancrest-guild-halls",
                    allow_existing_clans=True, verify_world=verify_world)
 
 

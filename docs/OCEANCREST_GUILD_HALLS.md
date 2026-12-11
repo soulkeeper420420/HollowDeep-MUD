@@ -1,6 +1,6 @@
 # Oceancrest Guild Halls
 
-The staged Oceancrest district gives each player clan one shared hall. From the north rim of Oceancrest Circle, use `go guildhall` to reach the public Guild Registry. Each of the 24 plots has an entry, commons, and a meeting room.
+The live Oceancrest district gives each player clan one shared hall. From the north rim of Oceancrest Circle, use `go guildhall` to reach the public Guild Registry. Each of the 24 plots has an entry, commons, and a meeting room.
 
 | Command | Purpose |
 | --- | --- |
@@ -16,6 +16,8 @@ Access follows the current clan roster. A hall and its notice stay with the clan
 
 ## Release verification
 
-`deploy/stage-oceancrest-halls.py` builds a separate ELF32 candidate from the exact player-homes baseline. It checks the reserved room numbers against existing rooms, traps, exits and builder allocations. The native release should be replayed in an isolated world with a leader, member and outsider before activation. Include a restart after claiming and posting, leadership transfer, and a reconnect from a room after membership is revoked.
+`deploy/stage-oceancrest-halls.py` builds a separate ELF32 candidate from a verified native release. It checks the reserved room numbers against existing rooms, traps, exits and builder allocations. The exact 32-bit candidate passed 11 isolated scenarios on the live game-command baseline. It verified restart persistence, leadership transfer, and online and offline revocation. All 80 installed targets and the running executable matched the replayed candidate. Native login and browser login passed after installation.
 
 Older clan ledgers remain readable. A claimed plot introduces version 3 of the clan ledger. Any rollback after the first claim must retain a reader for version 3.
+
+[Official release announcement](https://www.hollowdeepmud.com/hollowdeep-site/news.php#oceancrest-guild-halls)
