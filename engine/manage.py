@@ -29,16 +29,17 @@ CORE = ('global files1 files2 files3 command1 command2 command3 command4 '
         'magic1 magic2 magic3 magic4 magic5 magic6 magic7 magic8 '
         'dm1 dm2 dm3 dm4 dm5 dm6 io player creature room object update post action '
         'misc special1 compress memory combat logic main hollowdeep hollowdeep_net '
-        'hollowdeep_staff hollowdeep_stance hollowdeep_build hollowdeep_ranges hollowdeep_bonus hollowdeep_help hollowdeep_social hollowdeep_learning hollowdeep_remort').split()
+        'hollowdeep_staff hollowdeep_stance hollowdeep_build hollowdeep_ranges hollowdeep_bonus hollowdeep_help hollowdeep_social hollowdeep_learning hollowdeep_remort hollowdeep_home').split()
 EXTENSION_COMMANDS = ('hcommands', 'hclass', 'hquest', 'hprofile', 'hstaff', 'hmoderate', 'hstance', 'spells', 'hbuild', 'hdm', 'hbonus', 'dmcommands', 'staffclan', 'skills')
 COMMAND_TABLE = tuple((number, name, name) for number, name in enumerate(EXTENSION_COMMANDS, 84)) + (
     (240, 'hclan', 'hclan'), (241, 'hparty', 'hparty'), (242, 'report', 'hd_report'),
     (243, 'remort', 'hd_remort'), (243, 'rebirth', 'hd_remort'),
+    (244, 'hhome', 'hd_home'), (244, 'home', 'hd_home'),
     (201, 'hprogress', 'hd_remort_progress'),
 )
 EXTENSION_SOURCES = tuple(f'{name}.{suffix}' for name in
-                          ('hollowdeep', 'hollowdeep_net', 'hollowdeep_staff', 'hollowdeep_stance', 'hollowdeep_build', 'hollowdeep_ranges', 'hollowdeep_bonus', 'hollowdeep_help', 'hollowdeep_social', 'hollowdeep_learning', 'hollowdeep_remort')
-                          for suffix in ('c', 'h'))
+                          ('hollowdeep', 'hollowdeep_net', 'hollowdeep_staff', 'hollowdeep_stance', 'hollowdeep_build', 'hollowdeep_ranges', 'hollowdeep_bonus', 'hollowdeep_help', 'hollowdeep_social', 'hollowdeep_learning', 'hollowdeep_remort', 'hollowdeep_home')
+                          for suffix in ('c', 'h')) + ('hd_home_store.h', 'hd_home_record.h')
 EXTRA_HELP = tuple(f'help.{number}' for number in (14, 39, 46, 78, 81, 82, 83, 100, 109, 123, 147, 148, 149, -2))
 EXTENSION_HELP = tuple(dict.fromkeys(f'help.{number}' for number, _, _ in COMMAND_TABLE)) + EXTRA_HELP
 
@@ -304,7 +305,7 @@ def apply_compatibility(work, admin):
     edit('io.c', io)
     def globals_(text):
         text = replace_once(text, '#include "mstruct.h"',
-                            '#include "mstruct.h"\n#include "hollowdeep.h"\n#include "hollowdeep_staff.h"\n#include "hollowdeep_stance.h"\n#include "hollowdeep_build.h"\n#include "hollowdeep_bonus.h"\n#include "hollowdeep_help.h"\n#include "hollowdeep_social.h"\n#include "hollowdeep_remort.h"',
+                            '#include "mstruct.h"\n#include "hollowdeep.h"\n#include "hollowdeep_staff.h"\n#include "hollowdeep_stance.h"\n#include "hollowdeep_build.h"\n#include "hollowdeep_bonus.h"\n#include "hollowdeep_help.h"\n#include "hollowdeep_social.h"\n#include "hollowdeep_remort.h"\n#include "hollowdeep_home.h"',
                             'extension include')
         anchor = '\t{ "touch", 83, touch_of_death},'
         return replace_once(text, anchor, anchor + '\n' + ''.join(
@@ -344,7 +345,7 @@ def apply_compatibility(work, admin):
                 'LDFLAGS = -m32\nLDLIBS = -lm\n'
                 'OBJECTS = ' + ' '.join(f'{name}.o' for name in CORE) + '\n\n'
                 'frp.new: $(OBJECTS)\n\t$(CC) $(LDFLAGS) $(OBJECTS) -o $@ $(LDLIBS)\n'
-                '%.o: %.c mstruct.h mtype.h mextern.h hollowdeep.h hollowdeep_net.h hollowdeep_staff.h hollowdeep_stance.h hollowdeep_build.h hollowdeep_ranges.h hollowdeep_bonus.h hollowdeep_help.h hollowdeep_social.h hollowdeep_learning.h hollowdeep_remort.h\n\t$(CC) $(CFLAGS) -c $< -o $@\n'
+                '%.o: %.c mstruct.h mtype.h mextern.h hollowdeep.h hollowdeep_net.h hollowdeep_staff.h hollowdeep_stance.h hollowdeep_build.h hollowdeep_ranges.h hollowdeep_bonus.h hollowdeep_help.h hollowdeep_social.h hollowdeep_learning.h hollowdeep_remort.h hollowdeep_home.h hd_home_store.h hd_home_record.h\n\t$(CC) $(CFLAGS) -c $< -o $@\n'
                 'clean:\n\trm -f $(OBJECTS) frp.new\n.PHONY: clean\n')
     (source / 'Makefile').write_text(makefile)
     patch.extend(difflib.unified_diff(original_make.splitlines(True), makefile.splitlines(True),
@@ -392,12 +393,13 @@ def sync_extensions(work):
     table = (source_dir / 'global.c').read_text(encoding='latin-1')
     hooks = ((source_dir / 'command5.c').read_text(encoding='latin-1').count('hd_stance_threshold('),
              (source_dir / 'combat.c').read_text(encoding='latin-1').count('hd_stance_threshold('))
-    if (any(f'{name}.o' not in makefile for name in ('hollowdeep_net', 'hollowdeep_staff', 'hollowdeep_stance', 'hollowdeep_build', 'hollowdeep_ranges', 'hollowdeep_bonus', 'hollowdeep_help', 'hollowdeep_social', 'hollowdeep_learning', 'hollowdeep_remort'))
+    if (any(f'{name}.o' not in makefile for name in ('hollowdeep_net', 'hollowdeep_staff', 'hollowdeep_stance', 'hollowdeep_build', 'hollowdeep_ranges', 'hollowdeep_bonus', 'hollowdeep_help', 'hollowdeep_social', 'hollowdeep_learning', 'hollowdeep_remort', 'hollowdeep_home'))
             or 'hd_staff_blocks_command(' not in dispatch or hooks != (1, 2)
             or 'hd_native_command_allowed(' not in dispatch
             or dispatch.count('if(n >= COMMANDMAX) break;') != 2
             or 'cmnd.fullstr[sizeof(cmnd.fullstr) - 1] = 0;' not in dispatch
             or '#include "hollowdeep_remort.h"' not in table
+            or '#include "hollowdeep_home.h"' not in table
             or 'return hd_study(ply_ptr, cmnd);' not in (source_dir / 'magic1.c').read_text(encoding='latin-1')
             or 'hd_bonus_xp(ply_ptr, expdiv)' not in (source_dir / 'creature.c').read_text(encoding='latin-1')
             or 'hd_bonus_gold(crt_ptr->gold)' not in (source_dir / 'creature.c').read_text(encoding='latin-1')

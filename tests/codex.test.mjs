@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CHRONICLE_QUESTS, CODEX_CATEGORIES, CODEX_CLASS_COUNT, CODEX_ENTRIES, CODEX_SPELL_COUNT, commandHref, searchCodex } from '../lib/realm-codex.mjs';
-import { PROGRESSION_RELEASE_STATUS, REMORT_RELEASE_STATUS, filterCommands, validateCommand } from '../lib/client-utils.mjs';
+import { HOME_RELEASE_STATUS, PROGRESSION_RELEASE_STATUS, REMORT_RELEASE_STATUS, filterCommands, validateCommand } from '../lib/client-utils.mjs';
 
 test('library retains the ten core native class references', () => {
   assert.equal(CODEX_CLASS_COUNT, 10);
@@ -45,6 +45,22 @@ test('remort shortcuts inspect the character and never prepare a reset confirmat
   for (const entry of CODEX_ENTRIES)
     for (const command of [entry.command, ...entry.relatedCommands])
       assert.doesNotMatch(command, /^(?:remort|rebirth) confirm\b/);
+});
+
+test('home guides share the release status and keep purchases under player confirmation', () => {
+  const guides = ['extension-home', 'extension-home-storage', 'extension-home-guests'].map(id => CODEX_ENTRIES.find(entry => entry.id === id));
+  const palette = filterCommands('', 'Homes');
+  for (const guide of guides) {
+    assert.ok(guide);
+    assert.equal(guide.category, 'World');
+    assert.equal(guide.releaseStatus, HOME_RELEASE_STATUS);
+    assert.ok(palette.some(entry => entry.command === guide.command));
+    for (const command of [guide.command, ...guide.relatedCommands])
+      assert.doesNotMatch(command, /^(?:hhome|home) confirm\b/);
+  }
+  assert.ok(searchCodex('home storage', 'World').some(entry => entry.id === 'extension-home-storage'));
+  assert.ok(searchCodex('named guests', 'World').some(entry => entry.id === 'extension-home-guests'));
+  assert.ok(guides.every(guide => !/install|coding|builder|server kit/i.test(guide.paragraphs.join(' '))));
 });
 
 test('every topic has a unique ID, recognized category, source and valid prepared commands', () => {

@@ -1,0 +1,53 @@
+PERSONAL HOMES
+
+Each character may buy one permanent home for 100,000 gold at level 5.
+There are 64 plots. Ownership and stored belongings survive remort.
+There is no rent, resale, transfer or automatic repossession in this release.
+
+Find Kista Housing Registry with go residences from the Tower Lane/Ivory Way
+Intersection. Buy and enter at the Registry. The home alias works like hhome.
+
+  hhome status                 Your ownership and storage summary
+  hhome list                   Owned plots and available plot count
+  hhome buy                    Preview the exact price and available plot
+  hhome confirm <code>         Confirm that quote once, within 120 seconds
+  hhome cancel                 Cancel the quote without spending gold
+  hhome enter [owner]          Enter your home or a home that invited you
+  hhome leave                  Return to the Registry; out also works
+
+A quote reserves no plot. If another buyer takes it first, obtain a new quote.
+Purchases require a living character, no combat or following group, and valid
+saved state. Dismount and dismiss active companions before entering a home.
+Recover from poison or disease before entering a home. If you reconnect while
+saved inside a home with either condition, you return to a public room.
+
+  hhome guests                 List up to 8 named guests
+  hhome allow <full-name>      Let that saved character visit
+  hhome revoke <full-name>     Remove permission; an online guest is moved out
+
+Guests may enter and visit. Only the owner may inspect or move stored items.
+Permissions persist across reconnects and remort. Revoked guests cannot
+return through saved logins, teleport, tracking, staff transport or spying.
+
+  hhome storage                List your stored items and numbered slots
+  hhome store <keyword> [n]    Store an unequipped carried item in your home
+  hhome take <slot>            Retrieve that numbered slot in your home
+
+Storage holds 20 objects in total, counting container contents, to depth 8.
+The complete carried inventory and stored items save in one atomic record.
+Money, worn gear, quest items, permanent/non-takeable/scenery objects and
+unsafe item trees cannot be stored. Unequipped lamps may be stored. Corpse
+and clan-deed records are separate from carried objects. Use one carried
+root item per command.
+Successful storage keeps you connected. If a save cannot be confirmed, the
+session closes without overwriting it: reconnect and inspect your inventory
+and hhome storage before trying again.
+
+Homes are quiet spaces for visiting and storage, with no combat or magic.
+Use hhome store/take for items. Leave before changing equipment, trading,
+using items, summoning companions or performing other adventure actions.
+Ordinary floor drops are not home storage. Allowed social actions include
+say, tell, emote, nod, smile, wave, sit, stand, sleep, laugh, cheer and rest.
+
+Servers without the native housing store report that homes are unavailable
+and leave characters unchanged.

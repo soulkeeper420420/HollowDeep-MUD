@@ -2,7 +2,7 @@
 
 Hollowdeep runs the original Mordor 3.00 world with additional commands for exploration, character guidance, combat stances and staff moderation.
 
-The native connection below has been confirmed by the host. Class progression, trainer lookup, scroll learning, remort and Bard training are live. See the [progression release notes](CLASS_PROGRESSION_RELEASE.md) and [remort guide](REMORT_RELEASE.md) for the deployment checks. Browser play connects through its separate bridge.
+The native connection below has been confirmed by the host. Class progression, trainer lookup, scroll learning, remort, Bard training and player homes are live. See the [progression release notes](CLASS_PROGRESSION_RELEASE.md), [remort guide](REMORT_RELEASE.md), and [home guide](HOME_OWNERSHIP_RELEASE.md) for the deployment checks. Browser play connects through its separate bridge.
 
 ## Connect from a phone or MUD client
 
@@ -212,6 +212,30 @@ A saved level 5 character with no clan can buy a **Clan Deed for 100,000 gold** 
 Use `hclan rankings` for the current UTC month. Two clanmates earning XP together in the same party can score one point per monster, up to 20 per clan per UTC day. For those qualifying kills, first place adds 15% of base XP, second increases newly dropped monster gold by 10% of its base value, and third restores 3 HP to eligible clanmates. The rank before the kill determines the bonus.
 
 See `help hclan` and `help hparty` for details, or the [clan roadmap](CLANS_AND_FEATURES.md) for later features.
+
+## Homes and private storage
+
+**Homes are live on the official realm.** The [Homes, Private Storage and Named
+Guests guide](HOME_OWNERSHIP_RELEASE.md) explains purchases, storage, guest
+permissions and the release verification.
+
+You can own one home per character for **100,000 gold** at saved
+**level 5**, with 64 plots in Kista. Each home holds **20 total items**, counting
+containers and their contents, and may invite **eight named guests**.
+Storage is private to the owner. There is no rent, transfer or resale in this
+release. Ownership, storage and invitations remain after remort, so an
+existing owner can return at level 1.
+
+At the Tower Lane/Ivory Way Intersection, `go residences` leads to the Kista
+Housing Registry. Use `hhome status`, `hhome list` and `help hhome` to inspect
+the rules. `hhome buy` previews the plot and price without spending gold;
+only the exact one-use confirmation displayed by the game completes a purchase.
+
+From the Registry, `hhome enter` enters your own home; an invited visitor uses
+`hhome enter <owner-name>`. `hhome leave` or `out` returns to the Registry.
+Use `hhome storage` to inspect your items and `hhome guests` to review
+invitations. Deposits and withdrawals require you to be inside your own home.
+Read the full guide before storing items or changing guest permissions.
 
 ## Find commands and existing skills (new update)
 

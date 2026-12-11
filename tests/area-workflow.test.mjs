@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { initialWorkflow, transitionWorkflow, workflowView } from '../lib/area-workflow.mjs';
+import { worldBuilderDraft } from '../lib/area-studio.mjs';
 
 const builder = {id: 1, role: 'admin'};
 const reviewer = {id: 2, role: 'admin'};
@@ -67,4 +68,64 @@ test('editing or reopening clears the previous preview and requires a fresh revi
   assert.throws(() => step(reopened, 'submit'), /complete walkthrough/);
   const changed = {...previewed.draft, name: 'Kista Survey Expedition'};
   assert.equal(step(previewed, 'save', {draft: changed}).checked, null);
+});
+
+test('home district and public approach cannot be selected as draft export rooms', () => {
+  for (const room of [2034, 8499, 8500, 8501, 8564])
+    assert.throws(() => worldBuilderDraft(initialWorkflow().draft, room), /must fit/);
+});
+
+test('preview canonicalization excludes injected native room IDs, exits and traps', () => {
+  const state = initialWorkflow();
+  state.draft.rooms[state.draft.start].room_id = 8501;
+  state.draft.rooms[state.draft.start].trap = {destination: 8502};
+  state.draft.rooms[state.draft.start].exits = [{direction: 'residences', destination: 2034}];
+  state.draft.selected = 8500;
+  state.draft.native = {plan: {rooms: [{room_id: 8500}]}};
+  const preview = step(state, 'preview', {commands: walk});
+  assert.equal(preview.checked.native.plan.selected, 8940);
+  assert.ok(preview.checked.native.plan.plan.rooms.every(room => room.room_id >= 8940 && room.room_id <= 8946));
+  assert.ok(preview.checked.native.plan.plan.rooms.every(room => !('trap' in room)));
+  assert.ok(preview.checked.native.plan.plan.rooms.flatMap(room => room.exits)
+    .every(exit => exit.destination >= 8940 && exit.destination <= 8946));
+  assert.equal('room_id' in preview.draft.rooms[preview.draft.start], false);
+});
+
+test('submit, approve and publish reject stale or poisoned cached review packages', () => {
+  const preview = step(initialWorkflow(), 'preview', {commands: walk});
+  const review = step(preview, 'submit');
+  const approved = step(review, 'approve');
+  const mutations = [
+    ...[2034, 8499, 8500, 8501, 8564].map(id => state => {state.checked.native.plan.plan.rooms[0].room_id = id;}),
+    state => {state.checked.native.plan.plan.rooms[0].exits.push({direction: 'home', destination: 8501});},
+    state => {state.checked.native.plan.plan.rooms[0].trap = {destination: 8501};},
+    state => {state.checked.native.plan.selected = 8500;},
+    state => {state.checked.native.doorWork = [{rooms: [2034, 8500], state: 'closed'}];},
+    state => {state.draft.name = 'Changed after walkthrough';},
+    state => {state.checked.browserPlaytest.visitedRooms.push(state.draft.start);},
+    state => {state.checked.browserPlaytest.visitedRooms[0] = 'foreign-room';},
+    state => {state.checked = null;},
+  ];
+  for (const [base, action] of [[preview, 'submit'], [review, 'approve'], [approved, 'publish']])
+    for (const mutate of mutations) {
+      const changed = structuredClone(base);
+      mutate(changed);
+      assert.throws(() => step(changed, action), {status: 409}, action);
+    }
+});
+
+test('download views validate cached previews and both latest and comparison releases', () => {
+  const preview = step(initialWorkflow(), 'preview', {commands: walk});
+  const invalid = structuredClone(preview);
+  invalid.checked.native.plan.plan.rooms[0].room_id = 8500;
+  assert.throws(() => workflowView(invalid), {status: 409});
+  const published = step(step(step(preview, 'submit'), 'approve'), 'publish');
+  const badLatest = structuredClone(published);
+  badLatest.releases[0].package.native.plan.plan.rooms[0].exits.push({direction: 'residences', destination: 8500});
+  assert.throws(() => workflowView(badLatest), {status: 409});
+  const next = step(published, 'start');
+  const again = step(step(step(step(next, 'preview', {commands: walk}), 'submit'), 'approve'), 'publish');
+  const badPrior = structuredClone(again);
+  badPrior.releases[0].package.native.plan.plan.rooms[0].trap = {destination: 8501};
+  assert.throws(() => workflowView(badPrior), {status: 409});
 });
