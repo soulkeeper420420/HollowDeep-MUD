@@ -47,18 +47,18 @@
   "artifacts": [
     {
       "file": "hollowdeep-native-update.py",
-      "sha256": "71a2863f7198780c333368e66782b212aa4fa827e887e373dd07b6e063162108",
-      "payload_sha256": "12c459e1542ef5c0b0d9fe4a34a52c3747ac62120355827977eabe31c6cc562c"
+      "sha256": "cd1098383d0970a1470b466b566fa63ccc00d5076fc02dc55bb1d79fdaa9f652",
+      "payload_sha256": "60e69e63db496f15984b52f41eb6d9a6599743698468bfa00dd40189ba9453c0"
     },
     {
       "file": "hollowdeep-native-update-from-repair.py",
-      "sha256": "0259d1ddf1663eb093f3c8b52fae38d60dde1683d4a2e00172f30da7a4dd0e63",
-      "payload_sha256": "de83cec53159fd81c7de2cd11fecefa3f7d1bc8450ffd54ad9aa7a9582363648"
+      "sha256": "7622a7cd18cafd389c504ce27e3d8694c54ca7914865c57a1731ff93cb67aae5",
+      "payload_sha256": "3e350bd23e5a4b60008f08093ccbcb49646726ca6696f524c1e05dff71dd5390"
     },
     {
       "file": "hollowdeep-native-update-from-legacy.py",
-      "sha256": "f1bd3553c9e1324b7628fd91b12eb3cdef8a2006d2c86005d29f8dc652e63345",
-      "payload_sha256": "fa221037f6b8e3caccbe82adbb7b3a4b21d4ba9ce6342670a926234f787ad3e0"
+      "sha256": "42abdcd614097e9dfc19461b10801f6e5cc5f2f3b69b92ae7a85e00474b0fa2d",
+      "payload_sha256": "9fd3773274e6ed0889234c68de5c2433c60fcc638a1141e402fbbbb1183f0468"
     },
     {
       "file": "hollowdeep-browser-setup.py",
@@ -67,14 +67,30 @@
     },
     {
       "file": "hollowdeep-update.py",
-      "sha256": "bfc1183c4041a3baa34bfbd1983cd7e708a3cbe90f3ef2759e90fa6b46a979e4",
+      "sha256": "13acdabb6013d72fd89556f91fcea17e20eec1d566cdc90b711d32ee6445ce95",
       "kind": "automatic selector with all three reviewed native installers"
     }
   ],
   "installer_publication": {
-    "status": "Published to draft PR #10",
-    "workshop_index_files": 77,
-    "workshop_index_sha256": "6e12589d1f61d3f934262c2da49e779fa2085987797bac14663412ef6e1a52a3"
+    "status": "Oceancrest and game-command source kit",
+    "workshop_index_files": 82,
+    "workshop_index_sha256": "894ef4b6d1cda4a3822976543223fc276bbfc1bc320064736479f97e33eef5f4"
   },
-  "source_kit_sha256": "d408f723038a69a1e1e76957f1a933dadd964eb645fa45ab0048f3b5bfe31002"
+  "source_kit_sha256": "35f00fdb378ce3502f3628d685404ca7da2b13843cdcc589825f7d9a8825b0c8",
+  "oceancrest_guild_halls": {
+    "reviewed_source_commit": "3cc3426b73925c32703275c92c0058c4c064d06f",
+    "native_replay": {
+      "passed": 11,
+      "failed": 0
+    },
+    "activation_adapter": "deploy/stage-oceancrest-halls.py",
+    "live": true,
+    "native_baseline_manifest_sha256": "daeb980bf72924852d678aceebcc64abdfe92c7bce7c5de758232c3142e599e3",
+    "tested_manifest_sha256": "77469973a07cdc8eb71d88f42cdb40ab250fcf3ad580e277dbc1d5d82d5d5907",
+    "running_binary_sha256": "628f42ac7aa00935d4ddf588668582a4e0566a8d563bca3544c4d710d60c013b",
+    "installed_targets_verified": 80,
+    "website_news_url": "https://www.hollowdeepmud.com/hollowdeep-site/news.php#oceancrest-guild-halls",
+    "github_release_url": "https://github.com/soulkeeper420420/HollowDeep-MUD/releases/tag/oceancrest-guild-halls",
+    "discord_changelog": "Published and verified"
+  }
 }

@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import signal
 import struct
+import sys
 import tarfile
 import tempfile
 import unittest
@@ -21,6 +22,8 @@ root = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("tested_home_rooms", root / "home_rooms.py")
 rooms = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(rooms)
+sys.path.insert(0, str(root))
+import clan_hall_rooms
 
 
 def record(number=2000, *, trap=0, targets=()):
@@ -120,6 +123,26 @@ class HomeRoomsTests(unittest.TestCase):
         for invalid in (0, 8499, 8565, 16000):
             with self.assertRaises(ValueError):
                 rooms.fresh_room(invalid)
+
+    def test_oceancrest_hall_planning_preserves_public_exits(self):
+        with tarfile.open(args.archive) as archive:
+            approach = archive.extractfile("rooms/r00757").read()
+        self.put("r00757", approach)
+        updates, baseline = clan_hall_rooms.plan_world_update(self.world)
+        self.assertEqual(len(updates), 74)
+        self.assertEqual(baseline, {"rooms/r00757": clan_hall_rooms.APPROACH_SHA})
+        self.assertEqual((self.world / "rooms/r00757").read_bytes(), approach)
+        old, _ = rooms._exits(757, approach)
+        new, _ = rooms._exits(757, updates["rooms/r00757"])
+        self.assertEqual(new[:-1], old)
+        self.assertEqual(new[-1], rooms._exit("guildhall", 8600))
+        for number in range(8600, 8673):
+            data = updates[f"rooms/r{number:05d}"]
+            self.assertEqual(rooms._exits(number, data)[0],
+                             [rooms._exit("out", 757 if number == 8600 else 8600)])
+        self.put("r01999", record(1999, targets=(8602,)))
+        with self.assertRaises(ValueError):
+            clan_hall_rooms.plan_world_update(self.world)
 
     def test_approach_drift_rejects(self):
         path = self.world / "rooms/r02034"

@@ -22,10 +22,13 @@ extern creature *find_who(char *name);
 #define CLAN_FILE "clans.db"
 #define NAME_BYTES 20
 #define TAG_BYTES 17
+#define HALL_NOTICE_BYTES 121
 
 struct clan {
     char tag[TAG_BYTES], leader[NAME_BYTES], successor[NAME_BYTES];
     unsigned points, today;
+    unsigned hall_plot;
+    char hall_notice[HALL_NOTICE_BYTES];
 };
 struct member { unsigned clan; char name[NAME_BYTES]; };
 struct invitation { unsigned clan; char name[NAME_BYTES]; unsigned long expiry; };
@@ -102,6 +105,36 @@ static int deed_index(const struct clans *data, const char *name)
     return -1;
 }
 
+/* Encode notice text as a single bounded token in the clan ledger. */
+static int notice_decode(char text[HALL_NOTICE_BYTES], const char *encoded)
+{
+    static const char hex[] = "0123456789abcdef";
+    size_t i, length = strlen(encoded);
+    if (!strcmp(encoded, "-")) return 1;
+    if (!length || length % 2 || length / 2 >= HALL_NOTICE_BYTES) return 0;
+    for (i = 0; i < length; i += 2) {
+        const char *high = strchr(hex, encoded[i]), *low = strchr(hex, encoded[i + 1]);
+        int byte;
+        if (!high || !low) return 0;
+        byte = (int)(high - hex) * 16 + (int)(low - hex);
+        if (byte < 32 || byte > 126) return 0;
+        text[i / 2] = (char)byte;
+    }
+    return 1;
+}
+
+static void notice_encode(char encoded[2 * HALL_NOTICE_BYTES], const char *text)
+{
+    static const char hex[] = "0123456789abcdef";
+    if (!*text) *encoded++ = '-';
+    for (; *text; ++text) {
+        unsigned byte = (unsigned char)*text;
+        *encoded++ = hex[byte / 16];
+        *encoded++ = hex[byte % 16];
+    }
+    *encoded = '\0';
+}
+
 static int valid_ledger(const struct clans *data)
 {
     unsigned i, j;
@@ -112,7 +145,10 @@ static int valid_ledger(const struct clans *data)
             (strcmp(clan->successor, "-") && (!valid_name(clan->successor) ||
                 member_clan(data, clan->successor) != (int)i || !strcmp(clan->successor, clan->leader))) ||
             clan->points > DAILY_POINTS * 31 || clan->today > DAILY_POINTS ||
-            clan->today > clan->points || roster_size(data, i) > MAX_ROSTER) return 0;
+            clan->today > clan->points || roster_size(data, i) > MAX_ROSTER ||
+            clan->hall_plot > HD_CLAN_HALL_PLOTS || (!clan->hall_plot && *clan->hall_notice)) return 0;
+        for (j = 0; clan->hall_plot && j < i; j++)
+            if (data->clan[j].hall_plot == clan->hall_plot) return 0;
     }
     for (i = 0; i < data->members; i++)
         if (!valid_name(data->member[i].name) || data->member[i].clan >= data->count ||
@@ -143,16 +179,21 @@ static int load_clans(struct clans *data)
     if (!(file = fdopen(fd, "r"))) { close(fd); return 0; }
     if (fscanf(file, "%23s %u %u %u %u %u %u", magic, &version, &data->season,
                &data->day, &data->count, &data->members, &data->invites) != 7 ||
-        strcmp(magic, "HOLLOWDEEP_CLANS") || (version != 1 && version != 2) || data->count > MAX_CLANS ||
+        strcmp(magic, "HOLLOWDEEP_CLANS") || (version < 1 || version > 3) || data->count > MAX_CLANS ||
         data->members > MAX_MEMBERS || data->invites > MAX_INVITES ||
         data->season < 197001 || data->season > 203801 || data->season % 100 < 1 ||
         data->season % 100 > 12 || data->day > XP_LIMIT / 86400) goto finish;
-    if (version == 2 && (fscanf(file, "%u", &data->deed_uses) != 1 ||
+    if (version >= 2 && (fscanf(file, "%u", &data->deed_uses) != 1 ||
                         data->deed_uses > MAX_DEED_HOLDERS)) goto finish;
     for (i = 0; i < data->count; i++) {
         struct clan *clan = &data->clan[i];
         if (fscanf(file, "%16s %19s %19s %u %u", clan->tag, clan->leader, clan->successor,
                    &clan->points, &clan->today) != 5) goto finish;
+        if (version == 3) {
+            char encoded[2 * HALL_NOTICE_BYTES];
+            if (fscanf(file, "%u %240s", &clan->hall_plot, encoded) != 2 ||
+                !notice_decode(clan->hall_notice, encoded)) goto finish;
+        }
     }
     for (i = 0; i < data->members; i++)
         if (fscanf(file, "%u %19s", &data->member[i].clan, data->member[i].name) != 2) goto finish;
@@ -170,7 +211,7 @@ static int save_clans(const struct clans *data)
 {
     /* All bounded records fit well below the shared sidecar limit. */
     char buffer[32768];
-    unsigned i;
+    unsigned i, version = 2;
     size_t used = 0;
     int size;
 #define APPEND(...) do { \
@@ -179,11 +220,18 @@ static int save_clans(const struct clans *data)
     used += (size_t)size; \
 } while (0)
     if (!valid_ledger(data)) return 0;
-    APPEND("HOLLOWDEEP_CLANS 2 %u %u %u %u %u %u\n", data->season, data->day,
+    for (i = 0; i < data->count; i++) if (data->clan[i].hall_plot) version = 3;
+    APPEND("HOLLOWDEEP_CLANS %u %u %u %u %u %u %u\n", version, data->season, data->day,
            data->count, data->members, data->invites, data->deed_uses);
     for (i = 0; i < data->count; i++) {
         const struct clan *clan = &data->clan[i];
-        APPEND("%s %s %s %u %u\n", clan->tag, clan->leader, clan->successor, clan->points, clan->today);
+        APPEND("%s %s %s %u %u", clan->tag, clan->leader, clan->successor, clan->points, clan->today);
+        if (version == 3) {
+            char encoded[2 * HALL_NOTICE_BYTES];
+            notice_encode(encoded, clan->hall_notice);
+            APPEND(" %u %s", clan->hall_plot, encoded);
+        }
+        APPEND("\n");
     }
     for (i = 0; i < data->members; i++)
         APPEND("%u %s\n", data->member[i].clan, data->member[i].name);
@@ -369,12 +417,103 @@ static int clan_chat(creature *player, const struct clans *data, unsigned clan, 
     return 1;
 }
 
+#ifdef HD_CLAN_HALLS
+int hd_clan_hall_room(int number)
+{
+    return number >= HD_CLAN_HALL_FIRST && number < HD_CLAN_HALL_END;
+}
+
+static int hall_entry(unsigned plot)
+{
+    return HD_CLAN_HALL_FIRST + (int)(plot - 1) * HD_CLAN_HALL_WINGS;
+}
+
+int hd_clan_hall_member(const creature *player, int number)
+{
+    struct clans data;
+    int clan;
+    if (!playable(player) || !hd_clan_hall_room(number) || !load_clans(&data)) return 0;
+    clan = member_clan(&data, player->name);
+    return clan >= 0 && data.clan[clan].hall_plot ==
+        (unsigned)((number - HD_CLAN_HALL_FIRST) / HD_CLAN_HALL_WINGS + 1);
+}
+
+static int clan_hall(creature *player, struct clans *data, struct clan *clan,
+                     int leader, const char *action, const char *command)
+{
+    const char *tail = command + strspn(command, " \t");
+    unsigned i, plot;
+    int inside;
+    size_t length;
+    for (i = 0; i < 3; i++) {
+        tail += strcspn(tail, " \t");
+        tail += strspn(tail, " \t");
+    }
+    if (!*action) {
+        if (clan->hall_plot) print(player->fd, "Your Oceancrest hall is plot %u.\n", clan->hall_plot);
+        else print(player->fd, "Your clan has no hall in Oceancrest.\n");
+        print(player->fd, "Use hclan hall claim, enter, entry, commons, meeting, notice, post <text>, clear or leave.\n");
+        return 0;
+    }
+    if (!strcmp(action, "post")) {
+        length = strlen(tail);
+        for (i = 0; i < length; i++) if ((unsigned char)tail[i] < 32 || (unsigned char)tail[i] > 126) break;
+        if (!length || length >= HALL_NOTICE_BYTES || i != length) {
+            print(player->fd, "Use hclan hall post <1-120 printable characters>.\n"); return 0;
+        }
+    } else if (*tail) {
+        print(player->fd, "Use hclan hall for commands.\n"); return 0;
+    }
+    if (!strcmp(action, "claim")) {
+        if (!leader || clan->hall_plot || player->rom_num != HD_CLAN_HALL_REGISTRY) {
+            print(player->fd, "An eligible clan leader may claim one plot at the Oceancrest Guild Registry.\n");
+            return 0;
+        }
+        for (plot = 1; plot <= HD_CLAN_HALL_PLOTS; plot++) {
+            for (i = 0; i < data->count && data->clan[i].hall_plot != plot; i++) {}
+            if (i == data->count && hd_clan_hall_plot_ready(plot)) break;
+        }
+        if (plot > HD_CLAN_HALL_PLOTS) { print(player->fd, "No hall plot is currently available.\n"); return 0; }
+        clan->hall_plot = plot;
+        print(player->fd, save_clans(data) ? "Oceancrest hall claimed. Use hclan hall enter.\n" :
+              "The hall claim could not be saved.\n");
+        return 0;
+    }
+    if (!clan->hall_plot) { print(player->fd, "Your clan has no hall in Oceancrest.\n"); return 0; }
+    inside = player->rom_num >= hall_entry(clan->hall_plot) &&
+             player->rom_num < hall_entry(clan->hall_plot) + HD_CLAN_HALL_WINGS;
+    if (!strcmp(action, "enter") && player->rom_num == HD_CLAN_HALL_REGISTRY)
+        return hd_clan_hall_move(player, hall_entry(clan->hall_plot));
+    if (inside) {
+        if (!strcmp(action, "entry")) return hd_clan_hall_move(player, hall_entry(clan->hall_plot));
+        if (!strcmp(action, "commons")) return hd_clan_hall_move(player, hall_entry(clan->hall_plot) + 1);
+        if (!strcmp(action, "meeting")) return hd_clan_hall_move(player, hall_entry(clan->hall_plot) + 2);
+        if (!strcmp(action, "leave")) return hd_clan_hall_move(player, HD_CLAN_HALL_REGISTRY);
+        if (!strcmp(action, "notice")) {
+            print(player->fd, "%s\n", *clan->hall_notice ? clan->hall_notice : "The clan noticeboard is empty.");
+            return 0;
+        }
+        if (leader && (!strcmp(action, "post") || !strcmp(action, "clear"))) {
+            if (!hd_staff_can_chat(player)) return 0;
+            strcpy(clan->hall_notice, !strcmp(action, "post") ? tail : "");
+            print(player->fd, save_clans(data) ? "Clan notice saved.\n" : "The clan notice could not be saved.\n");
+            return 0;
+        }
+    }
+    print(player->fd, "Enter from the Oceancrest Guild Registry. Hall commands require membership; only the leader can edit the notice.\n");
+    return 0;
+}
+#endif
+
 int hclan(creature *player, cmd *command)
 {
     struct clans data;
     struct clan *clan;
     char verb[25], action[25], arg[25], extra, canonical[NAME_BYTES];
     const char *notice = NULL;
+#ifdef HD_CLAN_HALLS
+    creature *revoked = NULL;
+#endif
     int words, id, target, member, leader;
     unsigned i;
     unsigned long now;
@@ -432,6 +571,10 @@ int hclan(creature *player, cmd *command)
         notice = "You joined the clan.";
     } else if (!clan) {
         print(player->fd, "You need to join a clan first. See help hclan.\n"); return 0;
+#ifdef HD_CLAN_HALLS
+    } else if (words >= 2 && !strcmp(action, "hall")) {
+        return clan_hall(player, &data, clan, leader, words >= 3 ? arg : "", command->fullstr);
+#endif
     } else if (words >= 2 && !strcmp(action, "say")) {
         if (!clan_chat(player, &data, id, command->fullstr))
             print(player->fd, "Use hclan say <1-160 printable characters>.\n");
@@ -440,11 +583,17 @@ int hclan(creature *player, cmd *command)
                roster_size(&data, id) == 1) {
         remove_member(&data, member);
         disband_clan(&data, id);
+#ifdef HD_CLAN_HALLS
+        revoked = player;
+#endif
         notice = "Clan disbanded and its ranking score forfeited.";
     } else if (words == 2 && !strcmp(action, "leave")) {
         if (leader) { print(player->fd, "Offer leadership before leaving, or use hclan disband confirm if you are the only member.\n"); return 0; }
         remove_member(&data, member);
         notice = "You left the clan.";
+#ifdef HD_CLAN_HALLS
+        revoked = player;
+#endif
     } else if (words == 3 && !strcmp(action, "lead") && !strcmp(arg, clan->tag) &&
                !strcmp(clan->successor, player->name)) {
         strcpy(clan->leader, player->name); strcpy(clan->successor, "-");
@@ -470,6 +619,9 @@ int hclan(creature *player, cmd *command)
         if (!strcmp(action, "kick")) {
             remove_member(&data, member_index(&data, canonical));
             notice = "Clan member removed.";
+#ifdef HD_CLAN_HALLS
+            revoked = find_who(canonical);
+#endif
         } else {
             strcpy(clan->successor, canonical);
             notice = "Leadership offered. The member must accept with hclan lead.";
@@ -477,7 +629,18 @@ int hclan(creature *player, cmd *command)
     } else {
         print(player->fd, "See help hclan for clan commands and permissions.\n"); return 0;
     }
-    print(player->fd, "%s\n", save_clans(&data) ? notice : "Clan change could not be saved.");
+    if (!save_clans(&data)) { print(player->fd, "Clan change could not be saved.\n"); return 0; }
+    print(player->fd, "%s\n", notice);
+#ifdef HD_CLAN_HALLS
+    if (revoked) {
+        int result = hd_clan_hall_recheck(revoked);
+        if (result == DISCONNECT) {
+            if (revoked == player) return DISCONNECT;
+            extern void disconnect(int);
+            disconnect(revoked->fd);
+        }
+    }
+#endif
     return 0;
 }
 

@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 from struct import error as StructError, unpack_from
 import tempfile
 
@@ -83,6 +84,61 @@ def read_room(path, room_id):
     return [room_id, read_name(header[2:82]) or f"Room {room_id}", exits, description]
 
 
+HALL_REGISTRY = 8600
+HALL_PLOTS = 24
+HALL_ROOMS = 3
+CLAN_ACCESS = 1 << 30
+
+
+def hall_assignments(rooms_path):
+    path = rooms_path.parent / "hollowdeep-data" / "clans.db"
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as stream:
+            if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                return {}
+            entries = stream.read(32769)
+        if len(entries) > 32768:
+            return {}
+        lines = entries.decode("ascii").splitlines()
+        header = lines[0].split()
+        if len(header) != 8 or header[:2] != ["HOLLOWDEEP_CLANS", "3"]:
+            return {}
+        count = int(header[4])
+        if not 0 <= count <= HALL_PLOTS or len(lines) <= count:
+            return {}
+        assigned, tags = {}, set()
+        for line in lines[1:count + 1]:
+            tag, _, _, _, _, raw_plot, _ = line.split()
+            plot = int(raw_plot)
+            if (not re.fullmatch(r"[a-z][a-z0-9]{2,15}", tag) or tag in tags or
+                    not 0 <= plot <= HALL_PLOTS or plot in assigned):
+                return {}
+            tags.add(tag)
+            if plot:
+                assigned[plot] = tag
+        return assigned
+    except (OSError, UnicodeError, ValueError, IndexError):
+        return {}
+
+
+def add_hall_paths(rooms, assignments):
+    if HALL_REGISTRY not in rooms:
+        return
+    for plot, tag in assignments.items():
+        first = HALL_REGISTRY + 1 + (plot - 1) * HALL_ROOMS
+        wings = range(first, first + HALL_ROOMS)
+        if any(room not in rooms or not rooms[room][1].startswith(f"Oceancrest Guild Hall {plot:02d} - ")
+               for room in wings):
+            continue
+        rooms[HALL_REGISTRY][2].append(["hclan hall enter", first, CLAN_ACCESS])
+        for room in wings:
+            rooms[room][3] += f"\nAssigned clan: {tag}"
+            for name, target in zip(("entry", "commons", "meeting"), wings):
+                if target != room:
+                    rooms[room][2].append([f"hclan hall {name}", target, CLAN_ACCESS])
+
+
 def collect(rooms_path, layout):
     rooms = {}
     by_group = defaultdict(list)
@@ -104,6 +160,7 @@ def collect(rooms_path, layout):
     if not rooms:
         raise RuntimeError("No readable room records. Keeping the last successful atlas.")
 
+    add_hall_paths(rooms, hall_assignments(rooms_path))
     links = Counter()
     for room_id, _, exits, _ in rooms.values():
         for _, target, flags in exits:

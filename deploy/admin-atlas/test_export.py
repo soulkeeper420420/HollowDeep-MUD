@@ -48,6 +48,30 @@ class AtlasExportTest(unittest.TestCase):
             self.assertEqual(result["groups"][0], [20, "Kista", 20, 40, 1, 2002])
             self.assertEqual(result["skipped"], 1)
 
+    def test_oceancrest_uses_membership_routes_and_exports_only_the_clan_tag(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            path = Path(scratch)
+            rooms, data = path / "rooms", path / "hollowdeep-data"
+            rooms.mkdir()
+            data.mkdir()
+            write_room(rooms / "r00800", b"Nearby room", [])
+            write_room(rooms / "r08600", b"Oceancrest Guild Registry", [])
+            for room_id, wing in ((8601, "Entry"), (8602, "Commons"), (8603, "Meeting Room")):
+                write_room(rooms / f"r{room_id:05d}", f"Oceancrest Guild Hall 01 - {wing}".encode(), [])
+            ledger = data / "clans.db"
+            ledger.write_text("HOLLOWDEEP_CLANS 3 202701 20833 1 1 0 0\n"
+                              "beacon Privateleader - 0 0 1 536563726574\n0 Privateleader\n")
+            layout = {"86": ["Oceancrest Guild District", 10, 10, 8600]}
+            snapshot = collect(rooms, layout)
+            registry, entry = snapshot["rooms"][1:3]
+            self.assertEqual(registry[2], [["hclan hall enter", 8601, 1 << 30]])
+            self.assertIn(["hclan hall meeting", 8603, 1 << 30], entry[2])
+            self.assertIn("Assigned clan: beacon", entry[3])
+            self.assertNotIn("Privateleader", json.dumps(snapshot))
+            self.assertNotIn("536563726574", json.dumps(snapshot))
+            ledger.write_text(ledger.read_text().replace(" 1 5365", " 75 5365"))
+            self.assertEqual(collect(rooms, layout)["rooms"][1][2], [])
+
     def test_failed_refresh_keeps_last_successful_snapshot(self):
         with tempfile.TemporaryDirectory() as scratch:
             path = Path(scratch)

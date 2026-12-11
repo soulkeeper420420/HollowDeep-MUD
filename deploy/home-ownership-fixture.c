@@ -272,7 +272,11 @@ static void seed_player(const char *name, const char *password)
 static void seed(void)
 {
     static const char *const arrival_directions[] = {"north", "east", "private"};
+#ifdef HD_OCEANCREST_REPLAY
+    static const int arrival_targets[] = {757, 128, 8601};
+#else
     static const int arrival_targets[] = {2034, 128, 8501};
+#endif
     static const char *const trainer_directions[] = {"west"};
     static const int trainer_targets[] = {1};
     char password[80];

@@ -93,7 +93,7 @@ def stage_adapter():
     return module("home_ownership_stage", regular(ADAPTER))
 
 
-def build_fixture(candidate, output, stage):
+def build_fixture(candidate, output, stage, fixture_defines=()):
     source = candidate / "src_3.00"
     original = regular(source / "main.o")
     original_hash = digest(original)
@@ -102,10 +102,11 @@ def build_fixture(candidate, output, stage):
     executable = output / "home-ownership-fixture"
     quote = lambda value: shlex.quote(str(value))
     recipe = output / "fixture.mk"
+    defines = " ".join(quote("-D" + name) for name in fixture_defines)
     recipe.write_text(
         ".PHONY: home-ownership-replay-fixture\n"
         "home-ownership-replay-fixture:\n"
-        f"\t$(CC) $(CFLAGS) -DHD_HOME_OWNERSHIP_FIXTURE -I. -c {quote(FIXTURE)} -o {quote(fixture_object)}\n"
+        f"\t$(CC) $(CFLAGS) -DHD_HOME_OWNERSHIP_FIXTURE {defines} -I. -c {quote(FIXTURE)} -o {quote(fixture_object)}\n"
         f"\tobjcopy --redefine-sym main=hd_home_ownership_original_main main.o {quote(renamed_main)}\n"
         f"\t$(CC) $(LDFLAGS) $(filter-out main.o,$(OBJECTS)) {quote(renamed_main)} {quote(fixture_object)} -o {quote(executable)} $(LDLIBS)\n"
     )
@@ -127,7 +128,7 @@ def world_paths(stage):
     return tuple(sorted(rooms)) + tuple("help/" + name for name in sorted(helps))
 
 
-def prepare_rootfs(candidate, fixture, output, stage):
+def prepare_rootfs(candidate, fixture, output, stage, paths=None):
     rootfs = output / "rootfs"
     rootfs.mkdir(mode=0o755)
     rootfs.chmod(0o755)
@@ -148,7 +149,7 @@ def prepare_rootfs(candidate, fixture, output, stage):
         directory.chmod(0o700)
     # Only this bounded candidate room/help allowlist is copied. Existing
     # player, object, journal and staff files are never copied into the jail.
-    for relative in world_paths(stage):
+    for relative in world_paths(stage) if paths is None else paths:
         source, target = regular(candidate / relative), rootfs / relative
         shutil.copyfile(source, target)
         os.chown(target, 65534, 65534)
