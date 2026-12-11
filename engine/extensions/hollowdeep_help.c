@@ -1,6 +1,7 @@
 /* Searchable help from the registered command table, with role-aware guides. */
 #include "mstruct.h"
 #include "hollowdeep_help.h"
+#include "hollowdeep_game.h"
 #include "hollowdeep_staff.h"
 #include "hollowdeep_ranges.h"
 #include <stdio.h>
@@ -75,6 +76,7 @@ static void catalog(creature *player, int mode, const char *query, int page)
         int native = cmdlist[i].cmdstr[0] == '*';
         if ((cmdlist[i].cmdno == 92 || cmdlist[i].cmdno == 93) &&
             hd_staff_rank(hd_staff_role(player)) < hd_staff_rank(HD_ROLE_ADMIN)) continue;
+        if (cmdlist[i].cmdno == HD_LOG_COMMAND && !hd_staff_can_read_game_log(player)) continue;
         if (native && !hd_native_command_allowed(player, cmdlist[i].cmdno)) continue;
         if ((mode == 1 && cmdlist[i].cmdno != 100) || (mode == 2 && !native)) continue;
         if (query && !strstr(cmdlist[i].cmdstr, query)) continue;
@@ -136,6 +138,7 @@ int help(creature *player, cmd *command)
     for (i = 0; cmdlist[i].cmdno; i++) {
         if ((cmdlist[i].cmdno == 92 || cmdlist[i].cmdno == 93) &&
             hd_staff_rank(hd_staff_role(player)) < hd_staff_rank(HD_ROLE_ADMIN)) continue;
+        if (cmdlist[i].cmdno == HD_LOG_COMMAND && !hd_staff_can_read_game_log(player)) continue;
         if (cmdlist[i].cmdstr[0] == '*' && !hd_native_command_allowed(player, cmdlist[i].cmdno)) continue;
         if (!strcmp(token[1], cmdlist[i].cmdstr)) { number = cmdlist[i].cmdno; found = exact = 1; break; }
         if (!strncmp(cmdlist[i].cmdstr, token[1], strlen(token[1])) && (!found || number != cmdlist[i].cmdno)) {
@@ -175,6 +178,7 @@ int dmcommands(creature *player, cmd *command)
         print(player->fd, "hbonus start <xp|gold|both> <multiplier> <minutes> | stop\n");
         print(player->fd, "Your event limits: x1-x%d, 1-%d minutes.\n", rank == 3 ? 20 : rank == 2 ? 10 : 5, rank >= 2 ? 1440 : 60);
     }
+    if (hd_staff_can_read_game_log(player)) print(player->fd, "log [sessions|deaths] [1-30]\n");
     if (rank >= 2) print(player->fd, "hstaff audit | grant <name> <role> | revoke <name>\nhbuild info | hdm goto <room> | restore\n");
     if (rank == 3) print(player->fd, "hbuild assign <name> <start> [count] | unassign <name> | ranges\nhdm bring <name> | restore <name>\n");
     if (build == 1) print(player->fd, "BUILDING: hbuild mine | info | create | name | describe | link | unlink\nOwners have full-world editing access\n");

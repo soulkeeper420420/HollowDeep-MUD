@@ -1,6 +1,7 @@
 /* Use actual command names, permission storage and skill handlers. */
 #include "mstruct.h"
 #include "hollowdeep_help.h"
+#include "hollowdeep_game.h"
 #include "hollowdeep_staff.h"
 #include "hollowdeep_ranges.h"
 #include "test_tables.h"
@@ -79,6 +80,7 @@ static void catalog_check(creature *player)
         snprintf(needle, sizeof(needle), "  %s\n", cmdlist[i].cmdstr);
         if (((cmdlist[i].cmdno == 92 || cmdlist[i].cmdno == 93) &&
              hd_staff_rank(hd_staff_role(player)) < hd_staff_rank(HD_ROLE_ADMIN)) ||
+            (cmdlist[i].cmdno == HD_LOG_COMMAND && !hd_staff_can_read_game_log(player)) ||
             (cmdlist[i].cmdstr[0] == '*' && !hd_native_command_allowed(player, cmdlist[i].cmdno))) {
             check(!strstr(all, needle)); continue;
         }
@@ -101,6 +103,9 @@ int main(int argc, char **argv)
     run(admin, "hstaff grant Modhero mod", hstaff); has(2, "now has the mod role");
     run(admin, "hstaff grant Implhero implementor", hstaff); has(2, "now has the implementor role");
     catalog_check(visitor); catalog_check(owner);
+    run(visitor, "help log", help); check(!viewed[0]);
+    run(mod, "help log", help); check(strstr(viewed, "help.246") != NULL);
+    run(impl, "help log", help); check(!viewed[0]);
     run(visitor, "help hbuild", help); check(!viewed[0]);
     run(admin, "help hbuild", help); check(strstr(viewed, "help.92") != NULL);
     run(visitor, "help wave", help); check(strstr(viewed, "help.100") != NULL);

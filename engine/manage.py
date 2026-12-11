@@ -29,24 +29,55 @@ CORE = ('global files1 files2 files3 command1 command2 command3 command4 '
         'magic1 magic2 magic3 magic4 magic5 magic6 magic7 magic8 '
         'dm1 dm2 dm3 dm4 dm5 dm6 io player creature room object update post action '
         'misc special1 compress memory combat logic main hollowdeep hollowdeep_net '
-        'hollowdeep_staff hollowdeep_stance hollowdeep_build hollowdeep_ranges hollowdeep_bonus hollowdeep_help hollowdeep_social hollowdeep_learning hollowdeep_remort hollowdeep_home').split()
+        'hollowdeep_staff hollowdeep_stance hollowdeep_build hollowdeep_ranges hollowdeep_bonus hollowdeep_help hollowdeep_social hollowdeep_learning hollowdeep_remort hollowdeep_home hollowdeep_game').split()
 EXTENSION_COMMANDS = ('hcommands', 'hclass', 'hquest', 'hprofile', 'hstaff', 'hmoderate', 'hstance', 'spells', 'hbuild', 'hdm', 'hbonus', 'dmcommands', 'staffclan', 'skills')
+GAME_COMMANDS = (
+    (245, 'identify', 'hd_identify'), (245, 'id', 'hd_identify'),
+    (246, 'log', 'hd_game_log'),
+    (6, 'i', 'inventory'), (6, 'in', 'inventory'), (6, 'inv', 'inventory'),
+    (11, 'eq', 'equipment'),
+)
 COMMAND_TABLE = tuple((number, name, name) for number, name in enumerate(EXTENSION_COMMANDS, 84)) + (
     (240, 'hclan', 'hclan'), (241, 'hparty', 'hparty'), (242, 'report', 'hd_report'),
     (243, 'remort', 'hd_remort'), (243, 'rebirth', 'hd_remort'),
     (244, 'hhome', 'hd_home'), (244, 'home', 'hd_home'),
     (201, 'hprogress', 'hd_remort_progress'),
-)
+) + GAME_COMMANDS
 EXTENSION_SOURCES = tuple(f'{name}.{suffix}' for name in
-                          ('hollowdeep', 'hollowdeep_net', 'hollowdeep_staff', 'hollowdeep_stance', 'hollowdeep_build', 'hollowdeep_ranges', 'hollowdeep_bonus', 'hollowdeep_help', 'hollowdeep_social', 'hollowdeep_learning', 'hollowdeep_remort', 'hollowdeep_home')
+                          ('hollowdeep', 'hollowdeep_net', 'hollowdeep_staff', 'hollowdeep_stance', 'hollowdeep_build', 'hollowdeep_ranges', 'hollowdeep_bonus', 'hollowdeep_help', 'hollowdeep_social', 'hollowdeep_learning', 'hollowdeep_remort', 'hollowdeep_home', 'hollowdeep_game')
                           for suffix in ('c', 'h')) + ('hd_home_store.h', 'hd_home_record.h')
 EXTRA_HELP = tuple(f'help.{number}' for number in (14, 39, 46, 78, 81, 82, 83, 100, 109, 123, 147, 148, 149, -2))
-EXTENSION_HELP = tuple(dict.fromkeys(f'help.{number}' for number, _, _ in COMMAND_TABLE)) + EXTRA_HELP
+EXTENSION_HELP = tuple(dict.fromkeys(f'help.{number}' for number, _, _ in COMMAND_TABLE if number >= 84)) + EXTRA_HELP
 
 def replace_once(text, before, after, name):
     if text.count(before) != 1:
         raise ValueError(f'{name}: expected exactly one patch anchor; original source differs')
     return text.replace(before, after, 1)
+
+def apply_game_event_hooks(name, text):
+    text = replace_once(text, '#include "mstruct.h"',
+                        '#include "mstruct.h"\n#include "hollowdeep_game.h"', f'{name} game events include')
+    if name == 'command1.c':
+        anchor = 'init_ply(Ply[fd].ply);'
+        if text.count(anchor) != 2:
+            raise ValueError('Expected the native sign-in and creation hooks')
+        pattern = r'(?ms)^([ \t]*)' + re.escape(anchor) + r'.*?^([ \t]*)RETURN\(fd, command, 1\);'
+        updated, count = re.subn(pattern, lambda m: m[0].rsplit(m[2] + 'RETURN', 1)[0] +
+                                  m[2] + 'hd_game_log_event(Ply[fd].ply, HD_GAME_JOIN);\n' +
+                                  m[2] + 'RETURN(fd, command, 1);', text)
+        if count != 2:
+            raise ValueError('Expected the two successful entry transitions')
+        return updated
+    if name == 'io.c':
+        anchor = '\t\t\tuninit_ply(Ply[fd].ply);'
+        return replace_once(text, anchor, '\t\t\thd_game_log_event(Ply[fd].ply, HD_GAME_LEAVE);\n' + anchor,
+                            'authenticated disconnect')
+    if name == 'creature.c':
+        anchor = 'else if(crt_ptr->type == PLAYER) {'
+        return replace_once(text, anchor, anchor + '\n        hd_game_log_event(crt_ptr, HD_GAME_DEATH);',
+                            'player death')
+    raise ValueError(f'No gameplay hooks for {name}')
+
 
 def apply_login_screen(text):
     """Replace only the native welcome text before the existing login prompts."""
@@ -228,7 +259,7 @@ def apply_compatibility(work, admin):
             '\t/* Apply moderation after alias resolution, before every native dispatch. */\n'
             '\tif(hd_staff_blocks_command(Ply[fd].ply, cmdlist[cmdno].cmdno)) return 0;\n\n'
             '\tif(cmdlist[cmdno].cmdno < 0)', 'staff chat gate')
-    edit('command1.c', login)
+    edit('command1.c', lambda text: apply_game_event_hooks('command1.c', login(text)))
     def help_dispatch(text):
         original = re.search(r'(?ms)^int help\(ply_ptr, cmnd\).*?^}', text)
         if not original: raise ValueError('Original help handler missing')
@@ -302,10 +333,10 @@ def apply_compatibility(work, admin):
         text = replace_once(text, '\t\telse\n\t\t\tPly[fd].io->intrpt &= ~1;',
                             '\t\telse if(lastchar >= 0)\n\t\t\tPly[fd].io->intrpt &= ~1;', 'protocol-only prompt state')
         return apply_login_screen(text)
-    edit('io.c', io)
+    edit('io.c', lambda text: apply_game_event_hooks('io.c', io(text)))
     def globals_(text):
         text = replace_once(text, '#include "mstruct.h"',
-                            '#include "mstruct.h"\n#include "hollowdeep.h"\n#include "hollowdeep_staff.h"\n#include "hollowdeep_stance.h"\n#include "hollowdeep_build.h"\n#include "hollowdeep_bonus.h"\n#include "hollowdeep_help.h"\n#include "hollowdeep_social.h"\n#include "hollowdeep_remort.h"\n#include "hollowdeep_home.h"',
+                            '#include "mstruct.h"\n#include "hollowdeep.h"\n#include "hollowdeep_staff.h"\n#include "hollowdeep_stance.h"\n#include "hollowdeep_build.h"\n#include "hollowdeep_bonus.h"\n#include "hollowdeep_help.h"\n#include "hollowdeep_social.h"\n#include "hollowdeep_remort.h"\n#include "hollowdeep_home.h"\n#include "hollowdeep_game.h"',
                             'extension include')
         anchor = '\t{ "touch", 83, touch_of_death},'
         return replace_once(text, anchor, anchor + '\n' + ''.join(
@@ -327,7 +358,7 @@ def apply_compatibility(work, admin):
             '            obj_ptr->value = hd_party_gold(&party, crt_ptr->gold, hd_bonus_gold(crt_ptr->gold));\n'
             '            sprintf(obj_ptr->name, "%ld gold coins", obj_ptr->value);', 'monster gold bonus')
         return replace_once(text, '            obj_ptr->value = crt_ptr->gold;\n', '', 'single gold bonus application')
-    edit('creature.c', rewards)
+    edit('creature.c', lambda text: apply_game_event_hooks('creature.c', rewards(text)))
     def gold_pickup(text):
         text = replace_once(text, '#include "mstruct.h"', '#include "mstruct.h"\n#include "hollowdeep_bonus.h"', 'gold pickup include')
         anchor = 'if(weight_ply(ply_ptr) + weight_obj(obj_ptr) >'
@@ -345,7 +376,7 @@ def apply_compatibility(work, admin):
                 'LDFLAGS = -m32\nLDLIBS = -lm\n'
                 'OBJECTS = ' + ' '.join(f'{name}.o' for name in CORE) + '\n\n'
                 'frp.new: $(OBJECTS)\n\t$(CC) $(LDFLAGS) $(OBJECTS) -o $@ $(LDLIBS)\n'
-                '%.o: %.c mstruct.h mtype.h mextern.h hollowdeep.h hollowdeep_net.h hollowdeep_staff.h hollowdeep_stance.h hollowdeep_build.h hollowdeep_ranges.h hollowdeep_bonus.h hollowdeep_help.h hollowdeep_social.h hollowdeep_learning.h hollowdeep_remort.h hollowdeep_home.h hd_home_store.h hd_home_record.h\n\t$(CC) $(CFLAGS) -c $< -o $@\n'
+                '%.o: %.c mstruct.h mtype.h mextern.h hollowdeep.h hollowdeep_net.h hollowdeep_staff.h hollowdeep_stance.h hollowdeep_build.h hollowdeep_ranges.h hollowdeep_bonus.h hollowdeep_help.h hollowdeep_social.h hollowdeep_learning.h hollowdeep_remort.h hollowdeep_home.h hollowdeep_game.h hd_home_store.h hd_home_record.h\n\t$(CC) $(CFLAGS) -c $< -o $@\n'
                 'clean:\n\trm -f $(OBJECTS) frp.new\n.PHONY: clean\n')
     (source / 'Makefile').write_text(makefile)
     patch.extend(difflib.unified_diff(original_make.splitlines(True), makefile.splitlines(True),
@@ -393,13 +424,14 @@ def sync_extensions(work):
     table = (source_dir / 'global.c').read_text(encoding='latin-1')
     hooks = ((source_dir / 'command5.c').read_text(encoding='latin-1').count('hd_stance_threshold('),
              (source_dir / 'combat.c').read_text(encoding='latin-1').count('hd_stance_threshold('))
-    if (any(f'{name}.o' not in makefile for name in ('hollowdeep_net', 'hollowdeep_staff', 'hollowdeep_stance', 'hollowdeep_build', 'hollowdeep_ranges', 'hollowdeep_bonus', 'hollowdeep_help', 'hollowdeep_social', 'hollowdeep_learning', 'hollowdeep_remort', 'hollowdeep_home'))
+    if (any(f'{name}.o' not in makefile for name in ('hollowdeep_net', 'hollowdeep_staff', 'hollowdeep_stance', 'hollowdeep_build', 'hollowdeep_ranges', 'hollowdeep_bonus', 'hollowdeep_help', 'hollowdeep_social', 'hollowdeep_learning', 'hollowdeep_remort', 'hollowdeep_home', 'hollowdeep_game'))
             or 'hd_staff_blocks_command(' not in dispatch or hooks != (1, 2)
             or 'hd_native_command_allowed(' not in dispatch
             or dispatch.count('if(n >= COMMANDMAX) break;') != 2
             or 'cmnd.fullstr[sizeof(cmnd.fullstr) - 1] = 0;' not in dispatch
             or '#include "hollowdeep_remort.h"' not in table
             or '#include "hollowdeep_home.h"' not in table
+            or '#include "hollowdeep_game.h"' not in table
             or 'return hd_study(ply_ptr, cmnd);' not in (source_dir / 'magic1.c').read_text(encoding='latin-1')
             or 'hd_bonus_xp(ply_ptr, expdiv)' not in (source_dir / 'creature.c').read_text(encoding='latin-1')
             or 'hd_bonus_gold(crt_ptr->gold)' not in (source_dir / 'creature.c').read_text(encoding='latin-1')

@@ -235,6 +235,12 @@ int hd_staff_role(creature *player)
     return actor_role(&state, player);
 }
 
+int hd_staff_can_read_game_log(creature *player)
+{
+    int role = hd_staff_role(player);
+    return role == HD_ROLE_MOD || role == HD_ROLE_ADMIN || role == HD_ROLE_OWNER;
+}
+
 /* Staff clan membership is derived from the validated role database. It has
  * no separate membership cache, invite path, dues or permission escalation. */
 int staffclan(creature *player, cmd *command)
@@ -370,7 +376,7 @@ int hd_staff_open_data(const char *name)
     char path[256];
     struct stat st;
     int fd;
-    if ((strcmp(name, "builders.db") && strcmp(name, "bonus.db") && strcmp(name, "clans.db")) || !data_directory()) return -2;
+    if ((strcmp(name, "builders.db") && strcmp(name, "bonus.db") && strcmp(name, "clans.db") && strcmp(name, "game-log.db")) || !data_directory()) return -2;
     snprintf(path, sizeof(path), "%s/%s", HOLLOWDEEP_DATA_DIR, name);
     fd = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
     if (fd < 0) return errno == ENOENT ? -1 : -2;

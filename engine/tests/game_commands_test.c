@@ -1,0 +1,128 @@
+#include "mstruct.h"
+#include "hollowdeep_game.h"
+#include "hollowdeep_staff.h"
+#include <assert.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+static char output[8192];
+
+void print(int fd, const char *format, ...)
+{
+    size_t len = strlen(output);
+    va_list arguments;
+    (void)fd;
+    va_start(arguments, format);
+    vsnprintf(output + len, sizeof(output) - len, format, arguments);
+    va_end(arguments);
+}
+
+void broadcast(const char *format, ...) { (void)format; }
+creature *find_who(char *name) { (void)name; return NULL; }
+void disconnect(int fd) { (void)fd; }
+void output_buf(void) {}
+
+static void set_character(creature *player, const char *name)
+{
+    memset(player, 0, sizeof(*player));
+    strcpy(player->name, name);
+    player->type = PLAYER;
+    player->fd = 1;
+}
+
+static void log_command(creature *player, const char *text)
+{
+    cmd command = {0};
+    strcpy(command.fullstr, text);
+    output[0] = 0;
+    hd_game_log(player, &command);
+}
+
+int main(int argc, char **argv)
+{
+    creature player, admin, mod, implementor;
+    object sword = {0}, shield = {0};
+    otag carried = {0};
+    cmd identify = {0};
+    FILE *file;
+    struct stat metadata;
+    char line[80];
+    int i, lines = 0;
+    assert(argc == 2 && chdir(argv[1]) == 0);
+    assert(mkdir("hollowdeep-data", 0700) == 0);
+    file = fopen("hollowdeep-data/staff.db", "w");
+    assert(file);
+    fputs("HOLLOWDEEP_STAFF 1 3 0\nAdmin 2 0\nMod 1 0\nBuilder 4 0\n", file);
+    assert(fclose(file) == 0);
+    set_character(&player, "Visitor");
+    set_character(&admin, "Admin");
+    set_character(&mod, "Mod");
+    set_character(&implementor, "Builder");
+    log_command(&player, "log");
+    assert(strstr(output, "permission required"));
+    log_command(&implementor, "log");
+    assert(strstr(output, "permission required"));
+    log_command(&mod, "log");
+    assert(strstr(output, "No matching game events"));
+    hd_game_log_event(&player, HD_GAME_JOIN);
+    hd_game_log_event(&player, HD_GAME_DEATH);
+    hd_game_log_event(&player, HD_GAME_LEAVE);
+    log_command(&mod, "log sessions 1");
+    assert(strstr(output, "Visitor left") && !strstr(output, "Visitor joined") && !strstr(output, "died"));
+    log_command(&admin, "LOG deaths 2");
+    assert(strstr(output, "Visitor died") && !strstr(output, "left"));
+    log_command(&admin, "log 31");
+    assert(strstr(output, "1-30"));
+    strcpy(player.name, "Bad\nName");
+    hd_game_log_event(&player, HD_GAME_JOIN);
+    strcpy(player.name, "Visitor");
+    for (i = 0; i < 265; i++) hd_game_log_event(&player, HD_GAME_JOIN);
+    file = fopen("hollowdeep-data/game-log.db", "r");
+    assert(file);
+    while (fgets(line, sizeof(line), file)) {
+        assert(strstr(line, " 0 Visitor\n"));
+        lines++;
+    }
+    assert(lines == 256 && fclose(file) == 0);
+    assert(stat("hollowdeep-data/game-log.db", &metadata) == 0 && (metadata.st_mode & 0777) == 0600);
+    assert(rename("hollowdeep-data/game-log.db", "saved-log") == 0);
+    assert(symlink("../saved-log", "hollowdeep-data/game-log.db") == 0);
+    log_command(&admin, "log");
+    assert(strstr(output, "unavailable"));
+
+    strcpy(sword.name, "steel sword");
+    strcpy(sword.key[0], "sword");
+    sword.type = SHARP;
+    sword.ndice = 2;
+    sword.sdice = 6;
+    sword.pdice = 1;
+    sword.shotscur = 8;
+    sword.shotsmax = 10;
+    strcpy(shield.name, "oak shield");
+    strcpy(shield.key[0], "shield");
+    strcpy(shield.key[1], "sword");
+    shield.type = ARMOR;
+    shield.armor = 4;
+    carried.obj = &sword;
+    player.first_obj = &carried;
+    player.ready[0] = &shield;
+    identify.num = 2;
+    strcpy(identify.str[1], "sword");
+    identify.val[1] = 1;
+    output[0] = 0;
+    hd_identify(&player, &identify);
+    assert(strstr(output, "2d6+1") && strstr(output, "8/10"));
+    identify.val[1] = 2;
+    output[0] = 0;
+    hd_identify(&player, &identify);
+    assert(strstr(output, "Armor rating: 4"));
+    F_SET(&shield, OINVIS);
+    output[0] = 0;
+    hd_identify(&player, &identify);
+    assert(strstr(output, "visible item") && !strstr(output, "oak shield"));
+    puts("Identify lookup, game log permissions, filters, retention, and private file checks passed.");
+    return 0;
+}
