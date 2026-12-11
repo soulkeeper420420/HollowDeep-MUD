@@ -47,18 +47,18 @@
   "artifacts": [
     {
       "file": "hollowdeep-native-update.py",
-      "sha256": "cd1098383d0970a1470b466b566fa63ccc00d5076fc02dc55bb1d79fdaa9f652",
-      "payload_sha256": "60e69e63db496f15984b52f41eb6d9a6599743698468bfa00dd40189ba9453c0"
+      "sha256": "5b51b70a056ae7eaae7f35891624b2141fd2a4ee8e63d8e3628e7850bd1f3272",
+      "payload_sha256": "3a602cfb1b4f5e3f9619a2ecadddad4cecf41cdc58dff49f13e405e1ac51edab"
     },
     {
       "file": "hollowdeep-native-update-from-repair.py",
-      "sha256": "7622a7cd18cafd389c504ce27e3d8694c54ca7914865c57a1731ff93cb67aae5",
-      "payload_sha256": "3e350bd23e5a4b60008f08093ccbcb49646726ca6696f524c1e05dff71dd5390"
+      "sha256": "560b825f1121dde1855ac2489735f7482e5eeb4945fcd16320ee98b0577b5367",
+      "payload_sha256": "d4d1621fd03e7b697cf65663199afb15424ee81112592237882cda87957814f6"
     },
     {
       "file": "hollowdeep-native-update-from-legacy.py",
-      "sha256": "42abdcd614097e9dfc19461b10801f6e5cc5f2f3b69b92ae7a85e00474b0fa2d",
-      "payload_sha256": "9fd3773274e6ed0889234c68de5c2433c60fcc638a1141e402fbbbb1183f0468"
+      "sha256": "829f19a3492d1b1b14acb2ecfdfb4a53e2be06dc39be045d378d3c82104c0313",
+      "payload_sha256": "9421b5f6276a5743f03e7406b529625150bb566f68aa39a254362a26294a35ab"
     },
     {
       "file": "hollowdeep-browser-setup.py",
@@ -67,16 +67,17 @@
     },
     {
       "file": "hollowdeep-update.py",
-      "sha256": "13acdabb6013d72fd89556f91fcea17e20eec1d566cdc90b711d32ee6445ce95",
+      "sha256": "25bebb0872ad1e49ee4b3f1548bfd4f11821a5c74e4ac08f34647b5bc3ff34e4",
       "kind": "automatic selector with all three reviewed native installers"
     }
   ],
   "installer_publication": {
-    "status": "Oceancrest and game-command source kit",
+    "status": "Oceancrest, game-command and compact identify source kit",
     "workshop_index_files": 82,
-    "workshop_index_sha256": "894ef4b6d1cda4a3822976543223fc276bbfc1bc320064736479f97e33eef5f4"
+    "workshop_index_sha256": "2f0159c4edc01a6fefb8f6737e5e60bfae748df8e42db229c2e1032ea42393c3",
+    "source_commit": "311cebee701b172d6eafe166af9411293a2f0517"
   },
-  "source_kit_sha256": "35f00fdb378ce3502f3628d685404ca7da2b13843cdcc589825f7d9a8825b0c8",
+  "source_kit_sha256": "ae099a7c03e03b55e62d055d8bdb3ff24ec0887e6c71ccb244e463b4af6366c9",
   "oceancrest_guild_halls": {
     "reviewed_source_commit": "3cc3426b73925c32703275c92c0058c4c064d06f",
     "native_replay": {
