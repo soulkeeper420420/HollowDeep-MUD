@@ -30,9 +30,13 @@
     "candidate_unchanged": true
   },
   "publication": {
-    "website": "Housing browser update and announcement pending",
+    "website": "Published and verified on both official hostnames",
     "github": "Source kit, installers and verification published to draft PR #10",
-    "discord": "Housing announcement pending"
+    "discord": "Announcement delivered by the release workflow",
+    "website_news_url": "https://www.hollowdeepmud.com/hollowdeep-site/news.php#kista-player-homes",
+    "browser_source_commit": "f55e7076efc4bbe0d8babb4e9410a2cbaad4688e",
+    "github_release_url": "https://github.com/soulkeeper420420/HollowDeep-MUD/releases/tag/kista-player-homes",
+    "discord_workflow_run": 48694779460
   },
   "artifact_use": "The generic standalone installers contain the matching maintained portable source and target the named historical predecessors below. Native remort and player homes require the reviewed native atomic store. Portable home commands report that homes are unavailable and do not create properties or change a character. The current realm uses guarded native adapters; these generic installers must not be run over it.",
   "native_predecessors": {
