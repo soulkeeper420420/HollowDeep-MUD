@@ -1,0 +1,15 @@
+[Unit]
+Description=Refresh the private HollowDeep world atlas
+
+[Service]
+Type=oneshot
+User=hollowdeep
+Group=hollowdeep
+ExecStart=/usr/bin/python3 -I /var/www/hollowdeep/app/hollowdeep-admin-atlas/export.py /srv/hollowdeep/world/rooms /var/lib/hollowdeep-atlas/world.json
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateNetwork=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/hollowdeep-atlas

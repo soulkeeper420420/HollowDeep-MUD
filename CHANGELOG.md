@@ -1,5 +1,10 @@
 # HollowDeep release notes
 
+## Admin World Atlas
+
+- Added an administrator-only atlas to the website control center with a world overview, room search, exit inspection, bookmarkable rooms, and route planning.
+- The atlas refreshes from the live room files every minute through a separate read-only export. Player exploration remains individual.
+
 ## Character status report
 
 Use `report` or `repo` to see HP, MP, armor class, and XP remaining to the next level on one line. The report appears only in your own terminal. Browser players can also select **Quick status**.

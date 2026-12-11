@@ -32,6 +32,8 @@ jobs:
           npm ci --prefix server
       - name: Test client and bridge
         run: node --test tests/*.test.mjs server/test/*.test.mjs
+      - name: Test private world atlas export
+        run: python3 deploy/admin-atlas/test_export.py
       - name: Type check
         run: node node_modules/typescript/bin/tsc --noEmit
       - name: Build website
