@@ -14,19 +14,20 @@ Planning guide, November 6, 2026. Milestones are ordered by dependencies, not pr
 | Voluntary remort | Preview, eligibility quest, explicit confirmation, one tested reset policy and a recovery journal. | All inventory/gold/spell/proficiency rules are written and crash recovery proves no double reset. |
 | Longer-term world systems | Supported levels to 50, player housing, shops, clan vaults and opt-in competition. | Ownership, transactions, capacity, balance and recovery foundations exist. These are separate releases, not one large migration. |
 
-## Current ownership milestone — release candidate
+## Completed ownership milestone
 
 Class progression, scroll learning, remort and Bard training have deployed
 release records in the [player guide](PLAYER_GUIDE.md) and
-[remort guide](REMORT_RELEASE.md). The immediate next milestone is
-[homes, private storage and named guests](HOME_OWNERSHIP_RELEASE.md).
+[remort guide](REMORT_RELEASE.md). [Homes, private storage and named guests](HOME_OWNERSHIP_RELEASE.md)
+have now joined them on the official realm.
 
-The candidate provides one home per character for 100,000 gold at saved
-level 5, 20 total stored items including nested contents, and eight named
-guests. There is no rent, transfer or resale in this release. Storage is
-private to the owner, and the home, belongings and guest list remain through
-remort. Exact native replay and live installation verification are required
-before describing this milestone as available.
+The release provides one home per character from 64 plots for a one-time
+100,000 gold purchase at saved level 5. Each home holds 20 total stored items
+including nested contents and admits eight named visiting guests. Storage
+is private to the owner. There is no rent, transfer or resale. The home,
+belongings and guest list remain through remort, with continued access at
+level 1. The release guide records the native replay and live verification
+scope.
 
 Shops and shared clan property follow separately. The broader milestone table
 above records the longer-term dependency plan; it does not replace the

@@ -47,7 +47,7 @@ test('remort shortcuts inspect the character and never prepare a reset confirmat
       assert.doesNotMatch(command, /^(?:remort|rebirth) confirm\b/);
 });
 
-test('home guides share the candidate status and keep purchases under player confirmation', () => {
+test('home guides share the release status and keep purchases under player confirmation', () => {
   const guides = ['extension-home', 'extension-home-storage', 'extension-home-guests'].map(id => CODEX_ENTRIES.find(entry => entry.id === id));
   const palette = filterCommands('', 'Homes');
   for (const guide of guides) {

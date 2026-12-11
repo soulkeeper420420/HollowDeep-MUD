@@ -1,8 +1,8 @@
 # Homes, private storage and named guests
 
-**Release candidate — awaiting live verification.** This guide describes the
-prepared home feature. It does not announce availability on the official realm.
-Read the in-game `help hhome` and the release status before planning a purchase.
+**Status: live on the official realm.** Homes, private storage and named guest
+permissions are available in Kista. Read the in-game `help hhome` and the rules
+below before planning a purchase.
 
 ## Your own place in Kista
 
@@ -123,9 +123,21 @@ transfer based only on a missing response.
 
 ## Release status
 
-The feature remains a **candidate** until the exact native build passes the
-isolated character replay and the installed realm is verified. Published
-source and this guide alone do not establish live availability.
+The released native build passed the isolated character replay before guarded
+activation. The installed files, running executable, services and login
+boundary were then verified. Gameplay replay used disposable synthetic
+characters; production characters were not used for those tests.
+
+The December 10, 2026 release passed all 58 isolated replay phases and 32
+deployment guard checks. All 96 installed targets matched the tested manifest.
+A native connection and both official browser hostnames reached the native
+character prompt after activation.
+
+| Build evidence | Value |
+| --- | --- |
+| Source commit | `da06310624c9608ca1bfef2ea458a8212bc28ea1` |
+| Manifest SHA-256 | `6c126f521a7a915df34dde4991abda1865fdab0b2b73544a5d6d31cc5d061dcf` |
+| Running executable SHA-256 | `826767c5ea6531850cc6b508e002df92e74573857ef2ac4748dbdeac16329219` |
 
 See the [player guide](PLAYER_GUIDE.md) for the currently deployed progression
 systems, [Remort and Bard Training](REMORT_RELEASE.md) for next-life rules, and

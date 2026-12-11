@@ -177,13 +177,14 @@ and homepage notice are live. The release was posted once in
 
 ![Published Remort and Bard Training announcement](verification/remort-live.jpg)
 
-## Following milestone
+## Homes after remort
 
-The [Homes, Private Storage and Named Guests release candidate](HOME_OWNERSHIP_RELEASE.md)
-is the next milestone. Its selected rules are one home per character,
-100,000 gold at saved level 5, 20 stored items including container contents,
-and eight named guests with visiting permission. An existing home, its
-storage and invitations remain through remort, including access at level 1.
+[Homes, Private Storage and Named Guests](HOME_OWNERSHIP_RELEASE.md) are now
+live. Each character can buy one of 64 homes for 100,000 gold at saved
+level 5. A home holds 20 total items including container contents and
+admits up to eight named guests with visiting permission. Storage stays
+private to the owner.
 
-Homes still require exact native replay and live installation verification.
+An existing home, its storage and invitations remain through remort. You can
+return and use storage at level 1; the level-5 requirement applies to buying.
 Shops, transfers, resale and further clan property remain later releases.

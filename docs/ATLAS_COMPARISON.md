@@ -2,7 +2,7 @@
 
 The comparison target is the **classic Secret of Atlas**, as requested by the host. Hollowdeep uses original Mordor 3.00 with its own additions. Atlas remains an inspiration and comparison point; its world text, source, assets and help pages are not copied into Hollowdeep.
 
-The Atlas comparison was revisited against its [official classic overview and help library](https://www.atlasmud.com/#legacy) on 2026-12-09. Hollowdeep's column describes this source revision. Class progression, trainer guidance and scroll learning are deployed on the native realm. The [progression release notes](CLASS_PROGRESSION_RELEASE.md) record the live binary and file checks separately from the exact build's 40 passing isolated replay checks, including reconnect and restart. [Remort and Bard training](REMORT_RELEASE.md) are also deployed. [Homes, private storage and named guests](HOME_OWNERSHIP_RELEASE.md) are a release candidate awaiting live verification.
+The Atlas comparison was revisited against its [official classic overview and help library](https://www.atlasmud.com/#legacy) on 2026-12-09. Hollowdeep's column describes this source revision. Class progression, trainer guidance and scroll learning are deployed on the native realm. The [progression release notes](CLASS_PROGRESSION_RELEASE.md) record the live binary and file checks separately from the exact build's 40 passing isolated replay checks, including reconnect and restart. [Remort and Bard training](REMORT_RELEASE.md) are also deployed. [Homes, private storage and named guests](HOME_OWNERSHIP_RELEASE.md) are deployed.
 
 | Area | Classic Atlas | Hollowdeep |
 | --- | --- | --- |
@@ -10,7 +10,7 @@ The Atlas comparison was revisited against its [official classic overview and he
 | Progression | Class trainers, XP/gold requirements, and learning spells from scrolls. | Deployed guidance reads the running game's actual XP and fee, lists curated public training halls, and previews carried scrolls. Learning saves the spell and one-scroll consumption together through the live character store. |
 | Exploration | World quests. | Four survey Chronicles plus the published Kista Pennant expedition. These rewards are cosmetic badges. |
 | Social play | Clans. | Follow/group/party communication, staff channels, and player clan/party source and deployment adapters. Additional ownership work is outside this progression release. |
-| Property and trade | Documented home and shop deeds, named friend permissions and separate chest storage. | Candidate: one home per character, owner-only storage and eight named visiting guests. Shops, transfers and shared clan vaults remain planned. |
+| Property and trade | Documented home and shop deeds, named friend permissions and separate chest storage. | Deployed: one home per character, owner-only storage and eight named visiting guests. Shops, transfers and shared clan vaults remain planned. |
 | Access | Browser play and native MUD clients. | Native endpoint `172.233.176.81:4040` and the installed official [browser client](https://www.hollowdeepmud.com/browser-play/). |
 | Help | A searchable web help library. | Source-based Codex, searchable registered-command help, a skill catalog, role-aware DM help and player/staff/server guides. |
 | Sound | MUD Sound Protocol support. | No added MSP sound implementation. |
@@ -23,13 +23,12 @@ Atlas's separate [beta changelog](https://www.atlasmud.com/changelog.html) descr
 
 ## Development priorities
 
-Class progression, trainer guidance, protected scroll learning, remort and
-Bard training are deployed. The next priorities are:
+Class progression, trainer guidance, protected scroll learning, remort,
+Bard training and homes with private storage are deployed. The next priorities are:
 
-1. Verify and release homes with persistent storage and explicit guest permissions.
-2. Add quests and group content that make progression and ownership useful.
-3. Develop shops and further clan property as separate economy releases.
-4. Extend class-specific learning and advancement content from measured play.
+1. Add quests and group content that make progression and ownership useful.
+2. Develop shops and further clan property as separate economy releases.
+3. Extend class-specific learning and advancement content from measured play.
 
 ### The first ownership milestone
 
@@ -39,7 +38,7 @@ room. It also documents shop, clan and vendor deeds. Those documented features
 guide the comparison; they do not establish HollowDeep's prices, capacity or
 save behavior.
 
-HollowDeep's candidate chooses a direct Registry purchase: 100,000 gold at
+HollowDeep's first ownership release uses a direct Registry purchase: 100,000 gold at
 saved level 5, one home per character from 64 plots, 20 total stored items
 including container contents, and eight named visiting guests. Storage is
 owner-only. There is no recurring rent, transfer or resale in this release.
@@ -47,10 +46,10 @@ These are HollowDeep design choices. The price follows the realm's existing
 Clan Deed price; it is not an Atlas home price. Atlas clan rent is not evidence
 for home rent.
 
-Read the [candidate home guide](HOME_OWNERSHIP_RELEASE.md) for command rules
-and release status. The candidate must retain ownership, storage and
-invitations across reconnect, restart and remort before release. Atlas's
-public help alone does not verify those persistence guarantees.
+Read the [home guide](HOME_OWNERSHIP_RELEASE.md) for command rules and release
+verification. HollowDeep's released build retained ownership, storage and
+invitations through reconnect, restart and remort in its isolated native
+replay. Those results come from HollowDeep's tests, not Atlas's public help.
 
 For each future release, update this comparison with **implemented**, **deployed** or **planned** status. Similarity is assessed feature by feature; the list is not a claim of Atlas compatibility or parity.
 

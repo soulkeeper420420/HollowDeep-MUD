@@ -7,7 +7,7 @@ const repo = 'https://github.com/soulkeeper420420/HollowDeep-MUD';
 const guides = [
   { title: 'Your first adventure', file: 'PLAYER_GUIDE.md', icon: Sword, text: 'Learn your class, find its trainer, build your spellbook, and explore the Chronicles.' },
   { title: 'Your next life', file: 'REMORT_RELEASE.md', icon: BookOpen, text: 'Review the level-60 remort requirements, choose another class, and see what you retain.' },
-  { title: 'A home of your own', file: 'HOME_OWNERSHIP_RELEASE.md', icon: BookOpen, text: 'Review home purchases, private storage and named guests. Check the release status before planning a purchase.' },
+  { title: 'A home of your own', file: 'HOME_OWNERSHIP_RELEASE.md', icon: BookOpen, text: 'Find a home in Kista, keep belongings in private storage, and choose named guests. Review the rules before buying.' },
   { title: 'Parties and player clans', file: 'PLAYER_GUIDE.md#party-bonuses-and-player-clans', icon: Users, text: 'Earn double party XP, buy a Clan Deed for 100,000 gold, and compete for monthly rank perks.' },
   { title: 'The Atlas comparison', file: 'ATLAS_COMPARISON.md', icon: Users, text: 'See how Hollowdeep compares with The Secret of Atlas, and which features remain on the roadmap.' },
 ];
@@ -19,7 +19,7 @@ const commands = [
   ['hclass trainer', 'Check listed public class training halls and their entry limits.'],
   ['hprogress', 'Read your current life and verified completed lives.'],
   ['remort status', 'Check next-life requirements without resetting your character.'],
-  ['hhome status', 'Review your saved home. See the home release status above.'],
+  ['hhome status', 'Review your saved home, storage use and named guest count.'],
   ['hhome storage', 'Inspect your own stored belongings and numbered slots.'],
   ['hhome guests', 'Review the named characters invited to visit your home.'],
   ['spells', 'See your learned spells and available mana.'],

@@ -1,10 +1,8 @@
 # Home ownership design
 
-**Candidate, not a live release announcement.** This document records the
-selected first ownership milestone and its release gates. The player-facing
-rules are in [Homes, private storage and named guests](HOME_OWNERSHIP_RELEASE.md).
-Published source, a passing unit suite and a verified live installation are
-separate states.
+**Status: deployed on the official realm.** This document records the first
+ownership release and its required release gates. The player-facing rules
+and release status are in [Homes, private storage and named guests](HOME_OWNERSHIP_RELEASE.md).
 
 ## Purpose and Atlas reference
 
@@ -171,7 +169,8 @@ reservation checks for the district and protected public approach.
 
 ## Completion status
 
-The design and player help are prepared as a candidate. Unit and boundary
-checks establish only their stated scope. The exact native replay, guarded
-activation and live verification evidence must be recorded before this
-document or the player guide describes homes as available.
+The exact native replay, guarded activation and live installation verification
+have completed for the released build. Homes are available on the official
+realm. The [release guide](HOME_OWNERSHIP_RELEASE.md) distinguishes the
+synthetic gameplay replay from the checks performed on the installed realm.
+Future changes must satisfy the same source, replay and activation gates.

@@ -1,8 +1,8 @@
 {
-  "release": "home-ownership-candidate",
-  "live_installation": "The exact ELF32 home ownership build passed isolated replay. The compatible HDTR3 reader remains live while activation waits for an empty realm.",
+  "release": "home-ownership",
+  "live_installation": "Native housing activated and verified December 10, 2026 (America/New_York).",
   "native_deployment": {
-    "status": "tested; awaiting an empty realm",
+    "status": "complete",
     "adapter": "deploy/stage-home-ownership.py",
     "source_commit": "da06310624c9608ca1bfef2ea458a8212bc28ea1",
     "required_reader": {
@@ -13,7 +13,13 @@
       "native_source_digest": "7cd4466347e12d44b86ff68ea7fc4969adedeef12c41dde07c713b83a849b544"
     },
     "candidate_manifest_sha256": "6c126f521a7a915df34dde4991abda1865fdab0b2b73544a5d6d31cc5d061dcf",
-    "candidate_binary_sha256": "826767c5ea6531850cc6b508e002df92e74573857ef2ac4748dbdeac16329219"
+    "candidate_binary_sha256": "826767c5ea6531850cc6b508e002df92e74573857ef2ac4748dbdeac16329219",
+    "installed_targets_verified": 96,
+    "running_binary_verified": true,
+    "native_service_active": true,
+    "browser_service_active": true,
+    "native_login_verified": true,
+    "browser_login_verified": true
   },
   "isolated_replay": {
     "status": "passed",
@@ -24,9 +30,9 @@
     "candidate_unchanged": true
   },
   "publication": {
-    "website": "candidate changes prepared; not published",
-    "github": "Prepared for draft PR #10",
-    "discord": "not published"
+    "website": "Housing browser update and announcement pending",
+    "github": "Source kit, installers and verification published to draft PR #10",
+    "discord": "Housing announcement pending"
   },
   "artifact_use": "The generic standalone installers contain the matching maintained portable source and target the named historical predecessors below. Native remort and player homes require the reviewed native atomic store. Portable home commands report that homes are unavailable and do not create properties or change a character. The current realm uses guarded native adapters; these generic installers must not be run over it.",
   "native_predecessors": {
@@ -62,7 +68,7 @@
     }
   ],
   "installer_publication": {
-    "status": "Prepared and verified for draft PR #10",
+    "status": "Published to draft PR #10",
     "workshop_index_files": 77,
     "workshop_index_sha256": "6e12589d1f61d3f934262c2da49e779fa2085987797bac14663412ef6e1a52a3"
   },

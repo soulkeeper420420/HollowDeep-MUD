@@ -2,7 +2,7 @@
 
 Hollowdeep runs the original Mordor 3.00 world with additional commands for exploration, character guidance, combat stances and staff moderation.
 
-The native connection below has been confirmed by the host. Class progression, trainer lookup, scroll learning, remort and Bard training are live. See the [progression release notes](CLASS_PROGRESSION_RELEASE.md) and [remort guide](REMORT_RELEASE.md) for the deployment checks. Browser play connects through its separate bridge.
+The native connection below has been confirmed by the host. Class progression, trainer lookup, scroll learning, remort, Bard training and player homes are live. See the [progression release notes](CLASS_PROGRESSION_RELEASE.md), [remort guide](REMORT_RELEASE.md), and [home guide](HOME_OWNERSHIP_RELEASE.md) for the deployment checks. Browser play connects through its separate bridge.
 
 ## Connect from a phone or MUD client
 
@@ -213,13 +213,13 @@ Use `hclan rankings` for the current UTC month. Two clanmates earning XP togethe
 
 See `help hclan` and `help hparty` for details, or the [clan roadmap](CLANS_AND_FEATURES.md) for later features.
 
-## Homes and private storage — release candidate
+## Homes and private storage
 
-**Homes are awaiting live verification.** The [Homes, Private Storage and Named
-Guests guide](HOME_OWNERSHIP_RELEASE.md) describes the prepared feature and
-its current release status.
+**Homes are live on the official realm.** The [Homes, Private Storage and Named
+Guests guide](HOME_OWNERSHIP_RELEASE.md) explains purchases, storage, guest
+permissions and the release verification.
 
-The candidate offers one home per character for **100,000 gold** at saved
+You can own one home per character for **100,000 gold** at saved
 **level 5**, with 64 plots in Kista. Each home holds **20 total items**, counting
 containers and their contents, and may invite **eight named guests**.
 Storage is private to the owner. There is no rent, transfer or resale in this
