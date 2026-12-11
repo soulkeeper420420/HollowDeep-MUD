@@ -42,14 +42,65 @@ static object *owned_item(creature *player, const char *keyword, long selection)
     return NULL;
 }
 
+static const char *wear_slot(unsigned int slot)
+{
+    static const char *const slots[] = {
+        NULL, "body", "arms", "legs", "neck", "neck", "hands", "head", "feet",
+        "finger", "finger", "finger", "finger", "finger", "finger", "finger", "finger",
+        "held", "shield", "face", "wield"
+    };
+    return slot < sizeof(slots) / sizeof(slots[0]) ? slots[slot] : NULL;
+}
+
+static void identify_flags(creature *player, const object *item, const char *slot, int color)
+{
+    static const struct { int bit; const char *label; } flags[] = {
+        {OENCHA, "Enchanted"}, {ONOFIX, "No repair"}, {OCURSE, "Cursed"},
+        {ONSHAT, "No shatter"}, {OALCRT, "Always critical"}, {OLUCKY, "Lucky"},
+        {OINVIS, "Invisible"}, {OWTLES, "Weightless container"}, {OCLIMB, "Climbing gear"},
+        {OLIGHT, "Light source"}, {ONOMAG, "No mages"}, {OGOODO, "Good only"},
+        {OEVILO, "Evil only"}, {OPLDGK, "Pledge required"},
+        {ONOFEM, "Male only"}, {ONOMAL, "Female only"}
+    };
+    static const char *const sizes[] = {"No size restriction", "Small", "Medium", "Large"};
+    static const char *const classes[] = {"Ass", "Bar", "Cle", "Fig", "Mag", "Pal", "Ran", "Thi", "Brd", "Mon"};
+    const char *highlight = color ? "\033[33m" : "", *reset = color ? "\033[0m" : "";
+    const char *separator = "";
+    unsigned int i;
+    int any_class = 0;
+
+    print(player->fd, "Flags: %s", highlight);
+    for (i = 0; i < sizeof(flags) / sizeof(flags[0]); i++) {
+        if (!F_ISSET(item, flags[i].bit)) continue;
+        print(player->fd, "%s%s", separator, flags[i].label);
+        separator = ", ";
+    }
+    if (slot) {
+        print(player->fd, "%s%s", separator, sizes[(F_ISSET(item, OSIZE1) != 0) +
+                                                  2 * (F_ISSET(item, OSIZE2) != 0)]);
+        print(player->fd, ", Classes:");
+        for (i = 0; i < sizeof(classes) / sizeof(classes[0]); i++) {
+            if (!F_ISSET(item, OCLSEL + ASSASSIN + i)) continue;
+            print(player->fd, " %s", classes[i]);
+            any_class = 1;
+        }
+        if (!any_class) print(player->fd, " none listed");
+    } else if (!*separator) print(player->fd, "None");
+    print(player->fd, "%s\n", reset);
+}
+
 int hd_identify(creature *player, cmd *command)
 {
     static const char *const types[] = {
-        "Sharp weapon", "Thrusting weapon", "Blunt weapon", "Pole weapon", "Missile weapon",
-        "Armor", "Potion", "Scroll", "Wand", "Container", "Money", "Key", "Light source", "Miscellaneous"
+        "sharp weapon", "thrusting weapon", "blunt weapon", "pole weapon", "missile weapon",
+        "armor", "potion", "scroll", "wand", "container", "money", "key", "light source", "miscellaneous"
     };
     object *item;
     unsigned int type;
+    int color = F_ISSET(player, PANSIC) != 0;
+    const char *slot, *type_name;
+    const char *name_color = color ? "\033[36m" : "", *tag_color = color ? "\033[32m" : "";
+    const char *reset = color ? "\033[0m" : "";
     char name[sizeof(item->name) + 1];
     if (command->num != 2 || !command->str[1][0] || command->val[1] < 1) {
         print(player->fd, "Use identify <item keyword> [number] (or id <keyword> [number]).\n");
@@ -65,17 +116,21 @@ int hd_identify(creature *player, cmd *command)
         return 0;
     }
     type = (unsigned char)item->type;
+    slot = wear_slot((unsigned char)item->wearflag);
+    type_name = type < sizeof(types) / sizeof(types[0]) ? types[type] : "unknown";
     memcpy(name, item->name, sizeof(item->name));
     name[sizeof(item->name)] = 0;
-    print(player->fd, "%s\nType: %s | Weight: %d\n", name,
-          type < sizeof(types) / sizeof(types[0]) ? types[type] : "Unknown", item->weight);
-    if (type <= MISSILE)
-        print(player->fd, "Weapon damage: %dd%d%+d | Condition: %d/%d\n",
-              item->ndice, item->sdice, item->pdice, item->shotscur, item->shotsmax);
-    if (type == ARMOR)
-        print(player->fd, "Armor rating: %d | Condition: %d/%d\n", item->armor, item->shotscur, item->shotsmax);
-    if (type == WAND || type == LIGHTSOURCE)
-        print(player->fd, "Uses remaining: %d/%d\n", item->shotscur, item->shotsmax);
+    print(player->fd, "You identify:\n%s%s%s  [%s%s%s]", name_color, name, reset, tag_color, type_name, reset);
+    if (slot) print(player->fd, " [%s%s%s]", tag_color, slot, reset);
+    if (item->adjustment) print(player->fd, " [%+d]", item->adjustment);
+    if (type <= MISSILE || type == ARMOR)
+        print(player->fd, "  %d/%d", item->shotscur, item->shotsmax);
+    if (type == ARMOR) print(player->fd, "  %d AC", item->armor);
+    if (type <= MISSILE) print(player->fd, "  %dd%d%+d dmg", item->ndice, item->sdice, item->pdice);
+    if (type == WAND || type == KEY || type == LIGHTSOURCE)
+        print(player->fd, "  %d/%d uses", item->shotscur, item->shotsmax);
+    print(player->fd, "  %ld gold  %d lb%s\n", item->value, item->weight, item->weight == 1 ? "" : "s");
+    identify_flags(player, item, slot, color);
     return 0;
 }
 

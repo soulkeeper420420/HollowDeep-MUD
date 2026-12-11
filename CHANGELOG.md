@@ -1,5 +1,9 @@
 # HollowDeep release notes
 
+## Identify display
+
+- Compact item summaries show type, wear slot, modifiers, stats, value and weight, with traits and restrictions on a separate Flags line. ANSI clients get highlighted item names and tags.
+
 ## Item commands and game log
 
 - Use `id <item>` to identify a visible item you carry or wear. The `inv` and `eq` shortcuts open inventory and equipment.

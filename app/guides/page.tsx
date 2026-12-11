@@ -13,7 +13,7 @@ const guides = [
 ];
 const commands = [
   ['look', 'Read the room and its exits.'], ['score', 'Check your original character statistics.'],
-  ['id <item>', 'Identify a visible item you carry or wear. Type inv for inventory or eq for equipment.'],
+  ['id <item>', 'See item type, wear slot, stats, value and flags. Type inv for inventory or eq for equipment.'],
   ['report', 'Check HP, MP, armor class, and XP to the next level.'],
   ['hprofile status', 'A compact view of health, magic, experience, gold, and Chronicle progress.'],
   ['hclass progress', 'Read current XP, training fee, readiness, and level-cap requirements.'],

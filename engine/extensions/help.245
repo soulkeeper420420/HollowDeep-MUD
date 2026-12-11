@@ -3,9 +3,10 @@ IDENTIFY - Inspect an item you carry or wear
 Syntax: identify <keyword> [number]
         id <keyword> [number]
 
-Shows item type and weight, plus weapon damage, armor rating, condition,
-or remaining charges as applicable. Use the item keyword from inventory
-or equipment. The optional number selects among matching items.
+Shows item type, wear slot, modifier, value and weight. Weapons and armor
+show condition and damage or AC. Items with charges show their remaining
+uses. The Flags line lists traits and equipment restrictions. The optional
+number selects among matching items in your inventory and equipment.
 
 Examples: id sword
           id sword 2
