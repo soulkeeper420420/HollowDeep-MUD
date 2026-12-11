@@ -1,5 +1,10 @@
 # HollowDeep release notes
 
+## Item commands and game log
+
+- Use `id <item>` to identify a visible item you carry or wear. The `inv` and `eq` shortcuts open inventory and equipment.
+- Administrators, moderators and owners can use `log` to review recent sign-ins, disconnects and player deaths. The log keeps 256 timestamped events.
+
 ## Admin World Atlas
 
 - Added an administrator-only atlas to the website control center with a world overview, room search, descriptions, inbound and outbound exits, bookmarkable rooms, and route planning with copyable MUD commands.

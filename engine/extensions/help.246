@@ -1,0 +1,10 @@
+LOG - Recent gameplay events (administrators and moderators)
+
+Syntax: log [1-30]
+        log sessions [1-30]
+        log deaths [1-30]
+
+Shows sign-ins, disconnects and player deaths newest first in UTC.
+The default view shows 12 entries. The latest 256 events survive a restart.
+Only the character name, event type and timestamp are stored.
+Admin moderation and role changes are available separately in hstaff audit.
