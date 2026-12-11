@@ -55,8 +55,8 @@ def replace_once(text, before, after, name):
     return text.replace(before, after, 1)
 
 def apply_game_event_hooks(name, text):
-    text = replace_once(text, '#include "mstruct.h"',
-                        '#include "mstruct.h"\n#include "hollowdeep_game.h"', f'{name} game events include')
+    include = '#include "mstruct.h"' if '#include "mstruct.h"' in text else '#include "hollowdeep_home.h"'
+    text = replace_once(text, include, include + '\n#include "hollowdeep_game.h"', f'{name} game events include')
     if name == 'command1.c':
         anchor = 'init_ply(Ply[fd].ply);'
         if text.count(anchor) != 2:
