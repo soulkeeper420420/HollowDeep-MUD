@@ -12,6 +12,7 @@ parser.add_argument("--source", type=Path, required=True)
 parser.add_argument("--cc", default=os.environ.get("CC", "cc"))
 parser.add_argument("--runner")
 parser.add_argument("--sanitize", action="store_true")
+parser.add_argument("--clan-halls", action="store_true")
 args = parser.parse_args()
 source = args.source.resolve()
 root = Path(__file__).resolve().parents[1]
@@ -50,6 +51,8 @@ with tempfile.TemporaryDirectory(prefix="hollowdeep-home-runtime-") as temporary
         strict = [*flags, "-Wall", "-Wextra", "-Werror", "-Dtime=home_runtime_time"]
         if enabled:
             strict += ["-DHD74_PRIVATE_NATIVE", "-DHD_HOME_NATIVE"]
+            if args.clan_halls:
+                strict += ["-DHD_CLAN_HALLS"]
         module = work / f"home-{label}.o"
         executable = work / f"home-{label}"
         subprocess.run([args.cc, *strict, "-c", str(root / "extensions/hollowdeep_home.c"), "-o", str(module)], check=True)

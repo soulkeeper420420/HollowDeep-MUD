@@ -91,7 +91,9 @@ jobs:
         run: |
           CC="$RUNNER_TEMP/gcc32" python3 -B engine/tests/test_home_record.py
           python3 -B engine/tests/test_home_rooms.py --archive "$MORDOR_ARCHIVE"
-          CC="$RUNNER_TEMP/gcc32" python3 -B engine/tests/test_home_runtime.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
+          CC="$RUNNER_TEMP/gcc32" python3 -B engine/tests/test_home_runtime.py --clan-halls --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
+          CC="$RUNNER_TEMP/gcc32" python3 -B engine/tests/test_rewards.py --clan-halls --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
+          python3 -B deploy/admin-atlas/test_export.py
           python3 -B deploy/test_home_replay.py
           python3 -B deploy/test_home_ownership_replay.py
       - name: Generate and check deployment artifacts

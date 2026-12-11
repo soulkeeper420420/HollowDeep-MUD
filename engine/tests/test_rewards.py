@@ -10,6 +10,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--source', type=Path, required=True)
 parser.add_argument('--cc', default=os.environ.get('CC', 'cc'))
 parser.add_argument('--runner')
+parser.add_argument('--clan-halls', action='store_true')
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 native = (args.source / 'creature.c').read_text(encoding='latin-1')
@@ -61,6 +62,20 @@ creature *find_who(char *name) {
         if (!strcmp(players[i]->name, name)) return players[i];
     return NULL;
 }
+#ifdef HD_CLAN_HALLS
+int hd_clan_hall_plot_ready(unsigned plot) { return plot > 0 && plot <= HD_CLAN_HALL_PLOTS; }
+int hd_clan_hall_move(creature *player, int number) {
+    assert(number == HD_CLAN_HALL_REGISTRY || hd_clan_hall_member(player, number));
+    player->rom_num = number;
+    print(player->fd, "Moved to %d", number);
+    return 0;
+}
+int hd_clan_hall_recheck(creature *player) {
+    if (hd_clan_hall_room(player->rom_num) && !hd_clan_hall_member(player, player->rom_num))
+        player->rom_num = HD_CLAN_HALL_REGISTRY;
+    return 0;
+}
+#endif
 static unsigned long *deed_slot(const char *name) {
     if (!strcmp(name, "Hero")) return &hero_deed;
     if (!strcmp(name, "Lyra")) return &lyra_deed;
@@ -175,10 +190,35 @@ int main(int argc, char **argv) {
     clan(&mira, "hclan invite Ash", "Invitation saved");
     clan(&ash, "hclan accept cinder", "joined");
     clan(&hero, "hclan rankings", "No clan has scored");
+#ifdef HD_CLAN_HALLS
+    hero.rom_num = friend.rom_num = lyra.rom_num = HD_CLAN_HALL_REGISTRY;
+    clan(&friend, "hclan hall claim", "eligible clan leader");
+    clan(&hero, "hclan hall claim", "hall claimed");
+    clan(&hero, "hclan hall claim", "eligible clan leader");
+    assert(hero.gold == 100000);
+    clan(&lyra, "hclan hall claim", "hall claimed");
+    assert(!hd_clan_hall_member(&lyra, HD_CLAN_HALL_FIRST));
+    assert(hd_clan_hall_member(&hero, HD_CLAN_HALL_FIRST + 2));
+    clan(&hero, "hclan hall enter", "Moved to 8601");
+    clan(&hero, "hclan hall commons", "Moved to 8602");
+    clan(&hero, "hclan hall post Meet at dusk.", "notice saved");
+    clan(&friend, "hclan hall enter", "Moved to 8601");
+    clan(&friend, "hclan hall notice", "Meet at dusk.");
+    clan(&friend, "hclan hall post Changed", "only the leader");
+    clan(&friend, "hclan hall meeting", "Moved to 8603");
+#endif
+
     clan(&friend, "hclan say Lantern watch", "[Clan beacon] Friend: Lantern watch");
     clan(&hero, "hclan transfer Friend", "Leadership offered");
     clan(&friend, "hclan lead beacon", "accepted");
     clan(&hero, "hclan roster", "Friend (Leader)");
+#ifdef HD_CLAN_HALLS
+    clan(&friend, "hclan hall notice", "Meet at dusk.");
+    clan(&hero, "hclan hall clear", "only the leader");
+    clan(&friend, "hclan hall post Bring lanterns.", "notice saved");
+    clan(&friend, "hclan hall notice", "Bring lanterns.");
+#endif
+
 
     hero.experience = friend.experience = 0;
     monster.parent_rom = &battlefield;
@@ -224,6 +264,22 @@ int main(int argc, char **argv) {
     clan(&hero, "hclan rankings", "No clan has scored");
     clan(&hero, "hclan leave", "left");
     clan(&friend, "hclan disband confirm", "disbanded");
+#ifdef HD_CLAN_HALLS
+    assert(hero.rom_num == HD_CLAN_HALL_REGISTRY && friend.rom_num == HD_CLAN_HALL_REGISTRY);
+    assert(!hd_clan_hall_member(&friend, HD_CLAN_HALL_FIRST));
+    assert(hd_clan_hall_member(&lyra, HD_CLAN_HALL_FIRST + HD_CLAN_HALL_WINGS));
+    mira.rom_num = ash.rom_num = HD_CLAN_HALL_REGISTRY;
+    clan(&mira, "hclan hall claim", "hall claimed");
+    clan(&mira, "hclan hall enter", "Moved to 8601");
+    clan(&mira, "hclan hall notice", "noticeboard is empty");
+    clan(&ash, "hclan hall enter", "Moved to 8601");
+    clan(&mira, "hclan kick Ash", "member removed");
+    assert(ash.rom_num == HD_CLAN_HALL_REGISTRY && !hd_clan_hall_member(&ash, HD_CLAN_HALL_FIRST));
+    clan(&mira, "hclan invite Ash", "Invitation saved");
+    clan(&ash, "hclan accept cinder", "joined");
+    puts("PASS: Oceancrest claims, notice permissions, leadership transfer, revocation and plot reuse");
+#endif
+
     clan(&mira, "hclan roster", "Ash");
     /* A purchased deed stays spent after the original clan disbands. */
     clan(&hero, "hclan found beacon", "unused Clan Deed");
@@ -245,7 +301,8 @@ with tempfile.TemporaryDirectory(prefix='hollowdeep-native-rewards-') as tempora
     source = work / 'native_rewards.c'
     source.write_text(fixture)
     executable = work / 'native-rewards'
-    subprocess.run([args.cc, '-std=gnu99', '-Wall', '-Wextra', '-Werror',
+    halls = ['-DHD_CLAN_HALLS'] if args.clan_halls else []
+    subprocess.run([args.cc, *halls, '-std=gnu99', '-Wall', '-Wextra', '-Werror',
                     '-DHOLLOWDEEP_STAFF_TEST_TIME', '-DHD_CLAN_NATIVE_DEEDS', '-Dtime=hd_social_test_time', '-I', str(args.source.resolve()),
                     '-I', str(root / 'extensions'), str(source),
                     str(root / 'extensions/hollowdeep_staff.c'),

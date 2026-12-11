@@ -167,7 +167,7 @@ def _read(directory_fd, name, maximum=MAX_ROOM_BYTES):
         raise ValueError("Cannot read a native file safely") from error
 
 
-def check_builder_ranges(world):
+def check_builder_ranges(world, protected_rooms=ROOM_IDS):
     """Match the reviewed builder-registry format and reserve every edited room."""
     try:
         directory_fd = os.open(Path(world) / "hollowdeep-data",
@@ -195,13 +195,13 @@ def check_builder_ranges(world):
             first, last = map(int, fields[n + 1:n + 3])
             if not 2 <= first <= last:
                 raise ValueError("Invalid builder room range")
-            if any(first <= room <= last for room in ROOM_IDS):
+            if any(first <= room <= last for room in protected_rooms):
                 raise ValueError("A builder assignment overlaps the housing release")
     except (UnicodeError, OverflowError) as error:
         raise ValueError("Invalid builder registry contents") from error
 
 
-def plan_world_update(world):
+def plan_reserved_rooms(world, approach_id, registry, stop, patch, make_room):
     """Return deterministic updates and the one modified-room baseline.
 
     Reject any existing reserved room, trap or exit aimed into the district.
@@ -224,16 +224,16 @@ def plan_world_update(world):
                 entries.append(entry.name)
                 if len(entries) > MAX_DIRECTORY_ENTRIES:
                     raise ValueError("Native room directory exceeds its bounded inventory")
-        reserved = {f"r{number:05d}" for number in range(REGISTRY, FIRST_HOME + PLOTS)}
+        reserved = {f"r{number:05d}" for number in range(registry, stop)}
         if reserved.intersection(entries):
             raise ValueError("A reserved housing room already exists")
-        approach = _read(directory_fd, f"r{APPROACH:05d}")
-        updated = patch_approach(approach)
+        approach = _read(directory_fd, f"r{approach_id:05d}")
+        updated = patch(approach)
         for name in entries:
             if not re.fullmatch(r"r[0-9]{5}", name):
                 continue
             number = int(name[1:])
-            data = approach if number == APPROACH else _read(directory_fd, name)
+            data = approach if number == approach_id else _read(directory_fd, name)
             if name in UNLOADABLE_LEGACY:
                 length, expected = UNLOADABLE_LEGACY[name]
                 if len(data) != length or digest(data) != expected:
@@ -241,19 +241,22 @@ def plan_world_update(world):
                 continue
             records, _ = _exits(None, data)
             embedded = struct.unpack_from("<h", data)[0]
-            if REGISTRY <= embedded < FIRST_HOME + PLOTS:
+            if registry <= embedded < stop:
                 raise ValueError("An existing room header aliases the housing district")
             targets = [struct.unpack_from("<h", data, 102)[0]]
             targets.extend(struct.unpack_from("<h", record, 20)[0] for record in records)
-            if any(REGISTRY <= destination < FIRST_HOME + PLOTS for destination in targets):
+            if any(registry <= destination < stop for destination in targets):
                 raise ValueError("An existing trap or exit already targets the housing district")
     finally:
         os.close(directory_fd)
-    check_builder_ranges(world)
-    updates = {f"rooms/r{APPROACH:05d}": updated}
-    updates.update({f"rooms/r{number:05d}": fresh_room(number)
-                    for number in range(REGISTRY, FIRST_HOME + PLOTS)})
-    return updates, {f"rooms/r{APPROACH:05d}": digest(approach)}
+    check_builder_ranges(world, (approach_id, *range(registry, stop)))
+    updates = {f"rooms/r{approach_id:05d}": updated}
+    updates.update({f"rooms/r{number:05d}": make_room(number) for number in range(registry, stop)})
+    return updates, {f"rooms/r{approach_id:05d}": digest(approach)}
+
+
+def plan_world_update(world):
+    return plan_reserved_rooms(world, APPROACH, REGISTRY, FIRST_HOME + PLOTS, patch_approach, fresh_room)
 
 
 def prepare(world):

@@ -34,6 +34,9 @@ void print(int fd, const char *format, ...)
 }
 
 #ifdef HD_HOME_NATIVE
+#ifdef HD_CLAN_HALLS
+#include "hollowdeep_social.h"
+#endif
 struct { creature *ply; iobuf *io; extra *extr; } Ply[PMAX];
 int Tablesize = PMAX;
 static struct context {
@@ -49,6 +52,13 @@ static struct context {
 static room registry, start, homes[HD_HOME_PLOT_COUNT];
 static xtag exits[HD_HOME_PLOT_COUNT];
 static __typeof__(*exits[0].ext) exit_data[HD_HOME_PLOT_COUNT];
+#ifdef HD_CLAN_HALLS
+static room guild_registry, hall[HD_CLAN_HALL_WINGS];
+static xtag hall_exits[HD_CLAN_HALL_WINGS];
+static __typeof__(*exits[0].ext) hall_exit_data[HD_CLAN_HALL_WINGS];
+static int hall_access;
+#endif
+
 static hd_home_record records[3];
 static int durable[3];
 static int mutation_result, travel_result, location_result;
@@ -117,11 +127,29 @@ void disconnect(int fd)
     ++disconnected;
 }
 
+#ifdef HD_CLAN_HALLS
+int hd_clan_hall_room(int number)
+{
+    return number >= HD_CLAN_HALL_FIRST && number < HD_CLAN_HALL_END;
+}
+int hd_clan_hall_member(const creature *player, int number)
+{
+    return hall_access && player == OWNER && number >= HD_CLAN_HALL_FIRST &&
+        number < HD_CLAN_HALL_FIRST + HD_CLAN_HALL_WINGS;
+}
+#endif
+
 int load_rom(int number, room **out)
 {
     if (number == 8500 && !registry_missing) { *out = &registry; return 0; }
     if (number == 1 && !start_missing) { *out = &start; return 0; }
-    if (hd_home_is_room(number)) { *out = &homes[number - 8501]; return 0; }
+#ifdef HD_CLAN_HALLS
+    if (number == HD_CLAN_HALL_REGISTRY) { *out = &guild_registry; return 0; }
+    if (number >= HD_CLAN_HALL_FIRST && number < HD_CLAN_HALL_FIRST + HD_CLAN_HALL_WINGS) {
+        *out = &hall[number - HD_CLAN_HALL_FIRST]; return 0;
+    }
+#endif
+    if (number >= 8501 && number <= 8564) { *out = &homes[number - 8501]; return 0; }
     return -1;
 }
 void del_ply_rom(creature *player, room *location)
@@ -637,6 +665,46 @@ static void test_templates(void)
         CHECK(destination == &registry && durable[0] == 8500 && saves == 1);
     }
 }
+#ifdef HD_CLAN_HALLS
+static void test_clan_halls(void)
+{
+    int i;
+    room *destination;
+    setup();
+    memset(&guild_registry, 0, sizeof guild_registry);
+    guild_registry.rom_num = HD_CLAN_HALL_REGISTRY;
+    memset(hall, 0, sizeof hall);
+    memset(hall_exits, 0, sizeof hall_exits);
+    memset(hall_exit_data, 0, sizeof hall_exit_data);
+    for (i = 0; i < HD_CLAN_HALL_WINGS; i++) {
+        hall[i].rom_num = HD_CLAN_HALL_FIRST + i;
+        F_SET(&hall[i], RNOKIL); F_SET(&hall[i], RNOTEL);
+        F_SET(&hall[i], RNOMAG); F_SET(&hall[i], RNOLEA); F_SET(&hall[i], RNDOOR);
+        hall[i].first_ext = &hall_exits[i]; hall_exits[i].ext = &hall_exit_data[i];
+        strcpy(hall_exit_data[i].name, "out");
+        hall_exit_data[i].room = HD_CLAN_HALL_REGISTRY;
+    }
+    unlink_player(OWNER); place_player(OWNER, &guild_registry);
+    hall_access = 1;
+    CHECK(hd_clan_hall_plot_ready(1) && !hd_clan_hall_plot_ready(2));
+    CHECK(!hd_home_native_route(OWNER, hall[0].rom_num));
+    CHECK(!hd_home_precommit_allowed(OWNER, &hall[0]));
+    CHECK(hd_clan_hall_move(OWNER, hall[1].rom_num) == 0 && OWNER->parent_rom == &guild_registry);
+    CHECK(hd_clan_hall_move(OWNER, hall[0].rom_num) == 0 && OWNER->parent_rom == &hall[0]);
+    CHECK(!hd_clan_hall_plot_ready(1));
+    CHECK(hd_home_view_allowed(OWNER, &hall[0]) && !hd_home_view_allowed(GUEST, &hall[0]));
+    CHECK(hd_clan_hall_move(OWNER, hall[2].rom_num) == 0 && OWNER->parent_rom == &hall[2]);
+    CHECK(durable[0] == hall[2].rom_num);
+    CHECK(hd_home_command_guard(OWNER, 244, "hhome") == HD_HOME_COMMAND_BLOCKED);
+    hall_access = 0;
+    CHECK(hd_clan_hall_recheck(OWNER) == HD_HOME_COMMAND_BLOCKED);
+    CHECK(OWNER->parent_rom == &guild_registry && durable[0] == guild_registry.rom_num);
+    unlink_player(OWNER); OWNER->rom_num = hall[2].rom_num; destination = &hall[2];
+    CHECK(hd_home_prepare_login(OWNER, &destination));
+    CHECK(destination == &guild_registry && durable[0] == guild_registry.rom_num);
+}
+#endif
+
 #endif
 
 int main(void)
@@ -653,6 +721,9 @@ int main(void)
 #ifdef HD_HOME_NATIVE
     test_purchase(); test_identity(); test_access(); test_afflictions();
     test_storage(); test_failures(); test_command_guards(); test_templates();
+#ifdef HD_CLAN_HALLS
+    test_clan_halls();
+#endif
     {
         int i;
         for (i = 0; i < 3; ++i) {

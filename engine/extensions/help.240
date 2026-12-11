@@ -19,3 +19,14 @@ Second: Silver Banner, +10% base gold on eligible monster drops.
 Third: Bronze Banner, +3 HP after the kill for eligible clanmates.
 All perks use ranks before the kill and apply only to clanmates
 earning XP together in the monster's room. See help hparty.
+
+OCEANCREST GUILD HALLS (where enabled)
+At Oceancrest Circle, use go guildhall to reach the Guild Registry.
+A clan leader can claim one available plot with hclan hall claim.
+Members enter from the registry with hclan hall enter.
+Inside, use hclan hall entry, commons or meeting to move within the hall.
+Read the noticeboard with hclan hall notice. The leader can replace it with
+hclan hall post <text> or erase it with hclan hall clear.
+Use out or hclan hall leave to return to the Guild Registry.
+Leaving or being removed revokes hall access. The hall stays with the clan
+through a leadership transfer and returns to the registry on disbanding.

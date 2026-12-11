@@ -17,6 +17,19 @@ long hd_party_gold(const struct hd_party_rewards *party, long base, long event);
 #define HD_CLAN_DEED_PRICE 100000L
 #define HD_CLAN_DEED_LIMIT 2147483647UL
 #define HD_CLAN_DEED_ID "ffffffffffffffffffffffffffffff85"
+#define HD_CLAN_HALL_APPROACH 757
+#define HD_CLAN_HALL_REGISTRY 8600
+#define HD_CLAN_HALL_PLOTS 24
+#define HD_CLAN_HALL_WINGS 3
+#define HD_CLAN_HALL_FIRST (HD_CLAN_HALL_REGISTRY + 1)
+#define HD_CLAN_HALL_END (HD_CLAN_HALL_FIRST + HD_CLAN_HALL_PLOTS * HD_CLAN_HALL_WINGS)
+#ifdef HD_CLAN_HALLS
+int hd_clan_hall_room(int number);
+int hd_clan_hall_member(const creature *player, int number);
+int hd_clan_hall_plot_ready(unsigned plot);
+int hd_clan_hall_move(creature *player, int destination);
+int hd_clan_hall_recheck(creature *player);
+#endif
 #ifdef HD_CLAN_NATIVE_DEEDS
 int hd_clan_deed_read(const char *name, unsigned long *serial);
 int hd_clan_deed_purchase(creature *player, unsigned long expected, unsigned long next);

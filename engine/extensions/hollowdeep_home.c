@@ -5,6 +5,9 @@
 #include "mstruct.h"
 #endif
 #include "hollowdeep_home.h"
+#ifdef HD_CLAN_HALLS
+#include "hollowdeep_social.h"
+#endif
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
@@ -16,14 +19,25 @@
 
 extern void print(int, const char *, ...);
 
-int hd_home_is_room(int number)
+static int personal_room(int number)
 {
     return number >= (int)HD_HOME_FIRST_ROOM &&
            number < (int)(HD_HOME_FIRST_ROOM + HD_HOME_PLOT_COUNT);
 }
 
+int hd_home_is_room(int number)
+{
+#ifdef HD_CLAN_HALLS
+    if (hd_clan_hall_room(number)) return 1;
+#endif
+    return personal_room(number);
+}
+
 int hd_home_build_reserved(int number)
 {
+#ifdef HD_CLAN_HALLS
+    if (number == HD_CLAN_HALL_APPROACH || number == HD_CLAN_HALL_REGISTRY) return 1;
+#endif
     return number == (int)HD_HOME_REGISTRY_ROOM || hd_home_is_room(number);
 }
 
@@ -153,6 +167,40 @@ static int home_authorized(const creature *player, unsigned plot)
     return 0;
 }
 
+static int private_authorized(const creature *player, int number)
+{
+#ifdef HD_CLAN_HALLS
+    if (hd_clan_hall_room(number)) return hd_clan_hall_member(player, number);
+#endif
+    return home_authorized(player, (unsigned)number - HD_HOME_REGISTRY_ROOM);
+}
+
+static int private_registry(int number)
+{
+#ifdef HD_CLAN_HALLS
+    if (hd_clan_hall_room(number)) return HD_CLAN_HALL_REGISTRY;
+#else
+    (void)number;
+#endif
+    return HD_HOME_REGISTRY_ROOM;
+}
+
+static int private_origin(int source, int destination)
+{
+#ifdef HD_CLAN_HALLS
+    if (hd_clan_hall_room(destination)) {
+        if (source == HD_CLAN_HALL_REGISTRY) return
+            (destination - HD_CLAN_HALL_FIRST) % HD_CLAN_HALL_WINGS == 0;
+        return hd_clan_hall_room(source) &&
+            (source - HD_CLAN_HALL_FIRST) / HD_CLAN_HALL_WINGS ==
+            (destination - HD_CLAN_HALL_FIRST) / HD_CLAN_HALL_WINGS;
+    }
+#else
+    (void)destination;
+#endif
+    return source == (int)HD_HOME_REGISTRY_ROOM;
+}
+
 /* The first release's houses are quiet, empty rooms with one public exit.
  * A changed template fails closed instead of admitting unexpected world content. */
 static int home_template(const room *location)
@@ -178,7 +226,7 @@ static int home_template(const room *location)
     return exit && exit->ext && !exit->next_tag &&
            strnlen(exit->ext->name, sizeof exit->ext->name) < sizeof exit->ext->name &&
            !strcmp(exit->ext->name, "out") &&
-           exit->ext->room == (int)HD_HOME_REGISTRY_ROOM &&
+           exit->ext->room == private_registry(location->rom_num) &&
            !exit->ext->flags[0] && !exit->ext->flags[1] &&
            !exit->ext->flags[2] && !exit->ext->flags[3] && !exit->ext->key &&
            !exit->ext->ltime.interval && !exit->ext->ltime.ltime &&
@@ -201,11 +249,10 @@ static int home_entry_ready(const creature *player)
          home_room_safe(player, player->parent_rom->first_mon));
 }
 
-static room *home_public_room(void)
+static room *public_room(int registry)
 {
     room *location = NULL;
-    if (load_rom((int)HD_HOME_REGISTRY_ROOM, &location) == 0 && location &&
-        location->rom_num == (int)HD_HOME_REGISTRY_ROOM) return location;
+    if (load_rom(registry, &location) == 0 && location && location->rom_num == registry) return location;
     location = NULL;
     if (load_rom(1, &location) == 0 && location && location->rom_num == 1) return location;
     return NULL;
@@ -245,7 +292,7 @@ static int home_transfer(creature *player, room *destination)
     fd = player->fd;
     if (fd < 0 || fd >= PMAX) return 0;
     if (hd_home_is_room(destination->rom_num)) {
-        if (player->rom_num != (int)HD_HOME_REGISTRY_ROOM || !home_template(destination) ||
+        if (!private_origin(player->rom_num, destination->rom_num) || !home_template(destination) ||
             !hd_home_enter_allowed(player, destination->rom_num)) return 0;
         entering[fd].player = player;
         entering[fd].room = destination->rom_num;
@@ -268,14 +315,65 @@ static int home_transfer(creature *player, room *destination)
 
 static int home_eject(creature *player)
 {
-    room *destination = home_public_room();
-    print(player->fd, "You no longer have access to this home. Returning to the Housing Registry.\n");
+    room *destination = public_room(private_registry(player->rom_num));
+#ifdef HD_CLAN_HALLS
+    if (hd_clan_hall_room(player->rom_num))
+        print(player->fd, "You no longer have access to this hall. Returning to the Guild Registry.\n");
+    else
+#endif
+        print(player->fd, "You no longer have access to this home. Returning to the Housing Registry.\n");
     if (destination && home_transfer(player, destination)) return HD_HOME_COMMAND_BLOCKED;
     home_fence(player);
     print(player->fd, "Housing could not safely move this session. Reconnect to return to a public room.\n");
     output_buf();
     return DISCONNECT;
 }
+
+#ifdef HD_CLAN_HALLS
+int hd_clan_hall_plot_ready(unsigned plot)
+{
+    int id, first;
+    room *location;
+    if (!plot || plot > HD_CLAN_HALL_PLOTS) return 0;
+    first = HD_CLAN_HALL_FIRST + (int)(plot - 1) * HD_CLAN_HALL_WINGS;
+    for (id = first; id < first + HD_CLAN_HALL_WINGS; id++) {
+        location = NULL;
+        if (load_rom(id, &location) < 0 || !home_template(location) || location->rom_num != id ||
+            location->first_ply) return 0;
+    }
+    return 1;
+}
+
+int hd_clan_hall_move(creature *player, int number)
+{
+    room *destination = NULL;
+    const char *reason = home_ready(player);
+    if (reason) { print(player->fd, "%s\n", reason); return 0; }
+    if (number == player->rom_num) { print(player->fd, "You are already there.\n"); return 0; }
+    if ((number == HD_CLAN_HALL_REGISTRY &&
+         !hd_clan_hall_member(player, player->rom_num)) ||
+        (number != HD_CLAN_HALL_REGISTRY &&
+         (!hd_clan_hall_room(number) || !hd_home_enter_allowed(player, number))) ||
+        load_rom(number, &destination) < 0 || !destination || destination->rom_num != number) {
+        print(player->fd, "That Oceancrest hall room is unavailable.\n");
+        return 0;
+    }
+    if (!home_transfer(player, destination)) {
+        if (hd_home_pending_reload(player)) return DISCONNECT;
+        print(player->fd, "Hall travel could not be completed.\n");
+        return 0;
+    }
+    print(player->fd, "%s\n", destination->name);
+    return 0;
+}
+
+int hd_clan_hall_recheck(creature *player)
+{
+    if (player && hd_clan_hall_room(player->rom_num) &&
+        !hd_clan_hall_member(player, player->rom_num)) return home_eject(player);
+    return 0;
+}
+#endif
 
 static int home_word(const char *text, const char *expected)
 {
@@ -514,10 +612,10 @@ static int home_leave(creature *player)
 {
     room *destination;
     const char *reason;
-    if (!hd_home_is_room(player->rom_num)) { print(player->fd, "You are not inside a home.\n"); return 0; }
+    if (!personal_room(player->rom_num)) { print(player->fd, "You are not inside a home.\n"); return 0; }
     reason = home_ready(player);
     if (reason) { print(player->fd, "%s\n", reason); return 0; }
-    destination = home_public_room();
+    destination = public_room(HD_HOME_REGISTRY_ROOM);
     if (!destination || !home_transfer(player, destination)) {
         if (hd_home_pending_reload(player)) return DISCONNECT;
         print(player->fd, "Home travel could not be completed. Check your location before trying again.\n"); return 0;
@@ -625,7 +723,7 @@ int hd_home_enter_allowed(const creature *player, int number)
     if (!hd_home_is_room(number)) return 1;
 #ifdef HD_HOME_NATIVE
     return home_entry_ready(player) &&
-           home_authorized(player, (unsigned)number - HD_HOME_REGISTRY_ROOM) &&
+           private_authorized(player, number) &&
            hd_home_travel_ready(player) == HD_HOME_OK;
 #else
     (void)player;
@@ -647,7 +745,7 @@ room *hd_home_resolve_entry(creature *player, room *destination)
             return destination;
     }
     if (player && player->fd >= 0) print(player->fd, "That home is private or unavailable. Returning to a public room.\n");
-    fallback = home_public_room();
+    fallback = public_room(private_registry(destination->rom_num));
     /* This is a final defense. Known routes reject before unlinking. A newly
      * added route cannot leave a stale private room in the durable snapshot. */
     if (!home_player(player) || !fallback) {
@@ -672,8 +770,14 @@ room *hd_home_resolve_entry(creature *player, room *destination)
 int hd_home_native_route(creature *player, int number)
 {
     if (!hd_home_is_room(number)) return 1;
-    if (player && player->fd >= 0)
-        print(player->fd, "Enter homes with hhome enter at the Housing Registry.\n");
+    if (player && player->fd >= 0) {
+#ifdef HD_CLAN_HALLS
+        if (hd_clan_hall_room(number))
+            print(player->fd, "Use hclan hall to enter or navigate Oceancrest guild halls.\n");
+        else
+#endif
+            print(player->fd, "Enter homes with hhome enter at the Housing Registry.\n");
+    }
     return 0;
 }
 
@@ -684,7 +788,7 @@ int hd_home_precommit_allowed(const creature *player, const room *destination)
     if (player && player->fd >= 0 && player->fd < PMAX &&
         entering[player->fd].player == player &&
         entering[player->fd].room == destination->rom_num &&
-        player->rom_num == (int)HD_HOME_REGISTRY_ROOM && player->parent_rom &&
+        private_origin(player->rom_num, destination->rom_num) && player->parent_rom &&
         home_template(destination) && hd_home_enter_allowed(player, destination->rom_num)) return 1;
 #else
     (void)player;
@@ -705,7 +809,8 @@ int hd_home_prepare_login(creature *player, room **destination)
         entering[player->fd].room = (*destination)->rom_num;
         return 1;
     }
-    safe = home_public_room();
+    safe = public_room(private_registry(hd_home_is_room((*destination)->rom_num) ?
+                                       (*destination)->rom_num : player->rom_num));
     if (!safe) { (void)hd_home_travel_failure(player); return 0; }
     proposed = *player;
     proposed.rom_num = safe->rom_num;
@@ -742,8 +847,15 @@ int hd_home_view_allowed(const creature *viewer, const room *location)
     if (!location || !hd_home_is_room(location->rom_num)) return 1;
 #ifdef HD_HOME_NATIVE
     if (viewer && viewer->parent_rom == location && viewer->rom_num == location->rom_num &&
-        home_authorized(viewer, (unsigned)location->rom_num - HD_HOME_REGISTRY_ROOM)) return 1;
-    if (viewer && viewer->fd >= 0) print(viewer->fd, "That home's contents are private.\n");
+        private_authorized(viewer, location->rom_num)) return 1;
+    if (viewer && viewer->fd >= 0) {
+#ifdef HD_CLAN_HALLS
+        if (hd_clan_hall_room(location->rom_num))
+            print(viewer->fd, "That guild hall is private.\n");
+        else
+#endif
+            print(viewer->fd, "That home's contents are private.\n");
+    }
 #else
     (void)viewer;
 #endif
@@ -754,7 +866,7 @@ int hd_home_command_guard(creature *player, int number, const char *resolved)
 {
 #ifdef HD_HOME_NATIVE
     if (hd_home_pending_reload(player)) return DISCONNECT;
-    if (player && player->rom_num == (int)HD_HOME_REGISTRY_ROOM) {
+    if (player && !hd_home_is_room(player->rom_num) && hd_home_build_reserved(player->rom_num)) {
         switch (number) {
         case 104: case 105: case 106: case 109: case 113: case 116: case 117:
         case 119: case 120: case 130: case 131: case 132: case 133: case 137:
@@ -765,7 +877,13 @@ int hd_home_command_guard(creature *player, int number, const char *resolved)
     }
     if (!player || !hd_home_is_room(player->rom_num)) return 0;
     if (!home_template(player->parent_rom) ||
-        !home_authorized(player, (unsigned)player->rom_num - HD_HOME_REGISTRY_ROOM)) return home_eject(player);
+        !private_authorized(player, player->rom_num)) return home_eject(player);
+#ifdef HD_CLAN_HALLS
+    if (number == 244 && hd_clan_hall_room(player->rom_num)) {
+        print(player->fd, "Use hclan hall for Oceancrest guild halls.\n");
+        return HD_HOME_COMMAND_BLOCKED;
+    }
+#endif
     /* Resolve aliases before this allowlist. Native equipment actions can
      * drop items on alignment shocks, so those actions belong outside homes. */
     switch (number) {

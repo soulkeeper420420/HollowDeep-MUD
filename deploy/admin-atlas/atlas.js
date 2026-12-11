@@ -14,7 +14,7 @@ const exitConditions=[
   [4,"lockable"],[5,"closable"],[6,"unpickable"],[7,"naked exit"],
   [8,"climbing gear"],[9,"rappelling gear"],[10,"difficult climb"],[11,"flight required"],
   [12,"female characters"],[13,"male characters"],[14,"pledge required"],[15,"kingdom restricted"],
-  [16,"open at night"],[17,"open in daytime"],[18,"guarded"],[20,"class restricted"]
+  [16,"open at night"],[17,"open in daytime"],[18,"guarded"],[20,"class restricted"],[30,"clan members only"]
 ];
 const directions={north:0,northeast:1,east:2,southeast:3,south:4,southwest:5,west:6,northwest:7,up:0,down:4};
 const compass=[[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1]];
@@ -330,7 +330,7 @@ function renderRoute(){
   const list=document.createElement("ol");
   for(const step of steps){
     const li=document.createElement("li");
-    const hint=step.flags&CONDITIONAL?" (conditional)":step.flags&HIDDEN?" (hidden)":"";
+    const hint=step.flags&(1<<30)?" (clan members only)":step.flags&CONDITIONAL?" (conditional)":step.flags&HIDDEN?" (hidden)":"";
     li.append((step.label||"Unnamed exit")+" → ",button(roomLabel(step.target)+" #"+step.target,()=>select(step.target)),hint);
     list.append(li);
   }

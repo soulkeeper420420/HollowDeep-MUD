@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""Build an Oceancrest candidate outside the live world for isolated replay."""
+import argparse
+import importlib.util
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+PARENT = "588ab43fa6857de5d7c187622e3f013ba753c04f"
+sys.path.insert(0, str(ROOT / "engine"))
+from clan_hall_rooms import plan_world_update
+
+BASELINE_MANIFEST = "6c126f521a7a915df34dde4991abda1865fdab0b2b73544a5d6d31cc5d061dcf"
+BINARY = "src_3.00/frp.new"
+MODULES = ("hollowdeep_home.c", "hollowdeep_social.c", "hollowdeep_social.h")
+NEW_SYMBOLS = {"hd_clan_hall_room", "hd_clan_hall_member", "hd_clan_hall_plot_ready",
+               "hd_clan_hall_move", "hd_clan_hall_recheck"}
+
+
+def stage(world, output, baseline_manifest):
+    spec = importlib.util.spec_from_file_location("home_stage", ROOT / "deploy/stage-home-ownership.py")
+    homes = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(homes)
+    party, previous = homes.party, homes.previous
+    raw = party.support.regular(baseline_manifest)
+    if homes.digest(raw) != BASELINE_MANIFEST:
+        raise RuntimeError("Supply the verified native player-homes release manifest.")
+    baseline = json.loads(raw)
+    world = world.resolve(strict=True)
+    output = output.resolve()
+    if output == world or world in output.parents or output.exists():
+        raise RuntimeError("Use a new candidate directory outside the world.")
+    if party.hash_at(world, BINARY) != baseline["candidate"][BINARY]:
+        raise RuntimeError("The native housing binary differs from the reviewed release.")
+    snapshot = previous.snapshot_source(world)
+    if previous.source_hashes(snapshot) != baseline["candidate_source_inputs"]:
+        raise RuntimeError("Native source differs from the reviewed housing release.")
+    # Preserve local native-only transformations. Never replace a module that
+    # has diverged from the public version used when player homes shipped.
+    for name in MODULES:
+        content = subprocess.check_output(["git", "-C", str(ROOT), "show",
+                                           f"{PARENT}:engine/extensions/{name}"])
+        if snapshot[name] != content:
+            raise RuntimeError(f"Native {name} needs an explicit reviewed transformation.")
+        snapshot[name] = (ROOT / "engine/extensions" / name).read_bytes()
+    snapshot["Makefile"] += b"\nCFLAGS += -DHD_CLAN_HALLS\n"
+    updates, inputs = plan_world_update(world)
+    prior_help = subprocess.check_output(["git", "-C", str(ROOT), "show",
+                                          f"{PARENT}:engine/extensions/help.240"])
+    help_path = "help/help.240"
+    if party.hash_at(world, help_path) != homes.digest(prior_help):
+        raise RuntimeError("Native clan help differs from the reviewed release.")
+    updates[help_path] = (ROOT / "engine/extensions/help.240").read_bytes()
+    output.mkdir(mode=0o700)
+    source = output / "src_3.00"
+    source.mkdir(mode=0o700)
+    for name, data in snapshot.items():
+        (source / name).write_bytes(data)
+    for name, data in updates.items():
+        target = output / name
+        target.parent.mkdir(mode=0o700, exist_ok=True)
+        target.write_bytes(data)
+    with (output / "build.log").open("wb") as log:
+        subprocess.run(["make", "-s", "-j2", "-C", str(source),
+                        *(name + "=1" for name in party.FLAGS), "frp.new"],
+                       stdout=log, stderr=subprocess.STDOUT, check=True, timeout=180)
+    data = party.support.regular(output / BINARY)
+    if (data[:7] != b"\x7fELF\x01\x01\x01" or data[18:20] != b"\x03\x00" or
+            any(marker in data for marker in homes.reader.FORBIDDEN_MARKERS) or
+            party.symbols(output / BINARY) != party.symbols(world / BINARY) | NEW_SYMBOLS):
+        raise RuntimeError("Unexpected symbols or format in the Oceancrest ELF32 executable.")
+    if (previous.source_hashes(previous.snapshot_source(world)) != baseline["candidate_source_inputs"] or
+            plan_world_update(world)[1] != inputs or
+            party.hash_at(world, help_path) != homes.digest(prior_help) or
+            party.hash_at(world, BINARY) != baseline["candidate"][BINARY]):
+        raise RuntimeError("The native world changed while the Oceancrest candidate was built.")
+    targets = {*updates, BINARY, *(f"src_3.00/{n}" for n in (*MODULES, "Makefile"))}
+    receipt = {"format": "hollowdeep-oceancrest-halls-candidate",
+               "previous_release": BASELINE_MANIFEST,
+               "world_inputs": inputs,
+               "candidate_source_inputs": previous.source_hashes(snapshot),
+               "baseline": {name: party.hash_at(world, name) for name in sorted(targets)},
+               "candidate": {name: party.hash_at(output, name) for name in sorted(targets)}}
+    (output / "manifest.json").write_text(json.dumps(receipt, indent=2, sort_keys=True) + "\n")
+    print(f"Oceancrest candidate built with {len(targets)} targets. Isolated replay pending.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("world", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("baseline_manifest", type=Path)
+    args = parser.parse_args()
+    stage(args.world, args.output, args.baseline_manifest)
