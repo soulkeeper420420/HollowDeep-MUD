@@ -371,6 +371,11 @@ int hd_staff_saved_name(const char *input, char *canonical)
     return canonical_name(input, canonical) && account_exists(canonical);
 }
 
+static unsigned long data_limit(const char *name)
+{
+    return !strcmp(name, "clans.db") ? HD_CLAN_LEDGER_BYTES : HD_STAFF_BYTES;
+}
+
 int hd_staff_open_data(const char *name)
 {
     char path[256];
@@ -381,7 +386,7 @@ int hd_staff_open_data(const char *name)
     fd = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
     if (fd < 0) return errno == ENOENT ? -1 : -2;
     if (fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_uid != geteuid()
-            || st.st_size > HD_STAFF_BYTES || (st.st_mode & (S_IWGRP | S_IWOTH))) {
+            || st.st_size < 0 || (unsigned long)st.st_size > data_limit(name) || (st.st_mode & (S_IWGRP | S_IWOTH))) {
         close(fd); return -2;
     }
     return fd;
@@ -404,7 +409,7 @@ int hd_staff_write_data(const char *name, const char *data, unsigned long size)
     int existing = hd_staff_open_data(name), fd, ok;
     unsigned long written = 0;
     ssize_t count;
-    if (existing == -2 || size > HD_STAFF_BYTES) return 0;
+    if (existing == -2 || size > data_limit(name)) return 0;
     if (existing >= 0) close(existing);
     snprintf(path, sizeof(path), "%s/%s", HOLLOWDEEP_DATA_DIR, name);
     fd = mkstemp(temporary);

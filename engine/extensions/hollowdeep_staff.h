@@ -21,6 +21,7 @@ int hd_staff_authorize_action(creature *player, int required, const char *action
                               const char *target, const char *value);
 int hd_staff_saved_name(const char *input, char *canonical);
 /* Restricted sidecar access: -1 means absent, -2 means unsafe/unavailable. */
+#define HD_CLAN_LEDGER_BYTES 49152
 int hd_staff_open_data(const char *name);
 int hd_staff_sync_data(void);
 int hd_staff_write_data(const char *name, const char *data, unsigned long size);

@@ -294,7 +294,7 @@ finish:
 static int save_clans(const struct clans *data)
 {
     /* All bounded records fit well below the shared sidecar limit. */
-    char buffer[32768];
+    char buffer[HD_CLAN_LEDGER_BYTES];
     unsigned i, version = 2;
     size_t used = 0;
     int size;

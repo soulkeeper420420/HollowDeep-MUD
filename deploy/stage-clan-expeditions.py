@@ -75,6 +75,13 @@ def stage(world, output, baseline):
     replace("hd_player_store.c", "        || !strcmp(claim, HD_CLAN_DEED_ID)",
             "        || !strcmp(claim, HD_CLAN_DEED_ID)\n        || !strcmp(claim, HD_CLAN_VAULT_ID)")
     staff = (extensions / "hollowdeep_staff.c").read_text()
+    limit_code = staff[staff.index("static unsigned long data_limit("):staff.index("int hd_staff_open_data(")]
+    staff_source = snapshot["hollowdeep_staff.c"].decode("latin-1")
+    prefix, body = staff_source.split("int hd_staff_open_data(", 1)
+    body = party.replace(body, "st.st_size > HD_STAFF_BYTES",
+                         "st.st_size < 0 || (unsigned long)st.st_size > data_limit(name)")
+    snapshot["hollowdeep_staff.c"] = (prefix + limit_code + "int hd_staff_open_data(" + body).encode("latin-1")
+    replace("hollowdeep_staff.c", "size > HD_STAFF_BYTES", "size > data_limit(name)")
     sync_code = staff[staff.index("int hd_staff_sync_data("):staff.index("int hd_staff_write_data(")]
     replace("hollowdeep_staff.c", "int hd_staff_write_data(", sync_code + "int hd_staff_write_data(")
 
