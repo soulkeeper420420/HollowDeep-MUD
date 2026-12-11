@@ -179,6 +179,11 @@ and homepage notice are live. The release was posted once in
 
 ## Following milestone
 
-Player ownership comes next: homes with durable storage and explicit guest
-permissions, then shops and further clan property. Deed costs, ownership
-transfers and item persistence should be settled before those purchases go live.
+The [Homes, Private Storage and Named Guests release candidate](HOME_OWNERSHIP_RELEASE.md)
+is the next milestone. Its selected rules are one home per character,
+100,000 gold at saved level 5, 20 stored items including container contents,
+and eight named guests with visiting permission. An existing home, its
+storage and invitations remain through remort, including access at level 1.
+
+Homes still require exact native replay and live installation verification.
+Shops, transfers, resale and further clan property remain later releases.

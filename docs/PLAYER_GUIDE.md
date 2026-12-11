@@ -213,6 +213,30 @@ Use `hclan rankings` for the current UTC month. Two clanmates earning XP togethe
 
 See `help hclan` and `help hparty` for details, or the [clan roadmap](CLANS_AND_FEATURES.md) for later features.
 
+## Homes and private storage — release candidate
+
+**Homes are awaiting live verification.** The [Homes, Private Storage and Named
+Guests guide](HOME_OWNERSHIP_RELEASE.md) describes the prepared feature and
+its current release status.
+
+The candidate offers one home per character for **100,000 gold** at saved
+**level 5**, with 64 plots in Kista. Each home holds **20 total items**, counting
+containers and their contents, and may invite **eight named guests**.
+Storage is private to the owner. There is no rent, transfer or resale in this
+release. Ownership, storage and invitations remain after remort, so an
+existing owner can return at level 1.
+
+At the Tower Lane/Ivory Way Intersection, `go residences` leads to the Kista
+Housing Registry. Use `hhome status`, `hhome list` and `help hhome` to inspect
+the rules. `hhome buy` previews the plot and price without spending gold;
+only the exact one-use confirmation displayed by the game completes a purchase.
+
+From the Registry, `hhome enter` enters your own home; an invited visitor uses
+`hhome enter <owner-name>`. `hhome leave` or `out` returns to the Registry.
+Use `hhome storage` to inspect your items and `hhome guests` to review
+invitations. Deposits and withdrawals require you to be inside your own home.
+Read the full guide before storing items or changing guest permissions.
+
 ## Find commands and existing skills (new update)
 
 - `help` shows the first command-index page and usage.

@@ -6,7 +6,7 @@ import { composeCombat, composeSocial, connectionText, createPreferenceStore, fi
 import './ClientTools.css';
 
 type Note = { id: string; text: string; createdAt: string };
-const CATEGORIES = ['All', 'Favorites', 'Navigation', 'Information', 'Social', 'Combat', 'Items', 'Progression', 'Chronicles'];
+const CATEGORIES = ['All', 'Favorites', 'Navigation', 'Information', 'Social', 'Combat', 'Items', 'Progression', 'Homes', 'Chronicles'];
 const favoriteStore = createPreferenceStore('hollowdeep-favorites');
 const journalStore = createPreferenceStore('hollowdeep-journal');
 function browserStorage() { try { return window.localStorage; } catch { return undefined; } }
@@ -40,9 +40,10 @@ export function CommandPalette({ onSelect }: { onSelect: (command: string) => vo
     <div className="command-categories" role="group" aria-label="Command categories">{CATEGORIES.map(name => <button key={name} aria-pressed={category === name} onClick={() => setCategory(name)}>{name === 'Favorites' && <Star size={11}/>} {name}</button>)}</div>
     {category === 'Social' && <SocialComposer onSelect={onSelect}/>}
     {category === 'Combat' && <CombatComposer onSelect={onSelect}/>}
+    {commands.some(command => command.releaseStatus === 'candidate') && <p className="tools-notice" role="note">Commands marked Release candidate are awaiting verification on the live realm.</p>}
     <div className="command-results" aria-live="polite">{commands.length} command{commands.length === 1 ? '' : 's'}</div>
     <div className="command-list">{commands.map(command => <div className="command-item" key={command.id}>
-      <button className="command-pick" onClick={() => onSelect(command.command)} aria-label={`Add ${command.label.toLowerCase()} to command line`}><div><code>{command.command.trim()}{command.template && <span> …</span>}</code><span className="command-category-label">{command.category}</span></div><strong>{command.label}</strong><p>{command.description}</p><span className="command-fill">{command.caution ? 'Review before sending' : 'Add to command line'}<ArrowRight size={12}/></span></button>
+      <button className="command-pick" onClick={() => onSelect(command.command)} aria-label={`Add ${command.label.toLowerCase()} to command line`}><div><code>{command.command.trim()}{command.template && <span> …</span>}</code><span className="command-category-label">{command.category}</span>{command.releaseStatus === 'candidate' && <span className="command-category-label">Release candidate</span>}</div><strong>{command.label}</strong><p>{command.description}</p><span className="command-fill">{command.caution ? 'Review before sending' : 'Add to command line'}<ArrowRight size={12}/></span></button>
       <button className={'favorite-command ' + (favorites.includes(command.id) ? 'is-favorite' : '')} onClick={() => toggleFavorite(command.id)} aria-label={`${favorites.includes(command.id) ? 'Unfavorite' : 'Favorite'} ${command.label.toLowerCase()}`} aria-pressed={favorites.includes(command.id)}><Star size={15} fill={favorites.includes(command.id) ? 'currentColor' : 'none'}/></button>
     </div>)}</div>
     {!commands.length && <div className="tools-empty"><Search size={22}/><h3>{category === 'Favorites' && !query ? 'Your favorite commands go here.' : 'No commands found.'}</h3><p>{category === 'Favorites' && !query ? 'Use the star beside a command to keep it close at hand.' : 'Try another word or choose a different category.'}</p></div>}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateCommand, filterCommands, readFavorites, readJournal, journalText, connectionText, composeSocial, composeCombat, createPreferenceStore } from '../lib/client-utils.mjs';
+import { HOME_RELEASE_STATUS, validateCommand, filterCommands, readFavorites, readJournal, journalText, connectionText, composeSocial, composeCombat, createPreferenceStore } from '../lib/client-utils.mjs';
 
 test('command validation enforces actual UTF-8 bytes without silently truncating player input', () => {
   assert.deepEqual(validateCommand('look'), { ok: true });
@@ -116,6 +116,27 @@ test('progression inspection is discoverable separately from actions that spend 
   assert.equal(filterCommands('carried scrolls', 'Progression').find(item => item.id === 'spells-scrolls')?.command, 'spells scrolls');
   for (const id of ['train', 'study']) assert.equal(progress.find(item => item.id === id)?.caution, true);
   assert.equal(progress.find(item => item.id === 'study')?.template, true);
+});
+
+test('home shortcuts separate inspection from typed mutations and never prepare a purchase confirmation', () => {
+  const homes = filterCommands('', 'Homes');
+  assert.ok(['candidate', 'live'].includes(HOME_RELEASE_STATUS));
+  assert.ok(homes.length > 0 && homes.every(entry => entry.releaseStatus === HOME_RELEASE_STATUS));
+  for (const command of ['hhome status', 'hhome list', 'hhome enter', 'hhome leave', 'hhome storage', 'hhome guests']) {
+    const entry = homes.find(item => item.command === command);
+    assert.ok(entry, command);
+    assert.ok(!entry.template && !entry.caution, command);
+  }
+  const preview = homes.find(item => item.command === 'hhome buy');
+  assert.ok(preview?.caution);
+  assert.match(preview.description, /preview spends nothing/);
+  for (const action of ['store', 'take', 'allow', 'revoke']) {
+    const entry = homes.find(item => item.command === `hhome ${action} `);
+    assert.ok(entry?.template && entry?.caution, action);
+  }
+  assert.ok(homes.find(item => item.command === 'hhome enter ')?.template);
+  for (const entry of filterCommands(''))
+    assert.doesNotMatch(entry.command, /^(?:hhome|home) confirm\b/);
 });
 
 test('group chat and roleplay compose real Mordor commands and keep injection limits', () => {

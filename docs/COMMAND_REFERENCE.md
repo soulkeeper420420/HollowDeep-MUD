@@ -1,6 +1,6 @@
 # Registered command reference
 
-This groups command names and aliases in the maintained help/staff source registry. The game indexes its actual table dynamically; duplicate registrations are displayed once. Verified native class-progression deployment is recorded in the [progression release notes](CLASS_PROGRESSION_RELEASE.md). The next-life commands and their deployment status are documented in [Remort and Bard Training](REMORT_RELEASE.md).
+This groups command names and aliases in the maintained help/staff source registry. The game indexes its actual table dynamically; duplicate registrations are displayed once. Verified native class-progression deployment is recorded in the [progression release notes](CLASS_PROGRESSION_RELEASE.md). The next-life commands and their deployment status are documented in [Remort and Bard Training](REMORT_RELEASE.md). The new `hhome` / `home` commands are a [release candidate](HOME_OWNERSHIP_RELEASE.md), awaiting live verification.
 
 Use `help commands [page]`, `help search <text> [page]`, `help social [page]`, and `help <command>`. `help spells` retains the full magic catalog; `help spell` describes learned-spell listing. `help search` alone describes room searching.
 
@@ -172,5 +172,6 @@ status and the distinction between the portable kit and the live atomic store.
 | `hparty` | `help.241` |
 | `report` | `help.242` |
 | `rebirth`, `remort` | `help.243` |
+| `hhome`, `home` (release candidate) | `help.244` |
 
 Original shared social actions use help.100. Every registered handler has a bundled help file. Named operator-only `*flushrooms` remains unavailable when its configured operator name is empty. Command discovery does not execute the listed actions.

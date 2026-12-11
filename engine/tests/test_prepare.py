@@ -62,16 +62,26 @@ class PrepareTests(unittest.TestCase):
         self.assertIn('hollowdeep_ranges.o', makefile)
         self.assertIn('hollowdeep_bonus.o', makefile)
         self.assertIn('hollowdeep_remort.o', makefile)
+        self.assertIn('hollowdeep_home.o', makefile)
         self.assertNotIn('HD74_PRIVATE_NATIVE', makefile)
+        self.assertNotIn('HD_HOME_NATIVE', makefile)
         self.assertNotIn('hd_player_store.o', makefile)
+        self.assertNotIn('hd_home_store.inc', makefile)
         self.assertIn('#include "hollowdeep_remort.h"', table)
+        self.assertIn('#include "hollowdeep_home.h"', table)
         for number, command, handler in ((243, 'remort', 'hd_remort'),
                                          (243, 'rebirth', 'hd_remort'),
+                                         (244, 'hhome', 'hd_home'),
+                                         (244, 'home', 'hd_home'),
                                          (201, 'hprogress', 'hd_remort_progress')):
             self.assertIn(f'{{ "{command}", {number}, {handler} }}', table)
             self.assertTrue((self.world / 'help' / f'help.{number}').is_file())
         self.assertEqual((source / 'hollowdeep_remort.c').read_bytes(),
                          (manage.ROOT / 'extensions/hollowdeep_remort.c').read_bytes())
+        for name in ('hollowdeep_home.c', 'hollowdeep_home.h', 'hd_home_store.h', 'hd_home_record.h'):
+            self.assertEqual((source / name).read_bytes(), (manage.ROOT / 'extensions' / name).read_bytes())
+        self.assertFalse((source / 'hd_home_store.inc').exists())
+        self.assertFalse((self.world / 'rooms/r08500').exists())
         self.assertEqual((source / 'creature.c').read_text().count('hd_bonus_xp('), 1)
         self.assertEqual((source / 'creature.c').read_text().count('hd_bonus_gold('), 1)
         self.assertEqual((source / 'command2.c').read_text().count('hd_bonus_can_take_gold('), 4)
@@ -172,6 +182,28 @@ class PrepareTests(unittest.TestCase):
         finally:
             table.write_text(original_table)
             makefile.write_text(original_make)
+
+    def test_old_home_build_or_dispatch_requires_guarded_update(self):
+        source = self.world / 'src_3.00'
+        table, makefile = source / 'global.c', source / 'Makefile'
+        original_table, original_make = table.read_text(), makefile.read_text()
+        cases = ((makefile, 'hollowdeep_home.o', ''),
+                 (table, '#include "hollowdeep_home.h"', ''),
+                 (table, '{ "hhome", 244, hd_home }', '{ "hhome", 244, old_home }'),
+                 (table, '{ "home", 244, hd_home }', '{ "home", 244, old_home }'))
+        try:
+            for path, before, after in cases:
+                with self.subTest(path=path.name, missing=before):
+                    table.write_text(original_table); makefile.write_text(original_make)
+                    original = path.read_text()
+                    self.assertIn(before, original)
+                    path.write_text(original.replace(before, after, 1))
+                    backups = set(self.world.glob('extension-backup-*'))
+                    with self.assertRaisesRegex(ValueError, 'guarded'):
+                        manage.sync_extensions(self.world)
+                    self.assertEqual(set(self.world.glob('extension-backup-*')), backups)
+        finally:
+            table.write_text(original_table); makefile.write_text(original_make)
 
 
 if __name__ == '__main__':

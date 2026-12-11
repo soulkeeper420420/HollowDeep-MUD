@@ -1,5 +1,5 @@
 import { browserPath } from '../../lib/browser-path.mjs';
-import { PROGRESSION_RELEASE_STATUS, REMORT_RELEASE_STATUS } from '../../lib/client-utils.mjs';
+import { HOME_RELEASE_STATUS, PROGRESSION_RELEASE_STATUS, REMORT_RELEASE_STATUS } from '../../lib/client-utils.mjs';
 import { ArrowLeft, ArrowRight, BookOpen, Flame, Sword, Users } from 'lucide-react';
 import './guides.css';
 
@@ -7,6 +7,7 @@ const repo = 'https://github.com/soulkeeper420420/HollowDeep-MUD';
 const guides = [
   { title: 'Your first adventure', file: 'PLAYER_GUIDE.md', icon: Sword, text: 'Learn your class, find its trainer, build your spellbook, and explore the Chronicles.' },
   { title: 'Your next life', file: 'REMORT_RELEASE.md', icon: BookOpen, text: 'Review the level-60 remort requirements, choose another class, and see what you retain.' },
+  { title: 'A home of your own', file: 'HOME_OWNERSHIP_RELEASE.md', icon: BookOpen, text: 'Review home purchases, private storage and named guests. Check the release status before planning a purchase.' },
   { title: 'Parties and player clans', file: 'PLAYER_GUIDE.md#party-bonuses-and-player-clans', icon: Users, text: 'Earn double party XP, buy a Clan Deed for 100,000 gold, and compete for monthly rank perks.' },
   { title: 'The Atlas comparison', file: 'ATLAS_COMPARISON.md', icon: Users, text: 'See how Hollowdeep compares with The Secret of Atlas, and which features remain on the roadmap.' },
 ];
@@ -18,6 +19,9 @@ const commands = [
   ['hclass trainer', 'Check listed public class training halls and their entry limits.'],
   ['hprogress', 'Read your current life and verified completed lives.'],
   ['remort status', 'Check next-life requirements without resetting your character.'],
+  ['hhome status', 'Review your saved home. See the home release status above.'],
+  ['hhome storage', 'Inspect your own stored belongings and numbered slots.'],
+  ['hhome guests', 'Review the named characters invited to visit your home.'],
   ['spells', 'See your learned spells and available mana.'],
   ['spells scrolls', 'Inspect carried scrolls without learning or consuming them.'],
   ['skills', 'Review native abilities allowed by your class and level.'],
@@ -36,6 +40,7 @@ export default function Guides() {
       <p className="guides-release"><BookOpen size={17}/><span>Use your HollowDeep character to sign in and play in the browser or a native MUD client.</span></p>
       {PROGRESSION_RELEASE_STATUS === 'candidate' && <p className="guides-release" role="note"><BookOpen size={17}/><span>Progression release candidate: the trainer and scroll guidance below has not yet been verified on the live realm.</span></p>}
       {REMORT_RELEASE_STATUS === 'candidate' && <p className="guides-release" role="note"><BookOpen size={17}/><span>Remort release candidate: the next-life commands below are awaiting live deployment verification.</span></p>}
+      {HOME_RELEASE_STATUS === 'candidate' && <p className="guides-release" role="note"><BookOpen size={17}/><span>Homes release candidate: purchases, private storage and named guest permissions are awaiting verification on the live realm.</span></p>}
       <p className="guides-release"><span>Choose ANSI or ASCII in the Adventure log. The browser remembers your choice. If ANSI looks plain, type <code>set ansi</code> after signing in.</span></p>
       <div className="guides-grid">{guides.map(({ title, file, icon: Icon, text }, index) => <a className="guides-card" key={file} href={`${repo}/blob/main/docs/${file}`}><div><Icon size={24} strokeWidth={1.3}/><span>0{index + 1}</span></div><h2>{title}</h2><p>{text}</p><strong>Read the guide<ArrowRight size={15}/></strong></a>)}</div>
       <section className="guides-commands"><div><span>WORDS THAT OPEN DOORS</span><h2>Keep these close.</h2><p>Select a command to prepare it in the terminal. Review it before sending.</p><a href={browserPath('/codex')}>Explore the full codex<ArrowRight size={15}/></a></div><dl>{commands.map(([command, text]) => <div key={command}><dt><a href={browserPath(`/?command=${encodeURIComponent(command)}`)}><code>{command}</code></a></dt><dd>{text}</dd></div>)}</dl></section>
