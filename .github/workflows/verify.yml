@@ -83,6 +83,15 @@ jobs:
           python3 engine/tests/test_runtime_client.py
       - name: Exercise disposable multiplayer world and persistence
         run: python3 engine/tests/test_runtime.py --archive "$MORDOR_ARCHIVE"
+      - name: Verify home framing, commands, and reserved world geometry
+        # Exact private HDTR3 codec/store transforms and the native ownership
+        # replay remain pinned host gates; public CI must not substitute for them.
+        run: |
+          CC="$RUNNER_TEMP/gcc32" python3 -B engine/tests/test_home_record.py
+          python3 -B engine/tests/test_home_rooms.py --archive "$MORDOR_ARCHIVE"
+          CC="$RUNNER_TEMP/gcc32" python3 -B engine/tests/test_home_runtime.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
+          python3 -B deploy/test_home_replay.py
+          python3 -B deploy/test_home_ownership_replay.py
       - name: Generate and check deployment artifacts
         run: |
           python3 deploy/make-console-setup.py

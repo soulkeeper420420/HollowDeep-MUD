@@ -1,40 +1,34 @@
 {
-  "release": "remort-progression",
-  "live_installation": "live; guarded native activation verified December 9, 2026",
+  "release": "home-ownership-candidate",
+  "live_installation": "The exact ELF32 home ownership build passed isolated replay. The compatible HDTR3 reader remains live while activation waits for an empty realm.",
   "native_deployment": {
-    "status": "complete",
-    "adapter": "deploy/stage-remort-progression.py",
-    "source_commit": "2ae151f345eee3bdf86c6cbb895662890f9e4dc8",
-    "candidate_manifest_sha256": "e8f0b86ca616b172ecd09b744b8968053e5fbf06aabeb01ee259011e8d28467a",
-    "candidate_binary_sha256": "6c55f1cfc1f6a8692003b722396dbed2334a025f5710b5dac76b455e3ed8c68d",
-    "previous_running_binary_sha256": "b78681e8d2335749e31965db53996d3189f31e7c2e8848eceafbf48316dc1a8f",
-    "installed_targets_verified": 21,
-    "running_binary_verified": true,
-    "native_service_active": true,
-    "browser_service_active": true,
-    "login_greeting_verified": true
+    "status": "tested; awaiting an empty realm",
+    "adapter": "deploy/stage-home-ownership.py",
+    "source_commit": "da06310624c9608ca1bfef2ea458a8212bc28ea1",
+    "required_reader": {
+      "status": "activated and verified",
+      "source_commit": "16dbcf012beecf1b34507e7768e948d2ee0cc3d1",
+      "candidate_manifest_sha256": "2f516da3c544b2fe44b7bcc391948d250492773ae5e51f8cd72a629876833f58",
+      "candidate_binary_sha256": "f4c00ed577205968aa29215e2969c03256bc5d795acf39e98af0638c1095d184",
+      "native_source_digest": "7cd4466347e12d44b86ff68ea7fc4969adedeef12c41dde07c713b83a849b544"
+    },
+    "candidate_manifest_sha256": "6c126f521a7a915df34dde4991abda1865fdab0b2b73544a5d6d31cc5d061dcf",
+    "candidate_binary_sha256": "826767c5ea6531850cc6b508e002df92e74573857ef2ac4748dbdeac16329219"
   },
   "isolated_replay": {
     "status": "passed",
-    "scope": "Exact candidate in an isolated synthetic world; no production player files",
-    "elf32_handler_checks": 4923,
-    "elf32_portable_checks": 640,
-    "elf32_store_checks": 2409,
-    "runtime_phases_passed": 33,
-    "runtime_phases_total": 33,
+    "scope": "The host gate uses the exact candidate in an isolated synthetic world; no production player files.",
+    "passed": 58,
+    "failed": 0,
+    "candidate_guard_checks": 32,
     "candidate_unchanged": true
   },
   "publication": {
-    "website": "published and verified",
-    "website_source_commit": "c5086994d46a003c63bbf3e537028ff04b2260ad",
-    "website_news_url": "https://www.hollowdeepmud.com/hollowdeep-site/news.php#remort-bard-training",
-    "github": "merged to main through PR 9",
-    "discord": "published",
-    "discord_channel_id": "1560679491469312070",
-    "discord_message_id": "1580424013694369864",
-    "verified_ci_run": 48463324173
+    "website": "candidate changes prepared; not published",
+    "github": "Prepared for draft PR #10",
+    "discord": "not published"
   },
-  "artifact_use": "The generic standalone installers contain the current maintained portable source and target the named historical predecessors below. Native remort requires the live atomic store. The current realm uses the guarded native adapter; these generic installers must not be run over it.",
+  "artifact_use": "The generic standalone installers contain the matching maintained portable source and target the named historical predecessors below. Native remort and player homes require the reviewed native atomic store. Portable home commands report that homes are unavailable and do not create properties or change a character. The current realm uses guarded native adapters; these generic installers must not be run over it.",
   "native_predecessors": {
     "hollowdeep-native-update.py": "6b7331917578a7963453245ee2b64d5e3ab929cddbe64635aa5008fb46f734ee",
     "hollowdeep-native-update-from-repair.py": "5017286c11aeaba8b539a8c9be841c815db56f63561bf4ff976838657da7dccb",
@@ -43,18 +37,18 @@
   "artifacts": [
     {
       "file": "hollowdeep-native-update.py",
-      "sha256": "55bdadc6224113d80e11ae349b3f70a5878b03d849bea336e321eb78bc90b4de",
-      "payload_sha256": "b350bd2b345688c51829877e34a93684e6aa18b84b4c6265b176364161608513"
+      "sha256": "71a2863f7198780c333368e66782b212aa4fa827e887e373dd07b6e063162108",
+      "payload_sha256": "12c459e1542ef5c0b0d9fe4a34a52c3747ac62120355827977eabe31c6cc562c"
     },
     {
       "file": "hollowdeep-native-update-from-repair.py",
-      "sha256": "58e9a4a4782674285c22e642a348b56612141803c23340277ae07c8ecbaa1e26",
-      "payload_sha256": "58f85123e1764f956c42ad96b953bc01fbbab9af22f177e0734e22b318d2cdd3"
+      "sha256": "0259d1ddf1663eb093f3c8b52fae38d60dde1683d4a2e00172f30da7a4dd0e63",
+      "payload_sha256": "de83cec53159fd81c7de2cd11fecefa3f7d1bc8450ffd54ad9aa7a9582363648"
     },
     {
       "file": "hollowdeep-native-update-from-legacy.py",
-      "sha256": "f71da770779bb6d46856cb1f9b80848846ed1092b04f2d3ada48ae6645bf3af9",
-      "payload_sha256": "b2ce0696d3ca48c18e0938fad28f8bbe3a7058db689a67acf0173dfd5154cab1"
+      "sha256": "f1bd3553c9e1324b7628fd91b12eb3cdef8a2006d2c86005d29f8dc652e63345",
+      "payload_sha256": "fa221037f6b8e3caccbe82adbb7b3a4b21d4ba9ce6342670a926234f787ad3e0"
     },
     {
       "file": "hollowdeep-browser-setup.py",
@@ -63,14 +57,14 @@
     },
     {
       "file": "hollowdeep-update.py",
-      "sha256": "0e5d7a176d7caa5fc78f5b621d5793d12980f97ae0609ec5642847b05002a9ad",
+      "sha256": "bfc1183c4041a3baa34bfbd1983cd7e708a3cbe90f3ef2759e90fa6b46a979e4",
       "kind": "automatic selector with all three reviewed native installers"
     }
   ],
   "installer_publication": {
-    "status": "published to main",
-    "workshop_index_files": 67,
-    "workshop_index_sha256": "c3506b73a9b1fa8e778f3cb8ad501a1f487a2a8f75ca2540c1787e7b553bad02"
+    "status": "Prepared and verified for draft PR #10",
+    "workshop_index_files": 77,
+    "workshop_index_sha256": "6e12589d1f61d3f934262c2da49e779fa2085987797bac14663412ef6e1a52a3"
   },
-  "source_kit_sha256": "53353c18c14fd50f8cb9a2a1f52c57f3057403e56ae6c38bcd79d26dbe642f6b"
+  "source_kit_sha256": "d408f723038a69a1e1e76957f1a933dadd964eb645fa45ab0048f3b5bfe31002"
 }
