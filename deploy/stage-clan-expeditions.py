@@ -81,7 +81,8 @@ def stage(world, output, baseline):
     body = party.replace(body, "st.st_size > HD_STAFF_BYTES",
                          "st.st_size < 0 || (unsigned long)st.st_size > data_limit(name)")
     snapshot["hollowdeep_staff.c"] = (prefix + limit_code + "int hd_staff_open_data(" + body).encode("latin-1")
-    replace("hollowdeep_staff.c", "size > HD_STAFF_BYTES", "size > data_limit(name)")
+    replace("hollowdeep_staff.c", "if (existing == -2 || size > HD_STAFF_BYTES)",
+            "if (existing == -2 || size > data_limit(name))")
     sync_code = staff[staff.index("int hd_staff_sync_data("):staff.index("int hd_staff_write_data(")]
     replace("hollowdeep_staff.c", "int hd_staff_write_data(", sync_code + "int hd_staff_write_data(")
 
