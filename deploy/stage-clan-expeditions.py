@@ -4,7 +4,6 @@ import argparse
 import importlib.util
 import json
 from pathlib import Path
-import re
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,7 +18,9 @@ REPLACEMENTS = ("hollowdeep_home.c", "hollowdeep_social.c", "hollowdeep_social.h
 SOURCE_TARGETS = (*NEW_MODULES, *REPLACEMENTS, "Makefile", "hd_player_store.c", "hollowdeep_staff.c")
 TARGETS = {BINARY, "help/help.240", *(f"src_3.00/{name}" for name in SOURCE_TARGETS)}
 SYMBOLS = {"hd_clan_vault_receipt", "hd_clan_vault_gold", "hd_clan_vault_reload", "hd_staff_sync_data"}
-ROOMS = (757, 758, 759, 760)
+ROOMS = (757, 758, 759, 760, 8600, 8601, 8602, 8603)
+REPLAY_CHECKS = {"three ordered checkpoints", "first completion and weekly guard",
+                 "member deposit and leader withdrawal", "balance and history after restart"}
 
 
 def verified_sources(oceancrest, identify_manifest):
@@ -81,6 +82,12 @@ def stage(world, output, baseline):
     output.mkdir(mode=0o700)
     source.mkdir(mode=0o700)
     (output / "help").mkdir(mode=0o700)
+    (output / "rooms").mkdir(mode=0o700)
+    for name, value in room_inputs.items():
+        data = party.support.regular(world / name)
+        if identify.homes.digest(data) != value:
+            raise RuntimeError(f"Checkpoint changed while copying: {name}")
+        (output / name).write_bytes(data)
     for name, data in snapshot.items():
         (source / name).write_bytes(data)
     (output / "help/help.240").write_bytes(party.support.regular(extensions / "help.240"))
@@ -103,11 +110,16 @@ def stage(world, output, baseline):
     print("PRIVATE CLAN EXPEDITIONS CANDIDATE", identify.homes.digest(data), flush=True)
 
 
-def activate(output, checksum, helpers, baseline):
+def activate(output, receipt, helpers, baseline):
     raw = party.support.regular(output / "manifest.json")
     manifest = json.loads(raw)
     sources, binary = baseline
-    if (identify.homes.digest(raw) != checksum or
+    party.support.protected_dir(receipt.parent)
+    replay = json.loads(party.support.regular(receipt))
+    checksum = identify.homes.digest(raw)
+    if (replay.get("status") != "passed" or replay.get("manifest") != checksum or
+            replay.get("binary") != manifest["candidate"][BINARY] or
+            set(replay.get("checks", ())) != REPLAY_CHECKS or len(replay["checks"]) != len(REPLAY_CHECKS) or
             previous.source_hashes(previous.snapshot_source(output)) != manifest["candidate_source_inputs"]):
         raise RuntimeError("The candidate or compiled inputs differ from the tested build.")
 
@@ -126,13 +138,11 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("oceancrest_manifest", type=Path)
     parser.add_argument("identify_manifest", type=Path)
-    parser.add_argument("--apply", nargs=2, metavar=("TESTED_SHA256", "REVIEWED_HELPERS"))
+    parser.add_argument("--apply", nargs=2, metavar=("REPLAY_RECEIPT", "REVIEWED_HELPERS"))
     args = parser.parse_args()
     baseline = verified_sources(args.oceancrest_manifest, args.identify_manifest)
     if args.apply:
-        checksum, helpers = args.apply
-        if not re.fullmatch("[0-9a-f]{64}", checksum):
-            parser.error("Supply the verified candidate checksum.")
-        activate(args.output.resolve(strict=True), checksum, Path(helpers), baseline)
+        receipt, helpers = args.apply
+        activate(args.output.resolve(strict=True), Path(receipt).resolve(strict=True), Path(helpers), baseline)
     else:
         stage(args.world.resolve(strict=True), args.output.resolve(), baseline)
