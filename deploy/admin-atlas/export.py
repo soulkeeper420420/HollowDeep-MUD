@@ -7,12 +7,15 @@ import json
 import os
 from pathlib import Path
 import re
-from struct import unpack_from
+from struct import error as StructError, unpack_from
 import tempfile
 
 ROOM_PATTERN = re.compile(r"r([0-9]{5})\Z")
 ROOM_HEADER_SIZE = 484
 EXIT_SIZE = 44
+CREATURE_SIZE = 1184
+OBJECT_SIZE = 352
+MAX_DESCRIPTION_SIZE = 8192
 TRANSIENT_FLAGS = (1 << 2) | (1 << 3)
 NON_PUBLIC_EXIT = (1 << 0) | (1 << 1) | (1 << 19)
 
@@ -20,6 +23,45 @@ NON_PUBLIC_EXIT = (1 << 0) | (1 << 1) | (1 << 19)
 def read_name(raw):
     text = raw.split(b"\0", 1)[0].decode("latin-1")
     return "".join(char if char.isprintable() else " " for char in text).strip()
+
+
+def read_count(stream, limit):
+    count, = unpack_from("<i", stream.read(4))
+    if not 0 <= count <= limit:
+        raise ValueError("Invalid native record count")
+    return count
+
+
+def skip_objects(stream):
+    count = read_count(stream, 10000)
+    budget = 10000
+    while count:
+        if not budget:
+            raise ValueError("Too many nested objects")
+        stream.seek(OBJECT_SIZE, os.SEEK_CUR)
+        count += read_count(stream, budget) - 1
+        budget -= 1
+
+
+def read_description(stream):
+    # The descriptions follow embedded creatures and their inventories,
+    # then the room's own items. Skip those records without decoding them.
+    try:
+        for _ in range(read_count(stream, 100)):
+            stream.seek(CREATURE_SIZE, os.SEEK_CUR)
+            skip_objects(stream)
+        skip_objects(stream)
+        texts = []
+        for _ in range(2):
+            length = read_count(stream, MAX_DESCRIPTION_SIZE)
+            raw = stream.read(length)
+            if len(raw) != length or (raw and not raw.endswith(b"\0")):
+                return ""
+            text = raw.rstrip(b"\0").decode("latin-1")
+            texts.append("".join(char for char in text if char.isprintable() or char in "\n\t").strip())
+        return texts[1] or texts[0]
+    except (ValueError, StructError):
+        return ""
 
 
 def read_room(path, room_id):
@@ -31,13 +73,14 @@ def read_room(path, room_id):
         if not 0 <= count <= 100:
             return None
         raw_exits = stream.read(count * EXIT_SIZE)
+        description = read_description(stream) if len(raw_exits) == count * EXIT_SIZE else ""
     if len(raw_exits) != count * EXIT_SIZE:
         return None
     exits = []
     for offset in range(0, len(raw_exits), EXIT_SIZE):
         target, flags = unpack_from("<hI", raw_exits, offset + 20)
         exits.append([read_name(raw_exits[offset:offset + 20]), target, flags & ~TRANSIENT_FLAGS])
-    return [room_id, read_name(header[2:82]) or f"Room {room_id}", exits]
+    return [room_id, read_name(header[2:82]) or f"Room {room_id}", exits, description]
 
 
 def collect(rooms_path, layout):
@@ -62,7 +105,7 @@ def collect(rooms_path, layout):
         raise RuntimeError("No readable room records. Keeping the last successful atlas.")
 
     links = Counter()
-    for room_id, _, exits in rooms.values():
+    for room_id, _, exits, _ in rooms.values():
         for _, target, flags in exits:
             source_group, target_group = room_id // 100, target // 100
             if target in rooms and source_group != target_group and not flags & NON_PUBLIC_EXIT:

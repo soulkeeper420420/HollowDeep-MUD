@@ -1,14 +1,27 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const data=JSON.parse($("worldData").textContent);
-const rooms=new Map(data.rooms.map(([id,name,exits])=>[id,{id,name,exits}]));
+const rooms=new Map(data.rooms.map(([id,name,exits,description])=>[id,{id,name,exits,description,incoming:[]}]));
 const groups=new Map(data.groups.map(([id,name,x,y,count,anchor])=>[id,{id,name,x,y,count,anchor,rooms:[]}]));
-for(const room of rooms.values()) groups.get(Math.floor(room.id/100)).rooms.push(room);
-const HIDDEN=3, BLOCKED=1<<19, CONDITIONAL=0x7fffffb0;
+for(const room of rooms.values()){
+  groups.get(Math.floor(room.id/100)).rooms.push(room);
+  for(const [label,target,flags] of room.exits){
+    rooms.get(target)?.incoming.push([label,room.id,flags]);
+  }
+}
+const HIDDEN=3, BLOCKED=1<<19, CONDITIONAL=0x7ffffff0;
+const exitConditions=[
+  [4,"lockable"],[5,"closable"],[6,"unpickable"],[7,"naked exit"],
+  [8,"climbing gear"],[9,"rappelling gear"],[10,"difficult climb"],[11,"flight required"],
+  [12,"female characters"],[13,"male characters"],[14,"pledge required"],[15,"kingdom restricted"],
+  [16,"open at night"],[17,"open in daytime"],[18,"guarded"],[20,"class restricted"]
+];
 const directions={north:0,northeast:1,east:2,southeast:3,south:4,southwest:5,west:6,northwest:7,up:0,down:4};
 const compass=[[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1]];
 const requested=roomNumber(new URLSearchParams(location.search).get("room") ?? "");
 let selected=rooms.has(requested)?requested:rooms.has(2002)?2002:rooms.keys().next().value, mode="world", nodes=[], edges=[], routeRooms=new Set(), routeLinks=new Set();
+const roomHistory=[selected];
+let historyIndex=0, routeCommands=[];
 let zoom=1, fitScale=1, shiftX=0, shiftY=0, width=1, height=1, drag;
 const canvas=$("map"), ctx=canvas.getContext("2d");
 $("stats").textContent=rooms.size.toLocaleString()+" mapped rooms · "+groups.size+" room groups · Refreshed "+new Date(data.updatedAt).toLocaleString()+(data.skipped ? " · "+data.skipped+" unreadable records" : "");
@@ -32,20 +45,42 @@ function refreshRoom(){
   $("roomList").value=selected;
   $("roomNumber").textContent=group.name+" · #"+selected;
   $("roomTitle").textContent=room.name;
-  $("exits").replaceChildren();
-  for(const [name,target,flags] of usable(room)){
+  $("roomBack").disabled=historyIndex===0;
+  $("roomForward").disabled=historyIndex===roomHistory.length-1;
+  $("description").hidden=!room.description;
+  $("roomDescription").textContent=room.description || "";
+  renderExits($("exits"),usable(room),"No outbound exits to display.");
+  const incoming=room.incoming.filter(showExit);
+  $("incomingSummary").textContent="Entrances to this room ("+incoming.length+")";
+  renderExits($("incoming"),incoming,"No incoming exits to display.");
+}
+function exitNote(flags){
+  const notes=exitConditions.filter(([bit])=>flags&(1<<bit)).map(([,label])=>label);
+  if(flags&1) notes.unshift("secret");
+  if(flags&2) notes.unshift("invisible");
+  return notes.join(", ");
+}
+function renderExits(panel,entries,emptyText){
+  panel.replaceChildren();
+  for(const [name,target,flags] of entries){
     const destination=document.createElement("small");
-    destination.textContent=roomLabel(target)+(rooms.has(target)?" · #"+target:"")+(flags&HIDDEN?" · hidden":"")+(flags&CONDITIONAL?" · gated":"");
+    const note=exitNote(flags);
+    destination.textContent=roomLabel(target)+(rooms.has(target)?" · #"+target:"")+(note?" · "+note:"");
     const exit=rooms.has(target)?button(name||"Unnamed exit",()=>select(target),"exit"):document.createElement("div");
     if(!rooms.has(target)){exit.className="exit unmapped";exit.textContent=name||"Unnamed exit";}
-    exit.append(destination);$("exits").append(exit);
+    exit.append(destination);panel.append(exit);
   }
-  if(!$("exits").children.length){
-    const label=document.createElement("p");label.className="muted";label.textContent="No mapped exits to display.";$("exits").append(label);
+  if(!panel.children.length){
+    const label=document.createElement("p");label.className="muted";label.textContent=emptyText;panel.append(label);
   }
 }
-function select(id){
+function select(id,remember=true){
   if(!rooms.has(id)) return;
+  if(remember && id!==selected){
+    roomHistory.splice(historyIndex+1);
+    roomHistory.push(id);
+    historyIndex=roomHistory.length-1;
+  }
   selected=id;
   const url=new URL(location.href);
   url.searchParams.set("room",id);
@@ -61,11 +96,14 @@ function localGraph(){
   const queue=[{id:selected,name:roomLabel(selected),x:0,y:0,depth:0,active:true}];
   const seen=new Map([[selected,queue[0]]]), occupied=new Set(["0,0"]);
   for(const node of queue){
-    if(node.depth>=2) continue;
-    const exits=usable(rooms.get(node.id));
-    for(const [index,[label,target]] of exits.entries()){
+    if(node.depth>=Number($("depth").value)) continue;
+    const room=rooms.get(node.id);
+    const exits=usable(room).map(exit=>[...exit,false]).concat(
+      room.incoming.filter(showExit).map(exit=>[...exit,true])
+    );
+    for(const [index,[label,target,,incoming]] of exits.entries()){
       if(seen.has(target)||!rooms.has(target)||queue.length>=62) continue;
-      const start=directions[label.toLowerCase()]??((index+2)%8);
+      const start=((directions[label.toLowerCase()]??((index+2)%8))+(incoming?4:0))%8;
       let placed;
       for(let distance=1;!placed;distance++){
         for(let turn=0;turn<8;turn++){
@@ -98,8 +136,12 @@ function setMode(value){
   $("roomMode").setAttribute("aria-pressed",mode==="rooms");
   $("nodeLabel").textContent=mode==="world"?"Room group":"Room";
   $("dashed").hidden=mode==="world";
-  $("mapHint").textContent=mode==="world"?"Select a group to explore its rooms. Drag to pan.":"Select a room to explore its exits. Drag to pan.";
+  $("depthControl").hidden=mode==="world";
+  $("mapTooltip").hidden=true;
   (mode==="world"?worldGraph:localGraph)();
+  $("mapHint").textContent=mode==="world"
+    ?"Select a group to explore its rooms. Drag to pan."
+    :"Showing "+nodes.length+" nearby rooms. Select a room or drag to pan.";
   fit();
 }
 function size(){
@@ -176,7 +218,15 @@ canvas.addEventListener("pointerdown",event=>{
   canvas.setPointerCapture(event.pointerId);
 });
 canvas.addEventListener("pointermove",event=>{
-  if(!drag||drag.id!==event.pointerId) return;
+  if(!drag){
+    const rect=canvas.getBoundingClientRect();
+    const node=hit(event.clientX-rect.left,event.clientY-rect.top);
+    $("mapTooltip").hidden=!node;
+    if(node) $("mapTooltip").textContent=node.name+(mode==="world"?" · "+node.count+" rooms":" · #"+node.id);
+    return;
+  }
+  if(drag.id!==event.pointerId) return;
+  $("mapTooltip").hidden=true;
   const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
   drag.moved=drag.moved||Math.hypot(dx,dy)>4;
   if(drag.moved){shiftX=drag.shiftX+dx;shiftY=drag.shiftY+dy;draw();}
@@ -190,6 +240,7 @@ canvas.addEventListener("pointerup",event=>{
   drag=null;
 });
 canvas.addEventListener("pointercancel",()=>{drag=null;});
+canvas.addEventListener("pointerleave",()=>{$("mapTooltip").hidden=true;});
 canvas.addEventListener("wheel",event=>{
   if(!event.ctrlKey&&!event.metaKey) return;
   event.preventDefault();
@@ -205,6 +256,9 @@ canvas.addEventListener("keydown",event=>{
 $("fit").onclick=fit;$("zoomIn").onclick=()=>scale(1.25);$("zoomOut").onclick=()=>scale(1/1.25);
 $("worldMode").onclick=()=>setMode("world");$("roomMode").onclick=()=>setMode("rooms");
 $("group").onchange=event=>select(groups.get(Number(event.target.value)).anchor);
+$("depth").onchange=()=>setMode("rooms");
+$("roomBack").onclick=()=>{if(historyIndex>0) select(roomHistory[--historyIndex],false);};
+$("roomForward").onclick=()=>{if(historyIndex<roomHistory.length-1) select(roomHistory[++historyIndex],false);};
 $("roomList").onchange=event=>select(Number(event.target.value));
 document.querySelectorAll("[data-room]").forEach(item=>{
   const id=Number(item.dataset.room);
@@ -260,13 +314,16 @@ function findRoute(start,end){
 }
 function renderRoute(){
   const box=$("directions"), start=roomNumber($("start").value), end=roomNumber($("end").value);
-  box.replaceChildren();routeRooms.clear();routeLinks.clear();draw();
+  box.replaceChildren();routeRooms.clear();routeLinks.clear();routeCommands=[];
+  $("routeActions").hidden=true;$("copyStatus").textContent="";draw();
   if(!rooms.has(start)||!rooms.has(end)){box.textContent="Enter two mapped room numbers.";return;}
   const steps=findRoute(start,end);
   if(steps===null){box.textContent="No route found through the exits currently shown.";return;}
   if(!steps.length){box.textContent="Start and destination are the same room.";select(start);return;}
   routeRooms=new Set([start,...steps.map(step=>step.target)]);
   routeLinks=new Set(steps.map(step=>Math.min(step.id,step.target)+","+Math.max(step.id,step.target)));
+  routeCommands=steps.map(step=>step.label).filter(Boolean);
+  $("routeActions").hidden=!routeCommands.length || !navigator.clipboard;
   const title=document.createElement("p");
   title.textContent=steps.length+" "+(steps.length===1?"exit":"exits")+" from "+roomLabel(start);
   box.append(title);
@@ -279,6 +336,14 @@ function renderRoute(){
   }
   box.append(list);select(start);
 }
+$("copyRoute").onclick=async()=>{
+  try{
+    await navigator.clipboard.writeText(routeCommands.join("\n"));
+    $("copyStatus").textContent="Commands copied.";
+  }catch{
+    $("copyStatus").textContent="Clipboard unavailable. The commands are listed above.";
+  }
+};
 $("routeForm").onsubmit=event=>{event.preventDefault();renderRoute();};
 $("setStart").onclick=()=>{$("planner").open=true;$("start").value=selected;$("end").focus();};
 $("setEnd").onclick=()=>{$("planner").open=true;$("end").value=selected;$("start").focus();};

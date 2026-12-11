@@ -2,7 +2,7 @@
 
 ## Admin World Atlas
 
-- Added an administrator-only atlas to the website control center with a world overview, room search, exit inspection, bookmarkable rooms, and route planning.
+- Added an administrator-only atlas to the website control center with a world overview, room search, descriptions, inbound and outbound exits, bookmarkable rooms, and route planning with copyable MUD commands.
 - The atlas refreshes from the live room files every minute through a separate read-only export. Player exploration remains individual.
 
 ## Character status report
