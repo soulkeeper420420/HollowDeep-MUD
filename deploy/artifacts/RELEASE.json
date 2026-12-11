@@ -47,18 +47,18 @@
   "artifacts": [
     {
       "file": "hollowdeep-native-update.py",
-      "sha256": "71a2863f7198780c333368e66782b212aa4fa827e887e373dd07b6e063162108",
-      "payload_sha256": "12c459e1542ef5c0b0d9fe4a34a52c3747ac62120355827977eabe31c6cc562c"
+      "sha256": "ceb94df3d8f6e147af21df076d435ac6889242ae636db9b08826db18250d3fd2",
+      "payload_sha256": "fea191bedc40aee9ea861c627cedd03d7a0d3cf3abd2174d29f747c3a37cda40"
     },
     {
       "file": "hollowdeep-native-update-from-repair.py",
-      "sha256": "0259d1ddf1663eb093f3c8b52fae38d60dde1683d4a2e00172f30da7a4dd0e63",
-      "payload_sha256": "de83cec53159fd81c7de2cd11fecefa3f7d1bc8450ffd54ad9aa7a9582363648"
+      "sha256": "8738459cb0f8975b904c4c92be9dac685b76ebb89782bcd9d3a8eddea4b2bda4",
+      "payload_sha256": "bb5f7672428a62286ec1a20a7c94769444b4b57496dd7cfae1175d5c93c08333"
     },
     {
       "file": "hollowdeep-native-update-from-legacy.py",
-      "sha256": "f1bd3553c9e1324b7628fd91b12eb3cdef8a2006d2c86005d29f8dc652e63345",
-      "payload_sha256": "fa221037f6b8e3caccbe82adbb7b3a4b21d4ba9ce6342670a926234f787ad3e0"
+      "sha256": "a0df1ec99fde257a0b9deb756bf44eab2a172a1e3f615687da3a05556924f88f",
+      "payload_sha256": "20055a9ba5158f646c5fe645998c5451d5d8932dfe4589af658c72d088f80561"
     },
     {
       "file": "hollowdeep-browser-setup.py",
@@ -67,14 +67,22 @@
     },
     {
       "file": "hollowdeep-update.py",
-      "sha256": "bfc1183c4041a3baa34bfbd1983cd7e708a3cbe90f3ef2759e90fa6b46a979e4",
+      "sha256": "96adba02ac25c218f9832f02133e66c8f44082271d168a860c758f03977821f0",
       "kind": "automatic selector with all three reviewed native installers"
     }
   ],
   "installer_publication": {
-    "status": "Published to draft PR #10",
-    "workshop_index_files": 77,
-    "workshop_index_sha256": "6e12589d1f61d3f934262c2da49e779fa2085987797bac14663412ef6e1a52a3"
+    "status": "Prepared for the Oceancrest guild halls source release",
+    "workshop_index_files": 78,
+    "workshop_index_sha256": "6a4182895d3bcc39738c84bbc786ac641667823375c597e8d5e605c879355e68"
   },
-  "source_kit_sha256": "d408f723038a69a1e1e76957f1a933dadd964eb645fa45ab0048f3b5bfe31002"
+  "source_kit_sha256": "885f0f5bf7e4664d9201e166c2273f2c9e6e8d6de61d5f030ef8b6d64c06d897",
+  "oceancrest_guild_halls": {
+    "reviewed_source_commit": "3cc3426b73925c32703275c92c0058c4c064d06f",
+    "native_replay": {
+      "passed": 11,
+      "failed": 0
+    },
+    "activation_adapter": "deploy/stage-oceancrest-halls.py"
+  }
 }
