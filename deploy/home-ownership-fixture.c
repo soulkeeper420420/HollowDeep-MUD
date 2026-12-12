@@ -239,7 +239,9 @@ static void carry(creature *player, object *entry)
 #include "hd_elemental_loot.inc"
 static void seed_voidrealm(creature *player)
 {
-#ifdef HD_VOID2_REPLAY
+#ifdef HD_VOIDWARDS_REPLAY
+    enum { limit = 77 };
+#elif defined(HD_VOID2_REPLAY)
     enum { limit = 74 };
 #else
     enum { limit = 70 };
