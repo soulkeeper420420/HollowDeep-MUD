@@ -218,6 +218,28 @@ static void carry(creature *player, object *entry)
     append(&player->first_obj, entry);
 }
 
+#ifdef HD_WARDS_REPLAY
+#include "hd_elemental_loot.inc"
+static void seed_wards(creature *player)
+{
+    int kind, roll, counts[66] = {0};
+    object scroll, *entry;
+    for (kind = 0; kind < 4; kind++) {
+        for (roll = 1; roll <= 100; roll++) {
+            if (!hd_elemental_scroll(&scroll, kind, roll)) continue;
+            if (scroll.magicpower < 57 || scroll.magicpower > 66) fail("unexpected scroll");
+            if (++counts[scroll.magicpower - 1] != 1 || scroll.magicpower <= 60) continue;
+            entry = malloc(sizeof *entry);
+            if (!entry) fail("scroll allocation failed");
+            *entry = scroll;
+            carry(player, entry);
+        }
+    }
+    for (kind = 56; kind < 66; kind++)
+        if (counts[kind] != 5) fail("wrong elemental or ward scroll odds");
+}
+#endif
+
 #ifdef HD_ELEMENTAL_REPLAY
 #include "hd_elemental_loot.inc"
 
@@ -322,6 +344,14 @@ static void seed_player(const char *name, const char *password)
     }
 #ifdef HD_ELEMENTAL_REPLAY
     if (!strcmp(name, GUEST)) seed_elemental_scrolls(&player);
+#endif
+#ifdef HD_WARDS_REPLAY
+    if (!strcmp(name, GUEST)) seed_wards(&player);
+    if (!strcmp(name, OWNER)) {
+        F_SET(&player, PSILNC);
+        player.lasttime[LT_SILNC].ltime = time(NULL);
+        player.lasttime[LT_SILNC].interval = 300;
+    }
 #endif
     if (hd_store_create_player(name, &player) != HD_STORE_OK ||
         hd_store_save_claim(name, &player, CLAIM_ID, CLAIM_DIGEST) != HD_STORE_OK)
