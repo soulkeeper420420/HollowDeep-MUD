@@ -895,6 +895,7 @@ static int clan_hall_restore(creature *player, const struct clan *clan, unsigned
 static int clan_hall_upgrade(creature *player, const struct clan *clan, const char *action)
 {
     int meeting;
+    unsigned kind;
     if (!clan->hall_plot) {
         print(player->fd, "Claim an Oceancrest hall to unlock hall upgrades.\n");
         return 0;
@@ -905,7 +906,7 @@ static int clan_hall_upgrade(creature *player, const struct clan *clan, const ch
         print(player->fd, "War Table (%u renown, Oceancrest Wardens): %s\n", WARDENS_RENOWN,
               clan->renown >= WARDENS_RENOWN ? "unlocked" : "locked");
         print(player->fd, "Use hclan hall wartable in the meeting room to read the War Table.\n");
-        for (unsigned kind = HALL_WORKSHOP; kind <= HALL_SANCTUARY; kind++) {
+        for (kind = HALL_WORKSHOP; kind <= HALL_SANCTUARY; kind++) {
             const struct hall_amenity *upgrade = &amenities[kind];
             if (clan->upgrades & hall_bit(kind))
                 print(player->fd, "%s: built.\n", upgrade->name);
