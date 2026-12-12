@@ -47,18 +47,18 @@
   "artifacts": [
     {
       "file": "hollowdeep-native-update.py",
-      "sha256": "cc636a052a2d53044df07310e01d18dfce513b26b2593f7a082901309df4fe42",
-      "payload_sha256": "aad7618dd94a80158929f6f0795aad4bba5285a6c7d7ad6398b4a18e9df2235f"
+      "sha256": "a5ec96968e5aa3a6dbecf7a88f57edc4f33dd6e3c5f3cc580cf7963c1bef0164",
+      "payload_sha256": "3f142355ee64e79166bb8432ad4aa2525c5ae40ae9724b3dc7a28f3379c87f6d"
     },
     {
       "file": "hollowdeep-native-update-from-repair.py",
-      "sha256": "d49d6e89ad4c637c0a44ce93098761863642200b751061dbf5a80cd351ffb721",
-      "payload_sha256": "7653e261cadb1646915f70ae83048fd201e9293ee67107349b7e03d6d39e51b8"
+      "sha256": "0800cb3d537040951c29170e064a4f9dde065365f69c7f5d327e00cf891b13ff",
+      "payload_sha256": "9e4b74a4c544762622514e0bac272ca9d233c0435fe3790b28abe64c23c431e9"
     },
     {
       "file": "hollowdeep-native-update-from-legacy.py",
-      "sha256": "7f8c2effa6cf4556749cf1f81505ec03c105203d08146e8f09e1a33527d8cf18",
-      "payload_sha256": "119cb2c9341a3e57219e4e675eda5d2f42787cf58388e785295ebf56aedc25e4"
+      "sha256": "4cb06abd74df3cc908bcaee3ec9efa553d3f8613aa0091fa33cb4f907da60986",
+      "payload_sha256": "6937474d6e12fcf7391ce93324e6692b3fe51beb0f4b0a9208eb4a6c29ce63d5"
     },
     {
       "file": "hollowdeep-browser-setup.py",
@@ -67,16 +67,16 @@
     },
     {
       "file": "hollowdeep-update.py",
-      "sha256": "a87fa80b6caa3e7fe43e66719d0549584da7906ffba5fecd6b13eeca43e0994e",
+      "sha256": "85f8c32a522d45cc8b96b62b2a9f46e20167425f998a3f294399f49d09136143",
       "kind": "automatic selector with all three reviewed native installers"
     }
   ],
   "installer_publication": {
-    "status": "Artifact Night pilot",
-    "workshop_index_files": 88,
-    "workshop_index_sha256": "609570db7973d49401b5a08706feb864312050e053a30ee14ce720918a590f7b"
+    "status": "Elemental Mastery",
+    "workshop_index_files": 89,
+    "workshop_index_sha256": "4ecd0f4d2ccc2a31b923f2f47c79e2447a5d8b8095457d2738bf7c1f2231a285"
   },
-  "source_kit_sha256": "a665e1273583afa818e83e562181a49c0fa00ad29afcf6d50637e58b53337ab5",
+  "source_kit_sha256": "2bf4814cbe7ff4cd4c1225830fbebe7dc984eb1fb88f017f36bb5dbf735eccb9",
   "oceancrest_guild_halls": {
     "reviewed_source_commit": "3cc3426b73925c32703275c92c0058c4c064d06f",
     "native_replay": {
@@ -130,6 +130,12 @@
     "activation_adapter": "deploy/stage-artifact-night.py",
     "tested_manifest_sha256": "c8ae102c3032965c6dba89039a91784c865aa399506cc307e17ea5fa78634a89",
     "tested_binary_sha256": "22fdae329bb2e85cca80e59e49ebe51a99b84373c2e4dd8458284d3d57400485",
+    "isolated_replay_checks_passed": 3
+  },
+  "elemental_mastery": {
+    "activation_adapter": "deploy/stage-elemental-mastery.py",
+    "tested_manifest_sha256": "c24d0071c4a6f21cc56fcd6c0f5bfbc92175bc35ae5b3b2aef7a1d0fdcd1fc5a",
+    "tested_binary_sha256": "dff90ed8f1e62083b075ca94af247b31db3f37babd169ad0d6a45bb3548a92a6",
     "isolated_replay_checks_passed": 3
   }
 }

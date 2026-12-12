@@ -5,6 +5,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import signal
 import socket
 import subprocess
@@ -25,9 +26,55 @@ def load(name, path):
 ocean = load("oceancrest_replay", "replay-oceancrest-halls.py")
 stage = load("clan_expedition_stage", "stage-clan-expeditions.py")
 home, isolation = ocean.home, ocean.isolation
+elemental = load("elemental_mastery_stage", "stage-elemental-mastery.py")
+
+
+def replay_help(config):
+    if config.get("elemental_mastery"):
+        return elemental.HELP
+    if config.get("staff_events"):
+        return stage.STAFF_EVENT_HELP
+    if config.get("artifact_night"):
+        return {stage.ARTIFACT_HELP}
+    return {"help/help.240"}
 
 
 class Replay(ocean.Replay):
+    def run_elemental_mastery(self):
+        self.fixture("seed")
+        player = home.GUEST
+        names = tuple(row[0] for row in elemental.SPELLS)
+        self.start()
+        self.login(player)
+        for name in names:
+            self.command(player, "help " + name, "MP cost: 32")
+            self.command(player, "spells scrolls", name + " [available to learn]")
+            self.command(player, "study " + name, "You learn the " + name + " spell.")
+        learned = self.command(player, "spells", names[-1])
+        self.check("all four rare scrolls teach their matching spells",
+                   all(name in learned for name in names) and
+                   not self.snapshot(player)["inventory"])
+        for name in names:
+            before = self.command(player, "spells", names[-1])
+            # The normal native self-target path has no random casting failure.
+            after = self.command(player, "cast " + name, "The spell did")
+            before_mp = re.findall(r"MP (\d+)/", before)
+            after_mp = re.findall(r"MP (\d+)/", after)
+            if not before_mp or not after_mp or int(before_mp[-1]) - int(after_mp[-1]) != 32:
+                raise RuntimeError("Wrong native mana debit for " + name)
+            time.sleep(3.2)
+        self.check("all four spells cast for exactly 32 MP", True)
+        self.drop()
+        self.stop(abrupt=True)
+        self.start()
+        self.login(player)
+        learned = self.command(player, "spells", names[-1])
+        self.check("elemental spells survive a restart and scrolls remain consumed",
+                   all(name in learned for name in names) and
+                   not self.snapshot(player)["inventory"])
+        self.drop()
+        self.stop()
+
     def run_artifact_night(self):
         self.fixture("seed")
         admin, player = home.OWNER, home.GUEST
@@ -270,13 +317,16 @@ def worker(config_path):
     replay = Replay(cfg, config_path.parent)
     try:
         binary = replay.rootfs / "bin/hollowdeep"
-        expected = (stage.STAFF_EVENT_HELP if cfg.get("staff_events") else
-                    {stage.ARTIFACT_HELP} if cfg.get("artifact_night") else
-                    {f"rooms/r{number:05}" for number in stage.ROOMS} | {"help/help.240"})
+        expected = replay_help(cfg)
+        if not any(cfg.get(mode) for mode in ("elemental_mastery", "staff_events", "artifact_night")):
+            expected |= {f"rooms/r{number:05}" for number in stage.ROOMS}
         if (set(cfg["world"]) != expected or home.digest(home.regular(binary)) != cfg["binary"] or
                 any(home.digest(home.regular(replay.rootfs / name)) != sha for name, sha in cfg["world"].items())):
             raise RuntimeError("Replay inputs differ from the tested candidate.")
-        if cfg.get("staff_events"):
+        if cfg.get("elemental_mastery"):
+            replay.run_elemental_mastery()
+            checks = elemental.CHECKS
+        elif cfg.get("staff_events"):
             replay.run_staff_events()
             checks = stage.STAFF_EVENT_CHECKS
         elif cfg.get("artifact_night"):
@@ -308,8 +358,7 @@ def run(candidate, output):
     os.umask(0o077)
     raw = home.regular(candidate / "manifest.json")
     manifest = json.loads(raw.read_text())
-    help_paths = (stage.STAFF_EVENT_HELP if manifest.get("staff_events") else
-                  {stage.ARTIFACT_HELP} if manifest.get("artifact_night") else {"help/help.240"})
+    help_paths = replay_help(manifest)
     world = {**manifest["rooms"], **{path: manifest["candidate"][path] for path in help_paths}}
     binary = manifest["candidate"][stage.BINARY]
     if any(home.digest(home.regular(candidate / name)) != sha
@@ -321,6 +370,8 @@ def run(candidate, output):
     defines = ("HD_OCEANCREST_REPLAY",)
     if manifest.get("amenities"):
         defines += ("HD_GUILD_AMENITIES_REPLAY",)
+    if manifest.get("elemental_mastery"):
+        defines += ("HD_ELEMENTAL_REPLAY",)
     fixture = home.build_fixture(candidate, output, adapter, defines)
     home.prepare_rootfs(candidate, fixture, output, adapter, sorted(world))
     config = output / "replay-config.json"
@@ -329,6 +380,7 @@ def run(candidate, output):
                                   "wardens": manifest.get("wardens", False),
                                   "amenities": manifest.get("amenities", False),
                                   "staff_events": manifest.get("staff_events", False),
+                                  "elemental_mastery": manifest.get("elemental_mastery", False),
                                   "artifact_night": manifest.get("artifact_night", False)}) + "\n")
     with (output / "replay.log").open("wb") as log:
         process = subprocess.Popen(["unshare", "--mount", "--net", "--pid", "--fork", "--kill-child=KILL",
