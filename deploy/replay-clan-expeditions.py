@@ -29,7 +29,12 @@ home, isolation = ocean.home, ocean.isolation
 elemental = load("elemental_mastery_stage", "stage-elemental-mastery.py")
 
 
+wards = load("ward_stage", "stage-wards.py")
+
+
 def replay_help(config):
+    if config.get("wards"):
+        return wards.HELP
     if config.get("elemental_mastery"):
         return elemental.HELP
     if config.get("staff_events"):
@@ -40,6 +45,37 @@ def replay_help(config):
 
 
 class Replay(ocean.Replay):
+    def run_wards(self):
+        self.fixture("seed")
+        player = home.GUEST
+        self.start()
+        self.login(home.OWNER)
+        self.login(player)
+        for name, cost, *_ in wards.SPELLS:
+            self.command(player, "help " + name, f"MP cost: {cost}")
+            self.command(player, "study " + name, "You learn the " + name + " spell.")
+        self.check("six ward scrolls learned", not self.snapshot(player)["inventory"])
+        for name, cost, duration, *_ in wards.SPELLS:
+            line = "cast " + name + ("" if duration else " " + home.OWNER)
+            expected = "You invoke " + name if duration else "You lift the silence"
+            before = self.command(player, "spells", "fireshield")
+            after = self.command(player, line, expected)
+            mp = lambda reply: int(re.findall(r"MP (\d+)/", reply)[-1])
+            if mp(before) - mp(after) != cost:
+                raise RuntimeError("Unexpected mana debit for " + name)
+            time.sleep(3.1)
+            if duration:
+                self.command(player, line, "already active")
+        self.check("ward costs and duplicate protection", True)
+        self.drop()
+        self.stop(abrupt=True)
+        self.start()
+        self.login(player)
+        known = self.command(player, "spells", "fireshield")
+        self.check("wards learned after restart", all(row[0] in known for row in wards.SPELLS))
+        self.drop()
+        self.stop()
+
     def run_elemental_mastery(self):
         self.fixture("seed")
         player = home.GUEST
@@ -318,12 +354,15 @@ def worker(config_path):
     try:
         binary = replay.rootfs / "bin/hollowdeep"
         expected = replay_help(cfg)
-        if not any(cfg.get(mode) for mode in ("elemental_mastery", "staff_events", "artifact_night")):
+        if not any(cfg.get(mode) for mode in ("wards", "elemental_mastery", "staff_events", "artifact_night")):
             expected |= {f"rooms/r{number:05}" for number in stage.ROOMS}
         if (set(cfg["world"]) != expected or home.digest(home.regular(binary)) != cfg["binary"] or
                 any(home.digest(home.regular(replay.rootfs / name)) != sha for name, sha in cfg["world"].items())):
             raise RuntimeError("Replay inputs differ from the tested candidate.")
-        if cfg.get("elemental_mastery"):
+        if cfg.get("wards"):
+            replay.run_wards()
+            checks = wards.CHECKS
+        elif cfg.get("elemental_mastery"):
             replay.run_elemental_mastery()
             checks = elemental.CHECKS
         elif cfg.get("staff_events"):
@@ -372,6 +411,8 @@ def run(candidate, output):
         defines += ("HD_GUILD_AMENITIES_REPLAY",)
     if manifest.get("elemental_mastery"):
         defines += ("HD_ELEMENTAL_REPLAY",)
+    if manifest.get("wards"):
+        defines += ("HD_WARDS_REPLAY",)
     fixture = home.build_fixture(candidate, output, adapter, defines)
     home.prepare_rootfs(candidate, fixture, output, adapter, sorted(world))
     config = output / "replay-config.json"
@@ -380,6 +421,7 @@ def run(candidate, output):
                                   "wardens": manifest.get("wardens", False),
                                   "amenities": manifest.get("amenities", False),
                                   "staff_events": manifest.get("staff_events", False),
+                                  "wards": manifest.get("wards", False),
                                   "elemental_mastery": manifest.get("elemental_mastery", False),
                                   "artifact_night": manifest.get("artifact_night", False)}) + "\n")
     with (output / "replay.log").open("wb") as log:
