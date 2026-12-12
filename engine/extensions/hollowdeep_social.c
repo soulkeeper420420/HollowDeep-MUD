@@ -30,7 +30,12 @@ extern creature *find_who(char *name);
 #define VAULT_HISTORY 6
 #define VAULT_CAP 10000000UL
 
-struct vault_entry { char actor[NAME_BYTES]; long delta; unsigned long balance, time; };
+struct vault_entry {
+    char actor[NAME_BYTES];
+    long delta;
+    unsigned long balance, time;
+    unsigned kind;
+};
 struct vault_pending { char actor[NAME_BYTES]; unsigned clan; long delta; unsigned long serial, time; };
 #endif
 
@@ -41,6 +46,7 @@ struct clan {
     char hall_notice[HALL_NOTICE_BYTES];
 #ifdef HD_CLAN_EXPEDITIONS
     unsigned week, checkpoint, renown, activity_count;
+    unsigned upgrades;
     unsigned long vault_gold;
     struct vault_entry activity[VAULT_HISTORY];
 #endif
@@ -166,6 +172,19 @@ static int valid_vault_change(unsigned long balance, long delta)
         (long long)balance + delta <= (long long)VAULT_CAP;
 }
 
+enum { HALL_TRANSFER, HALL_WORKSHOP, HALL_SANCTUARY };
+struct hall_amenity { const char *verb, *name; unsigned renown; long price; };
+static const struct hall_amenity amenities[] = {
+    {NULL, NULL, 0, 0},
+    {"workshop", "Quartermaster Workshop", 5, 150000},
+    {"sanctuary", "Warden's Sanctuary", 8, 300000}
+};
+
+static unsigned hall_bit(unsigned kind)
+{
+    return 1U << (kind - 1);
+}
+
 static int valid_clan_progress(const struct clan *clan, unsigned day)
 {
     unsigned i;
@@ -173,11 +192,19 @@ static int valid_clan_progress(const struct clan *clan, unsigned day)
         (clan->checkpoint && !clan->week) || clan->renown > clan->week ||
         clan->vault_gold > VAULT_CAP || clan->activity_count > VAULT_HISTORY ||
         (!clan->hall_plot && clan->week) ||
-        (!clan->renown && (clan->vault_gold || clan->activity_count))) return 0;
+        (!clan->renown && (clan->vault_gold || clan->activity_count)) ||
+        (clan->upgrades & ~3U) ||
+        ((clan->upgrades & hall_bit(HALL_WORKSHOP)) && clan->renown < amenities[HALL_WORKSHOP].renown) ||
+        ((clan->upgrades & hall_bit(HALL_SANCTUARY)) &&
+         (!(clan->upgrades & hall_bit(HALL_WORKSHOP)) ||
+          clan->renown < amenities[HALL_SANCTUARY].renown))) return 0;
     for (i = 0; i < clan->activity_count; i++) {
         const struct vault_entry *entry = &clan->activity[i];
         if (!valid_name(entry->actor) || !valid_transfer(entry->delta) ||
             entry->balance > VAULT_CAP || !entry->time || entry->time > XP_LIMIT ||
+            entry->kind > HALL_SANCTUARY ||
+            (entry->kind && (!(clan->upgrades & hall_bit(entry->kind)) ||
+                             entry->delta != -amenities[entry->kind].price)) ||
             (i && (long long)clan->activity[i - 1].balance + entry->delta != (long long)entry->balance)) return 0;
     }
     return !clan->activity_count || clan->activity[clan->activity_count - 1].balance == clan->vault_gold;
@@ -233,7 +260,7 @@ static int load_clans(struct clans *data)
     FILE *file;
     unsigned i, version, max_version = 3;
 #ifdef HD_CLAN_EXPEDITIONS
-    max_version = 4;
+    max_version = 5;
 #endif
     char extra, magic[24];
     memset(data, 0, sizeof(*data));
@@ -266,7 +293,7 @@ static int load_clans(struct clans *data)
     for (i = 0; i < data->deed_uses; i++)
         if (fscanf(file, "%19s %lu", data->deed[i].name, &data->deed[i].serial) != 2) goto finish;
 #ifdef HD_CLAN_EXPEDITIONS
-    if (version == 4) {
+    if (version >= 4) {
         char pending[NAME_BYTES];
         for (i = 0; i < data->count; i++) {
             unsigned j;
@@ -274,10 +301,12 @@ static int load_clans(struct clans *data)
             if (fscanf(file, "%u %u %u %lu %u", &clan->week, &clan->checkpoint,
                        &clan->renown, &clan->vault_gold, &clan->activity_count) != 5 ||
                 clan->activity_count > VAULT_HISTORY) goto finish;
+            if (version >= 5 && fscanf(file, "%u", &clan->upgrades) != 1) goto finish;
             for (j = 0; j < clan->activity_count; j++) {
                 struct vault_entry *entry = &clan->activity[j];
                 if (fscanf(file, "%19s %ld %lu %lu", entry->actor, &entry->delta,
                            &entry->balance, &entry->time) != 4) goto finish;
+                if (version >= 5 && fscanf(file, "%u", &entry->kind) != 1) goto finish;
             }
         }
         if (fscanf(file, "%19s", pending) != 1) goto finish;
@@ -309,6 +338,7 @@ static int save_clans(const struct clans *data)
     for (i = 0; i < data->count; i++) if (data->clan[i].hall_plot) version = 3;
 #ifdef HD_CLAN_EXPEDITIONS
     for (i = 0; i < data->count; i++) if (data->clan[i].week) version = 4;
+    for (i = 0; i < data->count; i++) if (data->clan[i].upgrades) version = 5;
 #endif
     APPEND("HOLLOWDEEP_CLANS %u %u %u %u %u %u %u\n", version, data->season, data->day,
            data->count, data->members, data->invites, data->deed_uses);
@@ -328,15 +358,19 @@ static int save_clans(const struct clans *data)
         APPEND("%u %s %lu\n", data->invite[i].clan, data->invite[i].name, data->invite[i].expiry);
     for (i = 0; i < data->deed_uses; i++) APPEND("%s %lu\n", data->deed[i].name, data->deed[i].serial);
 #ifdef HD_CLAN_EXPEDITIONS
-    if (version == 4) {
+    if (version >= 4) {
         for (i = 0; i < data->count; i++) {
             unsigned j;
             const struct clan *clan = &data->clan[i];
-            APPEND("%u %u %u %lu %u\n", clan->week, clan->checkpoint, clan->renown,
+            APPEND("%u %u %u %lu %u", clan->week, clan->checkpoint, clan->renown,
                    clan->vault_gold, clan->activity_count);
+            if (version >= 5) APPEND(" %u", clan->upgrades);
+            APPEND("\n");
             for (j = 0; j < clan->activity_count; j++) {
                 const struct vault_entry *entry = &clan->activity[j];
-                APPEND("%s %ld %lu %lu\n", entry->actor, entry->delta, entry->balance, entry->time);
+                APPEND("%s %ld %lu %lu", entry->actor, entry->delta, entry->balance, entry->time);
+                if (version >= 5) APPEND(" %u", entry->kind);
+                APPEND("\n");
             }
         }
         if (*data->pending.actor) APPEND("%s %u %ld %lu %lu\n", data->pending.actor,
@@ -566,6 +600,23 @@ static int expedition_partner(creature *player, const struct clans *data, unsign
 #endif
 
 #ifdef HD_CLAN_EXPEDITIONS
+static void vault_record(struct clan *clan, const char *actor, long delta,
+                         unsigned long now, unsigned kind)
+{
+    struct vault_entry *entry;
+    if (clan->activity_count == VAULT_HISTORY) {
+        memmove(clan->activity, clan->activity + 1, (VAULT_HISTORY - 1) * sizeof(*entry));
+        clan->activity_count--;
+    }
+    clan->vault_gold = (unsigned long)((long long)clan->vault_gold + delta);
+    entry = &clan->activity[clan->activity_count++];
+    strcpy(entry->actor, actor);
+    entry->delta = delta;
+    entry->balance = clan->vault_gold;
+    entry->time = now;
+    entry->kind = kind;
+}
+
 /* A vault intent is durable before changing a player's gold. After restart,
  * the next clan command settles it exactly once using the player receipt. */
 static int settle_vault(struct clans *data)
@@ -573,22 +624,12 @@ static int settle_vault(struct clans *data)
     struct vault_pending *pending = &data->pending;
     unsigned long serial;
     struct clan *clan;
-    struct vault_entry *entry;
     if (!*pending->actor) return 1;
     if (!hd_clan_vault_receipt(pending->actor, &serial) ||
         (serial != pending->serial && serial != pending->serial + 1)) return 0;
     if (serial == pending->serial + 1) {
         clan = &data->clan[pending->clan];
-        clan->vault_gold = (unsigned long)((long long)clan->vault_gold + pending->delta);
-        if (clan->activity_count == VAULT_HISTORY) {
-            memmove(clan->activity, clan->activity + 1, (VAULT_HISTORY - 1) * sizeof(*entry));
-            clan->activity_count--;
-        }
-        entry = &clan->activity[clan->activity_count++];
-        strcpy(entry->actor, pending->actor);
-        entry->delta = pending->delta;
-        entry->balance = clan->vault_gold;
-        entry->time = pending->time;
+        vault_record(clan, pending->actor, pending->delta, pending->time, HALL_TRANSFER);
     }
     memset(pending, 0, sizeof(*pending));
     return save_clans(data) && hd_staff_sync_data();
@@ -635,7 +676,11 @@ static int clan_vault(creature *player, struct clans *data, struct clan *clan,
             struct tm utc;
             if (!gmtime_r(&stamp, &utc) || !strftime(date, sizeof date, "%Y-%m-%d %H:%M UTC", &utc))
                 strcpy(date, "Unknown date");
-            print(player->fd, "%s: %s %+ld gold (%lu balance)\n", date, entry->actor, entry->delta, entry->balance);
+            if (entry->kind)
+                print(player->fd, "%s: %s bought %s for %ld gold (%lu balance)\n",
+                      date, entry->actor, amenities[entry->kind].name, -entry->delta, entry->balance);
+            else
+                print(player->fd, "%s: %s %+ld gold (%lu balance)\n", date, entry->actor, entry->delta, entry->balance);
         }
         if (!clan->activity_count) print(player->fd, "No transfers recorded.\n");
         return 0;
@@ -741,6 +786,112 @@ static int clan_expedition(creature *player, struct clans *data, struct clan *cl
     return 0;
 }
 
+static int clan_amenity_room(const creature *player, const struct clan *clan, int wing)
+{
+    return clan->hall_plot && player->parent_rom &&
+        player->rom_num == hall_entry(clan->hall_plot) + wing &&
+        player->parent_rom->rom_num == player->rom_num;
+}
+
+int hd_clan_workshop(const creature *player)
+{
+    struct clans data;
+    int clan;
+    if (!playable(player) || !player->parent_rom || !hd_clan_hall_room(player->rom_num) ||
+        (player->rom_num - HD_CLAN_HALL_FIRST) % HD_CLAN_HALL_WINGS != 1 ||
+        !load_clans(&data)) return 0;
+    clan = member_clan(&data, player->name);
+    return clan >= 0 && clan_amenity_room(player, &data.clan[clan], 1) &&
+        (data.clan[clan].upgrades & hall_bit(HALL_WORKSHOP));
+}
+
+long hd_clan_repair_price(long standard_price)
+{
+    /* Split the calculation so even a native LONG_MAX price won't overflow. */
+    if (standard_price <= 0) return standard_price;
+    return standard_price - (standard_price / 100 * 15 + standard_price % 100 * 15 / 100);
+}
+
+static int clan_hall_buy(creature *player, struct clans *data, struct clan *clan,
+                        int leader, const char *tail, unsigned long now)
+{
+    char name[16], confirmation[16], extra;
+    unsigned kind;
+    const struct hall_amenity *upgrade;
+    int words = sscanf(tail, "%15s %15s %c", name, confirmation, &extra);
+    for (kind = HALL_WORKSHOP; kind <= HALL_SANCTUARY; kind++)
+        if (words > 0 && !strcmp(name, amenities[kind].verb)) break;
+    if (kind > HALL_SANCTUARY || words > 2 || (words == 2 && strcmp(confirmation, "confirm"))) {
+        print(player->fd, "Use hclan hall buy workshop or hclan hall buy sanctuary.\n");
+        return 0;
+    }
+    upgrade = &amenities[kind];
+    if (clan->upgrades & hall_bit(kind))
+        print(player->fd, "%s is already built.\n", upgrade->name);
+    else if (!leader || !clan_amenity_room(player, clan, 1) || player->hpcur <= 0)
+        print(player->fd, "Only the clan leader can buy upgrades in the hall commons.\n");
+    else if (clan->renown < upgrade->renown)
+        print(player->fd, "%s requires %u clan renown.\n", upgrade->name, upgrade->renown);
+    else if (kind == HALL_SANCTUARY && !(clan->upgrades & hall_bit(HALL_WORKSHOP)))
+        print(player->fd, "Build the Quartermaster Workshop first.\n");
+    else if (clan->vault_gold < (unsigned long)upgrade->price)
+        print(player->fd, "%s needs %lu more gold in the vault.\n", upgrade->name,
+              (unsigned long)upgrade->price - clan->vault_gold);
+    else if (words == 1)
+        print(player->fd, "%s costs %ld vault gold. Use hclan hall buy %s confirm.\n",
+              upgrade->name, upgrade->price, upgrade->verb);
+    else {
+        clan->upgrades |= hall_bit(kind);
+        vault_record(clan, player->name, -upgrade->price, now, kind);
+        if (save_clans(data))
+            print(player->fd, "%s built. Guild vault balance: %lu gold.\n", upgrade->name, clan->vault_gold);
+        else
+            print(player->fd, "Could not confirm the purchase. Check hall upgrades and vault history before retrying.\n");
+    }
+    return 0;
+}
+
+static int sanctuary_in_combat(const creature *player)
+{
+    ctag *occupant;
+    etag *enemy;
+    int group;
+    if (player->first_enm) return 1;
+    for (group = 0; group < 2; group++)
+        for (occupant = group ? player->parent_rom->first_ply : player->parent_rom->first_mon;
+             occupant; occupant = occupant->next_tag)
+            for (enemy = occupant->crt->first_enm; enemy; enemy = enemy->next_tag)
+                if (!strcmp(enemy->enemy, player->name)) return 1;
+    return 0;
+}
+
+static int clan_hall_restore(creature *player, const struct clan *clan, unsigned long now)
+{
+    unsigned long wait = 0;
+    int result;
+    if (!(clan->upgrades & hall_bit(HALL_SANCTUARY))) {
+        print(player->fd, "Your clan has not built the Warden's Sanctuary.\n"); return 0;
+    }
+    if (!clan_amenity_room(player, clan, 2)) {
+        print(player->fd, "Use the Sanctuary in your guild hall's meeting room.\n"); return 0;
+    }
+    if (player->hpcur <= 0 || sanctuary_in_combat(player)) {
+        print(player->fd, "Only living members out of combat can use the Sanctuary.\n"); return 0;
+    }
+    result = hd_clan_sanctuary_restore(player, now, &wait);
+    if (result == HD_HOME_UNCERTAIN || result == HD_HOME_CONFLICT)
+        return hd_clan_sanctuary_reload(player);
+    if (result == HD_HOME_OK)
+        print(player->fd, "The Sanctuary restores your HP, MP and Breath.\n");
+    else if (wait)
+        print(player->fd, "The Sanctuary will be ready for you in %lu seconds.\n", wait);
+    else if (result == HD_HOME_NONE)
+        print(player->fd, "Your HP, MP and Breath are already full.\n");
+    else
+        print(player->fd, "The Sanctuary could not safely save your recovery.\n");
+    return 0;
+}
+
 static int clan_hall_upgrade(creature *player, const struct clan *clan, const char *action)
 {
     int meeting;
@@ -754,6 +905,18 @@ static int clan_hall_upgrade(creature *player, const struct clan *clan, const ch
         print(player->fd, "War Table (%u renown, Oceancrest Wardens): %s\n", WARDENS_RENOWN,
               clan->renown >= WARDENS_RENOWN ? "unlocked" : "locked");
         print(player->fd, "Use hclan hall wartable in the meeting room to read the War Table.\n");
+        for (unsigned kind = HALL_WORKSHOP; kind <= HALL_SANCTUARY; kind++) {
+            const struct hall_amenity *upgrade = &amenities[kind];
+            if (clan->upgrades & hall_bit(kind))
+                print(player->fd, "%s: built.\n", upgrade->name);
+            else
+                print(player->fd, "%s: %u renown%s, %ld vault gold (%lu still needed).\n",
+                      upgrade->name, upgrade->renown, kind == HALL_SANCTUARY ? " and Workshop" : "",
+                      upgrade->price, clan->vault_gold < (unsigned long)upgrade->price ?
+                      (unsigned long)upgrade->price - clan->vault_gold : 0UL);
+        }
+        print(player->fd, "Leaders in the commons can use hclan hall buy workshop or buy sanctuary.\n");
+        print(player->fd, "Members can repair gear in the Workshop commons or use hclan hall restore in the Sanctuary meeting room.\n");
         return 0;
     }
     if (clan->renown < WARDENS_RENOWN) {
@@ -776,7 +939,7 @@ static int clan_hall_upgrade(creature *player, const struct clan *clan, const ch
 #endif
 
 static int clan_hall(creature *player, struct clans *data, struct clan *clan,
-                     int leader, const char *action, const char *command)
+                     int leader, const char *action, const char *command, unsigned long now)
 {
     const char *tail = command + strspn(command, " \t");
     unsigned i, plot;
@@ -797,8 +960,12 @@ static int clan_hall(creature *player, struct clans *data, struct clan *clan,
         return 0;
     }
 #ifdef HD_CLAN_EXPEDITIONS
+    if (!strcmp(action, "buy")) return clan_hall_buy(player, data, clan, leader, tail, now);
+    if (!*tail && !strcmp(action, "restore")) return clan_hall_restore(player, clan, now);
     if (!*tail && (!strcmp(action, "upgrades") || !strcmp(action, "wartable")))
         return clan_hall_upgrade(player, clan, action);
+#else
+    (void)now;
 #endif
     if (!strcmp(action, "post")) {
         length = strlen(tail);
@@ -923,7 +1090,7 @@ int hclan(creature *player, cmd *command)
         print(player->fd, "You need to join a clan first. See help hclan.\n"); return 0;
 #ifdef HD_CLAN_HALLS
     } else if (words >= 2 && !strcmp(action, "hall")) {
-        return clan_hall(player, &data, clan, leader, words >= 3 ? arg : "", command->fullstr);
+        return clan_hall(player, &data, clan, leader, words >= 3 ? arg : "", command->fullstr, now);
 #endif
 #ifdef HD_CLAN_EXPEDITIONS
     } else if (words >= 2 && !strcmp(action, "vault")) {

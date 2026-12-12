@@ -277,6 +277,14 @@ int hd_clan_vault_reload(creature *player)
     output_buf();
     return DISCONNECT;
 }
+
+int hd_clan_sanctuary_reload(creature *player)
+{
+    home_fence(player);
+    print(player->fd, "Sanctuary recovery needs verification. Reconnect before trying again.\n");
+    output_buf();
+    return DISCONNECT;
+}
 #endif
 
 static int home_result(creature *player, int result, const char *success)

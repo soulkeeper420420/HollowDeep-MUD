@@ -35,7 +35,7 @@ CHARACTERS = (OWNER, GUEST, STRANGER, BUYER, "Homelow", "Homepoor",
               "Homealpha", "Homebeta", "Homegamma", "Homedelta")
 INVITEES = (GUEST, BUYER, "Homelow", "Homepoor", "Homealpha", "Homebeta", "Homegamma", "Homedelta")
 MUTATIONS = frozenset({"seed", "owner-arrival", "cap-owner", "poison-entry", "disease-entry",
-                       "poison-login", "disease-login", "clear-affliction"})
+                       "poison-login", "disease-login", "clear-affliction", "amenity-drain"})
 ROOM_PATHS = ("rooms/r02034", *(f"rooms/r{number:05d}" for number in range(8500, 8565)))
 ALLOWED_HELP = frozenset({"help.244", "help.243", "help.201", "help.84", "help.85", "help.46"})
 SIGNATURE = b"HOLLOWDEEP_SYNTHETIC_HOME_OWNERSHIP\n"

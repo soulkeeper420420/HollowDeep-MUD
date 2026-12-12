@@ -11,6 +11,9 @@
 #include "hd_remort_store.h"
 #include "hd74_xp.h"
 #include "mextern.h"
+#ifdef HD_GUILD_AMENITIES_REPLAY
+#include "hd_breath_record.h"
+#endif
 #include <errno.h>
 #include <fcntl.h>
 #include <stddef.h>
@@ -243,6 +246,11 @@ static void seed_player(const char *name, const char *password)
     F_SET(&player, PPROMP); F_SET(&player, PAUTHD); F_SET(&player, PANSIC);
     F_SET(&player, PNOBRD); F_SET(&player, PNOAAT); F_SET(&player, PMALES);
     if (!strcmp(name, OWNER)) {
+#ifdef HD_GUILD_AMENITIES_REPLAY
+        entry = item(2000, "testblade", SHARP);
+        entry->shotscur = 2; entry->shotsmax = 30;
+        carry(&player, entry);
+#endif
         carry(&player, item(97001, "keepsake", MISC));
         carry(&player, item(97002, "token", MISC));
         carry(&player, item(97003, "token", MISC));
@@ -412,7 +420,12 @@ static void inspect(const char *name)
         if (off != home.vault_size || vault_nodes > 20) fail("vault total invalid");
         printf("]");
     }
-    printf(",\"vault_nodes\":%u}\n", vault_nodes);
+    printf(",\"vault_nodes\":%u", vault_nodes);
+#ifdef HD_GUILD_AMENITIES_REPLAY
+    printf(",\"hp\":%d,\"hpmax\":%d,\"mp\":%d,\"mpmax\":%d", player->hpcur,
+           player->hpmax, player->mpcur, player->mpmax);
+#endif
+    printf("}\n");
     free_crt(player);
 }
 
@@ -428,6 +441,26 @@ static void mutate(const char *operation)
     int disease = !strncmp(operation, "disease-", 8);
     int clear = !strcmp(operation, "clear-affliction");
     int affliction = poison || disease || clear;
+#ifdef HD_GUILD_AMENITIES_REPLAY
+    if (!strcmp(operation, "amenity-drain")) {
+        hd_breath_record breath;
+        read_snapshot(OWNER, raw, &length, &native, &receipts);
+        memcpy(&saved, raw, sizeof(saved));
+        saved.hpcur = 20;
+        saved.mpcur = 0;
+        for (i = 0; i < receipts.count; i++)
+            if (!strcmp(receipts.entries[i].claim_id, "ffffffffffffffffffffffffffffff79")) break;
+        if (i == receipts.count || hd_breath_record_decode(receipts.entries[i].manifest_sha256, &breath))
+            fail("synthetic player has no valid Breath record");
+        breath.current = 20;
+        if (hd_breath_record_encode(&breath, receipts.entries[i].manifest_sha256))
+            fail("synthetic Breath change was refused");
+        memcpy(raw, &saved, sizeof(saved));
+        rewrite(OWNER, raw, native, &receipts);
+        printf("{\"mutation\":\"amenity-drain\"}\n");
+        return;
+    }
+#endif
     if (affliction) count = 2;
     for (i = 0; i < count; ++i) {
         const char *name = i ? GUEST : OWNER;
@@ -465,7 +498,11 @@ static void mutate(const char *operation)
 int main(int argc, char **argv)
 {
     static const char *const mutations[] = {"owner-arrival", "cap-owner", "poison-entry", "disease-entry",
-        "poison-login", "disease-login", "clear-affliction"};
+        "poison-login", "disease-login", "clear-affliction"
+#ifdef HD_GUILD_AMENITIES_REPLAY
+        , "amenity-drain"
+#endif
+    };
     unsigned i;
     require_root();
     if (argc == 3 && !strcmp(argv[1], "inspect") && allowed(argv[2])) inspect(argv[2]);

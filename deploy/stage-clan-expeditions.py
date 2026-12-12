@@ -23,6 +23,10 @@ REPLAY_CHECKS = {"three ordered checkpoints", "first completion and weekly guard
                  "member deposit and leader withdrawal", "balance and history after restart"}
 WARDENS_CHECKS = {"War Table locked at two renown", "third report unlocks Oceancrest Wardens",
                   "War Table and vault persist after restart"}
+AMENITY_CHECKS = {"Workshop purchase and native repair access",
+                  "Sanctuary purchase recorded once with exact vault debits",
+                  "Sanctuary restores all three resources with a saved cooldown",
+                  "Sanctuary recovery and cooldown persist after restart"}
 
 
 def verified_sources(oceancrest, identify_manifest):
