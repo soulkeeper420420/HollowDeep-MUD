@@ -17,5 +17,6 @@ with tempfile.TemporaryDirectory(prefix='hollowdeep-staff-test-') as temporary:
     subprocess.run([args.cc, '-std=gnu99', '-Wall', '-Wextra', '-Werror',
                     '-DHOLLOWDEEP_STAFF_TEST_TIME', '-I', str(args.source.resolve()),
                     '-I', str(root / 'extensions'), str(root / 'tests/staff_test.c'),
-                    str(root / 'extensions/hollowdeep_staff.c'), '-o', str(executable)], check=True)
+                    str(root / 'extensions/hollowdeep_staff.c'),
+                    str(root / 'extensions/hollowdeep_bonus.c'), '-o', str(executable)], check=True)
     subprocess.run(([args.runner] if args.runner else []) + [str(executable), temporary], check=True, timeout=15)

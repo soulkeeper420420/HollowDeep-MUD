@@ -1,6 +1,7 @@
 /* Exercise actual staff permissions/persistence against native Mordor types. */
 #include "mstruct.h"
 #include "hollowdeep_staff.h"
+#include "hollowdeep_bonus.h"
 #include <assert.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -60,7 +61,9 @@ static void command(creature *player, const char *line, int moderation)
         word = strtok(NULL, " ");
     }
     output[0] = 0;
-    if (moderation) hmoderate(player, &parsed); else hstaff(player, &parsed);
+    if (moderation == 2) hbonus(player, &parsed);
+    else if (moderation) hmoderate(player, &parsed);
+    else hstaff(player, &parsed);
 }
 static void character(creature *player, const char *name, int fd, int class_id)
 {
@@ -126,6 +129,9 @@ int main(int argc, char **argv)
     command(&visitor, "hstaff list", 0); contains("Staff permission");
     command(&moderator, "hstaff list", 0); contains("Adminhero: admin");
     command(&moderator, "hstaff audit", 0); contains("Admin permission");
+    command(&moderator, "hstaff audit Visitor", 0); contains("Admin permission");
+    command(&visitor, "hmoderate review Modhero", 1); contains("Moderator permission");
+    command(&moderator, "hmoderate review Adminhero", 1); contains("below your own");
     command(&moderator, "hmoderate mute Adminhero", 1); contains("below your own");
     command(&moderator, "hmoderate mute Visitor 0", 1); contains("1-1440");
     command(&moderator, "hmoderate mute Visitor 1441", 1); contains("1-1440");
@@ -138,6 +144,10 @@ int main(int argc, char **argv)
         output[0] = 0; hmoderate(&moderator, &native); contains("muted for 1");
     }
     command(&moderator, "hmoderate mute Visitor 1", 1); contains("muted for 1");
+    command(&moderator, "hmoderate review Visitor", 1); contains("Visitor | online");
+    contains("Chat mute active for up to 1 more minute");
+    contains("Modhero mute Visitor 1");
+    check(!strstr(output, "grant"));
     for (i = 0; i < sizeof(chat_commands)/sizeof(chat_commands[0]); i++)
         check(hd_staff_blocks_command(&visitor, chat_commands[i]));
     check(!hd_staff_blocks_command(&visitor, 52));
@@ -156,6 +166,12 @@ int main(int argc, char **argv)
     check(broadcasts == 1);
     command(&moderator, "hmoderate kick Visitor", 1); contains("normal save/logout");
     check(disconnected == visitor.fd);
+    visitor.fd = -1;
+    command(&moderator, "hmoderate review visitor", 1); contains("Visitor | offline");
+    contains("Modhero kick Visitor");
+    contains("No active chat mute");
+    check(!strstr(output, "announce"));
+    visitor.fd = 4;
     disconnected = -1;
     command(&moderator, "hmoderate kick Adminhero", 1); contains("below your own"); check(disconnected == -1);
     visitor.class = CARETAKER;
@@ -164,6 +180,28 @@ int main(int argc, char **argv)
     command(&founder, "hstaff revoke Adminhero", 0); contains("now has the player role");
     check(hd_staff_role(&admin) == HD_ROLE_PLAYER);
     command(&founder, "hstaff audit", 0); contains("RECENT STAFF ACTIONS");
+    command(&founder, "hstaff audit Modhero", 0); contains("ACTIONS FOR Modhero");
+    contains("Modhero kick Visitor");
+    contains("Adminhero grant Modhero mod");
+    check(!strstr(output, "revoke Adminhero"));
+    command(&visitor, "hbonus presets", 2); contains("permission required");
+    command(&visitor, "hbonus start lantern", 2); contains("permission required");
+    command(&moderator, "hbonus presets", 2); contains("Lantern Night");
+    contains("Miner's Payday"); contains("Realm Festival");
+    command(&moderator, "hbonus start unknown", 2); contains("start <preset>");
+    command(&moderator, "hbonus start lantern", 2); contains("XP x2, gold x1, 30 minutes");
+    check(hd_bonus_xp(&visitor, 100) == 200 && hd_bonus_gold(100) == 100);
+    command(&moderator, "hbonus start payday", 2); contains("already active");
+    command(&visitor, "hbonus status", 2); contains("monster XP x2; monster gold x1");
+    clock_now += 1800;
+    check(hd_bonus_xp(&visitor, 100) == 100 && hd_bonus_gold(100) == 100);
+    command(&moderator, "hbonus start payday", 2); contains("XP x1, gold x2, 30 minutes");
+    check(hd_bonus_xp(&visitor, 100) == 100 && hd_bonus_gold(100) == 200);
+    command(&moderator, "hbonus stop", 2); contains("event stopped");
+    command(&founder, "hbonus start festival", 2); contains("XP x2, gold x2, 20 minutes");
+    command(&moderator, "hbonus stop", 2); contains("event creator's rank or higher");
+    command(&founder, "hbonus stop", 2); contains("event stopped");
+    command(&founder, "hstaff audit Modhero", 0); contains("eventtry Modhero preset:payday");
     file = fopen("hollowdeep-data/staff.db", "r"); assert(file);
     saved_size = fread(saved, 1, sizeof(saved)-1, file); saved[saved_size] = 0; fclose(file);
     check(!strstr(saved, "Welcome adventurers!"));

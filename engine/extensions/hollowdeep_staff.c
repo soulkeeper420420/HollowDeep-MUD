@@ -366,6 +366,22 @@ static int audit_action(struct staff_state *state, creature *actor, const char *
     return valid_audit(entry) && save_staff(state);
 }
 
+static void audit_recent(creature *player, const struct staff_state *state,
+                         const char *target, int moderation_only)
+{
+    unsigned i, shown = 0;
+    for (i = state->audit_count; i && shown < 10; i--) {
+        const struct audit_entry *row = &state->audit[i - 1];
+        if (strcmp(row->target, target) &&
+            (moderation_only || strcmp(row->actor, target))) continue;
+        if (moderation_only && strcmp(row->action, "mute") && strcmp(row->action, "unmute") &&
+            strcmp(row->action, "kick")) continue;
+        print(player->fd, "%lu %s %s %s %s\n", row->when, row->actor, row->action, row->target, row->value);
+        shown++;
+    }
+    if (!shown) print(player->fd, "No matching actions in the recent staff audit.\n");
+}
+
 int hd_staff_saved_name(const char *input, char *canonical)
 {
     return canonical_name(input, canonical) && account_exists(canonical);
@@ -517,14 +533,22 @@ int hstaff(creature *player, cmd *command)
             print(player->fd, "%s: %s %s\n", state.entries[i].name, ROLE_NAMES[state.entries[i].role], hd_staff_role_badge(state.entries[i].role));
         return 0;
     }
-    if (!strcmp(action, "audit") && command->num == 2) {
+    if (!strcmp(action, "audit") && (command->num == 2 || command->num == 3)) {
         if (hd_staff_rank(role) < hd_staff_rank(HD_ROLE_ADMIN)) { print(player->fd, "Admin permission required.\n"); return 0; }
-        print(player->fd, "RECENT STAFF ACTIONS (UTC epoch seconds)\n");
-        for (i = state.audit_count > 10 ? state.audit_count - 10 : 0; i < state.audit_count; i++) {
-            struct audit_entry *row = &state.audit[i];
-            print(player->fd, "%lu %s %s %s %s\n", row->when, row->actor, row->action, row->target, row->value);
+        if (command->num == 2) {
+            print(player->fd, "RECENT STAFF ACTIONS (UTC epoch seconds)\n");
+            /* Keep the existing unfiltered display in chronological order. */
+            for (i = state.audit_count > 10 ? state.audit_count - 10 : 0; i < state.audit_count; i++) {
+                const struct audit_entry *row = &state.audit[i];
+                print(player->fd, "%lu %s %s %s %s\n", row->when, row->actor, row->action, row->target, row->value);
+            }
+            if (!state.audit_count) print(player->fd, "No recorded staff actions.\n");
+        } else if (canonical_name(command->str[2], target)) {
+            print(player->fd, "RECENT STAFF ACTIONS FOR %s (newest first, UTC epoch seconds)\n", target);
+            audit_recent(player, &state, target, 0);
+        } else {
+            print(player->fd, "Use hstaff audit <character name>.\n");
         }
-        if (!state.audit_count) print(player->fd, "No recorded staff actions.\n");
         return 0;
     }
     if ((!strcmp(action, "grant") && command->num == 4) || (!strcmp(action, "revoke") && command->num == 3)) {
@@ -559,7 +583,7 @@ int hstaff(creature *player, cmd *command)
         print(player->fd, "%s now has the %s role. Native class and abilities are unchanged.\n", target, ROLE_NAMES[desired]);
         return 0;
     }
-    print(player->fd, "hstaff whoami | list | audit\nhstaff grant <name> <player|mod|implementor|admin|owner>\nhstaff revoke <name>\n");
+    print(player->fd, "hstaff whoami | list | audit [name]\nhstaff grant <name> <player|mod|implementor|admin|owner>\nhstaff revoke <name>\n");
     return 0;
 }
 
@@ -609,7 +633,8 @@ int hmoderate(creature *player, cmd *command)
         return 0;
     }
     if ((!strcmp(action, "mute") && (command->num == 3 || command->num == 4))
-            || ((!strcmp(action, "unmute") || !strcmp(action, "kick")) && command->num == 3)) {
+            || ((!strcmp(action, "unmute") || !strcmp(action, "kick") ||
+                 !strcmp(action, "review")) && command->num == 3)) {
         if (!canonical_name(command->str[2], target) || !account_exists(target)) {
             print(player->fd, "Choose an existing saved character (3-19 letters).\n"); return 0;
         }
@@ -623,6 +648,17 @@ int hmoderate(creature *player, cmd *command)
         }
         if (online && online->class >= CARETAKER && hd_staff_rank(role) < hd_staff_rank(HD_ROLE_OWNER)) {
             print(player->fd, "Only an owner may moderate a native caretaker.\n"); return 0;
+        }
+        if (!strcmp(action, "review")) {
+            index = entry_index(&state, target);
+            print(player->fd, "MODERATION REVIEW | %s | %s\n", target, online ? "online" : "offline");
+            if (index >= 0 && state.entries[index].muted_until > now)
+                print(player->fd, "Chat mute active for up to %lu more minute(s).\n",
+                      (state.entries[index].muted_until - now + 59) / 60);
+            else print(player->fd, "No active chat mute.\n");
+            print(player->fd, "Recent mutes, unmutes and kicks (newest first, UTC epoch seconds):\n");
+            audit_recent(player, &state, target, 1);
+            return 0;
         }
         if (!strcmp(action, "kick")) {
             if (!audit_action(&state, player, "kick", target, "-", now)) { storage_error(player); return 0; }
@@ -659,6 +695,6 @@ int hmoderate(creature *player, cmd *command)
         print(online->fd, "A staff member muted your chat for %lu minute(s).\n", minutes);
         return 0;
     }
-    print(player->fd, "hmoderate announce <message>\nhmoderate mute <name> [minutes]\nhmoderate unmute <name> | kick <name>\n");
+    print(player->fd, "hmoderate announce <message>\nhmoderate review <name>\nhmoderate mute <name> [minutes]\nhmoderate unmute <name> | kick <name>\n");
     return 0;
 }

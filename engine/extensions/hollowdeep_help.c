@@ -174,12 +174,12 @@ int dmcommands(creature *player, cmd *command)
     print(player->fd, "YOUR STAFF AND DM COMMANDS\n");
     if (rank < 0) print(player->fd, "Staff roles could not be verified. No role powers are listed.\n");
     if (rank >= 1) {
-        print(player->fd, "%s\nhstaff whoami | list\nhmoderate announce | mute | unmute | kick\nstaffclan who | say <message>\n", hd_staff_badge(player));
-        print(player->fd, "hbonus start <xp|gold|both> <multiplier> <minutes> | stop\n");
+        print(player->fd, "%s\nhstaff whoami | list\nhmoderate review <name> | announce | mute | unmute | kick\nstaffclan who | say <message>\n", hd_staff_badge(player));
+        print(player->fd, "hbonus presets | start <preset> | start <xp|gold|both> <multiplier> <minutes> | stop\n");
         print(player->fd, "Your event limits: x1-x%d, 1-%d minutes.\n", rank == 3 ? 20 : rank == 2 ? 10 : 5, rank >= 2 ? 1440 : 60);
     }
     if (hd_staff_can_read_game_log(player)) print(player->fd, "log [sessions|deaths] [1-30]\n");
-    if (rank >= 2) print(player->fd, "hstaff audit | grant <name> <role> | revoke <name>\nhbuild info | hdm goto <room> | restore\n");
+    if (rank >= 2) print(player->fd, "hstaff audit [name] | grant <name> <role> | revoke <name>\nhbuild info | hdm goto <room> | restore\n");
     if (rank == 3) print(player->fd, "hbuild assign <name> <start> [count] | unassign <name> | ranges\nhdm bring <name> | restore <name>\n");
     if (build == 1) print(player->fd, "BUILDING: hbuild mine | info | create | name | describe | link | unlink\nOwners have full-world editing access\n");
     else if (build < 0) print(player->fd, "Builder assignments could not be verified. No editing powers are listed.\n");

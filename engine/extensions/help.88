@@ -2,7 +2,7 @@ HSTAFF - Staff roles
 
 Syntax: hstaff whoami
         hstaff list
-        hstaff audit
+        hstaff audit [name]
         hstaff grant <name> <player|mod|implementor|admin|owner>
         hstaff revoke <name>
 
@@ -21,7 +21,8 @@ roles. Assigned builders edit only their ranges; owners edit any room.
 Timed rewards: help hbonus. Class, level and legacy * permissions stay intact.
 Roster access requires mod or implementor; recent audit access requires admin. The last
 64 staff action records persist with the role data. The audit records actor,
-action, target and duration/role, never announcements or passwords.
+action, target and duration/role, never announcements or passwords. Give a
+character name to see up to ten matching records as actor or target.
 
 Example, as the founder:
   hstaff grant Aria admin
