@@ -28,6 +28,39 @@ home, isolation = ocean.home, ocean.isolation
 
 
 class Replay(ocean.Replay):
+    def run_artifact_night(self):
+        self.fixture("seed")
+        admin, player = home.OWNER, home.GUEST
+        data = self.rootfs / "hollowdeep-data"
+        for path, contents in (
+                (data / "staff.db", f"HOLLOWDEEP_STAFF 1 1 0\n{admin} 2 0\n"),
+                (data / "artifact-night.db", f"HOLLOWDEEP_ARTIFACTS1 0\n1 {player} 0\n0 - 0\n0 - 0\n")):
+            with path.open("x") as file:
+                file.write(contents)
+                os.fchown(file.fileno(), 65534, 65534)
+        self.start()
+        self.login(admin)
+        self.login(player)
+        self.command(player, "artifact start 15", "Admin permission required")
+        self.command(admin, "artifact start 15", "Artifact Night is open")
+        self.command(player, "artifact status", "ARTIFACT NIGHT")
+        self.check("only authorized staff can open Artifact Night", True)
+        self.command(admin, "artifact claim mantle", "no pending claim")
+        self.command(player, "artifact claim mantle", "found Cinderwake Mantle")
+        self.command(player, "inventory", "- An artifact")
+        self.command(player, "identify mantle", "Arm a ward")
+        self.command(player, "artifact claim mantle", "no pending claim")
+        self.check("reserved award is delivered once and identified", True)
+        self.drop()
+        self.stop(abrupt=True)
+        self.start()
+        self.login(player)
+        inventory = self.command(player, "inventory", "Cinderwake Mantle")
+        self.command(player, "artifact claim mantle", "no pending claim")
+        self.check("artifact and one-copy claim survive restart", inventory.count("Cinderwake Mantle") == 1)
+        self.drop()
+        self.stop()
+
     def run_staff_events(self):
         self.fixture("seed")
         admin, mod, target = home.OWNER, home.GUEST, home.STRANGER
@@ -238,6 +271,7 @@ def worker(config_path):
     try:
         binary = replay.rootfs / "bin/hollowdeep"
         expected = (stage.STAFF_EVENT_HELP if cfg.get("staff_events") else
+                    {stage.ARTIFACT_HELP} if cfg.get("artifact_night") else
                     {f"rooms/r{number:05}" for number in stage.ROOMS} | {"help/help.240"})
         if (set(cfg["world"]) != expected or home.digest(home.regular(binary)) != cfg["binary"] or
                 any(home.digest(home.regular(replay.rootfs / name)) != sha for name, sha in cfg["world"].items())):
@@ -245,6 +279,9 @@ def worker(config_path):
         if cfg.get("staff_events"):
             replay.run_staff_events()
             checks = stage.STAFF_EVENT_CHECKS
+        elif cfg.get("artifact_night"):
+            replay.run_artifact_night()
+            checks = stage.ARTIFACT_CHECKS
         else:
             replay.run()
             checks = stage.REPLAY_CHECKS
@@ -271,7 +308,8 @@ def run(candidate, output):
     os.umask(0o077)
     raw = home.regular(candidate / "manifest.json")
     manifest = json.loads(raw.read_text())
-    help_paths = stage.STAFF_EVENT_HELP if manifest.get("staff_events") else {"help/help.240"}
+    help_paths = (stage.STAFF_EVENT_HELP if manifest.get("staff_events") else
+                  {stage.ARTIFACT_HELP} if manifest.get("artifact_night") else {"help/help.240"})
     world = {**manifest["rooms"], **{path: manifest["candidate"][path] for path in help_paths}}
     binary = manifest["candidate"][stage.BINARY]
     if any(home.digest(home.regular(candidate / name)) != sha
@@ -290,7 +328,8 @@ def run(candidate, output):
                                   "world": world, "manifest": home.digest(raw),
                                   "wardens": manifest.get("wardens", False),
                                   "amenities": manifest.get("amenities", False),
-                                  "staff_events": manifest.get("staff_events", False)}) + "\n")
+                                  "staff_events": manifest.get("staff_events", False),
+                                  "artifact_night": manifest.get("artifact_night", False)}) + "\n")
     with (output / "replay.log").open("wb") as log:
         process = subprocess.Popen(["unshare", "--mount", "--net", "--pid", "--fork", "--kill-child=KILL",
                                     "--mount-proc", sys.executable, "-B", str(Path(__file__).resolve()),

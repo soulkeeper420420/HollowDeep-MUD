@@ -32,6 +32,10 @@ STAFF_EVENT_CHECKS = {"moderators review saved characters without admin access",
                       "admin audit filters by actor or target",
                       "event presets enforce rank and stacking rules",
                       "active mute and preset rewards survive restart"}
+ARTIFACT_HELP = "help/help.247"
+ARTIFACT_CHECKS = {"only authorized staff can open Artifact Night",
+                   "reserved award is delivered once and identified",
+                   "artifact and one-copy claim survive restart"}
 
 
 def verified_sources(oceancrest, identify_manifest):

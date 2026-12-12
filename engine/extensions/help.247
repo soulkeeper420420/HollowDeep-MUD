@@ -1,0 +1,20 @@
+ARTIFACT - Artifact Night and named gear
+
+artifact status                    Check the hunt and the three artifacts.
+artifact claim <artifact>           Collect an award reserved to you.
+artifact invoke <artifact>          Use an artifact you claimed and wear.
+artifact invoke signet <player>     Shield a party member in your room.
+
+During Artifact Night, eligible killing blows against the Crypt Keeper,
+Pirate Captain, and Paranoid Wizard can reserve a single realm copy each.
+Claim it with mantle, signet, or ledger. Pending awards can be claimed
+after the hunt closes. Claimed items and cooldowns persist after restart.
+
+The Cinderwake Mantle wards one monster melee hit during casting recovery
+after a successful cast. Oathglass Signet redirects up to half of an ally's
+next monster melee hit. Both wards last 30 seconds after invoking.
+Ledger of Lost Roads reveals one searchable secret exit without opening it.
+Identify a carried or worn artifact to read the ability and cooldown.
+
+Admins can use artifact start <minutes> or artifact stop. Reopening the
+pilot hunt continues the same set of one-copy realm awards.
