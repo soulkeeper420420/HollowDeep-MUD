@@ -218,6 +218,54 @@ static void carry(creature *player, object *entry)
     append(&player->first_obj, entry);
 }
 
+#ifdef HD_ELEMENTAL_REPLAY
+#include "hd_elemental_loot.inc"
+
+static void seed_elemental_scrolls(creature *player)
+{
+    room battlefield;
+    creature boss;
+    etag contribution;
+    object scroll, *entry;
+    int i;
+
+    memset(&battlefield, 0, sizeof battlefield);
+    memset(&boss, 0, sizeof boss);
+    memset(&contribution, 0, sizeof contribution);
+    boss.type = MONSTER;
+    boss.parent_rom = &battlefield;
+    boss.first_enm = &contribution;
+    strcpy(contribution.enemy, player->name);
+    F_SET(&boss, MPERMT);
+    player->parent_rom = &battlefield;
+    for (i = 0; i < sizeof hd_elemental_bosses / sizeof hd_elemental_bosses[0]; i++) {
+        int roll, drops = 0;
+        battlefield.rom_num = hd_elemental_bosses[i].room;
+        strcpy(boss.name, hd_elemental_bosses[i].boss);
+        contribution.damage = 0;
+        if (hd_elemental_loot_kind(&boss, player) >= 0) fail("scroll drop without a contribution");
+        contribution.damage = 1;
+        if (hd_elemental_loot_kind(&boss, player) != i) fail("elemental boss does not match");
+        F_SET(&boss, MDMFOL);
+        if (hd_elemental_loot_kind(&boss, player) >= 0) fail("possessed boss drops a scroll");
+        F_CLR(&boss, MDMFOL);
+        battlefield.rom_num++;
+        if (hd_elemental_loot_kind(&boss, player) >= 0) fail("wrong room drops a scroll");
+        battlefield.rom_num--;
+        for (roll = 1; roll <= 100; roll++)
+            drops += hd_elemental_scroll(&scroll, i, roll);
+        if (drops != 5 || !hd_elemental_scroll(&scroll, i, 5) ||
+                scroll.type != SCROLL || scroll.magicpower != 57 + i || scroll.shotscur != 1)
+            fail("rare scroll odds or saved spell encoding differ");
+        entry = malloc(sizeof *entry);
+        if (!entry) fail("elemental scroll allocation failed");
+        *entry = scroll;
+        carry(player, entry);
+    }
+    player->parent_rom = NULL;
+}
+#endif
+
 static void seed_player(const char *name, const char *password)
 {
     creature player;
@@ -272,6 +320,9 @@ static void seed_player(const char *name, const char *password)
         entry = item(98003, "permanent", MISC); F_SET(entry, OPERM2); carry(&player, entry);
         carry(&player, item(98004, "coins", MONEY));
     }
+#ifdef HD_ELEMENTAL_REPLAY
+    if (!strcmp(name, GUEST)) seed_elemental_scrolls(&player);
+#endif
     if (hd_store_create_player(name, &player) != HD_STORE_OK ||
         hd_store_save_claim(name, &player, CLAIM_ID, CLAIM_DIGEST) != HD_STORE_OK)
         fail("native synthetic character creation failed");
