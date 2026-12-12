@@ -75,6 +75,7 @@ jobs:
       - name: Exercise native behavior with 32-bit types
         run: |
           CC="$RUNNER_TEMP/gcc32" python3 engine/tests/test_game_commands.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
+          CC="$RUNNER_TEMP/gcc32" python3 engine/tests/test_artifact_night.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
           CC="$RUNNER_TEMP/gcc32" python3 engine/tests/test_extensions.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
           CC="$RUNNER_TEMP/gcc32" python3 engine/tests/test_learning.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
           CC="$RUNNER_TEMP/gcc32" python3 engine/tests/test_remort.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
