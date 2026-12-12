@@ -88,6 +88,8 @@ def transform(snapshot):
             "    identify_flags(player, item, slot, color);\n    hd_artifact_identify(player, item);")
     replace("hollowdeep_staff.c", 'strcmp(name, "game-log.db")) || !data_directory()',
             'strcmp(name, "game-log.db") && strcmp(name, "artifact-night.db")) || !data_directory()')
+    replace("hollowdeep_staff.c", 'strcmp(name, "deities.db")) || !data_directory()',
+            'strcmp(name, "deities.db") && strcmp(name, "artifact-night.db")) || !data_directory()')
     replace("hd_player_store.c", '        || !strcmp(claim, HD_CLAN_SANCTUARY_ID)',
             '        || !strcmp(claim, HD_CLAN_SANCTUARY_ID)\n'
             '        || !strcmp(claim, "ffffffffffffffffffffffffffffff88")\n'
