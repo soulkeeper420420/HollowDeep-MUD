@@ -58,6 +58,33 @@ int main(void) {
     return 0;
 }
 """
+if "--mirror5" in sys.argv:
+    assignment, = (line for line in magic.splitlines() if "if (index == 3) state->images =" in line)
+    marker = "int main(void) {"
+    code = code.replace(marker, """
+static void arm_images(extra *state, int index) {
+    state->ward_until[index] = 160;
+    """ + assignment + """
+}
+""" + marker)
+    marker = "    state.ward_until[6] = state.ward_until[7] = state.ward_until[8] = 101;"
+    code = code.replace(marker, """
+    {
+        int hit;
+        arm_images(&state, 3);
+        assert(state.images == 5);
+        for (hit = 1; hit <= 5; hit++) {
+            assert(hd_ward_melee(&m,&p,17) == 0);
+            assert(state.images == 5 - hit);
+        }
+        assert(state.ward_until[3] == 0);
+        assert(hd_ward_melee(&m,&p,17) == 17);
+        arm_images(&state, 3);
+        state.ward_until[3] = 100;
+        assert(hd_ward_melee(&m,&p,17) == 17);
+        hd_clear_wards(&p);
+    }
+""" + marker, 1)
 with tempfile.TemporaryDirectory(dir=src.parent.parent) as temp:
     binary = Path(temp) / "wardtest"
     subprocess.run(["gcc", "-m32", "-I", str(src), "-x", "c", "-", "-o", str(binary)],
