@@ -185,6 +185,23 @@ static void make_room(int number, int trainer, const char *name,
         exits[i].room = targets[i]; tags[i].ext = &exits[i];
         tags[i].next_tag = i + 1 < count ? &tags[i + 1] : NULL;
     }
+#ifdef HD_VOID_REALM_REPLAY
+    if (number == 1) {
+        static creature dummy;
+        static ctag tag;
+        strcpy(dummy.name, "training wisp");
+        strcpy(dummy.key[0], "wisp");
+        dummy.type = MONSTER;
+        dummy.hpcur = dummy.hpmax = 500;
+        dummy.mpcur = dummy.mpmax = 100;
+        dummy.experience = 20000;
+        dummy.level = 5;
+        dummy.thaco = 100;
+        dummy.ndice = dummy.sdice = 1;
+        tag.crt = &dummy;
+        location.first_mon = &tag;
+    }
+#endif
     location.first_ext = count ? tags : NULL;
     snprintf(path, sizeof(path), "rooms/r%05d", number);
     fd = open(path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600);
@@ -217,6 +234,28 @@ static void carry(creature *player, object *entry)
     entry->parent_crt = player;
     append(&player->first_obj, entry);
 }
+
+#ifdef HD_VOID_REALM_REPLAY
+#include "hd_elemental_loot.inc"
+static void seed_voidrealm(creature *player)
+{
+    int counts[70] = {0}, kind, roll;
+    object scroll, *entry;
+    for (kind = 0; kind < 4; kind++) {
+        for (roll = 1; roll <= 100; roll++) {
+            if (!hd_elemental_scroll(&scroll, kind, roll)) continue;
+            if (scroll.magicpower < 57 || scroll.magicpower > 70) fail("unexpected scroll");
+            if (++counts[scroll.magicpower - 1] != 1 || scroll.magicpower <= 67) continue;
+            entry = malloc(sizeof *entry);
+            if (!entry) fail("scroll allocation failed");
+            *entry = scroll;
+            carry(player, entry);
+        }
+    }
+    for (kind = 56; kind < 70; kind++)
+        if (counts[kind] != 5) fail("unexpected scroll odds");
+}
+#endif
 
 #ifdef HD_HEAL_REPLAY
 #include "hd_elemental_loot.inc"
@@ -335,6 +374,14 @@ static void seed_player(const char *name, const char *password)
         player.hpcur = 580;
     } else player.hpcur = 500;
     if (!strcmp(name, GUEST) || !strcmp(name, STRANGER)) seed_healing(&player);
+#endif
+#ifdef HD_VOID_REALM_REPLAY
+    if (!strcmp(name, GUEST)) {
+        player.level = 15;
+        player.hpcur = 450;
+        player.mpcur = 300;
+        seed_voidrealm(&player);
+    }
 #endif
     player.experience = hd74_xp_for_life_next(player.level - 1, 0);
     if (player.experience < 0) fail("synthetic progression unavailable");

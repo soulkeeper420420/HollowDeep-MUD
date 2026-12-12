@@ -29,11 +29,15 @@ home, isolation = ocean.home, ocean.isolation
 elemental = load("elemental_mastery_stage", "stage-elemental-mastery.py")
 
 
+voidrealm = load("voidrealm_stage", "stage-voidrealm.py")
 healing = load("healing_stage", "stage-room-heal.py")
 wards = load("ward_stage", "stage-wards.py")
 
 
 def replay_help(config):
+    if config.get("voidrealm"):
+        return voidrealm.HELP
+
     if config.get("room_heal"):
         return healing.HELP
     if config.get("wards"):
@@ -48,6 +52,77 @@ def replay_help(config):
 
 
 class Replay(ocean.Replay):
+    def run_voidrealm(self):
+        self.fixture("seed")
+        player = home.GUEST
+        self.start()
+        self.login(player)
+        ledger = self.rootfs / "hollowdeep-data/staff.db"
+        for role in (2, 4, 5, 1, 0):
+            with ledger.open("w") as file:
+                file.write(f"HOLLOWDEEP_STAFF 1 1 0\n{player} {role} 0\n" if role else "HOLLOWDEEP_STAFF 1 0 0\n")
+                os.fchown(file.fileno(), 65534, 65534)
+            if role:
+                self.command(player, "who", {2: "[GOD]", 4: "[IMP]", 5: "[BLD]", 1: "[CT]"}[role])
+            if role == 5:
+                self.command(player, "hbuild mine", "BUILDER ROOM RANGES")
+                self.command(player, "hbuild create 990", "assigned room range")
+                with ledger.with_name("builders.db").open("x") as ranges:
+                    ranges.write(f"HOLLOWDEEP_BUILDERS 1 1\n{player} 991 992\n")
+                    os.fchown(ranges.fileno(), 65534, 65534)
+                self.command(player, "hbuild create 991", "Created room 991.")
+                self.command(player, "hbuild create 990", "assigned room range")
+                self.command(player, "hdm goto 1", "Admin permission required")
+                self.command(player, "hmoderate review Homeowner", "Moderator permission required")
+                self.command(player, "hstaff list", "Staff permission required")
+            if role in (2, 4, 5):
+                listing = self.command(player, "spells", "drain-soul")
+                if "room-heal" not in listing or "harm" not in listing:
+                    raise RuntimeError("Incomplete staff spells")
+                self.command(player, "cast harm nobody", "Choose a hostile monster")
+            else:
+                self.command(player, "spells", "Spells known: 2 ")
+                self.command(player, "cast harm wisp", "don't know that spell")
+        self.check("staff access follows role changes", True)
+        self.command(player, "spells", "Void: 0% (0 realm XP)")
+        self.command(player, "cast harm wisp", "don't know that spell")
+        for name, cost, *_ in voidrealm.SPELLS:
+            self.command(player, "help " + name, f"MP cost: {cost}")
+            self.command(player, "study " + name, "You learn the " + name + " spell.")
+        known = self.command(player, "spells", "drain-soul")
+        self.check("scroll learning and separate proficiency",
+                   "magic-missile" not in known and all(row[0] in known for row in voidrealm.SPELLS) and not self.snapshot(player)["inventory"])
+
+        def points():
+            response = self.command(player, "spells", "realm XP")
+            return int(re.search(r"([0-9]+) realm XP", response).group(1))
+
+        before = self.snapshot(player)
+        self.command(player, "cast harm nobody", "Choose a hostile monster")
+        self.command(player, "cast harm wisp", "Your harm hits")
+        earned = points()
+        self.command(player, "save", "Player saved.")
+        after = self.snapshot(player)
+        self.check("shared realm progression", earned > 0 and before["proficiency"] == after["proficiency"]
+                   and before["realm"] == after["realm"])
+        self.drop()
+        self.stop(abrupt=True)
+        self.start()
+        self.login(player)
+        if points() != earned:
+            raise RuntimeError("Lost Void progress at restart")
+        for spell, expected in (("harm", "Your harm hits"), ("drain-mana", "You drain"),
+                                ("drain-soul", "You recover")):
+            time.sleep(3.1)
+            self.command(player, "cast " + spell + " wisp", expected)
+            current = points()
+            if current <= earned:
+                raise RuntimeError("Missing shared realm gain from " + spell)
+            earned = current
+        self.check("rank survives restart and drains work", True)
+        self.drop()
+        self.stop()
+
     def run_healing(self):
         self.fixture("seed")
         healer, ally, stranger = home.GUEST, home.OWNER, home.STRANGER
@@ -389,12 +464,15 @@ def worker(config_path):
     try:
         binary = replay.rootfs / "bin/hollowdeep"
         expected = replay_help(cfg)
-        if not any(cfg.get(mode) for mode in ("room_heal", "wards", "elemental_mastery", "staff_events", "artifact_night")):
+        if not any(cfg.get(mode) for mode in ("voidrealm", "room_heal", "wards", "elemental_mastery", "staff_events", "artifact_night")):
             expected |= {f"rooms/r{number:05}" for number in stage.ROOMS}
         if (set(cfg["world"]) != expected or home.digest(home.regular(binary)) != cfg["binary"] or
                 any(home.digest(home.regular(replay.rootfs / name)) != sha for name, sha in cfg["world"].items())):
             raise RuntimeError("Replay inputs differ from the tested candidate.")
-        if cfg.get("room_heal"):
+        if cfg.get("voidrealm"):
+            replay.run_voidrealm()
+            checks = voidrealm.CHECKS
+        elif cfg.get("room_heal"):
             replay.run_healing()
             checks = healing.CHECKS
         elif cfg.get("wards"):
@@ -453,6 +531,8 @@ def run(candidate, output):
         defines += ("HD_WARDS_REPLAY",)
     if manifest.get("room_heal"):
         defines += ("HD_HEAL_REPLAY",)
+    if manifest.get("voidrealm"):
+        defines += ("HD_VOID_REALM_REPLAY",)
     fixture = home.build_fixture(candidate, output, adapter, defines)
     home.prepare_rootfs(candidate, fixture, output, adapter, sorted(world))
     config = output / "replay-config.json"
@@ -461,6 +541,7 @@ def run(candidate, output):
                                   "wardens": manifest.get("wardens", False),
                                   "amenities": manifest.get("amenities", False),
                                   "staff_events": manifest.get("staff_events", False),
+                                  "voidrealm": manifest.get("voidrealm", False),
                                   "room_heal": manifest.get("room_heal", False),
                                   "wards": manifest.get("wards", False),
                                   "elemental_mastery": manifest.get("elemental_mastery", False),
