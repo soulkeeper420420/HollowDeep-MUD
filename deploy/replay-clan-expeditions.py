@@ -52,17 +52,31 @@ def replay_help(config):
 
 
 class Replay(ocean.Replay):
-    def run_voidrealm(self):
+    def run_voidrealm(self, titles=False):
         self.fixture("seed")
         player = home.GUEST
         self.start()
         self.login(player)
         ledger = self.rootfs / "hollowdeep-data/staff.db"
-        for role in (2, 4, 5, 1, 0):
+        roles = (2, 4, 5, 1, 0)
+        if titles:
+            roles = (3, *roles)
+            original = self.command(player, "who", player)
+        for role in roles:
             with ledger.open("w") as file:
                 file.write(f"HOLLOWDEEP_STAFF 1 1 0\n{player} {role} 0\n" if role else "HOLLOWDEEP_STAFF 1 0 0\n")
                 os.fchown(file.fileno(), 65534, 65534)
-            if role:
+            if titles:
+                row = self.command(player, "who", player)
+                if role:
+                    badge, title = {3: ("OWNER", "Owner"), 2: ("GOD", "GOD"), 4: ("IMP", "IMP"),
+                                    5: ("BLD", "Builder"), 1: ("CT", "CT")}[role]
+                    expected = f"[{badge}] {player} {title} Human"
+                    if expected not in " ".join(row.split()):
+                        raise RuntimeError(f"Expected {expected}, got {row!r}")
+                elif row != original:
+                    raise RuntimeError(f"Normal title not restored: {row!r} versus {original!r}")
+            elif role:
                 self.command(player, "who", {2: "[GOD]", 4: "[IMP]", 5: "[BLD]", 1: "[CT]"}[role])
             if role == 5:
                 self.command(player, "hbuild mine", "BUILDER ROOM RANGES")
@@ -75,7 +89,7 @@ class Replay(ocean.Replay):
                 self.command(player, "hdm goto 1", "Admin permission required")
                 self.command(player, "hmoderate review Homeowner", "Moderator permission required")
                 self.command(player, "hstaff list", "Staff permission required")
-            if role in (2, 4, 5):
+            if role in (2, 3, 4, 5):
                 listing = self.command(player, "spells", "drain-soul")
                 if "room-heal" not in listing or "harm" not in listing:
                     raise RuntimeError("Incomplete staff spells")
@@ -83,6 +97,8 @@ class Replay(ocean.Replay):
             else:
                 self.command(player, "spells", "Spells known: 2 ")
                 self.command(player, "cast harm wisp", "don't know that spell")
+        if titles:
+            self.check("staff titles and normal class fallback", True)
         self.check("staff access follows role changes", True)
         self.command(player, "spells", "Void: 0% (0 realm XP)")
         self.command(player, "cast harm wisp", "don't know that spell")
@@ -470,8 +486,10 @@ def worker(config_path):
                 any(home.digest(home.regular(replay.rootfs / name)) != sha for name, sha in cfg["world"].items())):
             raise RuntimeError("Replay inputs differ from the tested candidate.")
         if cfg.get("voidrealm"):
-            replay.run_voidrealm()
+            replay.run_voidrealm(cfg.get("staff_titles"))
             checks = voidrealm.CHECKS
+            if cfg.get("staff_titles"):
+                checks = checks | {"staff titles and normal class fallback"}
         elif cfg.get("room_heal"):
             replay.run_healing()
             checks = healing.CHECKS
@@ -541,7 +559,7 @@ def run(candidate, output):
                                   "wardens": manifest.get("wardens", False),
                                   "amenities": manifest.get("amenities", False),
                                   "staff_events": manifest.get("staff_events", False),
-                                  "voidrealm": manifest.get("voidrealm", False),
+                                  "voidrealm": manifest.get("voidrealm", False), "staff_titles": manifest.get("staff_titles", False),
                                   "room_heal": manifest.get("room_heal", False),
                                   "wards": manifest.get("wards", False),
                                   "elemental_mastery": manifest.get("elemental_mastery", False),
