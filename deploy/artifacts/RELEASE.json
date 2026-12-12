@@ -47,18 +47,18 @@
   "artifacts": [
     {
       "file": "hollowdeep-native-update.py",
-      "sha256": "63987d0cd76113c051fe285f61bb9e96e114e82f93706206f34073bd8ba399de",
-      "payload_sha256": "dec47aa5dc515e6d57aed3b7c525cf8d466ca5f6bb8cd47504d2e5ede95fedc6"
+      "sha256": "6271a3b36b217e1c4cf850a6fb05220e28a4a7fcb63b59eec1e2a18509865268",
+      "payload_sha256": "0375b3133a07dc8794b53a4fc0f0745509a7032476f480d9c41f81eaae4baa8a"
     },
     {
       "file": "hollowdeep-native-update-from-repair.py",
-      "sha256": "3073fa9b956cc697c6c1795ac6423369beef5f482a61ff5d08850818f2c73f06",
-      "payload_sha256": "8bec3bccff39fb6588e112a7fcc5e5aae1b93c030066ced804a5b02558f4928f"
+      "sha256": "ec81dee6c3e9ecf00f03db38325b6bde1f4e1fc87781ce7fe27706a01a0d97e6",
+      "payload_sha256": "ed39d75080b32589a603813b8e5887bab55c3f8a1e91634d4dcd0d660fdad5bb"
     },
     {
       "file": "hollowdeep-native-update-from-legacy.py",
-      "sha256": "8979b0d2b992808e7e78ba606306c25502b442080d4a91836205181fd25c748d",
-      "payload_sha256": "ef5a51e077ef78ac41c8f385c5224b7d9ba6c8ca6be4955c698fb319671ccc29"
+      "sha256": "20b21ffab10be30a08cd450a0eda53f611d6082f13c5357a32b3cdf973e2f36b",
+      "payload_sha256": "dfb6b492fab9039d27cbbff5999e160692e87ae7d47db8724cff17f33b88efe3"
     },
     {
       "file": "hollowdeep-browser-setup.py",
@@ -67,16 +67,16 @@
     },
     {
       "file": "hollowdeep-update.py",
-      "sha256": "82ab3e65e4263bfcf51bace208f801a8056f254e9226e54671a68f5e30f64252",
+      "sha256": "920492c88400d69684536bdd76490e9954a22e89ff2ae4d3cc28f8cc816f3d42",
       "kind": "automatic selector with all three reviewed native installers"
     }
   ],
   "installer_publication": {
-    "status": "Guild Workshop and Sanctuary source kit verified",
+    "status": "Moderation review and realm event presets",
     "workshop_index_files": 84,
-    "workshop_index_sha256": "b46bbaf9bbb321df1fea05830f23539a3119ccff8b54440fa10a4967848ac577"
+    "workshop_index_sha256": "569f7c920510ba61499001c01d143d879415873341f5f99e08c77f8626fbc964"
   },
-  "source_kit_sha256": "299154d2d28233a8c06efbb54e57d6f5f617a073fe54bd6d663d048fd36711e6",
+  "source_kit_sha256": "b5a3ff109cdcbb580d459cf540de156d9d7ef54efd0a36799919668d906a7219",
   "oceancrest_guild_halls": {
     "reviewed_source_commit": "3cc3426b73925c32703275c92c0058c4c064d06f",
     "native_replay": {
@@ -118,5 +118,12 @@
     "tested_binary_sha256": "180262fac0466f536f9ac1c1ca72bce258c102eceba73e534d66aea9e35066c7",
     "isolated_replay_checks_passed": 11,
     "vault_store_checks_passed": 42261
+  },
+  "staff_event_operations": {
+    "activation_adapter": "deploy/stage-staff-event-operations.py",
+    "tested_manifest_sha256": "505aef20e6ad5cca771b05701aa3a6ec79310ff14cb664779ff96b7090a60337",
+    "tested_binary_sha256": "2e5094d9b4de76f7e0dce8e589044b28bdd5c2baf611c9d3e6f704dc4736b3cf",
+    "isolated_replay_checks_passed": 4,
+    "staff_checks_passed": 113
   }
 }
