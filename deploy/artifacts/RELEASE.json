@@ -72,11 +72,11 @@
     }
   ],
   "installer_publication": {
-    "status": "Lantern Watch and clan vault source kit for review",
+    "status": "Lantern Watch and clan vault source kit verified",
     "workshop_index_files": 83,
     "workshop_index_sha256": "3c1baef6aab61fda7059c0d0972bb2819199811592de85a411c51aa3c0c279f2"
   },
-  "source_kit_sha256": "4919622e76856a568ad4454d56a80988b96fef8517a4a4184bc6bb89a18fed98",
+  "source_kit_sha256": "08407cad40ddcf82c634811ebc5c412a117dbb75cc2164c11b5956c9b5473c12",
   "oceancrest_guild_halls": {
     "reviewed_source_commit": "3cc3426b73925c32703275c92c0058c4c064d06f",
     "native_replay": {
@@ -92,5 +92,15 @@
     "website_news_url": "https://www.hollowdeepmud.com/hollowdeep-site/news.php#oceancrest-guild-halls",
     "github_release_url": "https://github.com/soulkeeper420420/HollowDeep-MUD/releases/tag/oceancrest-guild-halls",
     "discord_changelog": "Published and verified"
+  },
+  "oceancrest_lantern_watch": {
+    "live": true,
+    "activation_adapter": "deploy/stage-clan-expeditions.py",
+    "reviewed_source_commit": "83729672f5f54d12841953968706636516832128",
+    "tested_manifest_sha256": "e32a21777111f185bbb86d0169841c95aa0e39d20542ae5df78568f316414324",
+    "running_binary_sha256": "b9485e60bf8801638822c7e25cdd045c7f2767b8b21e4ce2dc71e6b8898a10db",
+    "isolated_replay_checks_passed": 4,
+    "vault_store_checks_passed": 42261,
+    "website_news_url": "https://www.hollowdeepmud.com/hollowdeep-site/news.php#oceancrest-lantern-watch"
   }
 }
