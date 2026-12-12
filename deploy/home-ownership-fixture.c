@@ -239,12 +239,12 @@ static void carry(creature *player, object *entry)
 #include "hd_elemental_loot.inc"
 static void seed_voidrealm(creature *player)
 {
-    int counts[69] = {0}, kind, roll;
+    int counts[70] = {0}, kind, roll;
     object scroll, *entry;
     for (kind = 0; kind < 4; kind++) {
         for (roll = 1; roll <= 100; roll++) {
             if (!hd_elemental_scroll(&scroll, kind, roll)) continue;
-            if (scroll.magicpower < 57 || scroll.magicpower > 69) fail("unexpected scroll");
+            if (scroll.magicpower < 57 || scroll.magicpower > 70) fail("unexpected scroll");
             if (++counts[scroll.magicpower - 1] != 1 || scroll.magicpower <= 67) continue;
             entry = malloc(sizeof *entry);
             if (!entry) fail("scroll allocation failed");
@@ -252,7 +252,7 @@ static void seed_voidrealm(creature *player)
             carry(player, entry);
         }
     }
-    for (kind = 56; kind < 69; kind++)
+    for (kind = 56; kind < 70; kind++)
         if (counts[kind] != 5) fail("unexpected scroll odds");
 }
 #endif

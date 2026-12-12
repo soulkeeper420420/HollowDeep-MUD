@@ -57,6 +57,33 @@ class Replay(ocean.Replay):
         player = home.GUEST
         self.start()
         self.login(player)
+        ledger = self.rootfs / "hollowdeep-data/staff.db"
+        for role in (2, 4, 5, 1, 0):
+            with ledger.open("w") as file:
+                file.write(f"HOLLOWDEEP_STAFF 1 1 0\n{player} {role} 0\n" if role else "HOLLOWDEEP_STAFF 1 0 0\n")
+                os.fchown(file.fileno(), 65534, 65534)
+            if role:
+                self.command(player, "who", {2: "[GOD]", 4: "[IMP]", 5: "[BLD]", 1: "[CT]"}[role])
+            if role == 5:
+                self.command(player, "hbuild mine", "BUILDER ROOM RANGES")
+                self.command(player, "hbuild create 990", "assigned room range")
+                with ledger.with_name("builders.db").open("x") as ranges:
+                    ranges.write(f"HOLLOWDEEP_BUILDERS 1 1\n{player} 991 992\n")
+                    os.fchown(ranges.fileno(), 65534, 65534)
+                self.command(player, "hbuild create 991", "Created room 991.")
+                self.command(player, "hbuild create 990", "assigned room range")
+                self.command(player, "hdm goto 1", "Admin permission required")
+                self.command(player, "hmoderate review Homeowner", "Moderator permission required")
+                self.command(player, "hstaff list", "Staff permission required")
+            if role in (2, 4, 5):
+                listing = self.command(player, "spells", "drain-soul")
+                if "room-heal" not in listing or "harm" not in listing:
+                    raise RuntimeError("Incomplete staff spells")
+                self.command(player, "cast harm nobody", "Choose a hostile monster")
+            else:
+                self.command(player, "spells", "Spells known: 2 ")
+                self.command(player, "cast harm wisp", "don't know that spell")
+        self.check("staff access follows role changes", True)
         self.command(player, "spells", "Void: 0% (0 realm XP)")
         self.command(player, "cast harm wisp", "don't know that spell")
         for name, cost, *_ in voidrealm.SPELLS:
