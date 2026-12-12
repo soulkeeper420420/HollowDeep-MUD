@@ -247,7 +247,7 @@ static void seed_player(const char *name, const char *password)
     F_SET(&player, PNOBRD); F_SET(&player, PNOAAT); F_SET(&player, PMALES);
     if (!strcmp(name, OWNER)) {
 #ifdef HD_GUILD_AMENITIES_REPLAY
-        entry = item(2000, "testblade", SHARP);
+        entry = item(97008, "testblade", SHARP);
         entry->shotscur = 2; entry->shotsmax = 30;
         carry(&player, entry);
 #endif

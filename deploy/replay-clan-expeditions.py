@@ -148,7 +148,7 @@ class Replay(ocean.Replay):
         self.command(leader, "hclan vault", "500000 gold")
         self.command(leader, "hclan hall buy workshop confirm", "350000 gold")
         self.command(leader, "hclan hall buy workshop confirm", "already built")
-        self.command(leader, "repair testblade", "takes 850 gold")
+        self.command(leader, "repair testblade", "takes 41229 gold")
         self.check("Workshop purchase and native repair access", True)
         self.command(leader, "hclan hall buy sanctuary confirm", "50000 gold")
         self.command(leader, "hclan hall buy sanctuary confirm", "already built")
