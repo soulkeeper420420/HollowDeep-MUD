@@ -55,9 +55,9 @@ class Replay(ocean.Replay):
         self.stop(abrupt=True)
         self.start()
         self.login(player)
-        inventory = self.command(player, "inventory", "Cinderwake Mantle")
+        equipment = self.command(player, "equipment", "Cinderwake Mantle")
         self.command(player, "artifact claim mantle", "no pending claim")
-        self.check("artifact and one-copy claim survive restart", inventory.count("Cinderwake Mantle") == 1)
+        self.check("artifact and one-copy claim survive restart", equipment.count("Cinderwake Mantle") == 1)
         self.drop()
         self.stop()
 
