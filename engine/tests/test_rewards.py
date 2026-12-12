@@ -344,6 +344,51 @@ int main(int argc, char **argv) {
     clan(&hero, "hclan roster", "1/20 points today | 21 this month");
     clock_now += 32 * 86400L;
     clan(&hero, "hclan rankings", "No clan has scored");
+#ifdef HD_CLAN_EXPEDITIONS
+    {
+        room meeting = {0}, checkpoint = {0};
+        const int rims[] = {758, 760, 759};
+        const char *const results[] = {"earned 1 renown", "Oceancrest Wardens milestone reached"};
+        size_t week, rim;
+        meeting.rom_num = HD_CLAN_HALL_FIRST + 2;
+        clan(&hero, "hclan hall upgrades", "War Table (3 renown, Oceancrest Wardens): locked");
+        for (week = 0; week < 2; week++) {
+            clock_now += 7 * 86400L;
+            hero.rom_num = friend.rom_num = meeting.rom_num;
+            hero.parent_rom = friend.parent_rom = &meeting;
+            clan(&friend, "hclan hall wartable", "War Table locked");
+            clan(&friend, "hclan expedition start", "started");
+            friend.following = &hero;
+            for (rim = 0; rim < sizeof rims / sizeof rims[0]; rim++) {
+                checkpoint.rom_num = hero.rom_num = friend.rom_num = rims[rim];
+                hero.parent_rom = friend.parent_rom = &checkpoint;
+                clan(&hero, "hclan expedition survey", "Checkpoint recorded");
+            }
+            friend.following = NULL;
+            hero.rom_num = friend.rom_num = meeting.rom_num;
+            hero.parent_rom = friend.parent_rom = &meeting;
+            clan(&hero, "hclan expedition report", results[week]);
+        }
+        clan(&hero, "hclan hall upgrades", "War Table (3 renown, Oceancrest Wardens): unlocked");
+        clan(&friend, "hclan hall wartable", "+10% base kill XP");
+        assert(hero.gold == 100000);
+        hero.parent_rom = friend.parent_rom = &battlefield;
+        clan(&hero, "hclan hall wartable", "in your hall's meeting room");
+        friend.following = &hero;
+        hd_party_begin(&monster, &share);
+        assert(share.wardens[0] && share.wardens[1] && !share.wardens[2]);
+        assert(hd_party_xp(&share, &hero, 100, 100) == 210);
+        share.rank[0] = 1;
+        assert(hd_party_xp(&share, &hero, 100, 100) == 225);
+        assert(hd_party_xp(&share, &hero, 100, 2000) == 2000);
+        second.damage = 0;
+        hd_party_begin(&monster, &share);
+        assert(!share.wardens[0] && hd_party_xp(&share, &hero, 100, 100) ==
+               200 + (share.rank[0] == 1 ? 15 : 0));
+        second.damage = 100;
+    }
+    puts("PASS: Wardens renown threshold, meeting-room access and contribution-based XP");
+#endif
     clan(&hero, "hclan leave", "left");
     clan(&friend, "hclan disband confirm", "disbanded");
 #ifdef HD_CLAN_HALLS

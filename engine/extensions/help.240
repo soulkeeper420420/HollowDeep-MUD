@@ -46,3 +46,10 @@ hclan vault deposit <gold>   Any current member can deposit carried gold.
 hclan vault withdraw <gold>  Only the current leader can withdraw.
 hclan vault history          Latest six transfers, with actor and UTC time.
 The vault holds up to 10,000,000 gold. Empty it before disbanding.
+
+OCEANCREST WARDENS (3 clan renown)
+Three Lantern Watch completions unlock the War Table in the meeting room.
+Use hclan hall upgrades to check progress and hclan hall wartable to read it.
+War Table: +10% of base kill XP when you and a clanmate in the same party
+both earn XP from that monster. Existing party, event and ranking bonuses
+still apply, subject to the normal XP cap. No purchase is required.

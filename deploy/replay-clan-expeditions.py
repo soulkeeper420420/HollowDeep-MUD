@@ -9,6 +9,7 @@ import signal
 import socket
 import subprocess
 import sys
+import time
 from types import SimpleNamespace
 
 HERE = Path(__file__).resolve().parent
@@ -87,6 +88,43 @@ class Replay(ocean.Replay):
         self.drop()
         self.stop()
 
+    def run_wardens(self):
+        # The earlier run earned one renown. Seed a third patrol ready for
+        # report without changing the isolated host's wall clock.
+        ledger = self.rootfs / "hollowdeep-data/clans.db"
+        lines = ledger.read_text().splitlines()
+        progress = lines[4].split()
+        if (len(lines[0].split()) != 8 or lines[0].split()[1] != "4" or
+                progress[1:] != ["0", "1", "15", "2"]):
+            raise RuntimeError("Unexpected synthetic clan ledger before Wardens replay.")
+        week = (int(time.time()) // 86400 + 3) // 7 + 1
+        lines[4] = f"{week} 4 2 15 2"
+        ledger.write_text("\n".join(lines) + "\n")
+
+        leader, member = home.OWNER, home.GUEST
+        self.start()
+        for player in (leader, member):
+            self.login(player)
+            self.action(player, "hclan hall meeting", "Oceancrest Guild Hall 01 - Meeting Room")
+        self.command(member, "hclan hall upgrades", "War Table (3 renown, Oceancrest Wardens): locked")
+        self.command(member, "hclan hall wartable", "War Table locked")
+        self.check("War Table locked at two renown", True)
+        self.command(member, "hclan expedition report", "Oceancrest Wardens milestone reached")
+        self.command(leader, "hclan hall wartable", "+10% base kill XP")
+        self.command(leader, "hclan expedition report", "current objective")
+        self.check("third report unlocks Oceancrest Wardens", True)
+        self.drop()
+        self.stop(abrupt=True)
+
+        self.start()
+        self.login(leader)
+        self.command(leader, "hclan hall upgrades", "War Table (3 renown, Oceancrest Wardens): unlocked")
+        self.action(leader, "hclan hall commons", "Oceancrest Guild Hall 01 - Commons")
+        self.command(leader, "hclan vault", "15 gold")
+        self.check("War Table and vault persist after restart", True)
+        self.drop()
+        self.stop()
+
 
 def worker(config_path):
     cfg = json.loads(home.regular(config_path).read_text())
@@ -105,7 +143,11 @@ def worker(config_path):
                 any(home.digest(home.regular(replay.rootfs / name)) != sha for name, sha in cfg["world"].items())):
             raise RuntimeError("Replay inputs differ from the tested candidate.")
         replay.run()
-        if home.digest(home.regular(binary)) != cfg["binary"] or set(replay.checks) != stage.REPLAY_CHECKS:
+        checks = stage.REPLAY_CHECKS
+        if cfg.get("wardens"):
+            replay.run_wardens()
+            checks = checks | stage.WARDENS_CHECKS
+        if home.digest(home.regular(binary)) != cfg["binary"] or set(replay.checks) != checks:
             raise RuntimeError("Replay checks or binary differ from the candidate.")
         (replay.output / "replay.json").write_text(json.dumps({
             "status": "passed", "manifest": cfg["manifest"], "binary": cfg["binary"], "checks": replay.checks
@@ -134,7 +176,8 @@ def run(candidate, output):
     home.prepare_rootfs(candidate, fixture, output, adapter, sorted(world))
     config = output / "replay-config.json"
     config.write_text(json.dumps({"host_namespaces": home.namespaces(), "binary": binary,
-                                  "world": world, "manifest": home.digest(raw)}) + "\n")
+                                  "world": world, "manifest": home.digest(raw),
+                                  "wardens": manifest.get("wardens", False)}) + "\n")
     with (output / "replay.log").open("wb") as log:
         process = subprocess.Popen(["unshare", "--mount", "--net", "--pid", "--fork", "--kill-child=KILL",
                                     "--mount-proc", sys.executable, "-B", str(Path(__file__).resolve()),

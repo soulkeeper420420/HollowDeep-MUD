@@ -21,6 +21,8 @@ SYMBOLS = {"hd_clan_vault_receipt", "hd_clan_vault_gold", "hd_clan_vault_reload"
 ROOMS = (757, 758, 759, 760, 8600, 8601, 8602, 8603)
 REPLAY_CHECKS = {"three ordered checkpoints", "first completion and weekly guard",
                  "member deposit and leader withdrawal", "balance and history after restart"}
+WARDENS_CHECKS = {"War Table locked at two renown", "third report unlocks Oceancrest Wardens",
+                  "War Table and vault persist after restart"}
 
 
 def verified_sources(oceancrest, identify_manifest):

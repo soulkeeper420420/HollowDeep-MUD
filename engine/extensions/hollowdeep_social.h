@@ -7,6 +7,9 @@ struct hd_party_rewards {
     creature *leaders[PMAX];
     unsigned char doubled[PMAX], rank[PMAX];
     unsigned char gold_bonus;
+#ifdef HD_CLAN_EXPEDITIONS
+    unsigned char wardens[PMAX];
+#endif
 };
 int hclan(creature *player, cmd *command);
 int hparty(creature *player, cmd *command);

@@ -24,6 +24,8 @@ extern creature *find_who(char *name);
 #define TAG_BYTES 17
 #define HALL_NOTICE_BYTES 121
 #ifdef HD_CLAN_EXPEDITIONS
+#define WARDENS_RENOWN 3U
+#define WARDENS_BASE_XP_PERCENT 10
 #include "hd_home_store.h"
 #define VAULT_HISTORY 6
 #define VAULT_CAP 10000000UL
@@ -726,9 +728,49 @@ static int clan_expedition(creature *player, struct clans *data, struct clan *cl
     }
     clan->checkpoint = 0;
     clan->renown++;
-    print(player->fd, save_clans(data) ?
-          (clan->renown == 1 ? "Lantern Watch complete. Guild vault unlocked in the commons.\n" :
-           "Lantern Watch complete. Your clan earned 1 renown.\n") : "The expedition reward could not be saved.\n");
+    if (!save_clans(data)) {
+        print(player->fd, "The expedition reward could not be saved.\n");
+        return 0;
+    }
+    if (clan->renown == 1)
+        print(player->fd, "Lantern Watch complete. Guild vault unlocked in the commons.\n");
+    else if (clan->renown == WARDENS_RENOWN)
+        print(player->fd, "Lantern Watch complete. Oceancrest Wardens milestone reached. War Table unlocked in the meeting room.\n");
+    else
+        print(player->fd, "Lantern Watch complete. Your clan earned 1 renown.\n");
+    return 0;
+}
+
+static int clan_hall_upgrade(creature *player, const struct clan *clan, const char *action)
+{
+    int meeting;
+    if (!clan->hall_plot) {
+        print(player->fd, "Claim an Oceancrest hall to unlock hall upgrades.\n");
+        return 0;
+    }
+    if (!strcmp(action, "upgrades")) {
+        print(player->fd, "GUILD HALL UPGRADES | Clan renown: %u\n", clan->renown);
+        print(player->fd, "Guild Vault (1 renown): %s\n", clan->renown ? "unlocked" : "locked");
+        print(player->fd, "War Table (%u renown, Oceancrest Wardens): %s\n", WARDENS_RENOWN,
+              clan->renown >= WARDENS_RENOWN ? "unlocked" : "locked");
+        print(player->fd, "Use hclan hall wartable in the meeting room to read the War Table.\n");
+        return 0;
+    }
+    if (clan->renown < WARDENS_RENOWN) {
+        print(player->fd, "War Table locked. Oceancrest Wardens requires %u clan renown (%u earned).\n",
+              WARDENS_RENOWN, clan->renown);
+        return 0;
+    }
+    meeting = hall_entry(clan->hall_plot) + 2;
+    if (!player->parent_rom || player->rom_num != meeting || player->parent_rom->rom_num != meeting) {
+        print(player->fd, "Read the War Table in your hall's meeting room.\n");
+        return 0;
+    }
+    print(player->fd, "WAR TABLE | Oceancrest Wardens | Clan renown: %u\n", clan->renown);
+    print(player->fd, "Earn +%d%% base kill XP when you and a clanmate both earn XP in the same party.\n",
+          WARDENS_BASE_XP_PERCENT);
+    print(player->fd, "The bonus is automatic. Normal party, event and ranking bonuses still apply.\n");
+    print(player->fd, "Use hclan expedition to check the next Lantern Watch objective.\n");
     return 0;
 }
 #endif
@@ -750,9 +792,14 @@ static int clan_hall(creature *player, struct clans *data, struct clan *clan,
         print(player->fd, "Use hclan hall claim, enter, entry, commons, meeting, notice, post <text>, clear or leave.\n");
 #ifdef HD_CLAN_EXPEDITIONS
         print(player->fd, "Use hclan expedition for Lantern Watch and hclan vault for the guild vault.\n");
+        print(player->fd, "Use hclan hall upgrades to check hall milestones.\n");
 #endif
         return 0;
     }
+#ifdef HD_CLAN_EXPEDITIONS
+    if (!*tail && (!strcmp(action, "upgrades") || !strcmp(action, "wartable")))
+        return clan_hall_upgrade(player, clan, action);
+#endif
     if (!strcmp(action, "post")) {
         length = strlen(tail);
         for (i = 0; i < length; i++) if ((unsigned char)tail[i] < 32 || (unsigned char)tail[i] > 126) break;
@@ -1006,6 +1053,9 @@ static void clan_kill_rewards(struct hd_party_rewards *party)
                 rank = ranks[clan];
                 if (rank > 0 && rank <= 3) party->rank[i] = (unsigned char)rank;
                 if (rank == 2) party->gold_bonus = 1;
+#ifdef HD_CLAN_EXPEDITIONS
+                party->wardens[i] = data.clan[clan].renown >= WARDENS_RENOWN;
+#endif
                 if (!scored[clan] && data.clan[clan].today < DAILY_POINTS) {
                     scored[clan] = 1;
                     data.clan[clan].today++;
@@ -1043,6 +1093,9 @@ void hd_party_begin(creature *monster, struct hd_party_rewards *party)
         for (j = 0; j < party->count; j++) if (party->leaders[i] == party->leaders[j]) count++;
         party->doubled[i] = count >= 2;
         party->rank[i] = 0;
+#ifdef HD_CLAN_EXPEDITIONS
+        party->wardens[i] = 0;
+#endif
     }
     clan_kill_rewards(party);
     for (i = 0; i < party->count; i++) {
@@ -1060,6 +1113,9 @@ long hd_party_xp(const struct hd_party_rewards *party, creature *player, long ba
     if (i == party->count || !party->doubled[i] || base <= 0 || player->experience < 0) return event;
     total = 2LL * event;
     if (party->rank[i] == 1) total += (long long)base * 15 / 100;
+#ifdef HD_CLAN_EXPEDITIONS
+    if (party->wardens[i]) total += (long long)base * WARDENS_BASE_XP_PERCENT / 100;
+#endif
     limit = MIN((long long)base * 20, (long long)XP_LIMIT - player->experience);
     return (long)MIN(total, limit);
 }
