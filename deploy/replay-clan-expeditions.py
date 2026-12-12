@@ -29,12 +29,15 @@ home, isolation = ocean.home, ocean.isolation
 elemental = load("elemental_mastery_stage", "stage-elemental-mastery.py")
 
 
+tier = load("void_tier", "stage-void2.py")
 voidrealm = load("voidrealm_stage", "stage-voidrealm.py")
 healing = load("healing_stage", "stage-room-heal.py")
 wards = load("ward_stage", "stage-wards.py")
 
 
 def replay_help(config):
+    if config.get("void2"):
+        return tier.HELP
     if config.get("voidrealm"):
         return voidrealm.HELP
 
@@ -52,7 +55,7 @@ def replay_help(config):
 
 
 class Replay(ocean.Replay):
-    def run_voidrealm(self, titles=False):
+    def run_voidrealm(self, titles=False, expanded=False):
         self.fixture("seed")
         player = home.GUEST
         self.start()
@@ -106,6 +109,8 @@ class Replay(ocean.Replay):
                 listing = self.command(player, "spells", "drain-soul")
                 if "room-heal" not in listing or "harm" not in listing:
                     raise RuntimeError("Incomplete staff spells")
+                if expanded:
+                    self.command(player, "cast annihilate nobody", "Choose a hostile monster")
                 self.command(player, "cast harm nobody", "Choose a hostile monster")
             else:
                 self.command(player, "spells", "Spells known: 2 ")
@@ -115,12 +120,13 @@ class Replay(ocean.Replay):
         self.check("staff access follows role changes", True)
         self.command(player, "spells", "Void: 0% (0 realm XP)")
         self.command(player, "cast harm wisp", "don't know that spell")
-        for name, cost, *_ in voidrealm.SPELLS:
+        spells = voidrealm.SPELLS + (tier.SPELLS if expanded else ())
+        for name, cost, *_ in spells:
             self.command(player, "help " + name, f"MP cost: {cost}")
             self.command(player, "study " + name, "You learn the " + name + " spell.")
         known = self.command(player, "spells", "drain-soul")
         self.check("scroll learning and separate proficiency",
-                   "magic-missile" not in known and all(row[0] in known for row in voidrealm.SPELLS) and not self.snapshot(player)["inventory"])
+                   "magic-missile" not in known and all(row[0] in known for row in spells) and not self.snapshot(player)["inventory"])
 
         def points():
             response = self.command(player, "spells", "realm XP")
@@ -149,6 +155,20 @@ class Replay(ocean.Replay):
                 raise RuntimeError("Missing shared realm gain from " + spell)
             earned = current
         self.check("rank survives restart and drains work", True)
+        if expanded:
+            for name, cost, *_ in tier.SPELLS:
+                time.sleep(3.1)
+                response = self.command(player, "cast " + name + " wisp", "Your " + name + " hits")
+                current = points()
+                if current <= earned:
+                    raise RuntimeError("Missing Void proficiency for " + name)
+                earned = current
+                if name == "voidburn":
+                    time.sleep(6.5)
+                    ticks = self.command(player, "spells", "realm XP")
+                    if ticks.count("Your voidburn sears") != 3:
+                        raise RuntimeError("Unexpected burn ticks: " + repr(ticks))
+            self.check("second Void scroll tier", True)
         self.drop()
         self.stop()
 
@@ -499,8 +519,8 @@ def worker(config_path):
                 any(home.digest(home.regular(replay.rootfs / name)) != sha for name, sha in cfg["world"].items())):
             raise RuntimeError("Replay inputs differ from the tested candidate.")
         if cfg.get("voidrealm"):
-            replay.run_voidrealm(cfg.get("staff_titles"))
-            checks = voidrealm.CHECKS
+            replay.run_voidrealm(cfg.get("staff_titles"), cfg.get("void2"))
+            checks = tier.CHECKS if cfg.get("void2") else voidrealm.CHECKS
             if cfg.get("staff_titles"):
                 checks = checks | {"staff titles and normal class fallback"}
         elif cfg.get("room_heal"):
@@ -562,6 +582,8 @@ def run(candidate, output):
         defines += ("HD_WARDS_REPLAY",)
     if manifest.get("room_heal"):
         defines += ("HD_HEAL_REPLAY",)
+    if manifest.get("void2"):
+        defines += ("HD_VOID2_REPLAY",)
     if manifest.get("voidrealm"):
         defines += ("HD_VOID_REALM_REPLAY",)
     fixture = home.build_fixture(candidate, output, adapter, defines)
@@ -572,6 +594,7 @@ def run(candidate, output):
                                   "wardens": manifest.get("wardens", False),
                                   "amenities": manifest.get("amenities", False),
                                   "staff_events": manifest.get("staff_events", False),
+                                  "void2": manifest.get("void2", False),
                                   "voidrealm": manifest.get("voidrealm", False), "staff_titles": manifest.get("staff_titles", False),
                                   "room_heal": manifest.get("room_heal", False),
                                   "wards": manifest.get("wards", False),
