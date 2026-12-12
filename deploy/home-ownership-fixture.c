@@ -218,6 +218,28 @@ static void carry(creature *player, object *entry)
     append(&player->first_obj, entry);
 }
 
+#ifdef HD_HEAL_REPLAY
+#include "hd_elemental_loot.inc"
+static void seed_healing(creature *player)
+{
+    int kind, roll, count = 0;
+    object scroll, *entry;
+    for (kind = 0; kind < 4; kind++) {
+        for (roll = 1; roll <= 100; roll++) {
+            if (!hd_elemental_scroll(&scroll, kind, roll) || scroll.magicpower != 67) continue;
+            if (kind != 2 || !F_ISSET(&scroll, OCLSEL) || !F_ISSET(&scroll, OCLSEL + CLERIC))
+                fail("wrong healing scroll source or class");
+            count++;
+        }
+    }
+    if (count != 5 || !hd_elemental_scroll(&scroll, 2, 11)) fail("wrong healing scroll odds");
+    entry = malloc(sizeof *entry);
+    if (!entry) fail("healing scroll allocation failed");
+    *entry = scroll;
+    carry(player, entry);
+}
+#endif
+
 #ifdef HD_WARDS_REPLAY
 #include "hd_elemental_loot.inc"
 static void seed_wards(creature *player)
@@ -306,6 +328,14 @@ static void seed_player(const char *name, const char *password)
     player.hpcur = player.hpmax = 600; player.mpcur = player.mpmax = 400;
     player.armor = 100; player.thaco = 20; player.ndice = 1; player.sdice = 3;
     player.alignment = -150; player.gold = !strcmp(name, "Homepoor") ? 99999 : 345678;
+#ifdef HD_HEAL_REPLAY
+    if (!strcmp(name, GUEST)) {
+        player.class = CLERIC;
+        player.level = 12;
+        player.hpcur = 580;
+    } else player.hpcur = 500;
+    if (!strcmp(name, GUEST) || !strcmp(name, STRANGER)) seed_healing(&player);
+#endif
     player.experience = hd74_xp_for_life_next(player.level - 1, 0);
     if (player.experience < 0) fail("synthetic progression unavailable");
     for (i = 0; i < 5; ++i) player.proficiency[i] = 11001 + i * 11000;
