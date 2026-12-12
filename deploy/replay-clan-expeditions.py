@@ -61,13 +61,17 @@ class Replay(ocean.Replay):
         roles = (2, 4, 5, 1, 0)
         if titles:
             roles = (3, *roles)
-            original = self.command(player, "who", player)
+            observer = home.STRANGER
+            self.login(observer)
+            original = self.command(observer, "who", player)
+            normal = self.command(player, "health", player)
+            normal_title = normal.split(player + " the ", 1)[1].split(" (level", 1)[0]
         for role in roles:
             with ledger.open("w") as file:
                 file.write(f"HOLLOWDEEP_STAFF 1 1 0\n{player} {role} 0\n" if role else "HOLLOWDEEP_STAFF 1 0 0\n")
                 os.fchown(file.fileno(), 65534, 65534)
             if titles:
-                row = self.command(player, "who", player)
+                row = self.command(observer, "who", player)
                 if role:
                     badge, title = {3: ("OWNER", "Owner"), 2: ("GOD", "GOD"), 4: ("IMP", "IMP"),
                                     5: ("BLD", "Builder"), 1: ("CT", "CT")}[role]
@@ -76,6 +80,15 @@ class Replay(ocean.Replay):
                         raise RuntimeError(f"Expected {expected}, got {row!r}")
                 elif row != original:
                     raise RuntimeError(f"Normal title not restored: {row!r} versus {original!r}")
+                if not role:
+                    title = normal_title
+                self.command(player, "health", f"{player} the {title} (level 15)")
+                self.clients[player].command("info", f"{player} the {title}:", paginate=True)
+                profile = self.command(observer, "whois " + player, player)
+                if f"[15]{title} " not in profile:
+                    raise RuntimeError(f"Incorrect public profile title: {profile!r}")
+                if not role and "Staff role:" in profile:
+                    raise RuntimeError("Revoked staff badge in public profile")
             elif role:
                 self.command(player, "who", {2: "[GOD]", 4: "[IMP]", 5: "[BLD]", 1: "[CT]"}[role])
             if role == 5:
