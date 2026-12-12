@@ -53,8 +53,10 @@ class Replay(ocean.Replay):
         self.command(member, "follow Homeowner", "You start following")
         for index, direction in enumerate(("", "southwest", "northwest")):
             if direction:
+                self.command(member, "follow Homeguest", "You stop following")
                 self.command(leader, direction, "Oceancrest Circle")
-                self.command(member, "look", "Oceancrest Circle")
+                self.command(member, direction, "Oceancrest Circle")
+                self.command(member, "follow Homeowner", "You start following")
             self.command(leader, "hclan expedition survey", "Checkpoint recorded")
             if not index:
                 self.command(leader, "hclan expedition survey", "current checkpoint")
@@ -125,6 +127,62 @@ class Replay(ocean.Replay):
         self.drop()
         self.stop()
 
+    def run_amenities(self):
+        ledger = self.rootfs / "hollowdeep-data/clans.db"
+        lines = ledger.read_text().splitlines()
+        week, step, renown, balance, count = lines[4].split()
+        if (step, renown, balance, count) != ("0", "3", "15", "2"):
+            raise RuntimeError("Unexpected synthetic clan ledger before amenities replay.")
+        lines[4] = f"{week} 0 8 500000 3"
+        lines.insert(7, f"{home.OWNER} 499985 500000 {int(time.time())}")
+        ledger.write_text("\n".join(lines) + "\n")
+        self.fixture("amenity-drain")
+
+        leader, member = home.OWNER, home.GUEST
+        self.start()
+        for player in (leader, member):
+            self.login(player)
+            if self.snapshot(player)["room"] != 8602:
+                self.action(player, "hclan hall commons", "Oceancrest Guild Hall 01 - Commons")
+        self.command(leader, "repair testblade", "Homes are for visiting and safe storage")
+        self.command(member, "hclan hall buy workshop confirm", "Only the clan leader")
+        self.command(leader, "hclan hall buy sanctuary confirm", "Build the Quartermaster Workshop first")
+        self.command(leader, "hclan hall buy workshop", "150000 vault gold")
+        self.command(leader, "hclan vault", "500000 gold")
+        self.command(leader, "hclan hall buy workshop confirm", "350000 gold")
+        self.command(leader, "hclan hall buy workshop confirm", "already built")
+        self.command(leader, "repair testblade", "takes 41229 gold")
+        self.check("Workshop purchase and native repair access", True)
+        self.command(leader, "hclan hall buy sanctuary confirm", "50000 gold")
+        self.command(leader, "hclan hall buy sanctuary confirm", "already built")
+        self.command(member, "hclan vault history", "bought Quartermaster Workshop for 150000 gold")
+        self.command(member, "hclan vault history", "bought Warden's Sanctuary for 300000 gold")
+        self.check("Sanctuary purchase recorded once with exact vault debits", True)
+        self.command(leader, "hclan hall restore", "meeting room")
+        self.action(leader, "hclan hall meeting", "Oceancrest Guild Hall 01 - Meeting Room")
+        before = self.snapshot(leader)
+        self.command(leader, "hclan hall restore", "restores your HP, MP and Breath")
+        after = self.snapshot(leader)
+        breath_before = before["receipts"][home.BREATH_ID]
+        breath_after = after["receipts"][home.BREATH_ID]
+        cooldown = "ffffffffffffffffffffffffffffff87"
+        self.check("Sanctuary restores all three resources with a saved cooldown",
+                   after["hp"] == after["hpmax"] and after["mp"] == after["mpmax"] and
+                   int(breath_before[42:44], 16) < int(breath_after[42:44], 16) ==
+                   int(breath_after[44:46], 16) and cooldown in after["receipts"])
+        self.drop()
+        self.stop(abrupt=True)
+        self.start()
+        self.login(leader)
+        self.command(leader, "hclan hall restore", "will be ready for you in")
+        self.command(leader, "hclan hall upgrades", "Warden's Sanctuary: built")
+        self.action(leader, "hclan hall commons", "Oceancrest Guild Hall 01 - Commons")
+        self.command(leader, "hclan vault", "50000 gold")
+        self.check("Sanctuary recovery and cooldown persist after restart",
+                   self.snapshot(leader)["receipts"][cooldown] == after["receipts"][cooldown])
+        self.drop()
+        self.stop()
+
 
 def worker(config_path):
     cfg = json.loads(home.regular(config_path).read_text())
@@ -147,6 +205,9 @@ def worker(config_path):
         if cfg.get("wardens"):
             replay.run_wardens()
             checks = checks | stage.WARDENS_CHECKS
+        if cfg.get("amenities"):
+            replay.run_amenities()
+            checks = checks | stage.AMENITY_CHECKS
         if home.digest(home.regular(binary)) != cfg["binary"] or set(replay.checks) != checks:
             raise RuntimeError("Replay checks or binary differ from the candidate.")
         (replay.output / "replay.json").write_text(json.dumps({
@@ -172,12 +233,16 @@ def run(candidate, output):
     output = isolation.safe_output(output, candidate)
     output.mkdir(mode=0o700)
     adapter = SimpleNamespace(party=stage.party, BINARY=stage.BINARY)
-    fixture = home.build_fixture(candidate, output, adapter, ("HD_OCEANCREST_REPLAY",))
+    defines = ("HD_OCEANCREST_REPLAY",)
+    if manifest.get("amenities"):
+        defines += ("HD_GUILD_AMENITIES_REPLAY",)
+    fixture = home.build_fixture(candidate, output, adapter, defines)
     home.prepare_rootfs(candidate, fixture, output, adapter, sorted(world))
     config = output / "replay-config.json"
     config.write_text(json.dumps({"host_namespaces": home.namespaces(), "binary": binary,
                                   "world": world, "manifest": home.digest(raw),
-                                  "wardens": manifest.get("wardens", False)}) + "\n")
+                                  "wardens": manifest.get("wardens", False),
+                                  "amenities": manifest.get("amenities", False)}) + "\n")
     with (output / "replay.log").open("wb") as log:
         process = subprocess.Popen(["unshare", "--mount", "--net", "--pid", "--fork", "--kill-child=KILL",
                                     "--mount-proc", sys.executable, "-B", str(Path(__file__).resolve()),

@@ -72,6 +72,10 @@ class AtlasExportTest(unittest.TestCase):
             ledger.write_text(ledger.read_text().replace("CLANS 3", "CLANS 4")
                               + "2977 0 1 125 1\nPrivateleader 125 125 1800000000\n-\n")
             self.assertEqual(collect(rooms, layout), snapshot)
+            ledger.write_text(ledger.read_text().replace("CLANS 4", "CLANS 5")
+                              .replace("2977 0 1 125 1", "2977 0 8 125 1 3")
+                              .replace("125 1800000000", "125 1800000000 0"))
+            self.assertEqual(collect(rooms, layout), snapshot)
             ledger.write_text(ledger.read_text().replace(" 1 5365", " 75 5365"))
             self.assertEqual(collect(rooms, layout)["rooms"][1][2], [])
 

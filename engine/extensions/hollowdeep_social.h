@@ -39,6 +39,11 @@ int hd_clan_hall_recheck(creature *player);
 int hd_clan_vault_receipt(const char *name, unsigned long *serial);
 int hd_clan_vault_gold(creature *player, unsigned long expected, long change);
 int hd_clan_vault_reload(creature *player);
+#define HD_CLAN_SANCTUARY_ID "ffffffffffffffffffffffffffffff87"
+int hd_clan_workshop(const creature *player);
+long hd_clan_repair_price(long standard_price);
+int hd_clan_sanctuary_restore(creature *player, unsigned long now, unsigned long *wait);
+int hd_clan_sanctuary_reload(creature *player);
 #endif
 #ifdef HD_CLAN_NATIVE_DEEDS
 int hd_clan_deed_read(const char *name, unsigned long *serial);

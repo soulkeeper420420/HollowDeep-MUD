@@ -277,6 +277,14 @@ int hd_clan_vault_reload(creature *player)
     output_buf();
     return DISCONNECT;
 }
+
+int hd_clan_sanctuary_reload(creature *player)
+{
+    home_fence(player);
+    print(player->fd, "Sanctuary recovery needs verification. Reconnect before trying again.\n");
+    output_buf();
+    return DISCONNECT;
+}
 #endif
 
 static int home_result(creature *player, int result, const char *success)
@@ -888,6 +896,9 @@ int hd_home_command_guard(creature *player, int number, const char *resolved)
     if (!player || !hd_home_is_room(player->rom_num)) return 0;
     if (!home_template(player->parent_rom) ||
         !private_authorized(player, player->rom_num)) return home_eject(player);
+#ifdef HD_CLAN_EXPEDITIONS
+    if (number == 48 && hd_clan_workshop(player)) return 0;
+#endif
 #ifdef HD_CLAN_HALLS
     if (number == 244 && hd_clan_hall_room(player->rom_num)) {
         print(player->fd, "Use hclan hall for Oceancrest guild halls.\n");

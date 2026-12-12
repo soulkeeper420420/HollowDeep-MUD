@@ -103,7 +103,7 @@ def hall_assignments(rooms_path):
             return {}
         lines = entries.decode("ascii").splitlines()
         header = lines[0].split()
-        if len(header) != 8 or header[0] != "HOLLOWDEEP_CLANS" or header[1] not in ("3", "4"):
+        if len(header) != 8 or header[0] != "HOLLOWDEEP_CLANS" or header[1] not in ("3", "4", "5"):
             return {}
         count = int(header[4])
         if not 0 <= count <= HALL_PLOTS or len(lines) <= count:

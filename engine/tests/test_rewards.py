@@ -100,6 +100,27 @@ int hd_clan_vault_reload(creature *player) {
     print(player->fd, "Reconnect to reload");
     return DISCONNECT;
 }
+int hd_clan_sanctuary_restore(creature *player, unsigned long now, unsigned long *wait) {
+    static unsigned long previous;
+    assert(player == &hero);
+    if (previous && now - previous < 3600) {
+        *wait = 3600 - (now - previous);
+        return HD_HOME_FAILURE;
+    }
+    previous = now;
+    return HD_HOME_OK;
+}
+int hd_clan_sanctuary_reload(creature *player) { return hd_clan_vault_reload(player); }
+
+static void seed_amenities(unsigned renown, unsigned long balance) {
+    FILE *ledger = fopen("hollowdeep-data/clans.db", "w");
+    unsigned day = (unsigned)(clock_now / 86400);
+    assert(ledger);
+    fprintf(ledger, "HOLLOWDEEP_CLANS 4 197001 %u 1 2 0 0\n"
+            "beacon Hero - 0 0 1 -\n0 Hero\n0 Friend\n%u 0 %u %lu 0\n-\n",
+            day, (day + 3) / 7 + 1, renown, balance);
+    assert(!fclose(ledger));
+}
 #endif
 static unsigned long *deed_slot(const char *name) {
     if (!strcmp(name, "Hero")) return &hero_deed;
@@ -418,6 +439,43 @@ int main(int argc, char **argv) {
     clan(&hero, "hclan found beacon", "unavailable");
     hd_party_begin(&monster, &share);
     assert(share.doubled[0] && !share.rank[0]);
+#ifdef HD_CLAN_EXPEDITIONS
+    {
+        room commons = {0}, meeting = {0};
+        etag enemy = {0};
+        commons.rom_num = HD_CLAN_HALL_FIRST + 1;
+        meeting.rom_num = HD_CLAN_HALL_FIRST + 2;
+        hero.rom_num = friend.rom_num = commons.rom_num;
+        hero.parent_rom = friend.parent_rom = &commons;
+        seed_amenities(4, 500000);
+        clan(&hero, "hclan hall buy workshop confirm", "requires 5 clan renown");
+        seed_amenities(8, 100000);
+        clan(&hero, "hclan hall buy workshop confirm", "needs 50000 more gold");
+        seed_amenities(8, 500000);
+        clan(&friend, "hclan hall buy workshop confirm", "Only the clan leader");
+        clan(&hero, "hclan hall buy sanctuary confirm", "Workshop first");
+        assert(!hd_clan_workshop(&hero));
+        clan(&hero, "hclan hall buy workshop", "150000 vault gold");
+        clan(&hero, "hclan vault", "500000 gold");
+        clan(&hero, "hclan hall buy workshop confirm", "350000 gold");
+        clan(&hero, "hclan hall buy workshop confirm", "already built");
+        assert(hd_clan_workshop(&friend) && !hd_clan_workshop(&lyra));
+        assert(hd_clan_repair_price(1000) == 850 && hd_clan_repair_price(1) == 1);
+        clan(&hero, "hclan hall buy sanctuary confirm", "50000 gold");
+        clan(&hero, "hclan hall buy sanctuary confirm", "already built");
+        clan(&hero, "hclan vault history", "bought Warden's Sanctuary for 300000 gold (50000 balance)");
+        clan(&hero, "hclan hall restore", "meeting room");
+        hero.rom_num = meeting.rom_num; hero.parent_rom = &meeting;
+        hero.first_enm = &enemy;
+        clan(&hero, "hclan hall restore", "out of combat");
+        hero.first_enm = NULL;
+        clan(&hero, "hclan hall restore", "restores your HP, MP and Breath");
+        clan(&hero, "hclan hall restore", "3600 seconds");
+        clock_now += 3600;
+        clan(&hero, "hclan hall restore", "restores your HP, MP and Breath");
+    }
+    puts("PASS: clan amenity prices, vault history, room and member access, and Sanctuary cooldown");
+#endif
     puts("PASS: clan permissions, invitations, persistence, ranking perks, contribution, caps and rollover");
     puts("PASS: actual native monster rewards, contribution splits, 20x limits, overflow clamps and exact event expiry");
     return 0;
@@ -431,8 +489,8 @@ with tempfile.TemporaryDirectory(prefix='hollowdeep-native-rewards-') as tempora
     halls = ['-DHD_CLAN_HALLS'] if args.clan_halls or args.clan_expeditions else []
     if args.clan_expeditions: halls.append('-DHD_CLAN_EXPEDITIONS')
     subprocess.run([args.cc, *halls, '-std=gnu99', '-Wall', '-Wextra', '-Werror',
-                    '-DHOLLOWDEEP_STAFF_TEST_TIME', '-DHD_CLAN_NATIVE_DEEDS', '-Dtime=hd_social_test_time', '-I', str(args.source.resolve()),
-                    '-I', str(root / 'extensions'), str(source),
+                    '-DHOLLOWDEEP_STAFF_TEST_TIME', '-DHD_CLAN_NATIVE_DEEDS', '-Dtime=hd_social_test_time',
+                    '-I', str(root / 'extensions'), '-I', str(args.source.resolve()), str(source),
                     str(root / 'extensions/hollowdeep_staff.c'),
                     str(root / 'extensions/hollowdeep_bonus.c'),
                     str(root / 'extensions/hollowdeep_social.c'), '-o', str(executable)], check=True)

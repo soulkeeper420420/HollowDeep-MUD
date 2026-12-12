@@ -53,3 +53,14 @@ Use hclan hall upgrades to check progress and hclan hall wartable to read it.
 War Table: +10% of base kill XP when you and a clanmate in the same party
 both earn XP from that monster. Existing party, event and ranking bonuses
 still apply, subject to the normal XP cap. No purchase is required.
+
+PURCHASABLE GUILD HALL UPGRADES
+Quartermaster Workshop: 5 renown and 150,000 guild vault gold.
+Members use repair <item> in the hall commons at 15% off standard rates.
+Normal repair eligibility and risks still apply.
+Warden's Sanctuary: 8 renown, a Workshop, and 300,000 guild vault gold.
+Use hclan hall restore in your own meeting room while out of combat.
+It restores HP, MP and Breath once an hour per character.
+From the commons, the leader can preview hclan hall buy workshop or
+hclan hall buy sanctuary, then add confirm to buy from the guild vault.
+See hclan hall upgrades for requirements and hclan vault history for purchases.
