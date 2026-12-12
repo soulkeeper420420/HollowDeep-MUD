@@ -13,6 +13,12 @@ extern void print(int fd, const char *format, ...);
 extern void broadcast(const char *format, ...);
 #define HD_LONG_MAX 2147483647L
 struct bonus_state { int xp, gold, role; unsigned long until; };
+struct bonus_preset { const char *key, *title; int xp, gold, minutes; };
+static const struct bonus_preset presets[] = {
+    {"lantern", "Lantern Night", 2, 1, 30},
+    {"payday", "Miner's Payday", 1, 2, 30},
+    {"festival", "Realm Festival", 2, 2, 20}
+};
 
 static int factor_limit(int role)
 {
@@ -86,8 +92,10 @@ static int integer(const char *text)
 int hbonus(creature *player, cmd *command)
 {
     struct bonus_state state;
+    const struct bonus_preset *preset = NULL;
     char verb[25], action[25], kind[25], factor_text[25], minutes_text[25], extra, value[64];
-    int words, role, factor, minutes;
+    int words, role, factor, minutes, xp, gold;
+    unsigned i;
     unsigned long now = event_time();
     if (strnlen(command->fullstr, sizeof(command->fullstr)) == sizeof(command->fullstr)) return 0;
     words = sscanf(command->fullstr, "%24s %24s %24s %24s %24s %c", verb, action, kind, factor_text, minutes_text, &extra);
@@ -101,6 +109,14 @@ int hbonus(creature *player, cmd *command)
     }
     role = hd_staff_role(player);
     if (!factor_limit(role)) { print(player->fd, "Moderator or Implementor permission required to manage bonus events.\n"); return 0; }
+    if (words == 2 && !strcmp(action, "presets")) {
+        print(player->fd, "REALM EVENT PRESETS\n");
+        for (i = 0; i < sizeof presets / sizeof presets[0]; i++)
+            print(player->fd, "%s (%s): monster XP x%d, monster gold x%d, %d minutes.\n",
+                  presets[i].title, presets[i].key, presets[i].xp, presets[i].gold, presets[i].minutes);
+        print(player->fd, "Use hbonus start <preset>.\n");
+        return 0;
+    }
     if (words == 2 && !strcmp(action, "stop")) {
         if (state.until > now && hd_staff_rank(role) < hd_staff_rank(state.role)) {
             print(player->fd, "Only staff of the event creator's rank or higher may stop this event.\n"); return 0;
@@ -111,23 +127,38 @@ int hbonus(creature *player, cmd *command)
         broadcast("Hollowdeep: %s ended the bonus event. Normal rewards apply.", player->name);
         print(player->fd, "Bonus event stopped.\n"); return 0;
     }
-    if (words != 5 || strcmp(action, "start") || (strcmp(kind, "xp") && strcmp(kind, "gold") && strcmp(kind, "both"))) goto usage;
-    factor = integer(factor_text); minutes = integer(minutes_text);
-    if (factor < 1 || factor > factor_limit(role)
+    if (words < 3 || strcmp(action, "start")) goto usage;
+    if (words == 3) {
+        for (i = 0; i < sizeof presets / sizeof presets[0]; i++)
+            if (!strcmp(kind, presets[i].key)) { preset = &presets[i]; break; }
+        if (!preset) goto usage;
+        xp = preset->xp; gold = preset->gold; minutes = preset->minutes;
+        snprintf(value, sizeof(value), "preset:%s", preset->key);
+    } else {
+        if (words != 5 || (strcmp(kind, "xp") && strcmp(kind, "gold") && strcmp(kind, "both"))) goto usage;
+        factor = integer(factor_text); minutes = integer(minutes_text);
+        xp = strcmp(kind, "gold") ? factor : 1;
+        gold = strcmp(kind, "xp") ? factor : 1;
+        snprintf(value, sizeof(value), "%s%d:%d", kind, factor, minutes);
+    }
+    if (xp < 1 || gold < 1 || xp > factor_limit(role) || gold > factor_limit(role)
             || minutes < 1 || minutes > minutes_limit(role)
             || now > HD_LONG_MAX - (unsigned long)minutes * 60) goto usage;
     if (state.until > now) { print(player->fd, "An event is already active. Stop it before starting another; bonuses never stack.\n"); return 0; }
-    snprintf(value, sizeof(value), "%s%d:%d", kind, factor, minutes);
     if (!hd_staff_authorize_action(player, role, "eventtry", player->name, value)) return 0;
-    state.xp = strcmp(kind, "gold") ? factor : 1;
-    state.gold = strcmp(kind, "xp") ? factor : 1;
+    state.xp = xp;
+    state.gold = gold;
     state.until = now + (unsigned long)minutes * 60; state.role = role;
     if (!save_bonus(&state)) { print(player->fd, "Event change could not be saved; previous event retained.\n"); return 0; }
-    broadcast("Hollowdeep: %s started monster XP x%d and monster gold x%d for %d minutes.", player->name, state.xp, state.gold, minutes);
+    if (preset)
+        broadcast("Hollowdeep: %s started %s. Monster XP x%d and monster gold x%d for %d minutes.",
+                  player->name, preset->title, state.xp, state.gold, minutes);
+    else
+        broadcast("Hollowdeep: %s started monster XP x%d and monster gold x%d for %d minutes.", player->name, state.xp, state.gold, minutes);
     print(player->fd, "Bonus event started: XP x%d, gold x%d, %d minutes.\n", state.xp, state.gold, minutes);
     return 0;
 usage:
-    print(player->fd, "hbonus [status] | start <xp|gold|both> <multiplier> <minutes> | stop\nModerators/Implementors: x1-x5, 1-60 minutes.\nAdmins: x1-x10, 1-1440 minutes. Owners: x1-x20, 1-1440 minutes.\n");
+    print(player->fd, "hbonus [status] | presets | start <preset> | start <xp|gold|both> <multiplier> <minutes> | stop\nModerators/Implementors: x1-x5, 1-60 minutes.\nAdmins: x1-x10, 1-1440 minutes. Owners: x1-x20, 1-1440 minutes.\n");
     return 0;
 }
 

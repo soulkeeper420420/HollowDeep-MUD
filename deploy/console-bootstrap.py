@@ -15,8 +15,8 @@ import urllib.request
 
 TARGET_IP = '172.233.176.81'
 UPSTREAM_SHA256 = '05fa24e9d475636bb77020e00a3c2b77a21516af63eef7baf6779ffc1f75e0c0'
-ORIGINAL_KIT_SHA256 = '299154d2d28233a8c06efbb54e57d6f5f617a073fe54bd6d663d048fd36711e6'
-PUBLISHED_KIT_SHA256 = '299154d2d28233a8c06efbb54e57d6f5f617a073fe54bd6d663d048fd36711e6'
+ORIGINAL_KIT_SHA256 = 'b5a3ff109cdcbb580d459cf540de156d9d7ef54efd0a36799919668d906a7219'
+PUBLISHED_KIT_SHA256 = 'b5a3ff109cdcbb580d459cf540de156d9d7ef54efd0a36799919668d906a7219'
 ARCHIVE_URL = 'https://godwars.net/~mudbytes/files/codebases/Mordor_3.00.tar.gz'
 PUBLISHED_KIT_URL = 'https://raw.githubusercontent.com/soulkeeper420420/HollowDeep-MUD/main/private/workshop-files/hollowdeep-server-kit.tar.gz'
 STAGE = Path('/root/hollowdeep-console')

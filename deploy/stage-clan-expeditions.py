@@ -27,6 +27,11 @@ AMENITY_CHECKS = {"Workshop purchase and native repair access",
                   "Sanctuary purchase recorded once with exact vault debits",
                   "Sanctuary restores all three resources with a saved cooldown",
                   "Sanctuary recovery and cooldown persist after restart"}
+STAFF_EVENT_HELP = {"help/help.88", "help/help.89", "help/help.94"}
+STAFF_EVENT_CHECKS = {"moderators review saved characters without admin access",
+                      "admin audit filters by actor or target",
+                      "event presets enforce rank and stacking rules",
+                      "active mute and preset rewards survive restart"}
 
 
 def verified_sources(oceancrest, identify_manifest):

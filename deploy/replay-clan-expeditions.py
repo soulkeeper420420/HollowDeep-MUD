@@ -28,6 +28,47 @@ home, isolation = ocean.home, ocean.isolation
 
 
 class Replay(ocean.Replay):
+    def run_staff_events(self):
+        self.fixture("seed")
+        admin, mod, target = home.OWNER, home.GUEST, home.STRANGER
+        ledger = self.rootfs / "hollowdeep-data/staff.db"
+        with ledger.open("x") as file:
+            file.write(f"HOLLOWDEEP_STAFF 1 2 0\n{admin} 2 0\n{mod} 1 0\n")
+            os.fchown(file.fileno(), 65534, 65534)
+        self.start()
+        self.login(admin)
+        self.login(mod)
+        self.command(mod, f"hmoderate review {target}", f"{target} | offline")
+        self.command(mod, f"hmoderate review {admin}", "below your own staff role")
+        self.command(mod, f"hstaff audit {target}", "Admin permission required")
+        self.login(target)
+        self.command(target, f"hmoderate review {mod}", "Moderator permission required")
+        self.command(mod, f"hmoderate mute {target} 10", "muted for 10")
+        review = self.command(mod, f"hmoderate review {target}", f"{mod} mute {target} 10")
+        self.check("moderators review saved characters without admin access", "Chat mute active" in review)
+        by_target = self.command(admin, f"hstaff audit {target}", f"{mod} mute {target} 10")
+        by_actor = self.command(admin, f"hstaff audit {mod}", f"{mod} mute {target} 10")
+        self.check("admin audit filters by actor or target",
+                   f"ACTIONS FOR {target}" in by_target and f"ACTIONS FOR {mod}" in by_actor)
+        self.command(target, "hbonus start lantern", "permission required")
+        self.command(mod, "hbonus presets", "Realm Festival")
+        self.command(admin, "hbonus start payday", "XP x1, gold x2, 30 minutes")
+        self.command(mod, "hbonus start lantern", "already active")
+        self.command(mod, "hbonus stop", "event creator's rank or higher")
+        self.command(admin, f"hstaff audit {admin}", f"eventtry {admin} preset:payday")
+        self.check("event presets enforce rank and stacking rules", True)
+        self.drop()
+        self.stop(abrupt=True)
+        self.start()
+        self.login(mod)
+        self.login(admin)
+        self.command(mod, f"hmoderate review {target}", "Chat mute active")
+        self.command(mod, "hbonus status", "monster XP x1; monster gold x2")
+        self.check("active mute and preset rewards survive restart", True)
+        self.command(admin, "hbonus stop", "event stopped")
+        self.drop()
+        self.stop()
+
     def run(self):
         self.fixture("seed")
         ledger = self.rootfs / "hollowdeep-data/clans.db"
@@ -196,18 +237,23 @@ def worker(config_path):
     replay = Replay(cfg, config_path.parent)
     try:
         binary = replay.rootfs / "bin/hollowdeep"
-        expected = {f"rooms/r{number:05}" for number in stage.ROOMS} | {"help/help.240"}
+        expected = (stage.STAFF_EVENT_HELP if cfg.get("staff_events") else
+                    {f"rooms/r{number:05}" for number in stage.ROOMS} | {"help/help.240"})
         if (set(cfg["world"]) != expected or home.digest(home.regular(binary)) != cfg["binary"] or
                 any(home.digest(home.regular(replay.rootfs / name)) != sha for name, sha in cfg["world"].items())):
             raise RuntimeError("Replay inputs differ from the tested candidate.")
-        replay.run()
-        checks = stage.REPLAY_CHECKS
-        if cfg.get("wardens"):
-            replay.run_wardens()
-            checks = checks | stage.WARDENS_CHECKS
-        if cfg.get("amenities"):
-            replay.run_amenities()
-            checks = checks | stage.AMENITY_CHECKS
+        if cfg.get("staff_events"):
+            replay.run_staff_events()
+            checks = stage.STAFF_EVENT_CHECKS
+        else:
+            replay.run()
+            checks = stage.REPLAY_CHECKS
+            if cfg.get("wardens"):
+                replay.run_wardens()
+                checks = checks | stage.WARDENS_CHECKS
+            if cfg.get("amenities"):
+                replay.run_amenities()
+                checks = checks | stage.AMENITY_CHECKS
         if home.digest(home.regular(binary)) != cfg["binary"] or set(replay.checks) != checks:
             raise RuntimeError("Replay checks or binary differ from the candidate.")
         (replay.output / "replay.json").write_text(json.dumps({
@@ -225,7 +271,8 @@ def run(candidate, output):
     os.umask(0o077)
     raw = home.regular(candidate / "manifest.json")
     manifest = json.loads(raw.read_text())
-    world = {**manifest["rooms"], "help/help.240": manifest["candidate"]["help/help.240"]}
+    help_paths = stage.STAFF_EVENT_HELP if manifest.get("staff_events") else {"help/help.240"}
+    world = {**manifest["rooms"], **{path: manifest["candidate"][path] for path in help_paths}}
     binary = manifest["candidate"][stage.BINARY]
     if any(home.digest(home.regular(candidate / name)) != sha
            for name, sha in {**world, **manifest["candidate"]}.items()):
@@ -242,7 +289,8 @@ def run(candidate, output):
     config.write_text(json.dumps({"host_namespaces": home.namespaces(), "binary": binary,
                                   "world": world, "manifest": home.digest(raw),
                                   "wardens": manifest.get("wardens", False),
-                                  "amenities": manifest.get("amenities", False)}) + "\n")
+                                  "amenities": manifest.get("amenities", False),
+                                  "staff_events": manifest.get("staff_events", False)}) + "\n")
     with (output / "replay.log").open("wb") as log:
         process = subprocess.Popen(["unshare", "--mount", "--net", "--pid", "--fork", "--kill-child=KILL",
                                     "--mount-proc", sys.executable, "-B", str(Path(__file__).resolve()),
