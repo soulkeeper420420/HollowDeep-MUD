@@ -95,7 +95,7 @@ static int save_event(const struct event *event)
                         c[1].status, c[1].holder, c[1].next_use,
                         c[2].status, c[2].holder, c[2].next_use);
     return size > 0 && size < (int)sizeof(data) &&
-           hd_staff_write_data(HD_ARTIFACT_FILE, data, (unsigned long)size);
+           hd_staff_write_data(HD_ARTIFACT_FILE, data, (unsigned long)size) && hd_staff_sync_data();
 }
 
 int hd_artifact_kind(const object *item)
@@ -295,9 +295,14 @@ int hd_artifact(creature *player, cmd *command)
             if (kind == HD_ARTIFACT_COUNT) { print(player->fd, "All pilot artifacts are already accounted for.\n"); return 0; }
             event.until = now + minutes * 60;
         } else event.until = 0;
-        if (hd_staff_authorize_action(player, HD_ROLE_ADMIN, "eventtry", player->name,
-                                      words == 3 ? "artifact:start" : "artifact:stop") && save_event(&event))
-            broadcast("HollowDeep: Artifact Night is %s. Use artifact status.", event.until ? "open" : "closed");
+        if (!hd_staff_authorize_action(player, HD_ROLE_ADMIN, "eventtry", player->name,
+                                       words == 3 ? "artifact:start" : "artifact:stop")) return 0;
+        if (!save_event(&event)) {
+            print(player->fd, "The hunt change could not be confirmed. Check artifact status.\n");
+            return 0;
+        }
+        broadcast("HollowDeep: Artifact Night is %s. Use artifact status.", event.until ? "open" : "closed");
+        print(player->fd, "Artifact Night is %s.\n", event.until ? "open" : "closed");
         return 0;
     }
     if (words >= 3 && words <= 4 && adventurer(player)) {
@@ -312,14 +317,20 @@ int hd_artifact(creature *player, cmd *command)
         if (claim->status != RESERVED || strcmp(claim->holder, player->name)) {
             print(player->fd, "You have no pending claim for that artifact.\n"); return 0;
         }
+        if (!hd_staff_sync_data()) {
+            print(player->fd, "Your reservation could not be confirmed. Try the claim again later.\n");
+            return 0;
+        }
         result = hd_artifact_award(player, kind);
         if (result == -2) return hd_artifact_reload(player);
         if (result < 0) {
             print(player->fd, "The award could not be saved. Your claim remains reserved.\n"); return 0;
         }
         claim->status = CLAIMED;
-        if (save_event(&event)) broadcast("HollowDeep: %s found %s!", player->name, artifacts[kind].name);
-        else print(player->fd, "Your item is saved. Repeat the claim to confirm the realm announcement.\n");
+        if (save_event(&event)) {
+            broadcast("HollowDeep: %s found %s!", player->name, artifacts[kind].name);
+            print(player->fd, "You found %s.\n", artifacts[kind].name);
+        } else print(player->fd, "Your item is saved. Repeat the claim to confirm the realm announcement.\n");
         return 0;
     }
 usage:

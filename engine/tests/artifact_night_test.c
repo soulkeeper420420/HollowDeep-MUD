@@ -62,6 +62,7 @@ int hd_staff_write_data(const char *name, const char *data, unsigned long size)
     assert(file && fwrite(data, 1, size, file) == size && !fclose(file));
     return 1;
 }
+int hd_staff_sync_data(void) { return 1; }
 
 creature *find_who(char *name)
 {
