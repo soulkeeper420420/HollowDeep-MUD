@@ -144,7 +144,7 @@ class Replay(ocean.Replay):
             self.login(player)
             if self.snapshot(player)["room"] != 8602:
                 self.action(player, "hclan hall commons", "Oceancrest Guild Hall 01 - Commons")
-        self.command(leader, "repair testblade", "not a repair shop")
+        self.command(leader, "repair testblade", "Homes are for visiting and safe storage")
         self.command(member, "hclan hall buy workshop confirm", "Only the clan leader")
         self.command(leader, "hclan hall buy sanctuary confirm", "Build the Quartermaster Workshop first")
         self.command(leader, "hclan hall buy workshop", "150000 vault gold")
