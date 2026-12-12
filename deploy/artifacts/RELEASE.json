@@ -47,18 +47,18 @@
   "artifacts": [
     {
       "file": "hollowdeep-native-update.py",
-      "sha256": "5b51b70a056ae7eaae7f35891624b2141fd2a4ee8e63d8e3628e7850bd1f3272",
-      "payload_sha256": "3a602cfb1b4f5e3f9619a2ecadddad4cecf41cdc58dff49f13e405e1ac51edab"
+      "sha256": "d84ecd3bc473f116a0670805daa6049cea86f2e997d00ce11aaf4555a18ccd01",
+      "payload_sha256": "7ed3b252fa95a0b5a45230077b54b2dea8969f6f778074a73723bc2562261949"
     },
     {
       "file": "hollowdeep-native-update-from-repair.py",
-      "sha256": "560b825f1121dde1855ac2489735f7482e5eeb4945fcd16320ee98b0577b5367",
-      "payload_sha256": "d4d1621fd03e7b697cf65663199afb15424ee81112592237882cda87957814f6"
+      "sha256": "74c0ef9f2f54c9c094d558ecbe093cc4fcf1ad0ce835be993903153d6deb8d46",
+      "payload_sha256": "ea25c48549c2f1d4b54d9f517d8aed6ae653b3037b7fff8318ec50838e023088"
     },
     {
       "file": "hollowdeep-native-update-from-legacy.py",
-      "sha256": "829f19a3492d1b1b14acb2ecfdfb4a53e2be06dc39be045d378d3c82104c0313",
-      "payload_sha256": "9421b5f6276a5743f03e7406b529625150bb566f68aa39a254362a26294a35ab"
+      "sha256": "908e94626edfa560cbecc922ec4c46fdf806e52a6e72a8d76f3a75805699971e",
+      "payload_sha256": "dab3716dfdf44638ad89d8fab570438fe7b3c9204b9c2089897bba052485ecfa"
     },
     {
       "file": "hollowdeep-browser-setup.py",
@@ -67,17 +67,16 @@
     },
     {
       "file": "hollowdeep-update.py",
-      "sha256": "25bebb0872ad1e49ee4b3f1548bfd4f11821a5c74e4ac08f34647b5bc3ff34e4",
+      "sha256": "d2bce57799d164e0ef0ae3e2bf48456ede89941169c18ac75e551d6162850cdd",
       "kind": "automatic selector with all three reviewed native installers"
     }
   ],
   "installer_publication": {
-    "status": "Oceancrest, game-command and compact identify source kit",
-    "workshop_index_files": 82,
-    "workshop_index_sha256": "2f0159c4edc01a6fefb8f6737e5e60bfae748df8e42db229c2e1032ea42393c3",
-    "source_commit": "311cebee701b172d6eafe166af9411293a2f0517"
+    "status": "Lantern Watch and clan vault source kit verified",
+    "workshop_index_files": 83,
+    "workshop_index_sha256": "3c1baef6aab61fda7059c0d0972bb2819199811592de85a411c51aa3c0c279f2"
   },
-  "source_kit_sha256": "ae099a7c03e03b55e62d055d8bdb3ff24ec0887e6c71ccb244e463b4af6366c9",
+  "source_kit_sha256": "08407cad40ddcf82c634811ebc5c412a117dbb75cc2164c11b5956c9b5473c12",
   "oceancrest_guild_halls": {
     "reviewed_source_commit": "3cc3426b73925c32703275c92c0058c4c064d06f",
     "native_replay": {
@@ -93,5 +92,15 @@
     "website_news_url": "https://www.hollowdeepmud.com/hollowdeep-site/news.php#oceancrest-guild-halls",
     "github_release_url": "https://github.com/soulkeeper420420/HollowDeep-MUD/releases/tag/oceancrest-guild-halls",
     "discord_changelog": "Published and verified"
+  },
+  "oceancrest_lantern_watch": {
+    "live": true,
+    "activation_adapter": "deploy/stage-clan-expeditions.py",
+    "reviewed_source_commit": "83729672f5f54d12841953968706636516832128",
+    "tested_manifest_sha256": "e32a21777111f185bbb86d0169841c95aa0e39d20542ae5df78568f316414324",
+    "running_binary_sha256": "b9485e60bf8801638822c7e25cdd045c7f2767b8b21e4ce2dc71e6b8898a10db",
+    "isolated_replay_checks_passed": 4,
+    "vault_store_checks_passed": 42261,
+    "website_news_url": "https://www.hollowdeepmud.com/hollowdeep-site/news.php#oceancrest-lantern-watch"
   }
 }

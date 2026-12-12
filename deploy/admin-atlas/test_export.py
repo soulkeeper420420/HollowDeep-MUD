@@ -69,6 +69,9 @@ class AtlasExportTest(unittest.TestCase):
             self.assertIn("Assigned clan: beacon", entry[3])
             self.assertNotIn("Privateleader", json.dumps(snapshot))
             self.assertNotIn("536563726574", json.dumps(snapshot))
+            ledger.write_text(ledger.read_text().replace("CLANS 3", "CLANS 4")
+                              + "2977 0 1 125 1\nPrivateleader 125 125 1800000000\n-\n")
+            self.assertEqual(collect(rooms, layout), snapshot)
             ledger.write_text(ledger.read_text().replace(" 1 5365", " 75 5365"))
             self.assertEqual(collect(rooms, layout)["rooms"][1][2], [])
 

@@ -11,6 +11,7 @@ parser.add_argument('--source', type=Path, required=True)
 parser.add_argument('--cc', default=os.environ.get('CC', 'cc'))
 parser.add_argument('--runner')
 parser.add_argument('--clan-halls', action='store_true')
+parser.add_argument('--clan-expeditions', action='store_true')
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 native = (args.source / 'creature.c').read_text(encoding='latin-1')
@@ -26,6 +27,7 @@ fixture = r'''
 #include "mstruct.h"
 #include "hollowdeep_bonus.h"
 #include "hollowdeep_social.h"
+#include "hd_home_store.h"
 #include <stdarg.h>
 #include <time.h>
 #include <assert.h>
@@ -74,6 +76,29 @@ int hd_clan_hall_recheck(creature *player) {
     if (hd_clan_hall_room(player->rom_num) && !hd_clan_hall_member(player, player->rom_num))
         player->rom_num = HD_CLAN_HALL_REGISTRY;
     return 0;
+}
+#endif
+#ifdef HD_CLAN_EXPEDITIONS
+static unsigned long vault_serial;
+static long saved_gold;
+static int transfer_result, receipt_available = 1;
+int hd_clan_vault_receipt(const char *name, unsigned long *serial) {
+    assert(!strcmp(name, "Hero"));
+    if (!receipt_available) return 0;
+    *serial = vault_serial;
+    return 1;
+}
+int hd_clan_vault_gold(creature *player, unsigned long expected, long change) {
+    assert(player == &hero && expected == vault_serial);
+    if (transfer_result == HD_HOME_FAILURE) return transfer_result;
+    saved_gold = player->gold + change;
+    vault_serial++;
+    if (transfer_result == HD_HOME_OK) player->gold = saved_gold;
+    return transfer_result;
+}
+int hd_clan_vault_reload(creature *player) {
+    print(player->fd, "Reconnect to reload");
+    return DISCONNECT;
 }
 #endif
 static unsigned long *deed_slot(const char *name) {
@@ -206,6 +231,63 @@ int main(int argc, char **argv) {
     clan(&friend, "hclan hall notice", "Meet at dusk.");
     clan(&friend, "hclan hall post Changed", "only the leader");
     clan(&friend, "hclan hall meeting", "Moved to 8603");
+#ifdef HD_CLAN_EXPEDITIONS
+    {
+        room commons = {0}, meeting = {0}, checkpoint = {0};
+        commons.rom_num = 8602; meeting.rom_num = 8603;
+        hero.parent_rom = &commons;
+        clan(&hero, "hclan vault", "unlock the guild vault");
+        hero.rom_num = meeting.rom_num;
+        hero.parent_rom = friend.parent_rom = &meeting;
+        clan(&friend, "hclan expedition start", "clan leader");
+        clan(&hero, "hclan expedition start", "started");
+        clan(&hero, "hclan expedition report", "current objective");
+        checkpoint.rom_num = hero.rom_num = friend.rom_num = 758;
+        hero.parent_rom = friend.parent_rom = &checkpoint;
+        friend.following = NULL;
+        clan(&hero, "hclan expedition survey", "follow group");
+        friend.following = &hero;
+        clan(&hero, "hclan expedition survey", "Checkpoint recorded");
+        clan(&hero, "hclan expedition survey", "current checkpoint");
+        checkpoint.rom_num = hero.rom_num = friend.rom_num = 760;
+        clan(&friend, "hclan expedition survey", "Checkpoint recorded");
+        checkpoint.rom_num = hero.rom_num = friend.rom_num = 759;
+        clan(&hero, "hclan expedition survey", "Checkpoint recorded");
+        friend.following = NULL;
+        hero.rom_num = friend.rom_num = meeting.rom_num;
+        hero.parent_rom = friend.parent_rom = &meeting;
+        clan(&friend, "hclan expedition report", "Guild vault unlocked");
+        clan(&hero, "hclan expedition report", "current objective");
+        clan(&hero, "hclan expedition start", "once per week");
+        clan(&hero, "hclan expedition", "Clan renown: 1");
+        clan(&hero, "hclan vault deposit 20", "hall's commons");
+        hero.rom_num = friend.rom_num = commons.rom_num;
+        hero.parent_rom = friend.parent_rom = &commons;
+        clan(&friend, "hclan vault withdraw 1", "current clan leader");
+        clan(&hero, "hclan vault deposit 100000000000000000", "Use hclan");
+        transfer_result = HD_HOME_FAILURE;
+        clan(&hero, "hclan vault deposit 20", "unchanged");
+        assert(hero.gold == 100000 && !vault_serial);
+        clan(&hero, "hclan vault", "0 gold");
+        transfer_result = HD_HOME_UNCERTAIN;
+        clan(&hero, "hclan vault deposit 20", "Reconnect");
+        assert(hero.gold == 100000 && saved_gold == 99980 && vault_serial == 1);
+        receipt_available = 0;
+        clan(&hero, "hclan vault", "awaiting recovery");
+        receipt_available = 1;
+        hero.gold = saved_gold;
+        clan(&friend, "hclan vault history", "Hero +20 gold (20 balance)");
+        clan(&friend, "hclan vault", "20 gold");
+        transfer_result = HD_HOME_OK;
+        clan(&hero, "hclan vault withdraw 20", "balance: 0 gold");
+        assert(hero.gold == 100000 && vault_serial == 2);
+        clan(&friend, "hclan vault history", "Hero -20 gold (0 balance)");
+        hero.parent_rom = friend.parent_rom = &battlefield;
+        hero.rom_num = 8602; friend.rom_num = 8603;
+    }
+    puts("PASS: Lantern Watch, weekly replay guard, gold permissions and uncertain transfer recovery");
+#endif
+
 #endif
 
     clan(&friend, "hclan say Lantern watch", "[Clan beacon] Friend: Lantern watch");
@@ -301,7 +383,8 @@ with tempfile.TemporaryDirectory(prefix='hollowdeep-native-rewards-') as tempora
     source = work / 'native_rewards.c'
     source.write_text(fixture)
     executable = work / 'native-rewards'
-    halls = ['-DHD_CLAN_HALLS'] if args.clan_halls else []
+    halls = ['-DHD_CLAN_HALLS'] if args.clan_halls or args.clan_expeditions else []
+    if args.clan_expeditions: halls.append('-DHD_CLAN_EXPEDITIONS')
     subprocess.run([args.cc, *halls, '-std=gnu99', '-Wall', '-Wextra', '-Werror',
                     '-DHOLLOWDEEP_STAFF_TEST_TIME', '-DHD_CLAN_NATIVE_DEEDS', '-Dtime=hd_social_test_time', '-I', str(args.source.resolve()),
                     '-I', str(root / 'extensions'), str(source),

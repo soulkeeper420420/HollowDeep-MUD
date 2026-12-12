@@ -269,6 +269,16 @@ static void home_fence(creature *player)
     memcpy(state->name, player->name, strlen(player->name) + 1);
 }
 
+#ifdef HD_CLAN_EXPEDITIONS
+int hd_clan_vault_reload(creature *player)
+{
+    home_fence(player);
+    print(player->fd, "Vault transfer needs verification. Reconnect and check the vault history.\n");
+    output_buf();
+    return DISCONNECT;
+}
+#endif
+
 static int home_result(creature *player, int result, const char *success)
 {
     if (result == HD_HOME_OK) { print(player->fd, "%s\n", success); return 0; }

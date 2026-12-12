@@ -30,6 +30,13 @@ int hd_clan_hall_plot_ready(unsigned plot);
 int hd_clan_hall_move(creature *player, int destination);
 int hd_clan_hall_recheck(creature *player);
 #endif
+#ifdef HD_CLAN_EXPEDITIONS
+#define HD_CLAN_VAULT_ID "ffffffffffffffffffffffffffffff86"
+#define HD_CLAN_VAULT_LIMIT 2147483647UL
+int hd_clan_vault_receipt(const char *name, unsigned long *serial);
+int hd_clan_vault_gold(creature *player, unsigned long expected, long change);
+int hd_clan_vault_reload(creature *player);
+#endif
 #ifdef HD_CLAN_NATIVE_DEEDS
 int hd_clan_deed_read(const char *name, unsigned long *serial);
 int hd_clan_deed_purchase(creature *player, unsigned long expected, unsigned long next);

@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+"""Exercise the exact expedition candidate with two disposable clan characters."""
+import argparse
+import importlib.util
+import json
+import os
+from pathlib import Path
+import signal
+import socket
+import subprocess
+import sys
+from types import SimpleNamespace
+
+HERE = Path(__file__).resolve().parent
+
+
+def load(name, path):
+    spec = importlib.util.spec_from_file_location(name, HERE / path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+ocean = load("oceancrest_replay", "replay-oceancrest-halls.py")
+stage = load("clan_expedition_stage", "stage-clan-expeditions.py")
+home, isolation = ocean.home, ocean.isolation
+
+
+class Replay(ocean.Replay):
+    def run(self):
+        self.fixture("seed")
+        ledger = self.rootfs / "hollowdeep-data/clans.db"
+        with ledger.open("x") as file:
+            file.write("HOLLOWDEEP_CLANS 2 202001 18262 1 2 0 0\n"
+                       "beacon Homeowner - 0 0\n0 Homeowner\n0 Homeguest\n")
+            os.fchown(file.fileno(), 65534, 65534)
+        leader, member = home.OWNER, home.GUEST
+        self.start()
+        for player in (leader, member):
+            self.login(player)
+            self.command(player, "north", "Oceancrest Circle")
+            self.command(player, "go guildhall", "Oceancrest Guild Registry")
+        self.command(leader, "hclan hall claim", "Oceancrest hall claimed")
+        self.action(leader, "hclan hall enter", "Oceancrest Guild Hall 01 - Entry")
+        self.action(leader, "hclan hall meeting", "Oceancrest Guild Hall 01 - Meeting Room")
+        self.command(leader, "hclan expedition start", "Lantern Watch started")
+        self.action(leader, "hclan hall leave", "Oceancrest Guild Registry")
+        for player in (leader, member):
+            self.command(player, "out", "Oceancrest Circle")
+            self.command(player, "southeast", "Oceancrest Circle")
+        self.command(leader, "hclan expedition survey", "follow group")
+        self.command(member, "follow Homeowner", "You start following")
+        for index, direction in enumerate(("", "southwest", "northwest")):
+            if direction:
+                self.command(leader, direction, "Oceancrest Circle")
+                self.command(member, "look", "Oceancrest Circle")
+            self.command(leader, "hclan expedition survey", "Checkpoint recorded")
+            if not index:
+                self.command(leader, "hclan expedition survey", "current checkpoint")
+        self.check("three ordered checkpoints", True)
+        self.command(member, "follow Homeguest", "You stop following")
+        for player in (leader, member):
+            self.command(player, "northeast", "Oceancrest Circle")
+            self.command(player, "go guildhall", "Oceancrest Guild Registry")
+            self.action(player, "hclan hall enter", "Oceancrest Guild Hall 01 - Entry")
+            self.action(player, "hclan hall meeting", "Oceancrest Guild Hall 01 - Meeting Room")
+        self.command(member, "hclan expedition report", "Guild vault unlocked")
+        self.command(leader, "hclan expedition start", "once per week")
+        self.command(leader, "hclan expedition", "Clan renown: 1")
+        self.check("first completion and weekly guard", ledger.read_text().startswith("HOLLOWDEEP_CLANS 4 "))
+        for player in (leader, member):
+            self.action(player, "hclan hall commons", "Oceancrest Guild Hall 01 - Commons")
+        old_leader, old_member = self.snapshot(leader)["gold"], self.snapshot(member)["gold"]
+        self.command(member, "hclan vault deposit 20", "balance: 20 gold")
+        self.command(member, "hclan vault withdraw 1", "current clan leader")
+        self.command(leader, "hclan vault withdraw 5", "balance: 15 gold")
+        self.check("member deposit and leader withdrawal",
+                   self.snapshot(member)["gold"] == old_member - 20 and
+                   self.snapshot(leader)["gold"] == old_leader + 5)
+        self.drop()
+        self.stop(abrupt=True)
+        self.start()
+        self.login(leader)
+        self.command(leader, "hclan vault", "15 gold")
+        history = self.command(leader, "hclan vault history", "Homeguest +20 gold")
+        self.check("balance and history after restart", "Homeowner -5 gold" in history)
+        self.drop()
+        self.stop()
+
+
+def worker(config_path):
+    cfg = json.loads(home.regular(config_path).read_text())
+    if (os.geteuid() != 0 or os.getpid() != 1 or
+            any(home.namespaces()[n] == cfg["host_namespaces"][n] for n in ("net", "mnt", "pid"))):
+        raise RuntimeError("Replay needs fresh mount, network and PID namespaces.")
+    subprocess.run(["mount", "--make-rprivate", "/"], check=True, timeout=5)
+    isolation.loopback()
+    if {name for _, name in socket.if_nameindex()} != {"lo"}:
+        raise RuntimeError("Replay requires loopback-only networking.")
+    replay = Replay(cfg, config_path.parent)
+    try:
+        binary = replay.rootfs / "bin/hollowdeep"
+        expected = {f"rooms/r{number:05}" for number in stage.ROOMS} | {"help/help.240"}
+        if (set(cfg["world"]) != expected or home.digest(home.regular(binary)) != cfg["binary"] or
+                any(home.digest(home.regular(replay.rootfs / name)) != sha for name, sha in cfg["world"].items())):
+            raise RuntimeError("Replay inputs differ from the tested candidate.")
+        replay.run()
+        if home.digest(home.regular(binary)) != cfg["binary"] or set(replay.checks) != stage.REPLAY_CHECKS:
+            raise RuntimeError("Replay checks or binary differ from the candidate.")
+        (replay.output / "replay.json").write_text(json.dumps({
+            "status": "passed", "manifest": cfg["manifest"], "binary": cfg["binary"], "checks": replay.checks
+        }, indent=2) + "\n")
+    finally:
+        for client in replay.clients.values():
+            client.close()
+        isolation.stop(replay.process)
+
+
+def run(candidate, output):
+    if os.geteuid() != 0 or any(candidate == root or root in candidate.parents for root in isolation.FORBIDDEN_ROOTS):
+        raise RuntimeError("Use an isolated staged candidate on the native build host.")
+    os.umask(0o077)
+    raw = home.regular(candidate / "manifest.json")
+    manifest = json.loads(raw.read_text())
+    world = {**manifest["rooms"], "help/help.240": manifest["candidate"]["help/help.240"]}
+    binary = manifest["candidate"][stage.BINARY]
+    if any(home.digest(home.regular(candidate / name)) != sha
+           for name, sha in {**world, **manifest["candidate"]}.items()):
+        raise RuntimeError("The staged candidate differs from its manifest.")
+    output = isolation.safe_output(output, candidate)
+    output.mkdir(mode=0o700)
+    adapter = SimpleNamespace(party=stage.party, BINARY=stage.BINARY)
+    fixture = home.build_fixture(candidate, output, adapter, ("HD_OCEANCREST_REPLAY",))
+    home.prepare_rootfs(candidate, fixture, output, adapter, sorted(world))
+    config = output / "replay-config.json"
+    config.write_text(json.dumps({"host_namespaces": home.namespaces(), "binary": binary,
+                                  "world": world, "manifest": home.digest(raw)}) + "\n")
+    with (output / "replay.log").open("wb") as log:
+        process = subprocess.Popen(["unshare", "--mount", "--net", "--pid", "--fork", "--kill-child=KILL",
+                                    "--mount-proc", sys.executable, "-B", str(Path(__file__).resolve()),
+                                    "--worker", str(config)], stdout=log, stderr=subprocess.STDOUT,
+                                   start_new_session=True)
+        try:
+            if process.wait(timeout=300):
+                raise RuntimeError(f"Review {output / 'replay.log'} for the failed scenario.")
+        except subprocess.TimeoutExpired:
+            os.killpg(process.pid, signal.SIGKILL)
+            process.wait(timeout=5)
+            raise
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("candidate", type=Path, nargs="?")
+    parser.add_argument("output", type=Path, nargs="?")
+    parser.add_argument("--worker", type=Path)
+    args = parser.parse_args()
+    if args.worker:
+        worker(args.worker)
+    elif args.candidate and args.output:
+        run(args.candidate.resolve(strict=True), args.output)
+    else:
+        parser.error("Supply the candidate and a fresh replay directory.")

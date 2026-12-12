@@ -88,6 +88,7 @@ HALL_REGISTRY = 8600
 HALL_PLOTS = 24
 HALL_ROOMS = 3
 CLAN_ACCESS = 1 << 30
+CLAN_LEDGER_BYTES = 49152
 
 
 def hall_assignments(rooms_path):
@@ -97,12 +98,12 @@ def hall_assignments(rooms_path):
         with os.fdopen(fd, "rb") as stream:
             if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
                 return {}
-            entries = stream.read(32769)
-        if len(entries) > 32768:
+            entries = stream.read(CLAN_LEDGER_BYTES + 1)
+        if len(entries) > CLAN_LEDGER_BYTES:
             return {}
         lines = entries.decode("ascii").splitlines()
         header = lines[0].split()
-        if len(header) != 8 or header[:2] != ["HOLLOWDEEP_CLANS", "3"]:
+        if len(header) != 8 or header[0] != "HOLLOWDEEP_CLANS" or header[1] not in ("3", "4"):
             return {}
         count = int(header[4])
         if not 0 <= count <= HALL_PLOTS or len(lines) <= count:

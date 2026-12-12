@@ -123,7 +123,7 @@ static int read_record(const char *name, unsigned char *raw, size_t *used,
     fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
     if (fd < 0) return errno == ENOENT ? 1 : -1;
     if (fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_nlink != 1 ||
-            st.st_uid != geteuid() || st.st_size < 1 || st.st_size > HD_RAW_CAPACITY) {
+            st.st_uid != geteuid() || st.st_size < 1 || st.st_size > (off_t)HD_RAW_CAPACITY) {
         close(fd); return -1;
     }
     length = read(fd, raw, HD_RAW_CAPACITY);
@@ -243,6 +243,10 @@ static void *home_test_malloc(size_t size)
 #define write_crt_to_mem serialize_fixture
 #define hd_receipt_encode encode_fixture
 #include "hd_home_store.inc"
+#ifdef HD_CLAN_EXPEDITIONS
+#include "hollowdeep_social.h"
+#include "hd_clan_vault_store.inc"
+#endif
 #undef malloc
 #undef write_crt_to_mem
 #undef hd_receipt_encode
@@ -692,11 +696,46 @@ static void travel_tests(void)
     breath_bad = 1; CHECK(hd_home_travel_ready(&owner) == HD_HOME_FAILURE);
 }
 
+#ifdef HD_CLAN_EXPEDITIONS
+static void clan_vault_receipt_tests(void)
+{
+    creature disk;
+    hd_receipt_set set;
+    unsigned long serial;
+    reset();
+    CHECK(hd_clan_vault_receipt(owner.name, &serial) && serial == 0);
+    remember_disk();
+    fault = ATOMIC_FAIL;
+    CHECK(hd_clan_vault_gold(&owner, 0, -1200) == HD_HOME_FAILURE);
+    CHECK(owner.gold == 250000); unchanged_disk();
+    fault = CLEAN; mutation_start();
+    CHECK(hd_clan_vault_gold(&owner, 0, -1200) == HD_HOME_OK && owner.gold == 248800);
+    committed = 0;
+    disk_read(&disk, &set);
+    CHECK(disk.gold == 248800 && hd_clan_vault_receipt(owner.name, &serial) && serial == 1);
+    CHECK(set.count == initial_receipts.count + 1);
+    CHECK(hd79_mount_find(&set, initial_receipts.entries[0].claim_id) >= 0);
+    CHECK(set.roster_size == initial_receipts.roster_size &&
+          !memcmp(set.roster, initial_receipts.roster, set.roster_size));
+    mutation_start(); remember_disk();
+    CHECK(hd_clan_vault_gold(&owner, 0, -1200) == HD_HOME_CONFLICT && owner.gold == 248800);
+    unchanged_disk();
+    fault = ATOMIC_UNCERTAIN;
+    CHECK(hd_clan_vault_gold(&owner, 1, 1200) == HD_HOME_UNCERTAIN && owner.gold == 248800);
+    committed = 0; fault = CLEAN;
+    disk_read(&disk, &set);
+    CHECK(disk.gold == 250000 && hd_clan_vault_receipt(owner.name, &serial) && serial == 2);
+}
+#endif
+
 int main(int argc, char **argv)
 {
     CHECK(argc == 2 && !chdir(argv[1]));
     purchase_tests(); guest_tests(); vault_tests(); policy_tests(); directory_tests();
     directory_capacity_tests(); travel_tests();
+#ifdef HD_CLAN_EXPEDITIONS
+    clan_vault_receipt_tests();
+#endif
     clear_inventory(&owner);
     printf("Home store: %u checks passed.\n", checks);
     return 0;
