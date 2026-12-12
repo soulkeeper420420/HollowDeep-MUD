@@ -59,12 +59,17 @@ class Replay(ocean.Replay):
         self.command(healer, "study room-heal", "You learn the room-heal spell.")
         self.check("cleric scroll and class restriction", not self.snapshot(healer)["inventory"])
         self.command(ally, "follow Homeguest", "You start following")
+        def hp(name):
+            prompt = self.command(name, "spells", "fortune")
+            return int(re.findall(r"HP (\d+)/600", prompt)[-1])
+
+        ally_before, stranger_before = hp(ally), hp(stranger)
         result = self.command(healer, "cast room-heal", "Room-heal reached 2 adventurers")
-        for player in (healer, ally, stranger):
-            self.command(player, "save", "Player saved.")
         self.check("party heal and bystander isolation",
-                   "MP 370/400" in result and self.snapshot(healer)["hp"] == 600 and
-                   self.snapshot(ally)["hp"] == 540 and self.snapshot(stranger)["hp"] == 500)
+                   "MP 370/400" in result and "HP 600/600" in result and
+                   hp(ally) == ally_before + 40 and hp(stranger) == stranger_before)
+        self.command(healer, "save", "Player saved.")
+        time.sleep(3.1)
         self.drop()
         self.stop(abrupt=True)
         self.start()
