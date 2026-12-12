@@ -29,10 +29,13 @@ home, isolation = ocean.home, ocean.isolation
 elemental = load("elemental_mastery_stage", "stage-elemental-mastery.py")
 
 
+healing = load("healing_stage", "stage-room-heal.py")
 wards = load("ward_stage", "stage-wards.py")
 
 
 def replay_help(config):
+    if config.get("room_heal"):
+        return healing.HELP
     if config.get("wards"):
         return wards.HELP
     if config.get("elemental_mastery"):
@@ -45,6 +48,38 @@ def replay_help(config):
 
 
 class Replay(ocean.Replay):
+    def run_healing(self):
+        self.fixture("seed")
+        healer, ally, stranger = home.GUEST, home.OWNER, home.STRANGER
+        self.start()
+        for player in (healer, ally, stranger):
+            self.login(player)
+        self.command(healer, "help room-heal", "MP cost: 30")
+        self.command(stranger, "spells scrolls", "your class prevents its use")
+        self.command(healer, "study room-heal", "You learn the room-heal spell.")
+        self.check("cleric scroll and class restriction", not self.snapshot(healer)["inventory"])
+        self.command(ally, "follow Homeguest", "You start following")
+        def hp(name):
+            prompt = self.command(name, "spells", "fortune")
+            return int(re.findall(r"HP (\d+)/600", prompt)[-1])
+
+        ally_before, stranger_before = hp(ally), hp(stranger)
+        result = self.command(healer, "cast room-heal", "Room-heal reached 2 adventurers")
+        self.check("party heal and bystander isolation",
+                   "MP 370/400" in result and "HP 600/600" in result and
+                   hp(ally) == ally_before + 40 and hp(stranger) == stranger_before)
+        self.command(healer, "save", "Player saved.")
+        time.sleep(3.1)
+        self.drop()
+        self.stop(abrupt=True)
+        self.start()
+        self.login(healer)
+        self.command(healer, "spells", "room-heal")
+        self.command(healer, "cast room-heal", "Nobody in your party here needs healing")
+        self.check("healing persists after restart", not self.snapshot(healer)["inventory"])
+        self.drop()
+        self.stop()
+
     def run_wards(self):
         self.fixture("seed")
         player = home.GUEST
@@ -354,12 +389,15 @@ def worker(config_path):
     try:
         binary = replay.rootfs / "bin/hollowdeep"
         expected = replay_help(cfg)
-        if not any(cfg.get(mode) for mode in ("wards", "elemental_mastery", "staff_events", "artifact_night")):
+        if not any(cfg.get(mode) for mode in ("room_heal", "wards", "elemental_mastery", "staff_events", "artifact_night")):
             expected |= {f"rooms/r{number:05}" for number in stage.ROOMS}
         if (set(cfg["world"]) != expected or home.digest(home.regular(binary)) != cfg["binary"] or
                 any(home.digest(home.regular(replay.rootfs / name)) != sha for name, sha in cfg["world"].items())):
             raise RuntimeError("Replay inputs differ from the tested candidate.")
-        if cfg.get("wards"):
+        if cfg.get("room_heal"):
+            replay.run_healing()
+            checks = healing.CHECKS
+        elif cfg.get("wards"):
             replay.run_wards()
             checks = wards.CHECKS
         elif cfg.get("elemental_mastery"):
@@ -413,6 +451,8 @@ def run(candidate, output):
         defines += ("HD_ELEMENTAL_REPLAY",)
     if manifest.get("wards"):
         defines += ("HD_WARDS_REPLAY",)
+    if manifest.get("room_heal"):
+        defines += ("HD_HEAL_REPLAY",)
     fixture = home.build_fixture(candidate, output, adapter, defines)
     home.prepare_rootfs(candidate, fixture, output, adapter, sorted(world))
     config = output / "replay-config.json"
@@ -421,6 +461,7 @@ def run(candidate, output):
                                   "wardens": manifest.get("wardens", False),
                                   "amenities": manifest.get("amenities", False),
                                   "staff_events": manifest.get("staff_events", False),
+                                  "room_heal": manifest.get("room_heal", False),
                                   "wards": manifest.get("wards", False),
                                   "elemental_mastery": manifest.get("elemental_mastery", False),
                                   "artifact_night": manifest.get("artifact_night", False)}) + "\n")
