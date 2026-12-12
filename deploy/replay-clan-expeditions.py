@@ -53,8 +53,10 @@ class Replay(ocean.Replay):
         self.command(member, "follow Homeowner", "You start following")
         for index, direction in enumerate(("", "southwest", "northwest")):
             if direction:
+                self.command(member, "follow Homeguest", "You stop following")
                 self.command(leader, direction, "Oceancrest Circle")
-                self.command(member, "look", "Oceancrest Circle")
+                self.command(member, direction, "Oceancrest Circle")
+                self.command(member, "follow Homeowner", "You start following")
             self.command(leader, "hclan expedition survey", "Checkpoint recorded")
             if not index:
                 self.command(leader, "hclan expedition survey", "current checkpoint")
