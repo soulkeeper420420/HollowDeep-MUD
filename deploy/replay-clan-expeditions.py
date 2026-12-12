@@ -37,6 +37,8 @@ wards = load("ward_stage", "stage-wards.py")
 
 
 def replay_help(config):
+    if config.get("mirror5"):
+        return defense.HELP | {"help/spell.63"}
     if config.get("voidwards"):
         return defense.HELP
     if config.get("void2"):
@@ -58,7 +60,7 @@ def replay_help(config):
 
 
 class Replay(ocean.Replay):
-    def run_voidrealm(self, titles=False, expanded=False, protected=False):
+    def run_voidrealm(self, titles=False, expanded=False, protected=False, mirror5=False):
         self.fixture("seed")
         player = home.GUEST
         self.start()
@@ -178,6 +180,9 @@ class Replay(ocean.Replay):
                         raise RuntimeError("Unexpected burn ticks: " + repr(ticks))
             self.check("second Void scroll tier", True)
         if protected:
+            if mirror5:
+                self.command(player, "help mirror-images", "Five images each absorb")
+                self.check("five Mirror Images", True)
             def mana(response):
                 return int(re.findall(r"MP (\d+)/", response)[-1])
             time.sleep(3.1)
@@ -553,10 +558,12 @@ def worker(config_path):
                 any(home.digest(home.regular(replay.rootfs / name)) != sha for name, sha in cfg["world"].items())):
             raise RuntimeError("Replay inputs differ from the tested candidate.")
         if cfg.get("voidrealm"):
-            replay.run_voidrealm(cfg.get("staff_titles"), cfg.get("void2"), cfg.get("voidwards"))
+            replay.run_voidrealm(cfg.get("staff_titles"), cfg.get("void2"), cfg.get("voidwards"), cfg.get("mirror5"))
             checks = tier.CHECKS if cfg.get("void2") else voidrealm.CHECKS
             if cfg.get("voidwards"):
                 checks = defense.CHECKS
+            if cfg.get("mirror5"):
+                checks = checks | {"five Mirror Images"}
             if cfg.get("staff_titles"):
                 checks = checks | {"staff titles and normal class fallback"}
         elif cfg.get("room_heal"):
@@ -624,6 +631,9 @@ def run(candidate, output):
         defines += ("HD_VOID2_REPLAY",)
     if manifest.get("voidrealm"):
         defines += ("HD_VOID_REALM_REPLAY",)
+    if manifest.get("mirror5"):
+        subprocess.run([sys.executable, "-B", str(Path(__file__).with_name("test-voidwards.py")),
+                        str(candidate), "--mirror5"], check=True, timeout=30)
     fixture = home.build_fixture(candidate, output, adapter, defines)
     home.prepare_rootfs(candidate, fixture, output, adapter, sorted(world))
     config = output / "replay-config.json"
@@ -632,6 +642,7 @@ def run(candidate, output):
                                   "wardens": manifest.get("wardens", False),
                                   "amenities": manifest.get("amenities", False),
                                   "staff_events": manifest.get("staff_events", False),
+                                  "mirror5": manifest.get("mirror5", False),
                                   "voidwards": manifest.get("voidwards", False),
                                   "void2": manifest.get("void2", False),
                                   "voidrealm": manifest.get("voidrealm", False), "staff_titles": manifest.get("staff_titles", False),
