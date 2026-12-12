@@ -123,7 +123,7 @@ static int read_record(const char *name, unsigned char *raw, size_t *used,
     fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
     if (fd < 0) return errno == ENOENT ? 1 : -1;
     if (fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_nlink != 1 ||
-            st.st_uid != geteuid() || st.st_size < 1 || st.st_size > HD_RAW_CAPACITY) {
+            st.st_uid != geteuid() || st.st_size < 1 || st.st_size > (off_t)HD_RAW_CAPACITY) {
         close(fd); return -1;
     }
     length = read(fd, raw, HD_RAW_CAPACITY);
