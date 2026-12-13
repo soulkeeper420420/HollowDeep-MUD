@@ -38,6 +38,7 @@ GAME_COMMANDS = (
     (11, 'eq', 'equipment'),
 )
 COMMAND_TABLE = tuple((number, name, name) for number, name in enumerate(EXTENSION_COMMANDS, 84)) + (
+    (94, '*expbonus', 'hbonus'), (94, '*goldbonus', 'hbonus'), (95, '*dmcommands', 'dmcommands'),
     (240, 'hclan', 'hclan'), (241, 'hparty', 'hparty'), (242, 'report', 'hd_report'),
     (243, 'remort', 'hd_remort'), (243, 'rebirth', 'hd_remort'),
     (244, 'hhome', 'hd_home'), (244, 'home', 'hd_home'),
@@ -210,6 +211,8 @@ def apply_compatibility(work, admin):
         return replace_once(text, 'Weather[4]', 'Weather[5]', 'weather declaration')
     edit('mextern.h', declarations)
     def updates(text):
+        text = replace_once(text, 'last_update = t;', 'last_update = t;\n    hd_bonus_tick();', 'bonus heartbeat')
+        text = 'extern void hd_bonus_tick(void);\n' + text
         # Use literal lengths; the original constants read beyond both strings.
         for message, length in ((r'\n\rThe Watcher has locked your account.\n\r', 42),
                                 (r'\n\rSend questions to auth@moria.bio.uci.edu.\n\r', 46)):

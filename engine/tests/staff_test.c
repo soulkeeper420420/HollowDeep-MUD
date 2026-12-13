@@ -24,6 +24,8 @@ void print(int fd, const char *format, ...)
     vsnprintf(output + used, sizeof(output) - used, format, args);
     va_end(args);
 }
+int Tablesize;
+struct { creature *ply; iobuf *io; extra *extr; } Ply[PMAX];
 void broadcast(const char *format, ...)
 {
     va_list args;

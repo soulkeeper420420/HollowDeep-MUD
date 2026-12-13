@@ -54,6 +54,8 @@ void print(int fd, const char *format, ...) {
     vsnprintf(result + used, sizeof(result) - used, format, args);
     va_end(args);
 }
+int Tablesize;
+struct { creature *ply; iobuf *io; extra *extr; } Ply[PMAX];
 void broadcast(const char *format, ...) { (void)format; }
 void disconnect(int fd) { (void)fd; }
 void output_buf(void) {}
