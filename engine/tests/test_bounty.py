@@ -62,9 +62,17 @@ def main():
                         "-o", str(executable)], check=True, timeout=60)
         command = (shlex.split(args.runner) if args.runner else []) + [str(executable)]
         subprocess.run(command, check=True, timeout=30)
+        # Compile against the actual store comparison and transition checks.
+        guard = validator.read_text()
+        for name in ("bounty_same", "bounty_transition"):
+            match = re.search(r"^static int " + name + r"\(.*?^\}", store, re.M | re.S)
+            if not match:
+                raise ValueError(f"Missing native transition function: {name}")
+            guard += "\n" + match[0]
+        (Path(temporary) / "regional-validator.inc").write_text(guard)
         regional = Path(temporary) / "bounty-regional-test"
         subprocess.run([*shlex.split(args.cc), *flags,
-                        str(engine / "tests/bounty_regional_test.c"),
+                        "-I", temporary, str(engine / "tests/bounty_regional_test.c"),
                         "-o", str(regional)], check=True, timeout=60)
         command = (shlex.split(args.runner) if args.runner else []) + [str(regional)]
         subprocess.run(command, check=True, timeout=30)

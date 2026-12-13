@@ -23,3 +23,9 @@ Add read-only regional rank display first. Candidate equipment unlocks at 10/20 
 - Run CI and exact native ELF32 staging/replay before activation; retain rollback backup and empty-server gate.
 
 This document is a design and test contract, not an implementation or proof of native behavior.
+
+## Claim preparation
+
+`hd_bounty_regional_prepare.inc` validates a proposed change against the expected and locked player snapshots. It reuses the native record, equality and transition checks. Daily claims update one region. Weekly claims preserve the existing regional counters and receipt presence. The caller must still verify eligibility, gold, XP and receipt capacity, then commit the complete snapshot under the same lock.
+
+The regression harness compiles this helper against the store's actual functions. The helper is currently test-only. It allocates no receipt IDs and writes no player data.

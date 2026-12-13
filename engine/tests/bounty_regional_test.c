@@ -41,6 +41,66 @@ static void test_wire(void)
     assert(next.earned[0] == UINT32_MAX);
 }
 
+#include "regional-validator.inc"
+#include "../extensions/hd_bounty_regional_prepare.inc"
+
+static void test_prepare(void)
+{
+    static const uint32_t reward[] = {1,1,1,2,2,3,5,6,5};
+    struct hd_regional_snapshot saved = {0}, stale, next, unchanged;
+    struct hd_bounty_record proposed;
+    unsigned i, j;
+    for (i = 0; i < 9; ++i) {
+        memset(&saved, 0, sizeof saved);
+        saved.global.revision = 10;
+        saved.global.active_id = i + 1;
+        saved.global.active_cycle = 1;
+        saved.global.progress = bounty_required[i];
+        proposed = saved.global;
+        proposed.revision++;
+        proposed.completed = proposed.history_count = 1;
+        proposed.reputation = reward[i];
+        proposed.last_claim[i] = proposed.history_day[0] = 1;
+        proposed.history_id[0] = i + 1;
+        proposed.active_id = proposed.active_cycle = proposed.progress = 0;
+        assert(hd_regional_prepare(&saved, &saved, &proposed, 1, 1, &next));
+        assert(next.present == (i < 6));
+        for (j = 0; j < 3; ++j)
+            assert(next.regional.earned[j] == (j == i / 2 ? reward[i] : 0));
+        unchanged = next;
+        assert(!hd_regional_prepare(&saved, &next, &proposed, 1, 1, &next));
+        assert(!memcmp(&next, &unchanged, sizeof next));
+        assert(!hd_regional_prepare(&next, &next, &proposed, 1, 1, &next));
+        proposed.reputation++;
+        assert(!hd_regional_prepare(&saved, &saved, &proposed, 1, 1, &next));
+        assert(!memcmp(&next, &unchanged, sizeof next));
+    }
+    /* Start with a weekly payout and no regional receipt. */
+    saved = next;
+    proposed = saved.global;
+    proposed.revision++;
+    proposed.active_id = 4;
+    proposed.active_cycle = 2;
+    stale = saved;
+    stale.present = 1;
+    assert(!hd_regional_prepare(&stale, &saved, &proposed, 0, 0, &next));
+    assert(hd_regional_prepare(&saved, &saved, &proposed, 0, 0, &saved));
+    assert(!saved.present);
+    saved.present = 1;
+    saved.regional.earned[2] = 2;
+    proposed.revision++;
+    proposed.progress++;
+    stale = saved;
+    stale.regional.earned[2]--;
+    assert(!hd_regional_prepare(&stale, &saved, &proposed, 0, 0, &next));
+    assert(hd_regional_prepare(&saved, &saved, &proposed, 0, 0, &saved));
+    proposed.revision++;
+    proposed.active_id = proposed.active_cycle = proposed.progress = 0;
+    assert(hd_regional_prepare(&saved, &saved, &proposed, 0, 0, &saved));
+    assert(saved.present && saved.regional.earned[2] == 2);
+    puts("PASS: locked snapshot conflicts, repeated claims, exact reputation and non-claim preservation");
+}
+
 int main(void)
 {
     static const uint32_t awards[] = {1,1,1,2,2,3,5,6,5};
@@ -70,6 +130,7 @@ int main(void)
     assert(hd_bounty_regional_claim(&state, 7, 5, &state));
     assert(state.earned[2] == UINT32_MAX);
     test_wire();
+    test_prepare();
     puts("PASS: regional mapping, weekly exclusion, invalid inputs, overflow and alias safety");
     return 0;
 }
