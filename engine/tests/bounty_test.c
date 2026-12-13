@@ -312,6 +312,9 @@ static void test_catalog_and_claims(void)
         CHECK(disk[0].record.completed == 1 && disk[0].record.reputation == cases[i].rep);
         CHECK(disk[0].record.last_claim[cases[i].id - 1] != 0);
         CHECK(disk[0].record.history_count == 1);
+        CHECK(strstr(output, "charter earned"));
+        command(&hero, "bounty guild");
+        CHECK(strstr(output, "Chartered Novice"));
         finished = disk[0].record;
         before = writes;
         command(&hero, "bounty claim");
@@ -522,7 +525,8 @@ static void test_weekly_origin_and_room_notice(void)
 
 static void persisted_monster(ctag *entry)
 {
-    monster(17, "giant rat", 200);
+    /* Build a saved permanent directly, without a wandering spawn roll. */
+    monster(0, "giant rat", 200);
     hd_bounty_monster_forget(&beast);
     beast.hpcur = 50;
     beast.level = 2;
@@ -693,6 +697,9 @@ static void test_history_rank_and_corruption(void)
     reconnect(&hero);
     before = writes;
     command(&hero, "bounty rank");
+    command(&hero, "bounty guild");
+    CHECK(strstr(output, "Brownhaven seal 2/2 - earned"));
+    command(&hero, "bounty rank");
     CHECK(strstr(output, "Tracker") && strstr(output, "10") && !strstr(output, "Ranger"));
     command(&hero, "bounty history");
     CHECK(writes == before && disk[0].record.completed == 10);
@@ -719,6 +726,26 @@ static void test_history_rank_and_corruption(void)
     puts("PASS: bounded latest-five history, earned rank, personal/remort retention and corrupt/clock-backward records");
 }
 
+static void test_elites(void)
+{
+    unsigned i, elites = 0;
+    reset();
+    for (i = 0; i < 16; i++) {
+        monster(17, "giant rat", 200);
+        if (strstr(beast.name, "[Elite]")) {
+            elites++;
+            CHECK(beast.hpmax == 125 && beast.experience == 150);
+        } else CHECK(beast.hpmax == 100 && beast.experience == 100);
+        monster(154, "the crypt keeper", 1392);
+        CHECK(beast.hpmax == 100 && beast.experience == 100);
+        monster(17, "giant rat", 2);
+        CHECK(beast.hpmax == 100 && beast.experience == 100);
+    }
+    CHECK(elites == 2);
+    command(&hero, "bounty elite");
+    CHECK(strstr(output, "[Posted]") && strstr(output, "50% more") && !writes);
+}
+
 static void test_validation_and_readonly(void)
 {
     static const char *bad[] = {
@@ -743,6 +770,15 @@ static void test_validation_and_readonly(void)
         command(&hero, read_only[i]);
         CHECK(!writes && output[0]);
     }
+    command(&hero, "bounty guild");
+    CHECK(strstr(output, "Applicant") && strstr(output, "Guild dispatch"));
+    command(&hero, "bounty brownhaven");
+    CHECK(strstr(output, "Town Square") && strstr(output, "Lantern Cloak - 10 more"));
+    command(&hero, "bounty oceancrest");
+    CHECK(strstr(output, "Memorial Fountain") && strstr(output, "Tide Ring - 20 more"));
+    command(&hero, "bounty kista");
+    CHECK(strstr(output, "Stables and Exercise Yard") && strstr(output, "Trailguard Cloak"));
+    CHECK(!writes);
     command(&hero, "bounty board");
     strcpy(plain, output);
     F_SET(&hero, PANSIC);
@@ -812,6 +848,7 @@ int main(void)
     test_persisted_natural_origins();
     test_transaction_failures();
     test_history_rank_and_corruption();
+    test_elites();
     test_validation_and_readonly();
     printf("Bounty runtime: %u checks passed.\n", checks);
     return 0;

@@ -34,3 +34,19 @@ Weekly hunts earn global reputation only. Use bounty rank to see your totals.
 Use bounty merchant to browse and bounty redeem <key> at the issuing board.
 At 10 standing you unlock body armor, at 20 a ring. Each item is available
 once per character. Redemption does not spend standing.
+
+JOURNAL AND HUNTER'S GUILD
+hquest journal [active|ready|completed|available]   Your saved objectives
+bounty brownhaven | bounty oceancrest | bounty kista   Local posting and gear
+bounty guild   Charter, regional seals, honors and a suggested contract
+bounty elite   Weekly targets, trophies and current posting
+
+Your first claim earns a charter. Claim both daily contracts in a region
+on different rotations for its seal. Earn all three seals for Three Roads.
+Claim each weekly hunt for Crown of the Hunt. Earn both for Master of
+the Nine. Previous claims count. These honors confer no staff privileges.
+
+Every eighth eligible wandering spawn of each daily target is an [Elite]
+with 25% more HP and 50% more base XP, rounded down. Use the usual target
+keyword. The kill counts once. Permanent bosses and contract payouts stay
+unchanged. A weekly trophy requires claiming that specific weekly hunt.

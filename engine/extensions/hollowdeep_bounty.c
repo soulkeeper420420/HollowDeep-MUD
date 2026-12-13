@@ -73,6 +73,30 @@ void hd_bounty_monster_forget(creature *monster)
         if (origins[i].monster == monster) memset(&origins[i], 0, sizeof(origins[i]));
 }
 
+/* Only fresh, wandering daily targets can roll an elite. Permanent creatures
+ * may be reloaded, so they never receive this in-memory adjustment. */
+static void promote_elite(creature *m, int template_id)
+{
+    static unsigned spawns[6];
+    unsigned i;
+    if (F_ISSET(m, MPERMT) || F_ISSET(m, MCHARM) || F_ISSET(m, MDMFOL) ||
+        F_ISSET(m, MTRADE) || F_ISSET(m, MUNKIL) || m->following ||
+        m->hpcur != m->hpmax || m->hpmax < 4 || m->hpmax > 26000 ||
+        m->experience < 4 || m->experience > 1000000000L) return;
+    for (i = 0; i < 6; i++) {
+        const struct bounty_contract *c = &contracts[i];
+        if (c->monster != template_id || strcmp(m->name, c->target) ||
+            m->parent_rom->rom_num < c->room_first || m->parent_rom->rom_num > c->room_last) continue;
+        if (++spawns[i] % 8U) return;
+        m->hpmax += m->hpmax / 4;
+        m->hpcur = m->hpmax;
+        m->experience += m->experience / 2;
+        /* The original keys remain available for targeting. */
+        strcat(m->name, " [Elite]");
+        return;
+    }
+}
+
 void hd_bounty_monster_origin(creature *monster, int template_id)
 {
     unsigned i;
@@ -85,6 +109,7 @@ void hd_bounty_monster_origin(creature *monster, int template_id)
         if (contracts[i].monster == template_id) target = 1;
     if (!target) return;
     for (i = 0; i < BOUNTY_ORIGINS; i++) if (!origins[i].monster) {
+        promote_elite(monster, template_id);
         origins[i].monster = monster;
         origins[i].template_id = template_id;
         memcpy(origins[i].original_name, monster->name, sizeof monster->name);
@@ -245,7 +270,7 @@ static const char *rank_name(uint32_t reputation)
 
 static void help(creature *player)
 {
-    print(player->fd, "BOUNTY BOARDS / Regional contracts\n");
+    print(player->fd, "BOUNTY BOARDS / Regional contracts\nbounty guild | bounty elite | hquest journal\n");
     print(player->fd, "bounty | bounty board | bounty list\n");
     print(player->fd, "bounty info <id> | bounty accept <id>\n");
     print(player->fd, "bounty active | bounty claim | bounty abandon\n");
@@ -299,6 +324,74 @@ static void show_offer(creature *player, const struct hd_bounty_record *state, i
           c->required, c->target, c->gold, c->xp, c->reputation);
 }
 
+static void regional_board(creature *player, const struct hd_bounty_record *state,
+                           int region, uint32_t day)
+{
+    int i, index = region * 2 + (int)(day % 2);
+    unsigned standing = state->local.earned[region];
+    print(player->fd, "%s / %s | Standing %u\n", boards[region].name, boards[region].place, standing);
+    show_offer(player, state, index, day);
+    print(player->fd, "Hunt in %s. Return here to claim.\n", contracts[index].region);
+    for (i = region * 2; i < region * 2 + 2; i++) {
+        const struct hd_service_reward *item = &hd_service_catalog()[i];
+        if (state->redeemed & (1U << i)) print(player->fd, "%s - collected\n", item->name);
+        else if (standing >= item->points)
+            print(player->fd, "%s - bounty redeem %s\n", item->name, item->key);
+        else print(player->fd, "%s - %u more standing\n", item->name, item->points - standing);
+    }
+    if (state->active_id && contracts[state->active_id - 1].board == region) show_active(player, state);
+}
+
+static void elite_hunts(creature *player, const struct hd_bounty_record *state, uint32_t day)
+{
+    int i;
+    print(player->fd, "ELITE HUNTS / Weekly trophies\n");
+    for (i = 6; i < (int)HD_BOUNTY_CONTRACTS; ++i) {
+        print(player->fd, "%s | %s | %s%s\n", contracts[i].title, contracts[i].region,
+              state->last_claim[i] ? "Trophy earned" : "Unclaimed trophy",
+              offered(i, day) ? " [Posted]" : "");
+        if (offered(i, day)) show_offer(player, state, i, day);
+    }
+    if (state->active_id > 6) show_active(player, state);
+    print(player->fd, "Claim weekly hunts at any board. A refresh keeps your accepted hunt.\n");
+    print(player->fd, "Wandering [Elite] daily targets have 25%% more HP and 50%% more base XP.\n");
+    print(player->fd, "They count once for the matching daily hunt, never for a weekly trophy.\n");
+}
+
+static void guild_record(creature *player, const struct hd_bounty_record *state, uint32_t day)
+{
+    int i, best = -1, seals = 0, trophies = 0;
+    print(player->fd, "HUNTER'S GUILD / %s\n", player->name);
+    if (!state->completed) print(player->fd, "Applicant - claim any contract for your charter.\n");
+    else print(player->fd, "Chartered %s | %u reputation | %u claims\n",
+               rank_name(state->reputation), state->reputation, state->completed);
+    for (i = 0; i < 3; ++i) {
+        int n = !!state->last_claim[2*i] + !!state->last_claim[2*i+1];
+        seals += n == 2;
+        print(player->fd, "%s seal %d/2%s\n", boards[i].name, n, n == 2 ? " - earned" : "");
+    }
+    for (i = 6; i < (int)HD_BOUNTY_CONTRACTS; ++i) trophies += !!state->last_claim[i];
+    print(player->fd, "Elite trophies %d/3 | bounty elite\n", trophies);
+    if (seals == 3) print(player->fd, "Honor: Three Roads\n");
+    if (trophies == 3) print(player->fd, "Honor: Crown of the Hunt\n");
+    if (seals == 3 && trophies == 3) print(player->fd, "Guild distinction: Master of the Nine\n");
+    if (state->active_id) { show_active(player, state); return; }
+    /* Prefer a missing seal or trophy, then the highest reputation. */
+    for (i = 0; i < (int)HD_BOUNTY_CONTRACTS; ++i) {
+        if (!offered(i, day) || player->level < contracts[i].level ||
+            state->last_claim[i] >= contract_cycle(i, day)) continue;
+        if (best < 0 || (!state->last_claim[i] && state->last_claim[best]) ||
+            (!!state->last_claim[i] == !!state->last_claim[best] &&
+             contracts[i].reputation > contracts[best].reputation)) best = i;
+    }
+    if (best < 0) print(player->fd, "No eligible postings remain. Check bounty after refresh.\n");
+    else {
+        int board = contracts[best].board;
+        print(player->fd, "Guild dispatch: bounty accept %s at %s.\n", contracts[best].id,
+              board < 0 ? "any regional board" : boards[board].place);
+    }
+}
+
 static void show_boards(creature *player, const struct hd_bounty_record *state, uint32_t day)
 {
     int i, here = board_at(player);
@@ -307,8 +400,8 @@ static void show_boards(creature *player, const struct hd_bounty_record *state, 
         print(player->fd, "%s - %s%s\n", boards[i].name, boards[i].place, here == i ? " [You are here]" : "");
         show_offer(player, state, i * 2 + (int)(day % 2), day);
     }
-    print(player->fd, "Regional rewards: bounty rank | bounty merchant | bounty redeem <key>\n");
-    print(player->fd, "WEEKLY ELITE HUNT - accepted at any board\n");
+    print(player->fd, "bounty brownhaven | bounty oceancrest | bounty kista\nRegional rewards: bounty rank | bounty merchant | bounty redeem <key>\n");
+    print(player->fd, "bounty guild | bounty elite\nWEEKLY ELITE HUNT - accepted at any board\n");
     show_offer(player, state, 6 + (int)(((day + 3) / 7) % 3), day);
     print(player->fd, "Daily refresh: 00:00 UTC. Weekly refresh: Monday 00:00 UTC.\n");
     print(player->fd, "bounty info <id> | bounty accept <id> | bounty active\n");
@@ -429,6 +522,21 @@ int hd_bounty(creature *player, cmd *command)
     now = bounty_time();
     if (!now) { print(player->fd, "The bounty board's clock is unavailable. Try again later.\n"); return 0; }
     day = (uint32_t)(now / 86400UL);
+    if (words == 2 && !strcmp(action, "elite")) {
+        elite_hunts(player, &state, day);
+        return 0;
+    }
+    if (words == 2 && !strcmp(action, "guild")) {
+        guild_record(player, &state, day);
+        return 0;
+    }
+    if (words == 2) {
+        static const char *towns[] = {"brownhaven", "oceancrest", "kista"};
+        for (i = 0; i < 3; i++) if (!strcmp(action, towns[i])) {
+            regional_board(player, &state, i, day);
+            return 0;
+        }
+    }
     if (words == 1 || (words == 2 && (!strcmp(action, "board") || !strcmp(action, "list")))) {
         show_boards(player, &state, day);
         return 0;
@@ -510,6 +618,11 @@ int hd_bounty(creature *player, cmd *command)
     if (result) return result == DISCONNECT ? DISCONNECT : 0;
     print(player->fd, "Bounty claimed: %s.\n", c->title);
     print(player->fd, "Received %ld gold, %ld XP and %u hunter reputation.\n", c->gold, c->xp, c->reputation);
+    if (!state.completed) print(player->fd, "Hunter's Guild charter earned! Type bounty guild.\n");
+    if (!state.last_claim[index]) {
+        if (index >= 6) print(player->fd, "Elite trophy earned: %s.\n", c->title);
+        else if (state.last_claim[index ^ 1]) print(player->fd, "%s seal earned!\n", boards[c->board].name);
+    }
     if (strcmp(rank_name(state.reputation), rank_name(next.reputation)))
         print(player->fd, "Hunter rank gained: %s!\n", rank_name(next.reputation));
     return 0;
