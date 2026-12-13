@@ -16,12 +16,12 @@ import subprocess
 HERE = Path(__file__).resolve().parent
 BINARY = "src_3.00/frp.new"
 HELP = "help/help.249"
-TARGETS = {BINARY, "src_3.00/global.c", "src_3.00/hollowdeep.c", HELP}
-ROOMS = (2002, 8940, 8946, 8600, 758, 760, 759)
+TARGETS = {BINARY, "src_3.00/global.c", "src_3.00/hollowdeep.c", "src_3.00/creature.c", HELP}
+ROOMS = (2002, 8940, 8946, 8600, 758, 760, 759, 804, 2090, 2498, 977)
 
 
 def transform(snapshot, body=None):
-    """Patch only the reviewed command table and append to journal translation unit."""
+    """Patch the command table, journal translation unit, and reviewed boss death hook."""
     if body is None:
         body = (HERE / "bounty-command.inc").read_text(encoding="ascii")
     g = snapshot["global.c"].decode("latin-1")
@@ -40,6 +40,20 @@ def transform(snapshot, body=None):
             raise RuntimeError("Unexpected Chronicle helper: " + signature)
     if "hd_bounty" in source:
         raise RuntimeError("Bounty code already present")
+    death = snapshot["creature.c"].decode("latin-1")
+    hook = "            if (kind >= 0 && hd_elemental_scroll(&scroll, kind, mrand(1, 100))) {"
+    start = death.index("void die(crt_ptr, att_ptr)")
+    marker = "int kind = hd_elemental_loot_kind(crt_ptr, att_ptr);"
+    if (death.count(hook) != 1 or death.count(marker) != 1 or
+            not start < death.index(marker) < death.index(hook) or
+            "hd_bounty_boss_defeated" in death):
+        raise RuntimeError("Native boss-death anchor differs")
+    death = death.replace(hook,
+        "            if (kind >= 0) {\n"
+        "                extern void hd_bounty_boss_defeated(creature *, creature *);\n"
+        "                hd_bounty_boss_defeated(crt_ptr, att_ptr);\n"
+        "            }\n" + hook, 1)
+    snapshot["creature.c"] = death.encode("latin-1")
     snapshot["global.c"] = g.encode("latin-1")
     snapshot["hollowdeep.c"] = (source + "\n" + body).encode("latin-1")
 
@@ -100,14 +114,14 @@ def stage(world, output, predecessor_path, expected_sha):
     binary = party.support.regular(output / BINARY)
     if (not binary.startswith(b"\x7fELF\x01\x01\x01") or binary[18:20] != b"\x03\x00" or
             any(marker in binary for marker in sources.FORBIDDEN_MARKERS) or
-            party.symbols(output / BINARY) != party.symbols(world / BINARY) | {"hd_bounty"}):
+            party.symbols(output / BINARY) != party.symbols(world / BINARY) | {"hd_bounty", "hd_bounty_boss_defeated"}):
         raise RuntimeError("Unexpected candidate binary")
     _, final_rooms = verify()
     if before != fingerprint(world) or final_rooms != room_hashes:
         raise RuntimeError("Live inputs changed during staging")
     manifest = {key: previous[key] for key in
                 ("sheet", "mirror5", "voidwards", "void2", "voidrealm", "staff_titles")}
-    manifest.update(bounties=True, activation_allowed=False, baseline=before,
+    manifest.update(bounties=True, elite_bounties=True, activation_allowed=False, baseline=before,
                     candidate=fingerprint(output), predecessor_sha256=expected_sha,
                     candidate_source_inputs=sources.source_hashes(snapshot),
                     verified_room_inputs=room_hashes, rooms={})
