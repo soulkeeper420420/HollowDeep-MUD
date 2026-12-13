@@ -38,6 +38,7 @@ export default function Game() {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [input, setInput] = useState('');
   const [echo, setEcho] = useState(true);
+  const [registering, setRegistering] = useState(false);
   const [modal, setModal] = useState<'guide' | 'about' | 'settings' | 'login' | 'native' | 'commands' | 'journal' | 'workshop' | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [fontSize, setFontSize] = useState(13);
@@ -80,7 +81,14 @@ export default function Game() {
     fetch(browserPath('/api/session')).then(r => { if (!r.ok) throw new Error(); return r.json(); }).then(value => setSession(value as Session)).catch(() => setError('Could not check the realm connection. Try again in a moment.'));
     try { const size = Number(localStorage.getItem('hollowdeep-font')); if (size >= 11 && size <= 18) setFontSize(size); } catch {}
     try { if (localStorage.getItem(terminalDisplayKey) === 'ascii') setDisplay('ascii'); } catch {}
-    const requested = new URLSearchParams(window.location.search).get('command');
+    const params = new URLSearchParams(window.location.search);
+    const account = params.get('account');
+    if (account === 'login' || account === 'register') {
+      setModal('login');
+      setRegistering(account === 'register');
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+    const requested = account ? null : params.get('command');
     if (requested && validateCommand(requested).ok) {
       setInput(requested);
       const url = new URL(window.location.href); url.searchParams.delete('command');
@@ -292,7 +300,7 @@ export default function Game() {
       {modal === 'workshop' && <CommandWorkshop onPrepare={compose} hiddenInput={hiddenInput}/>}
       {modal === 'journal' && <AdventureJournal/>}
       {modal === 'native' && <><p>Connect directly with Mudlet, MUSHclient, or another telnet MUD client. The browser bridge connects to this same original Mordor world once its setup is complete.</p><div className="health-panel"><span className={'connection-state '+(realmHealth?.online ? 'online' : '')}><i/>{checkingHealth ? 'Checking browser bridge…' : !realmHealth ? 'Browser bridge status unavailable' : !realmHealth.configured ? 'Browser bridge setup pending' : realmHealth.online ? 'Browser bridge reachable' : 'Browser bridge unavailable'}</span><button className="secondary-button" disabled={checkingHealth} onClick={checkHealth}><RefreshCw size={13}/>Check again</button></div>{session?.native ? <><NativeConnectionTools host={session.native.host} port={session.native.port}/><p>The browser bridge status above does not test this direct Telnet endpoint. Create a new connection in your client, enter this hostname and port, then connect. Follow Mordor’s prompts to create or log into your character.</p><p className="fine-print">Native clients use your Mordor character password. Telnet is unencrypted; use a password unique to this game.</p></> : <div className="native-pending"><Terminal size={22}/><h3>The public server address is not configured yet.</h3><p>Direct client connection details will appear here once the original Mordor server has a public TCP endpoint.</p></div>}</>}
-      {modal === 'login' && <WebsiteAccountForm onSignIn={credentials => void connect(credentials)} onCreate={() => void connect()}/>}
+      {modal === 'login' && <WebsiteAccountForm registering={registering} onSwitch={setRegistering} onSignIn={credentials => void connect(credentials)} onCreate={() => { setRegistering(false); void connect(); }}/>}
       {modal === 'guide' && <><p>Mordor is a shared, text-based roleplaying world. Read the game’s prompts, type your reply, and press Enter.</p><div className="guide-step"><span>01</span><div><h3>Enter the realm</h3><p>Sign in with your existing HollowDeep character name and password. If you are new, create a character in the game terminal.</p></div></div><div className="guide-step"><span>02</span><div><h3>Follow the story</h3><p>Room descriptions reveal exits, creatures, and objects. Try <code>look</code> first. Move with <code>north</code>, <code>south</code>, <code>east</code>, or <code>west</code>.</p></div></div><div className="command-grid">{COMMANDS.map(c => <div key={c.command}><code>{c.command}</code><p>{c.description}</p></div>)}<div><code>say hello</code><p>Speak to adventurers in your room.</p></div><div><code>kill &lt;creature&gt;</code><p>Begin combat with a named creature.</p></div><div><code>quit</code><p>Leave the world through the game.</p></div></div><p className="fine-print">Use the server’s <code>help</code> for the authoritative command list. The browser sends your commands directly to Mordor.</p></>}
       {modal === 'about' && <><p>Hollowdeep is a browser doorway into the original Mordor 3.00 multi-user dungeon by Brett Vickers and Brooke Paul.</p><div className="about-quote">“Some stories are read.<br/>This one is yours to live.”</div><p>The original server owns the world, character creation, combat, items, and saved characters. This client adds a modern interface, command shortcuts, and an accessible way to connect.</p><p className="fine-print">Mordor’s original copyright notices and distribution terms are preserved with the server source. The dungeon artwork was created for this browser client.</p><a className="text-link" href="https://godwars.net/~mudbytes/codebases.html" target="_blank" rel="noreferrer">Mordor source archive<ArrowRight size={14}/></a></>}
       {modal === 'settings' && <><p className="fine-print">Choose ANSI or ASCII in the Adventure log toolbar. If ANSI looks plain, type <code>set ansi</code> after signing in to enable game colors.</p><label className="setting-row"><span>Terminal text size</span><select value={fontSize} onChange={e => { const size = Number(e.target.value); setFontSize(size); try { localStorage.setItem('hollowdeep-font', String(size)); } catch {} }}><option value={11}>Small</option><option value={13}>Default</option><option value={15}>Large</option><option value={18}>Extra large</option></select></label><div className="setting-row"><span>Dungeon ambience</span><button className="secondary-button" onClick={toggleSound}>{muted ? 'Turn on' : 'Turn off'}</button></div><p className="fine-print">Command history stays in this browser tab. Password replies are hidden and are never added to command history.</p></>}
