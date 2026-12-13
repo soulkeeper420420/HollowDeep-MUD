@@ -30,6 +30,7 @@ CORE = ('global files1 files2 files3 command1 command2 command3 command4 '
         'dm1 dm2 dm3 dm4 dm5 dm6 io player creature room object update post action '
         'misc special1 compress memory combat logic main hollowdeep hollowdeep_net '
         'hollowdeep_staff hollowdeep_stance hollowdeep_build hollowdeep_ranges hollowdeep_bonus hollowdeep_help hollowdeep_social hollowdeep_learning hollowdeep_remort hollowdeep_home hollowdeep_game').split()
+CORE.append('hollowdeep_elite')
 EXTENSION_COMMANDS = ('hcommands', 'hclass', 'hquest', 'hprofile', 'hstaff', 'hmoderate', 'hstance', 'spells', 'hbuild', 'hdm', 'hbonus', 'dmcommands', 'staffclan', 'skills')
 GAME_COMMANDS = (
     (245, 'identify', 'hd_identify'), (245, 'id', 'hd_identify'),
@@ -43,10 +44,12 @@ COMMAND_TABLE = tuple((number, name, name) for number, name in enumerate(EXTENSI
     (244, 'hhome', 'hd_home'), (244, 'home', 'hd_home'),
     (201, 'hprogress', 'hd_remort_progress'),
     (250, 'journal', 'hd_journal'), (250, 'hjournal', 'hd_journal'),
+    (251, 'elites', 'hd_elites'), (251, 'elite', 'hd_elites'),
 ) + GAME_COMMANDS
 EXTENSION_SOURCES = tuple(f'{name}.{suffix}' for name in
                           ('hollowdeep', 'hollowdeep_net', 'hollowdeep_staff', 'hollowdeep_stance', 'hollowdeep_build', 'hollowdeep_ranges', 'hollowdeep_bonus', 'hollowdeep_help', 'hollowdeep_social', 'hollowdeep_learning', 'hollowdeep_remort', 'hollowdeep_home', 'hollowdeep_game')
                           for suffix in ('c', 'h')) + ('hd_home_store.h', 'hd_home_record.h', 'hollowdeep_journal.inc')
+EXTENSION_SOURCES += ('hollowdeep_elite.c', 'hollowdeep_elite.h')
 EXTRA_HELP = tuple(f'help.{number}' for number in (14, 39, 46, 78, 81, 82, 83, 100, 109, 123, 147, 148, 149, -2))
 EXTENSION_HELP = tuple(dict.fromkeys(f'help.{number}' for number, _, _ in COMMAND_TABLE if number >= 84)) + EXTRA_HELP
 
@@ -164,6 +167,16 @@ def prepare_archive(archive, destination, admin):
         spec.loader.exec_module(bard)
         room_updates, _ = bard.plan_world_update(staged)
         for name, content in room_updates.items():
+            (staged / name).write_bytes(content)
+        # Elite world data is installed only in this fresh unpublished world.
+        # Existing worlds use the separately guarded regional release.
+        sys.path.insert(0, str(ROOT))
+        try:
+            from elite_world import plan_world_update
+            elite_updates, _ = plan_world_update(staged)
+        finally:
+            sys.path.pop(0)
+        for name, content in elite_updates.items():
             (staged / name).write_bytes(content)
         apply_compatibility(staged, admin)
         (staged / '.hollowdeep.json').write_text(json.dumps({
@@ -336,9 +349,14 @@ def apply_compatibility(work, admin):
         return apply_login_screen(text)
     edit('io.c', lambda text: apply_game_event_hooks('io.c', io(text)))
     def globals_(text):
+        if re.search(r'\{\s*"(?:elite|elites)"|,\s*251\s*,', text, re.I):
+            raise ValueError('Elite command name or help number is occupied')
         text = replace_once(text, '#include "mstruct.h"',
                             '#include "mstruct.h"\n#include "hollowdeep.h"\n#include "hollowdeep_staff.h"\n#include "hollowdeep_stance.h"\n#include "hollowdeep_build.h"\n#include "hollowdeep_bonus.h"\n#include "hollowdeep_help.h"\n#include "hollowdeep_social.h"\n#include "hollowdeep_remort.h"\n#include "hollowdeep_home.h"\n#include "hollowdeep_game.h"',
                             'extension include')
+        text = replace_once(text, '#include "hollowdeep_game.h"',
+                            '#include "hollowdeep_game.h"\n#include "hollowdeep_elite.h"',
+                            'regional elite command include')
         anchor = '\t{ "touch", 83, touch_of_death},'
         return replace_once(text, anchor, anchor + '\n' + ''.join(
             f'\t{{ "{command}", {number}, {handler} }},\n'
@@ -367,6 +385,11 @@ def apply_compatibility(work, admin):
             raise ValueError('Expected all four native coin pickup checks')
         return text.replace(anchor, 'if(!hd_bonus_can_take_gold(ply_ptr, obj_ptr) || weight_ply(ply_ptr) + weight_obj(obj_ptr) >')
     edit('command2.c', gold_pickup)
+    spec = importlib.util.spec_from_file_location('hollowdeep_elite_native', ROOT / 'elite_native.py')
+    elite_native = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(elite_native)
+    for name in ('room.c', 'files1.c', 'combat.c', 'command5.c', 'creature.c'):
+        edit(name, lambda text, name=name: elite_native.patch_portable(name, text))
     original_make = (source / 'Makefile').read_text()
     makefile = ('# Hollowdeep development build of original Mordor 3.00. Original notices retained.\n'
                 'CC ?= cc\n'
@@ -380,6 +403,8 @@ def apply_compatibility(work, admin):
                 '%.o: %.c mstruct.h mtype.h mextern.h hollowdeep.h hollowdeep_net.h hollowdeep_staff.h hollowdeep_stance.h hollowdeep_build.h hollowdeep_ranges.h hollowdeep_bonus.h hollowdeep_help.h hollowdeep_social.h hollowdeep_learning.h hollowdeep_remort.h hollowdeep_home.h hollowdeep_game.h hd_home_store.h hd_home_record.h\n\t$(CC) $(CFLAGS) -c $< -o $@\n'
                 'hollowdeep.o: hollowdeep_journal.inc\n'
                 'clean:\n\trm -f $(OBJECTS) frp.new\n.PHONY: clean\n')
+    makefile += ('\nhollowdeep_elite.o global.o room.o files1.o combat.o command5.o creature.o: '
+                 'hollowdeep_elite.h\n')
     (source / 'Makefile').write_text(makefile)
     patch.extend(difflib.unified_diff(original_make.splitlines(True), makefile.splitlines(True),
                  fromfile=f'a/{SOURCE_DIR}/Makefile', tofile=f'b/{SOURCE_DIR}/Makefile'))
@@ -427,6 +452,15 @@ def sync_extensions(work):
     hooks = ((source_dir / 'command5.c').read_text(encoding='latin-1').count('hd_stance_threshold('),
              (source_dir / 'combat.c').read_text(encoding='latin-1').count('hd_stance_threshold('))
     if (any(f'{name}.o' not in makefile for name in ('hollowdeep_net', 'hollowdeep_staff', 'hollowdeep_stance', 'hollowdeep_build', 'hollowdeep_ranges', 'hollowdeep_bonus', 'hollowdeep_help', 'hollowdeep_social', 'hollowdeep_learning', 'hollowdeep_remort', 'hollowdeep_home', 'hollowdeep_game'))
+            or 'hollowdeep_elite.o' not in makefile
+            or '#include "hollowdeep_elite.h"' not in table
+            or any((source_dir / filename).read_text(encoding='latin-1').count(marker) != 1
+                   for filename, marker in (
+                       ('room.c', 'hd_elite_spawn('), ('room.c', 'hd_elite_depart('),
+                       ('files1.c', 'hd_elite_restore_room('), ('files1.c', 'hd_elite_forget('),
+                       ('combat.c', 'hd_elite_before_attack('), ('combat.c', 'hd_elite_outgoing('),
+                       ('command5.c', 'hd_elite_physical('), ('creature.c', 'hd_elite_drop_ready('),
+                       ('creature.c', 'hd_elite_drop('), ('creature.c', 'hd_elite_prepare_death(')))
             or 'hd_staff_blocks_command(' not in dispatch or hooks != (1, 2)
             or 'hd_native_command_allowed(' not in dispatch
             or dispatch.count('if(n >= COMMANDMAX) break;') != 2

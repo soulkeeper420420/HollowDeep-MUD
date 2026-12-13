@@ -313,6 +313,7 @@ int hcommands(creature *player, cmd *command)
     print(player->fd, "Together: who, say <message>, tell <name> <message>, follow <name>, group, gtalk <message>\n");
     print(player->fd, "Chronicles: hquest, hquest accept <id>, hquest survey, hquest claim <id>, hprofile\n");
     print(player->fd, "Quest journal: journal | journal available | journal completed | journal hint <id>\n");
+    print(player->fd, "Regional elite field notes: elites | help elites\n");
     print(player->fd, "Class guide: hclass [class-name]. Original rules: help <command>.\n");
     print(player->fd, "Quick views: hprofile status, hclass progress, hquest next\n");
     print(player->fd, "Find commands: help commands | help search <text> | skills [all] | dmcommands\n");

@@ -913,7 +913,7 @@ int hd_home_command_guard(creature *player, int number, const char *resolved)
     case 30: case 49: case 52: case 57: case 59: case 61: case 68: case 69:
     case 80: case 84: case 85: case 87: case 88: case 89: case 91: case 94:
     case 95: case 96: case 97: case 201: case 240: case 241:
-    case 242: case 244: case 250:
+    case 242: case 244: case 250: case 251:
         return 0;
     case 100:
         /* Number 100 also dispatches mounts, conjuration and Bard songs.

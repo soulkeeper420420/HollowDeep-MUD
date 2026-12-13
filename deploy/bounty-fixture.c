@@ -268,7 +268,10 @@ static void bounty_fixture_state(const char *name)
     printf("]}\n");
 }
 
-int main(int argc, char **argv)
+#ifndef BOUNTY_FIXTURE_MAIN
+#define BOUNTY_FIXTURE_MAIN main
+#endif
+int BOUNTY_FIXTURE_MAIN(int argc, char **argv)
 {
     if (argc >= 2 && !strncmp(argv[1], "bounty-", 7)) {
         require_root();
