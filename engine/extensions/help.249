@@ -1,0 +1,29 @@
+BOUNTY BOARDS  (alias: bounties)
+
+Brownhaven Town Square, Oceancrest Memorial Fountain and Kista Stables
+each post one rotating daily contract. A weekly elite hunt is posted
+at all three boards. Use bounty to see today's offers and directions.
+
+bounty                         Read the regional boards
+bounty info <id>                Read a contract's target, area and reward
+bounty accept <id>              Accept at its board (one active contract)
+bounty active                  Check your own saved progress anywhere
+bounty claim                   Collect a completed contract at its board
+bounty abandon                 Give up your active contract
+bounty history                 Your last five claims and lifetime total
+bounty rank                    Your hunter reputation and next rank
+
+Daily offers rotate at 00:00 UTC; weekly offers rotate Monday 00:00 UTC.
+Accepted work keeps its original target and reward across board refreshes.
+It remains active until claimed or abandoned. Each offer can be claimed
+once per character for its original day/week. Weekly claims work at any
+board. Daily claims return to the board that issued the contract.
+
+Only naturally spawned targets in the specified region count. You must
+personally contribute damage, earn kill XP and remain alive in the same
+room. Eligible party members each advance their own accepted contract.
+Pets, charmed or possessed targets, staff and summoned copies do not count.
+
+Gold, XP, reputation and the claim are saved together. Contract rewards
+are fixed and are not multiplied by kill-XP or gold events. Hunter ranks
+are cosmetic. Progress and history survive reconnects and remort.
