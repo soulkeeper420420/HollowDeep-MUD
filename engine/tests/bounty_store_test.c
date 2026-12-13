@@ -5,6 +5,8 @@
 #include "home_store_test.c"
 #undef main
 
+static int merchant_staff;
+int hd_staff_role(creature *player) { (void)player; return merchant_staff; }
 static int bounty_reload_pending;
 int hd_home_pending_reload(const creature *player)
 {
@@ -80,7 +82,7 @@ static struct hd_bounty_record bounty_claim(const struct hd_bounty_record *befor
     next.last_claim[before->active_id - 1U] = before->active_cycle;
     next.active_id = next.active_cycle = next.progress = 0;
     ++next.completed;
-    next.reputation += 5;
+    next.reputation += (unsigned[]){1,1,1,2,2,3,5,6,5}[before->active_id-1];
     for (i = HD_BOUNTY_HISTORY - 1U; i; --i) {
         next.history_id[i] = next.history_id[i - 1U];
         next.history_day[i] = next.history_day[i - 1U];
@@ -98,7 +100,7 @@ static void bounty_preserved_receipts(void)
     size_t i;
     int slot;
     disk_read(&disk, &set);
-    CHECK(set.count == initial_receipts.count + HD_BOUNTY_RECEIPTS);
+    CHECK(set.count == initial_receipts.count + HD_BOUNTY_RECEIPTS + (hd79_mount_find(&set, HD_REGIONAL_ID)>=0));
     for (i = 0; i < initial_receipts.count; ++i) {
         slot = hd79_mount_find(&set, initial_receipts.entries[i].claim_id);
         CHECK(slot >= 0 && !memcmp(&set.entries[slot], &initial_receipts.entries[i],
@@ -173,7 +175,7 @@ static void bounty_round_trip_tests(void)
     CHECK(hd_bounty_update(&owner, &record, &next, 50, 75) == HD_HOME_CONFLICT && !atomic_calls);
     unchanged_disk();
     bounty_read(&record);
-    CHECK(record.completed == 1 && record.reputation == 5 && record.last_claim[0] == 20001 &&
+    CHECK(record.completed == 1 && record.reputation == 1 && record.local.earned[0] == 1 && record.last_claim[0] == 20001 &&
           record.history_count == 1 && record.history_id[0] == 1 && !record.active_id);
 
     /* A reconnect uses disk state. Five-entry history stays bounded after many claims. */
@@ -187,7 +189,7 @@ static void bounty_round_trip_tests(void)
         CHECK(hd_bounty_update(&owner, &record, &next, 10, 20) == HD_HOME_OK);
         bounty_read(&record);
     }
-    CHECK(record.completed == 8 && record.reputation == 40 && record.history_count == 5);
+    CHECK(record.completed == 8 && record.reputation == 21 && record.local.earned[0]==2 && record.local.earned[1]==3 && record.local.earned[2]==5 && record.history_count == 5);
     CHECK(record.history_id[0] == 8 && record.history_day[0] == 20008 &&
           record.history_id[4] == 4 && record.history_day[4] == 20004);
     bounty_preserved_receipts();
@@ -385,6 +387,90 @@ static void bounty_capacity_tests(void)
     CHECK(record.revision == 0 && !record.active_id);
 }
 
+static void merchant_transactions(void)
+{
+    static room board;
+    struct hd_bounty_record old, next, after;
+    unsigned i;
+    otag *original;
+    hd_receipt_set set;
+    creature disk;
+    bounty_reset();
+    for (i=0;i<10;i++) {
+        bounty_accept(&old,1,20000+i);
+        bounty_ready(&old);
+        next=bounty_claim(&old,20000+i);
+        mutation_start();
+        CHECK(hd_bounty_update(&owner,&old,&next,30,25)==HD_HOME_OK);
+    }
+    bounty_read(&old);
+    CHECK(old.local.earned[0]==10 && !old.redeemed);
+    owner.parent_rom=&board;
+    original=owner.first_obj;
+    next=old;
+    next.redeemed=1;
+    remember_disk();
+    mutation_start();
+    board.rom_num=1000;
+    CHECK(hd_bounty_update(&owner,&old,&next,0,0)==HD_HOME_FAILURE);
+    board.rom_num=2;
+    merchant_staff=1;
+    CHECK(hd_bounty_update(&owner,&old,&next,0,0)==HD_HOME_FAILURE);
+    merchant_staff=0;
+    next.redeemed=2;
+    CHECK(hd_bounty_update(&owner,&old,&next,0,0)==HD_HOME_FAILURE);
+    next.redeemed=1;
+    {
+        object *heavy=item_new("ballast",150);
+        heavy->parent_crt=&owner;
+        append_item(&owner.first_obj,heavy);
+        CHECK(hd_bounty_update(&owner,&old,&next,0,0)==HD_HOME_FAILURE);
+        clear_inventory(&owner);
+    }
+    fault=ATOMIC_FAIL;
+    CHECK(hd_bounty_update(&owner,&old,&next,0,0)==HD_HOME_FAILURE);
+    fault=CLEAN;
+    unchanged_disk();
+    CHECK(owner.first_obj==original);
+    mutation_start();
+    CHECK(hd_bounty_update(&owner,&old,&next,0,0)==HD_HOME_OK);
+    CHECK(owner.first_obj && !strcmp(owner.first_obj->obj->key[0],"lantern"));
+    bounty_read(&after);
+    CHECK(after.redeemed==1 && after.local.earned[0]==10 && after.completed==10);
+    disk_read(&disk,&set);
+    CHECK(hd79_mount_find(&set,HD_REGIONAL_ID)>=0);
+    mutation_start();
+    CHECK(hd_bounty_update(&owner,&old,&next,0,0)==HD_HOME_CONFLICT);
+    CHECK(hd_bounty_update(&owner,&after,&after,0,0)==HD_HOME_FAILURE);
+    {
+        int pos=hd79_mount_find(&set,HD_REGIONAL_ID);
+        struct hd_bounty_record invalid;
+        set.entries[pos].manifest_sha256[40]='f';
+        CHECK(!bounty_from_receipts(&set,&invalid));
+    }
+    /* An uncertain publication can already be durable. Neither a live
+     * item nor a second publication may follow before reloading. */
+    bounty_reset();
+    owner.parent_rom=&board;
+    old=after;
+    old.redeemed=0;
+    set=initial_receipts;
+    CHECK(bounty_to_receipts(&set,&old));
+    disk_write(&owner,&set);
+    next=old;
+    next.redeemed=1;
+    mutation_start();
+    fault=ATOMIC_UNCERTAIN;
+    CHECK(hd_bounty_update(&owner,&old,&next,0,0)==HD_HOME_UNCERTAIN);
+    CHECK(!owner.first_obj);
+    fault=CLEAN;
+    bounty_read(&after);
+    CHECK(after.redeemed==1);
+    mutation_start();
+    CHECK(hd_bounty_update(&owner,&old,&next,0,0)==HD_HOME_CONFLICT && !atomic_calls);
+    owner.parent_rom=NULL;
+}
+
 int main(int argc, char **argv)
 {
     CHECK(argc == 2 && !chdir(argv[1]));
@@ -393,6 +479,7 @@ int main(int argc, char **argv)
     bounty_corruption_tests();
     bounty_guard_tests();
     bounty_capacity_tests();
+    merchant_transactions();
     clear_inventory(&owner);
     printf("PASS: %u bounty store checks: atomic claims, exact rewards, reconnect, CAS, canonical receipts, fault rollback and retained inventory/life/home data\n", checks);
     return 0;

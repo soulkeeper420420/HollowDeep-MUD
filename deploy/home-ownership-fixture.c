@@ -478,11 +478,23 @@ static void seed(void)
 
 static void print_item(const object *entry, long root, long parent, unsigned depth, unsigned slot, unsigned *count)
 {
-    if (entry->value < 97001 || entry->value > 98004 || depth > 7 || ++*count > 80)
+    /* Only the two real outfitter rewards in the rollback replay lack fixture IDs. */
+    int reward = !entry->value && !depth && !slot && entry->type == ARMOR &&
+        entry->weight == 1 && entry->shotsmax == 100 && !entry->first_obj &&
+        ((entry->wearflag == BODY && entry->armor == 2 &&
+          !strncmp(entry->name, "Brownhaven Lantern Cloak", sizeof entry->name) &&
+          !strncmp(entry->key[0], "lantern", sizeof entry->key[0])) ||
+         (entry->wearflag == FINGER && entry->armor == 1 &&
+          !strncmp(entry->name, "Brownhaven Watch Ring", sizeof entry->name) &&
+          !strncmp(entry->key[0], "havenring", sizeof entry->key[0])));
+    if ((!reward && (entry->value < 97001 || entry->value > 98004)) || depth > 7 || ++*count > 80)
         fail("unexpected synthetic object identity or depth");
+    /* Report-only IDs preserve the real zero value and raw prefix. */
+    long identity = reward ? (entry->wearflag == BODY ? 97998L : 97999L) : entry->value;
+    if (reward) root = identity;
     if (*count > 1) putchar(',');
     printf("{\"id\":%ld,\"root\":%ld,\"parent\":%ld,\"depth\":%u,\"slot\":%u,\"prefix\":\"",
-           entry->value, root, parent, depth, slot);
+           identity, root, parent, depth, slot);
     hex(entry, offsetof(object, first_obj)); printf("\"}");
 }
 

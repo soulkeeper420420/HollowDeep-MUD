@@ -280,6 +280,28 @@ int main(int argc, char **argv)
         marker("/.home-ownership-mutation-window", MUTATION_SIGNATURE);
         if (!strcmp(argv[1], "bounty-setup")) bounty_fixture_world(1);
         else if (!strcmp(argv[1], "bounty-reset-spawns")) bounty_fixture_world(0);
+        else if (!strcmp(argv[1],"bounty-standing")) {
+            unsigned char raw[RAW_CAPACITY];
+            size_t length,native;
+            hd_receipt_set set;
+            unsigned i,found=0;
+            read_snapshot(GUEST,raw,&length,&native,&set);
+            /* GUEST has already completed the ordinary claim and restart tests.
+             * Raise only its two reputation counters in the stopped test jail. */
+            for (i=0;i<set.count;i++) {
+                if (!strcmp(set.entries[i].claim_id,HD_BOUNTY_RECEIPT_2)) {
+                    memcpy(set.entries[i].manifest_sha256,"00000020",8);
+                    found++;
+                }
+                if (!strcmp(set.entries[i].claim_id,HD_REGIONAL_ID)) {
+                    memcpy(set.entries[i].manifest_sha256+16,"00000014",8);
+                    found++;
+                }
+            }
+            if (found!=2) fail("missing synthetic standing");
+            rewrite(GUEST,raw,native,&set);
+            puts("{}");
+        }
         else fail("unknown bounty fixture mutation");
         return 0;
     }

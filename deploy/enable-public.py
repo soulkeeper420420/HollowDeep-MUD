@@ -16,7 +16,7 @@ UNIT_FILE = Path('/etc/systemd/system') / UNIT
 DROPIN_DIR = Path('/etc/systemd/system/hollowdeep.service.d')
 DROPIN = DROPIN_DIR / '20-public.conf'
 INSTALL_CONFIG = Path('/etc/hollowdeep/install.json')
-KIT_SHA256 = 'd72f2914f52b98ea10bdc83b8de0738ffc93e2361b7245b1e22288f06e8869ec'
+KIT_SHA256 = '31766a18bcf824860f955517a625d76040c4f583f7bf9f0a293befa79a384764'
 
 
 def command(*arguments):

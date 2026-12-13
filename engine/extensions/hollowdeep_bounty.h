@@ -2,6 +2,8 @@
 #define HOLLOWDEEP_BOUNTY_H
 
 #include <stdint.h>
+#include "hd_bounty_regional.h"
+#define HD_REGIONAL_ID "ffffffffffffffffffffffffffffff8f"
 #include "hd_home_store.h"
 
 #define HD_BOUNTY_CONTRACTS 9U
@@ -32,7 +34,25 @@ struct hd_bounty_record {
     uint32_t history_id[HD_BOUNTY_HISTORY];
     uint32_t history_day[HD_BOUNTY_HISTORY];
     uint32_t history_count;
+    /* Companion receipt, never serialized into legacy v1 words. */
+    struct hd_bounty_regional local;
+    uint32_t redeemed;
 };
+
+struct hd_service_reward { const char *key, *name; unsigned room, points; };
+/* Stable bit positions, paired by issuing board. */
+static inline const struct hd_service_reward *hd_service_catalog(void)
+{
+    static const struct hd_service_reward items[6] = {
+        {"lantern", "Brownhaven Lantern Cloak", 2, 10},
+        {"havenring", "Brownhaven Watch Ring", 2, 20},
+        {"saltwatch", "Oceancrest Saltwatch Mantle", 1000, 10},
+        {"tidering", "Oceancrest Tide Ring", 1000, 20},
+        {"trailguard", "Kista Trailguard Cloak", 2002, 10},
+        {"ridgering", "Kista Ridge Ring", 2002, 20}
+    };
+    return items;
+}
 
 struct creature;
 struct cmd;

@@ -384,7 +384,9 @@ static void reset(void)
     entry(&disk_receipts.entries[0], "00000000000000000000000000000001", '1');
     entry(&disk_receipts.entries[1], life_id, '0');
     strcpy(disk_receipts.entries[1].manifest_sha256, first_life);
-    entry(&disk_receipts.entries[2], "00000000000000000000000000000002", 'c');
+    entry(&disk_receipts.entries[2], "ffffffffffffffffffffffffffffff8f", '0');
+    strcpy(disk_receipts.entries[2].manifest_sha256,
+           "4844524700000001000000140000000000000000000000030000000000000000");
     allocations = reads = builds = serializations = encodings = compressions = snapshots = 0;
     fixture_remorts = 0;
     roster_count = roster_alive = pet_hp = conjure_active = 0;
