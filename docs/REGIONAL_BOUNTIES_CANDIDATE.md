@@ -1,7 +1,8 @@
 # Regional Bounty Boards — development candidate
 
 **Not installed or released.** This candidate provides six permanent,
-one-time contracts: two scouting routes and four elite hunts. It does not
+one-time contracts (two scouting routes and four elite hunts), plus four
+repeatable contracts. It does not
 grant gold, XP, equipment, or additional drops.
 
 | Contract | Issuing board | Objective | Reputation |
@@ -32,10 +33,44 @@ not every party member; native replay must verify this behavior. The existing
 permanent-spawn/name/room gate is not a unique persistent monster-instance ID.
 No changes to normal combat damage, XP, or loot chances are intended.
 
-Reputation is derived from the claimed records, not a separate balance. Each
-region has five available reputation points, with ranks Unranked (0),
-Recognized (1), Hunter (3), and Warden (5). There are no rank perks yet.
-The original scouting journal IDs and suffixes are unchanged.
+Reputation is derived from the claimed records and lifetime earned counters.
+The original six contracts and their journal IDs/suffixes remain unchanged.
+
+## Repeatable contracts
+
+| ID | Issuing board | Objective | Reputation |
+| --- | --- | --- | ---: |
+| daily-scout | Kista | Two ordered scouting checkpoints | 1/day |
+| daily-hunt | Oceancrest | Five eligible ordinary monster defeats anywhere in the realm | 1/day |
+| weekly-kista | Kista | Alternating Red/Adamantine Dragon | 3/week |
+| weekly-ocean | Oceancrest | Alternating Frost Giant/Blue Dragon | 3/week |
+
+Use `bounty daily` and `bounty weekly` to view current repeatable contracts.
+The same accept, survey and claim verbs apply. The existing active/history
+views continue to show the permanent contracts. Daily periods start at
+midnight UTC; weekly periods start Monday at midnight UTC. Unclaimed
+progress expires, while claimed reputation persists. A weekly target is
+selected deterministically from the two verified bosses per board.
+
+Ordinary kill credit comes from the single native monster-death hook,
+requires positive recorded damage by the living non-staff final attacker,
+and excludes permanent monsters, tradespeople, staff-controlled followers
+and zero-XP monsters. The hunt is realm-wide because local ordinary spawn
+coverage has not been verified. No monster names or new spawns are invented.
+A one-time elite and an accepted weekly contract can credit the same defeat.
+The ordinary hook does not maintain persistent monster-instance receipts;
+native replay must demonstrate one invocation per death.
+
+Each repeatable contract uses a separate bounded per-character ledger
+containing period, accepted state, progress, claim and lifetime reputation.
+Writes use a same-directory temporary file, file fsync, rename and directory
+fsync. The parser rejects malformed, oversized, symlink and future-period
+records; no reset moves a saved period backward. This assumes a single
+native writer. Directory-sync failure after rename is uncertain; re-read
+the ledger before retrying. Power-loss testing remains a release gate.
+
+Ranks: Unranked (0), Recognized (1), Hunter (3), Warden (5), Veteran (10),
+Guardian (20), Champion (50), Exalted (100). No rank perks yet.
 
 ## Native candidate verification
 
@@ -55,7 +90,8 @@ CC=/path/to/gcc32 python3 deploy/test-bounties.py \
 ```
 
 The adapter deliberately has no activation mode. Native socket replay must
-exercise both routes and all four bosses, exact command parsing and help, two
+exercise both routes, all four bosses, ordinary kill uniqueness and reset
+boundaries, exact command parsing and help, two
 separate characters, final-hit credit and staff rejection, reconnect and full
 process restart, malformed/unwritable journal handling, and unchanged
 Character Record, effects, combat, loot, clan, and home systems.
@@ -72,13 +108,17 @@ journal helper fsyncs the file before rename but does not fsync its parent.
   additional rejection and repeated-credit cases. It uses controlled C
   fixtures and a stubbed staff-role lookup. This does not substitute for a
   real native death replay or staff integration.
-- The expanded commit still needs its own successful CI run and exact
-  ELF32 candidate replay. No activation, production changes, or announcements.
+- The six-contract elite build d6d7d29fa8f4324bf30c508071e5c0b3addd032f
+  passed Verify and package: https://github.com/soulkeeper420420/HollowDeep-MUD/actions/runs/49048268741.
+- Repeatable-contract fixture tests are added (controlled clock, real ledger I/O,
+  eligibility, claim caps, daily/weekly rollover, rollback and malformed records).
+  Fresh CI and exact ELF32 native replay remain unverified. No activation,
+  production changes or announcements.
 
 ## Future phases
 
-Add server-authoritative ordinary-monster extermination counters, repeatable
-contracts, and collection/delivery objectives. Use the existing native
+Add collection/delivery objectives, regional spawn-specific contracts,
+party credit and reward merchants. Use the existing native
 atomic reward receipt pattern for any gold, XP or item awards; test crash
 boundaries and preserve receipts through rollback. Do not add a reward or
 rotating contract reset until its persistence and duplicate-credit rules are
