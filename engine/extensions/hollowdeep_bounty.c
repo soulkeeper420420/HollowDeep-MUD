@@ -249,7 +249,7 @@ static void help(creature *player)
     print(player->fd, "bounty | bounty board | bounty list\n");
     print(player->fd, "bounty info <id> | bounty accept <id>\n");
     print(player->fd, "bounty active | bounty claim | bounty abandon\n");
-    print(player->fd, "bounty history | bounty rank\n");
+    print(player->fd, "bounty history | bounty rank\nbounty merchant | bounty redeem <key>\n");
     print(player->fd, "Accept and claim at the contract's board; weekly hunts use any board.\n");
     print(player->fd, "One active contract. Accepted work never expires at a board refresh.\n");
     print(player->fd, "Daily boards: 00:00 UTC. Weekly hunt: Monday 00:00 UTC.\n");
@@ -307,6 +307,7 @@ static void show_boards(creature *player, const struct hd_bounty_record *state, 
         print(player->fd, "%s - %s%s\n", boards[i].name, boards[i].place, here == i ? " [You are here]" : "");
         show_offer(player, state, i * 2 + (int)(day % 2), day);
     }
+    print(player->fd, "Regional rewards: bounty rank | bounty merchant | bounty redeem <key>\n");
     print(player->fd, "WEEKLY ELITE HUNT - accepted at any board\n");
     show_offer(player, state, 6 + (int)(((day + 3) / 7) % 3), day);
     print(player->fd, "Daily refresh: 00:00 UTC. Weekly refresh: Monday 00:00 UTC.\n");
@@ -323,6 +324,12 @@ static void show_rank(creature *player, const struct hd_bounty_record *state)
           rank_name(state->reputation), state->reputation, state->completed);
     if (next) print(player->fd, "Next rank: %s at %u reputation (%u more).\n", rank_name(next), next, next - state->reputation);
     else print(player->fd, "You hold the highest current hunter rank.\n");
+    {
+        unsigned i;
+        for (i=0; i<3; ++i)
+            print(player->fd, "%s standing: %u\n", boards[i].name,state->local.earned[i]);
+        print(player->fd, "Daily claims build local standing. See bounty merchant for rewards.\n");
+    }
     print(player->fd, "Hunter rank is an earned honor; it does not change your staff title.\n");
 }
 
@@ -382,6 +389,37 @@ int hd_bounty(creature *player, cmd *command)
     if (words == 2 && !strcmp(action, "active")) { show_active(player, &state); return 0; }
     if (words == 2 && !strcmp(action, "history")) { show_history(player, &state); return 0; }
     if (words == 2 && !strcmp(action, "rank")) { show_rank(player, &state); return 0; }
+    if (words == 2 && !strcmp(action,"merchant")) {
+        print(player->fd,"Regional outfitters | bounty redeem <key> at the issuing board\n");
+        for (i=0; i<6; ++i) {
+            const struct hd_service_reward *r=&hd_service_catalog()[i];
+            if (!(i%2)) print(player->fd,"%s | %s | %u standing\n",boards[i/2].name,
+                boards[i/2].place,state.local.earned[i/2]);
+            print(player->fd,"  %s [%s] %u required - %s\n",r->name,r->key,r->points,
+                state.redeemed & (1U<<i) ? "claimed" :
+                state.local.earned[i/2]>=r->points ? "available" : "locked");
+        }
+        return 0;
+    }
+    if (words == 3 && !strcmp(action,"redeem")) {
+        const struct hd_service_reward *items=hd_service_catalog();
+        for (i=0;i<6 && strcmp(argument,items[i].key);++i) {}
+        if (i==6) print(player->fd,"Unknown item. See bounty merchant.\n");
+        else if (!adventurer(player)) print(player->fd,"Only living non-staff adventurers may redeem gear.\n");
+        else if (board_at(player)!=(int)(i/2)) print(player->fd,"Visit %s in %s.\n",boards[i/2].place,boards[i/2].name);
+        else if (state.redeemed & (1U<<i)) print(player->fd,"You already redeemed that reward.\n");
+        else if (state.local.earned[i/2]<items[i].points)
+            print(player->fd,"You need %u local standing for that reward.\n",items[i].points);
+        else {
+            next=state;
+            next.redeemed |= 1U<<i;
+            result=save_change(player,&state,&next,0,0);
+            if (result==DISCONNECT) return DISCONNECT;
+            if (!result) print(player->fd,"You receive %s. Your standing is unchanged.\n",items[i].name);
+            else print(player->fd,"Check your inventory space and carrying capacity.\n");
+        }
+        return 0;
+    }
     if (words == 3 && !strcmp(action, "info")) {
         index = contract_index(argument);
         if (index < 0) goto unknown;

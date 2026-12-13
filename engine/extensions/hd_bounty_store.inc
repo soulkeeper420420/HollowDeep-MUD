@@ -6,6 +6,8 @@
 #endif
 #include "hollowdeep_bounty.h"
 #include <limits.h>
+#include "hollowdeep_staff.h"
+#include "hd_bounty_regional_wire.h"
 #include <stdio.h>
 
 extern struct { creature *ply; iobuf *io; extra *extr; } Ply[PMAX];
@@ -54,7 +56,8 @@ static int bounty_same(const struct hd_bounty_record *left,
     uint32_t a[HD_BOUNTY_WIRE_WORDS], b[HD_BOUNTY_WIRE_WORDS];
     bounty_words(left, a);
     bounty_words(right, b);
-    return !memcmp(a, b, sizeof a);
+    return !memcmp(a, b, sizeof a) && left->redeemed == right->redeemed &&
+        !memcmp(&left->local, &right->local, sizeof left->local);
 }
 
 int hd_bounty_record_valid(const struct hd_bounty_record *record)
@@ -128,6 +131,8 @@ static int bounty_from_receipts(const hd_receipt_set *set, struct hd_bounty_reco
         for (j = 0; j < 8U; ++j)
             if (!bounty_hex_word(wire + j * 8U, &words[i * 8U + j])) return 0;
     }
+    slot = hd79_mount_find(set, HD_REGIONAL_ID);
+    if (!found && slot >= 0) return 0;
     if (!found) { *out = record; return 1; }
     if (found != HD_BOUNTY_RECEIPTS || words[0] != HD_BOUNTY_MAGIC ||
         words[1] != HD_BOUNTY_VERSION) return 0;
@@ -143,6 +148,18 @@ static int bounty_from_receipts(const hd_receipt_set *set, struct hd_bounty_reco
     record.history_count = words[at++];
     while (at < HD_BOUNTY_WIRE_WORDS) if (words[at++]) return 0;
     if (!record.revision || !hd_bounty_record_valid(&record)) return 0;
+    if (slot >= 0) {
+        char copy[65];
+        wire = set->entries[slot].manifest_sha256;
+        if (strnlen(wire,65) != 64 || !bounty_hex_word(wire+40,&record.redeemed) ||
+            record.redeemed > 63U) return 0;
+        memcpy(copy,wire,65);
+        memset(copy+40,'0',8);
+        if (!hd_regional_decode(copy,64,record.reputation,&record.local)) return 0;
+        for (i=0;i<6;i++)
+            if ((record.redeemed & (1U<<i)) &&
+                record.local.earned[i/2] < hd_service_catalog()[i].points) return 0;
+    }
     *out = record;
     return 1;
 }
@@ -162,6 +179,15 @@ static int bounty_to_receipts(hd_receipt_set *set, const struct hd_bounty_record
         slot = hd79_mount_find(set, bounty_receipt_ids[i]);
         if (slot >= 0) memcpy(set->entries[slot].manifest_sha256, wire, sizeof wire);
         else if (hd_receipt_add(set, bounty_receipt_ids[i], wire)) return 0;
+    }
+    if (record->local.earned[0] || record->local.earned[1] || record->local.earned[2]) {
+        char bits[9];
+        if (!hd_regional_encode(&record->local,record->reputation,wire,sizeof wire) ||
+            snprintf(bits,sizeof bits,"%08x",record->redeemed)!=8) return 0;
+        memcpy(wire+40,bits,8);
+        slot=hd79_mount_find(set,HD_REGIONAL_ID);
+        if (slot>=0) memcpy(set->entries[slot].manifest_sha256,wire,sizeof wire);
+        else if (hd_receipt_add(set,HD_REGIONAL_ID,wire)) return 0;
     }
     return 1;
 }
@@ -206,6 +232,8 @@ static int bounty_transition(const struct hd_bounty_record *before,
            after->progress == before->progress + 1U;
 }
 
+#include "hd_bounty_regional_prepare.inc"
+
 int hd_bounty_read(const char *name, struct hd_bounty_record *out)
 {
     unsigned char *raw;
@@ -234,6 +262,10 @@ int hd_bounty_update(creature *player, const struct hd_bounty_record *expected,
 {
     unsigned char *raw = NULL, *packed = NULL;
     creature snapshot, *disk;
+    object *gift = NULL;
+    otag *tag = NULL, **link;
+    unsigned kind=0, mask;
+    struct hd_regional_snapshot seen, locked, updated;
     hd_receipt_set set;
     struct hd_bounty_record current, proposed;
     otag tags[HD_HOME_NATIVE_INVENTORY_MAX];
@@ -253,13 +285,42 @@ int hd_bounty_update(creature *player, const struct hd_bounty_record *expected,
         gold > HD_BOUNTY_REWARD_LIMIT || xp > HD_BOUNTY_REWARD_LIMIT) return outcome;
     proposed = *next;
     proposed.revision = expected->revision + 1U;
+    mask = expected->redeemed ^ next->redeemed;
     if (!hd_bounty_record_valid(&proposed) ||
-        !bounty_transition(expected, &proposed, gold, xp)) return outcome;
+        memcmp(&next->local,&expected->local,sizeof next->local)) return outcome;
+    if (mask) {
+        struct hd_bounty_record original = *next;
+        original.redeemed = expected->redeemed;
+        if (mask>32 || (mask & (mask-1)) || (expected->redeemed & mask) ||
+            gold || xp || !bounty_same(&original,expected) ||
+            player->class < ASSASSIN || hd_staff_role(player)!=HD_ROLE_PLAYER) return outcome;
+        while ((1U<<kind)!=mask) ++kind;
+        if (!player->parent_rom || player->parent_rom->rom_num != (int)hd_service_catalog()[kind].room ||
+            expected->local.earned[kind/2]<hd_service_catalog()[kind].points) return outcome;
+    } else if (!bounty_transition(expected,&proposed,gold,xp)) return outcome;
     balance = (long long)player->gold + gold;
     experience = (long long)player->experience + xp;
     if (balance > HD_BOUNTY_REWARD_LIMIT || experience > HD_BOUNTY_REWARD_LIMIT ||
-        !home_live_walk(player, &walk) || !home_snapshot(player, NULL, NULL, &snapshot, tags) ||
-        native_size(&snapshot, &size)) return outcome;
+        !home_live_walk(player, &walk)) return outcome;
+    if (mask) {
+        const struct hd_service_reward *item = &hd_service_catalog()[kind];
+        long cap = 20L + 10L * player->strength;
+        if (player->class == BARBARIAN) cap += 10L * player->level;
+        if (walk.weight >= cap || walk.nodes >= HD_TREE_LIMIT) return outcome;
+        gift=malloc(sizeof *gift);
+        tag=malloc(sizeof *tag);
+        if (!gift || !tag) goto done;
+        memset(gift,0,sizeof *gift);
+        snprintf(gift->name,sizeof gift->name,"%s",item->name);
+        snprintf(gift->key[0],sizeof gift->key[0],"%s",item->key);
+        snprintf(gift->key[1],sizeof gift->key[1],"%s",kind%2?"ring":"cloak");
+        gift->type=ARMOR;
+        gift->wearflag=kind%2?FINGER:BODY;
+        gift->armor=kind%2?1:2;
+        gift->shotscur=gift->shotsmax=100;
+        gift->weight=1;
+    }
+    if (!home_snapshot(player,NULL,gift,&snapshot,tags) || native_size(&snapshot,&size)) goto done;
     snapshot.gold = (long)balance;
     snapshot.experience = (long)experience;
     raw = malloc(HD_RAW_CAPACITY);
@@ -279,6 +340,13 @@ int hd_bounty_update(creature *player, const struct hd_bounty_record *expected,
         outcome = HD_HOME_CONFLICT;
         goto done;
     }
+    if (!mask) {
+        int present=hd79_mount_find(&set,HD_REGIONAL_ID)>=0;
+        seen=(struct hd_regional_snapshot){*expected,expected->local,present};
+        locked=(struct hd_regional_snapshot){current,current.local,present};
+        if (!hd_regional_prepare(&seen,&locked,&proposed,gold,xp,&updated)) goto done;
+        proposed.local=updated.regional;
+    }
     if (!hd79_ad_spawn_idle_in(&set) || !bounty_to_receipts(&set, &proposed)) goto done;
     length = write_crt_to_mem((char *)raw, &snapshot, 0);
     if (length < 0 || (size_t)length != size ||
@@ -287,12 +355,23 @@ int hd_bounty_update(creature *player, const struct hd_bounty_record *expected,
     if (length < 1 || length > (int)HD_PLAYER_COMPRESSED_LIMIT) goto done;
     written = hd_atomic_player_snapshot(PLAYERPATH, player->name, packed, (size_t)length);
     if (written == HD_SNAPSHOT_OK) {
+        if (gift) {
+            gift->parent_crt=player;
+            link=&player->first_obj;
+            while (*link && !home_before(gift,(*link)->obj)) link=&(*link)->next_tag;
+            tag->obj=gift;
+            tag->next_tag=*link;
+            *link=tag;
+            tag=NULL;
+            gift=NULL;
+        }
         player->gold = snapshot.gold;
         player->experience = snapshot.experience;
         outcome = HD_HOME_OK;
     } else if (written == HD_SNAPSHOT_UNCERTAIN) outcome = HD_HOME_UNCERTAIN;
 done:
     if (lock >= 0) { flock(lock, LOCK_UN); close(lock); }
+    free(tag); free(gift);
     free(packed);
     free(raw);
     return outcome;
