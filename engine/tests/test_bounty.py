@@ -62,6 +62,12 @@ def main():
                         "-o", str(executable)], check=True, timeout=60)
         command = (shlex.split(args.runner) if args.runner else []) + [str(executable)]
         subprocess.run(command, check=True, timeout=30)
+        regional = Path(temporary) / "bounty-regional-test"
+        subprocess.run([*shlex.split(args.cc), *flags,
+                        str(engine / "tests/bounty_regional_test.c"),
+                        "-o", str(regional)], check=True, timeout=60)
+        command = (shlex.split(args.runner) if args.runner else []) + [str(regional)]
+        subprocess.run(command, check=True, timeout=30)
 
 
 if __name__ == "__main__":
