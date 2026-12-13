@@ -134,7 +134,7 @@ test('regional rewards match all six native keys and shortcuts only inspect', as
     assert.ok(line.includes(({2:'Town Square',1000:'Memorial Fountain',2002:'Stables'})[room]));
     assert.ok(line.includes(cost + (cost === '10' ? ' standing' : '') + ' for ' + name));
   }
-  assert.deepEqual(filterCommands('', 'Bounties').map(item => item.command),
+  assert.deepEqual(filterCommands('', 'Bounties').filter(item => !['bounty-services', 'bounty-dossier'].includes(item.id)).map(item => item.command),
     ['bounty', 'bounty active', 'bounty rank', 'bounty merchant', 'bounty brownhaven', 'bounty oceancrest', 'bounty kista', 'bounty guild', 'bounty elite', 'bounty history']);
 });
 

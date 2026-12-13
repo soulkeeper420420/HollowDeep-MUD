@@ -12,6 +12,9 @@ bounty claim                   Collect a completed contract at its board
 bounty abandon                 Give up your active contract
 bounty history                 Your last five claims and lifetime total
 bounty rank                    Your hunter reputation and next rank
+bounty guild                   Charter, seals, trophies and guild dispatch
+bounty services                Dossier access and regional outfitter rewards
+bounty dossier <id>            Verified target facts at a Guild desk
 
 Daily offers rotate at 00:00 UTC; weekly offers rotate Monday 00:00 UTC.
 Accepted work keeps its original target and reward across board refreshes.
@@ -26,7 +29,8 @@ Pets, charmed or possessed targets, staff and summoned copies do not count.
 
 Gold, XP, reputation and the claim are saved together. Contract rewards
 are fixed and are not multiplied by kill-XP or gold events. Hunter ranks
-are cosmetic. Progress and history survive reconnects and remort.
+are earned honors; Tracker unlocks Guild dossiers. Progress, rank and
+history survive reconnects and remort.
 
 REGIONAL OUTFITTERS
 Daily claims earn standing at the issuing board from this release onward.
@@ -50,3 +54,16 @@ Every eighth eligible wandering spawn of each daily target is an [Elite]
 with 25% more HP and 50% more base XP, rounded down. Use the usual target
 keyword. The kill counts once. Permanent bosses and contract payouts stay
 unchanged. A weekly trophy requires claiming that specific weekly hunt.
+
+GUILD DESK SERVICES
+Use bounty services anywhere for branch locations, dossier access and the
+same six regional outfitter rewards. Each board has a Guild desk. Earn a
+charter with your first claim and reach Tracker (10 global reputation) to
+read bounty dossier <id> at any desk. All nine contract IDs work, including
+offers outside the current rotation. Existing hunters' claims count.
+
+Dossiers verify the target's base level, maximum HP and recorded combat
+traits from its creature template. Encounter conditions may differ. They
+do not accept contracts, change progress or claim rewards. Outfitter gear
+still uses local standing: 10 for body armor, 20 for a ring, once per item.
+Use bounty info <id> for the usual contract requirements and rewards.

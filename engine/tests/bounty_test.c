@@ -40,7 +40,7 @@ static enum store_mode write_mode;
 static unsigned checks, reads, writes, reloads, fences;
 static int fail_reads, last_output_fd;
 static creature template_record;
-static int template_read_failure;
+static int template_read_failure, template_expected_id;
 static unsigned template_loads, template_frees;
 static char output[65536];
 static const char *const contract_ids[] = {
@@ -75,11 +75,12 @@ int load_crt(int template_id, creature **out)
     ++template_loads;
     CHECK(out != NULL);
     *out = NULL;
-    if (template_read_failure || template_id != 17) return -1;
+    if (template_read_failure == 1 || template_id != template_expected_id) return -1;
+    if (template_read_failure == 3) return 0;
     *out = malloc(sizeof **out);
     CHECK(*out != NULL);
     **out = template_record;
-    return 0;
+    return template_read_failure == 2 ? -1 : 0;
 }
 
 void free_crt(creature *monster)
@@ -190,6 +191,7 @@ static void reset(void)
     write_mode = COMMIT;
     fail_reads = 0;
     template_read_failure = 0;
+    template_expected_id = 17;
     template_loads = template_frees = 0;
     memset(&template_record, 0, sizeof template_record);
     reads = writes = reloads = fences = 0;
@@ -642,6 +644,7 @@ static void test_transaction_failures(void)
         before = disk[0].record;
         write_mode = modes[i];
         command(&hero, "bounty claim");
+        CHECK(!strstr(output, "charter earned!"));
         CHECK(hero.gold == 1000 && hero.experience == 2000);
         if (modes[i] == UNCERTAIN_AFTER) {
             CHECK(disk[0].gold == 1030 && disk[0].xp == 2025 && disk[0].record.completed == 1);
@@ -838,6 +841,8 @@ static void test_validation_and_readonly(void)
     puts("PASS: strict command/session/role/level validation, read failures, readonly views, plain/ANSI parity and overflow guards");
 }
 
+#include "bounty_guild_test.inc"
+
 int main(void)
 {
     test_catalog_and_claims();
@@ -850,6 +855,10 @@ int main(void)
     test_history_rank_and_corruption();
     test_elites();
     test_validation_and_readonly();
+    test_guild_membership_and_services();
+    test_guild_dossier_access_and_facts();
+    test_guild_template_failures();
+    test_guild_read_boundaries();
     printf("Bounty runtime: %u checks passed.\n", checks);
     return 0;
 }

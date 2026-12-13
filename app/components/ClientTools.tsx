@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, Check, Copy, Download, Plus, Search, Star, Trash2, MessageCircle, Swords } from 'lucide-react';
 import { JOURNAL_RELEASE_STATUS, QUEST_JOURNAL_TARGETS, QUEST_JOURNAL_VIEWS, composeCombat, composeSocial, connectionText, createPreferenceStore, filterCommands, journalText, questJournalCommand, readFavorites, readJournal } from '../../lib/client-utils.mjs';
+import { HUNTER_DOSSIER_TARGETS, HUNTER_SERVICES_RELEASE_STATUS, HUNTER_SERVICE_VIEWS, hunterServiceCommand } from '../../lib/hunter-services.mjs';
 import './ClientTools.css';
 
 type Note = { id: string; text: string; createdAt: string };
@@ -79,6 +80,37 @@ export function QuestJournal({ onSelect, hiddenInput }: { onSelect: (command: st
     {error && <p className="tools-notice" role="alert">{error}</p>}
     <p className="tools-fine-print">Choose a view to prepare its command, then press Enter after signing in to your character. Journal commands only read progress. Accept, survey, recover and claim through the quest’s usual commands.</p>
     <p className="tools-fine-print">Your Adventure journal remains available for personal notes saved in this browser. Quest progress follows your character between clients.</p>
+  </div>;
+}
+
+export function HunterServices({ onSelect, hiddenInput }: { onSelect: (command: string) => void; hiddenInput: boolean }) {
+  const [target, setTarget] = useState('mansion-rats');
+  const [error, setError] = useState('');
+  function prepare(action: string, id?: string) {
+    if (hiddenInput) return;
+    const result = hunterServiceCommand(action, id);
+    if (result.ok && 'command' in result && typeof result.command === 'string') onSelect(result.command);
+    else setError(result.error ?? 'Choose a listed Guild service first.');
+  }
+  return <div className="client-tools quest-journal hunter-services">
+    <p>Review your Guild record and prepare a target dossier. <strong>The realm reports your saved eligibility and verified creature facts.</strong></p>
+    {HUNTER_SERVICES_RELEASE_STATUS === 'candidate' && <p className="tools-notice" role="note">Release candidate: Guild desk services and dossiers are awaiting verification on the live realm.</p>}
+    {hiddenInput && <p className="tools-notice" role="status">Finish the hidden reply in the command line before preparing a Guild command.</p>}
+    <div className="quest-journal-views" aria-label="Hunter’s Guild views">{HUNTER_SERVICE_VIEWS.map(view => <button key={view.action} disabled={hiddenInput} onClick={() => prepare(view.action)}>
+      <strong>{view.label}</strong><span>{view.description}</span><code>{view.command}</code>
+    </button>)}</div>
+    <section className="quest-journal-detail" aria-labelledby="hunter-dossier-title">
+      <h3 id="hunter-dossier-title">Prepare a target dossier</h3>
+      <p>Your first claimed bounty earns a charter. Dossiers unlock at Tracker rank (10 global reputation) at any board desk: Brownhaven Town Square, Oceancrest Memorial Fountain or Kista Stables and Exercise Yard.</p>
+      <label htmlFor="hunter-dossier-target">Contract target<select id="hunter-dossier-target" value={target} onChange={event => { setTarget(event.target.value); setError(''); }}>
+        {['Brownhaven', 'Oceancrest', 'Kista', 'Weekly hunts'].map(region => <optgroup key={region} label={region}>{HUNTER_DOSSIER_TARGETS.filter(item => item.region === region).map(item => <option key={item.id} value={item.id}>{item.label} · {item.id}</option>)}</optgroup>)}
+      </select></label>
+      <p>All nine contracts have a dossier, including offers outside the current rotation. Read base level, maximum HP and recorded combat traits; encounter conditions may differ.</p>
+      <div className="quest-journal-actions"><button disabled={hiddenInput} onClick={() => prepare('dossier', target)}>Prepare dossier<ArrowRight size={13}/></button></div>
+    </section>
+    {error && <p className="tools-notice" role="alert">{error}</p>}
+    <p className="tools-fine-print">Each action fills the command line. After signing in to your character, press Enter to read the response in the realm output. These reads leave contracts, progress and rewards unchanged.</p>
+    <p className="tools-fine-print">Outfitters keep their local-standing requirements: 10 for body armor and 20 for a ring, once per item. Use the usual accept, claim and redeem commands when you choose to take those actions.</p>
   </div>;
 }
 
