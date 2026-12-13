@@ -1,5 +1,11 @@
 # HollowDeep release notes
 
+## Character record and active effects
+
+- Use `effect` or `effects` to see your own active spells and ward timers. Mirror Images shows its remaining hits out of five; Reflect Magic shows its remaining spell block. Expired effects refresh before the list is displayed.
+- The redesigned `info` character record groups attributes, HP/MP bars, comma-separated XP and gold, inventory weight, weapon proficiencies, and all five magical realms. Press Return for the same spellbook shown by `spells`, including temporary role-granted spells.
+- The display supports ANSI color and plain text. Active-effect details now live under `effect`; use `help effect` for guidance.
+
 ## Identify display
 
 - Compact item summaries show type, wear slot, modifiers, stats, value and weight, with traits and restrictions on a separate Flags line. ANSI clients get highlighted item names and tags.
