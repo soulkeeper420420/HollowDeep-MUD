@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Check Guild stage/replay guards without a host, native login or activation."""
 import copy
+from contextlib import ExitStack
 import importlib.util
 import json
 from pathlib import Path
+import shutil
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
@@ -28,14 +30,85 @@ def native_source():
         "hollowdeep_bounty.c": b"/* Reviewed predecessor bounty runtime. */\n",
         "hollowdeep.c": b"int private_training_hook;\n#include \"hollowdeep_journal.inc\"\n",
         "hollowdeep_journal.inc": b"int hd_journal(void) { return 0; }\n",
+        "hollowdeep.h": b"int hd_journal(void);\n",
         "hollowdeep_home.c": b"int private_native_store;\n",
+        "hollowdeep_bonus.c": b"int old_bonus_runtime;\n",
+        "hollowdeep_bonus.h": b"int old_bonus_declarations;\n",
+        "update.c": b"int private_native_tick;\n",
+        "hollowdeep_help.c": b"int private_native_help;\n",
         "private_progression.c": b"int retained_private_progression;\n",
         "Makefile": b"OBJECTS = private_progression.o hollowdeep.o hollowdeep_bounty.o\n",
         "global.c": b'{ "journal", 250, hd_journal },\n{ "bounties", 249, hd_bounty },\n',
     }
 
 
-class BaselineAndTransformTests(unittest.TestCase):
+def manifest_bytes(value):
+    return (json.dumps(value, indent=2, sort_keys=True) + "\n").encode()
+
+
+class ChainCase(unittest.TestCase):
+    """Two real byte inventories and pinned synthetic release manifests."""
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name)
+        self.world = self.root / "world"
+        self.original = native_source()
+        self.successor = copy.deepcopy(self.original)
+        for path in release.BONUS_SOURCES:
+            self.successor[Path(path).name] += b"/* Reviewed Bonus Banners change. */\n"
+        old_files = {"src_3.00/" + name: data for name, data in self.original.items()}
+        old_files[release.BINARY] = b"reviewed Journal ELF32 fixture bytes"
+        for name in release.previous.HELP | release.BONUS_HELP:
+            old_files[name] = ("Original reviewed help: " + name + "\n").encode()
+        current_files = {**old_files, **{"src_3.00/" + name: data for name, data in self.successor.items()}}
+        current_files[release.BINARY] = b"reviewed Bonus Banners ELF32 fixture bytes"
+        for name in release.BONUS_HELP:
+            current_files[name] = ("Bonus Banners help: " + name + "\n").encode()
+        digest = release.party.support.digest
+        self.journal = {
+            "baseline": {name: digest(("older:" + name).encode()) for name in release.previous.TARGETS},
+            "candidate": {name: digest(old_files[name]) for name in release.previous.TARGETS},
+            "candidate_source_inputs": release.sources.source_hashes(self.original), "rooms": {},
+            **{flag: True for flag in release.JOURNAL_FEATURES},
+        }
+        for name in ("src_3.00/" + release.previous.INCLUDE, "help/help.250"):
+            self.journal["baseline"][name] = None
+        self.bonus = {
+            "baseline": {name: digest(old_files[name]) for name in release.BONUS_TARGETS},
+            "candidate": {name: digest(current_files[name]) for name in release.BONUS_TARGETS},
+            "candidate_source_inputs": release.sources.source_hashes(self.successor), "rooms": {},
+            "staff_events": True, "bonus_banners": True,
+        }
+        self.journal_raw, self.bonus_raw = manifest_bytes(self.journal), manifest_bytes(self.bonus)
+        self.journal_path, self.bonus_path = self.root / "journal.json", self.root / "bonus.json"
+        self.journal_path.write_bytes(self.journal_raw)
+        self.bonus_path.write_bytes(self.bonus_raw)
+        self.pins = ExitStack()
+        self.addCleanup(self.pins.close)
+        for module in (release, replay.stage):
+            for key, value in {
+                "JOURNAL_MANIFEST": digest(self.journal_raw), "BASELINE": digest(self.bonus_raw),
+                "JOURNAL_BINARY": digest(old_files[release.BINARY]),
+                "BASELINE_BINARY": digest(current_files[release.BINARY]),
+            }.items():
+                self.pins.enter_context(patch.object(module, key, value))
+        self.predecessor = release.load_predecessor(self.bonus_path, self.journal_path)
+        for name, data in current_files.items():
+            path = self.world / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+
+    def reviewed_mutation(self, journal=None, bonus=None):
+        """Repin fixture bytes to exercise semantic chain checks after hashing."""
+        journal_raw = manifest_bytes(self.journal if journal is None else journal)
+        bonus_raw = manifest_bytes(self.bonus if bonus is None else bonus)
+        with patch.object(release, "JOURNAL_MANIFEST", release.party.support.digest(journal_raw)), \
+                patch.object(release, "BASELINE", release.party.support.digest(bonus_raw)):
+            return release.VerifiedPredecessor(journal_raw, bonus_raw).bindings()
+
+
+class BaselineAndTransformTests(ChainCase):
     def test_unset_pin_refuses_before_world_reads_or_mutations(self):
         with patch.object(release, "BASELINE", None), \
                 patch.object(release, "verify_world") as verify, \
@@ -57,15 +130,76 @@ class BaselineAndTransformTests(unittest.TestCase):
             process.assert_not_called()
 
     def test_predecessor_requires_the_exact_pinned_manifest(self):
-        with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "journal.json"
-            raw = b'{"quest_journal":true}\n'
+        bindings = self.predecessor.bindings()
+        self.assertEqual(bindings["candidate_source_inputs"], self.bonus["candidate_source_inputs"])
+        self.assertTrue(bindings["features"]["quest_journal"])
+        self.assertNotIn("quest_journal", json.loads(self.predecessor.bonus_raw))
+        self.assertNotIn("replay_world", json.loads(self.predecessor.bonus_raw))
+        for path in (self.journal_path, self.bonus_path):
+            raw = path.read_bytes()
+            path.write_bytes(raw + b" ")
+            with self.assertRaisesRegex(RuntimeError, "exact reviewed"):
+                release.load_predecessor(self.bonus_path, self.journal_path)
             path.write_bytes(raw)
-            with patch.object(release, "BASELINE", release.party.support.digest(raw)):
-                self.assertEqual(release.load_predecessor(path), {"quest_journal": True})
-                path.write_bytes(raw + b" ")
-                with self.assertRaisesRegex(RuntimeError, "exact reviewed"):
-                    release.load_predecessor(path)
+        with self.assertRaisesRegex(RuntimeError, "both exact reviewed"):
+            release.load_predecessor(self.bonus_path)
+        with self.assertRaisesRegex(RuntimeError, "exact reviewed"):
+            release.load_predecessor(self.journal_path, self.bonus_path)
+
+    def test_chain_preserves_unmodified_journal_bindings_and_adds_only_bonus_bindings(self):
+        bindings = self.predecessor.bindings()
+        self.assertEqual(bindings["candidate"], {**self.journal["candidate"],
+                         **self.bonus["candidate_source_inputs"], **self.bonus["candidate"]})
+        self.assertEqual(set(bindings["replay_world"]), release.HELP)
+        for path in release.previous.TARGETS - release.BONUS_TARGETS:
+            self.assertEqual(bindings["candidate"][path], self.journal["candidate"][path])
+        for path in release.BONUS_HELP:
+            self.assertEqual(bindings["replay_world"][path], self.bonus["candidate"][path])
+
+    def test_bonus_baseline_binary_and_source_links_must_match_journal(self):
+        for group, path in (("baseline", release.BINARY), ("candidate", release.BINARY),
+                            ("baseline", "src_3.00/global.c"), ("candidate", "src_3.00/update.c")):
+            changed = copy.deepcopy(self.bonus)
+            changed[group][path] = "0" * 64
+            with self.subTest(group=group, path=path), self.assertRaises(RuntimeError):
+                self.reviewed_mutation(bonus=changed)
+
+    def test_source_inventory_changes_outside_the_exact_five_paths_are_rejected(self):
+        for operation in ("add", "remove", "private-change", "omit-bonus-change"):
+            changed = copy.deepcopy(self.bonus)
+            inputs = changed["candidate_source_inputs"]
+            if operation == "add":
+                inputs["src_3.00/unreviewed.inc"] = "a" * 64
+            elif operation == "remove":
+                del inputs["src_3.00/private_progression.c"]
+            elif operation == "private-change":
+                inputs["src_3.00/private_progression.c"] = "a" * 64
+            else:
+                inputs["src_3.00/update.c"] = self.journal["candidate_source_inputs"]["src_3.00/update.c"]
+            with self.subTest(operation=operation), self.assertRaisesRegex(RuntimeError, "exactly the five"):
+                self.reviewed_mutation(bonus=changed)
+
+    def test_narrow_bonus_proof_cannot_be_filled_with_fabricated_journal_flags(self):
+        for field, value in (("quest_journal", True), ("replay_world", {}),
+                             ("bonus_banners", False), ("rooms", {"rooms/r00001": "a" * 64})):
+            changed = copy.deepcopy(self.bonus)
+            changed[field] = value
+            with self.subTest(field=field), self.assertRaisesRegex(RuntimeError, "predecessor proofs"):
+                self.reviewed_mutation(bonus=changed)
+        changed = copy.deepcopy(self.journal)
+        changed["quest_journal"] = False
+        with self.assertRaisesRegex(RuntimeError, "predecessor proofs"):
+            self.reviewed_mutation(journal=changed)
+
+    def test_missing_bonus_help_and_inconsistent_journal_source_targets_are_rejected(self):
+        changed = copy.deepcopy(self.bonus)
+        del changed["candidate"]["help/help.94"]
+        with self.assertRaises(RuntimeError):
+            self.reviewed_mutation(bonus=changed)
+        changed = copy.deepcopy(self.journal)
+        changed["candidate"]["src_3.00/hollowdeep.c"] = "a" * 64
+        with self.assertRaisesRegex(RuntimeError, "target bindings disagree"):
+            self.reviewed_mutation(journal=changed)
 
     def test_replaces_only_bounty_source_and_preserves_private_journal_inputs(self):
         source = native_source()
@@ -85,6 +219,7 @@ class BaselineAndTransformTests(unittest.TestCase):
             "src_3.00/frp.new", "src_3.00/hollowdeep_bounty.c", "help/help.249",
         })
         self.assertIn("help/help.250", release.HELP)
+        self.assertTrue(release.BONUS_HELP <= release.HELP)
         self.assertNotIn("help/help.250", release.TARGETS)
         self.assertTrue(release.previous.CHECKS < release.CHECKS)
         self.assertEqual(release.CHECKS - release.previous.CHECKS, {
@@ -117,58 +252,63 @@ class BaselineAndTransformTests(unittest.TestCase):
                 release.validate_binary(Path("candidate"), Path("baseline"))
 
 
-class WorldTests(unittest.TestCase):
+class WorldTests(ChainCase):
+    def test_stage_embeds_original_proofs_and_preserves_all_bonus_source_and_help(self):
+        output = self.root / "staged"
+
+        def built(*arguments, **options):
+            (output / release.BINARY).write_bytes(b"synthetic rebuilt candidate")
+
+        with patch.object(release.previous.previous, "verify_catalog"), \
+                patch.object(release.subprocess, "run", side_effect=built) as build, \
+                patch.object(release, "validate_binary") as binary, patch("builtins.print"):
+            release.stage(self.world, output, self.predecessor)
+        build.assert_called_once()
+        binary.assert_called_once_with(output / release.BINARY, self.world / release.BINARY)
+        manifest = json.loads((output / "manifest.json").read_text())
+        self.assertEqual(manifest["predecessor_chain"], release.chain_identity())
+        self.assertEqual(manifest["baseline"][release.BINARY], release.BASELINE_BINARY)
+        self.assertEqual((output / release.PROVENANCE["quest_journal"]).read_bytes(), self.journal_raw)
+        self.assertEqual((output / release.PROVENANCE["bonus_banners"]).read_bytes(), self.bonus_raw)
+        for name in release.BONUS_SOURCES | release.BONUS_HELP:
+            self.assertEqual((output / name).read_bytes(), (self.world / name).read_bytes())
+        release.verify_candidate(output, manifest)
+
     def test_complete_source_and_predecessor_fingerprints_are_required(self):
-        with tempfile.TemporaryDirectory() as directory, patch.object(release, "BASELINE", TEST_PIN), \
-                patch.object(release.previous.previous, "verify_catalog") as catalog:
-            world = Path(directory)
-            (world / "src_3.00").mkdir()
-            (world / "help").mkdir()
-            for name, data in native_source().items():
-                (world / "src_3.00" / name).write_bytes(data)
-            (world / release.BINARY).write_bytes(b"reviewed journal binary")
-            (world / release.GUIDE).write_bytes(b"reviewed bounty help")
-            predecessor = {"quest_journal": True, "hunters": True, "bounties": True,
-                           "candidate_source_inputs": release.sources.source_hashes(native_source()),
-                           "candidate": release.fingerprint(world)}
-            self.assertEqual(release.verify_world(world, predecessor), native_source())
-            catalog.assert_called_once_with(world)
-            changed = copy.deepcopy(predecessor)
-            changed["quest_journal"] = False
+        with patch.object(release.previous.previous, "verify_catalog") as catalog:
+            self.assertEqual(release.verify_world(self.world, self.predecessor), self.successor)
+            catalog.assert_called_once_with(self.world)
             with self.assertRaisesRegex(RuntimeError, "predecessor"):
-                release.verify_world(world, changed)
-            (world / "src_3.00/private_new.inc").write_bytes(b"unreviewed private addition")
+                release.verify_world(self.world, {"quest_journal": True, **self.predecessor.bindings()})
+            (self.world / "src_3.00/private_new.inc").write_bytes(b"unreviewed private addition")
             with self.assertRaisesRegex(RuntimeError, "differ"):
-                release.verify_world(world, predecessor)
-            (world / "src_3.00/private_new.inc").unlink()
-            (world / release.GUIDE).write_bytes(b"changed help")
-            with self.assertRaisesRegex(RuntimeError, "differ"):
-                release.verify_world(world, predecessor)
+                release.verify_world(self.world, self.predecessor)
+            (self.world / "src_3.00/private_new.inc").unlink()
+            for name in (release.GUIDE, "help/help.250", "help/help.94", "src_3.00/global.c", release.BINARY):
+                path = self.world / name
+                before = path.read_bytes()
+                path.write_bytes(before + b"unreviewed change")
+                with self.subTest(path=name), self.assertRaisesRegex(RuntimeError, "differ"):
+                    release.verify_world(self.world, self.predecessor)
+                path.write_bytes(before)
 
 
-class ReceiptTests(unittest.TestCase):
+class ReceiptTests(ChainCase):
     def setUp(self):
-        self.pin = patch.object(release, "BASELINE", TEST_PIN)
-        self.pin.start()
-        self.addCleanup(self.pin.stop)
-        self.temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(self.temporary.cleanup)
-        self.root = Path(self.temporary.name)
+        super().setUp()
         self.candidate = self.root / "candidate"
-        self.candidate.mkdir()
+        shutil.copytree(self.world, self.candidate)
         source = self.candidate / "src_3.00"
-        source.mkdir()
-        (source / release.SOURCE).write_bytes(b"int reviewed_bounty;\n")
-        (source / "private_progression.c").write_bytes(b"int private_progression;\n")
+        (source / release.SOURCE).write_bytes((ROOT / "engine/extensions" / release.SOURCE).read_bytes())
         (self.candidate / release.BINARY).write_bytes(b"candidate native executable")
-        for name in release.HELP:
-            target = self.candidate / name
-            target.parent.mkdir(exist_ok=True)
-            target.write_text("Reviewed replay help: " + name + "\n")
+        (self.candidate / release.GUIDE).write_bytes((ROOT / "engine/extensions/help.249").read_bytes())
+        (self.candidate / "predecessors").mkdir()
+        (self.candidate / release.PROVENANCE["quest_journal"]).write_bytes(self.journal_raw)
+        (self.candidate / release.PROVENANCE["bonus_banners"]).write_bytes(self.bonus_raw)
         self.manifest = {
-            "hunter_services": True, "quest_journal": True, "hunters": True, "bounties": True,
-            "predecessor_manifest": TEST_PIN,
-            "baseline": {name: "b" * 64 for name in release.TARGETS},
+            "hunter_services": True, **self.predecessor.bindings()["features"],
+            "predecessor_manifest": release.BASELINE, "predecessor_chain": release.chain_identity(),
+            "baseline": release.fingerprint(self.world),
             "candidate": release.fingerprint(self.candidate),
             "candidate_source_inputs": release.sources.source_hashes(release.sources.snapshot_source(self.candidate)),
             "replay_world": release.replay_world(self.candidate),
@@ -177,7 +317,6 @@ class ReceiptTests(unittest.TestCase):
         self.data = {"status": "passed", "binary": self.manifest["candidate"][release.BINARY],
                      "checks": sorted(release.CHECKS)}
         self.write_manifest()
-        self.predecessor = {"candidate": {release.BINARY: "b" * 64}}
 
     def write_manifest(self):
         raw = (json.dumps(self.manifest, indent=2, sort_keys=True) + "\n").encode()
@@ -196,7 +335,7 @@ class ReceiptTests(unittest.TestCase):
         activate.assert_called_once()
         self.assertEqual(activate.call_args.kwargs["journal"], "hunter-services")
         self.assertEqual(activate.call_args.kwargs["targets"], release.TARGETS)
-        self.assertEqual(activate.call_args.kwargs["baseline_binary"], "b" * 64)
+        self.assertEqual(activate.call_args.kwargs["baseline_binary"], release.BASELINE_BINARY)
         self.assertTrue(callable(activate.call_args.kwargs["verify_world"]))
 
     def test_forged_missing_duplicate_or_malformed_checks_are_rejected(self):
@@ -215,7 +354,8 @@ class ReceiptTests(unittest.TestCase):
                     self.attempt()
 
     def test_candidate_source_private_inputs_and_inherited_help_cannot_drift(self):
-        for name in (release.BINARY, "src_3.00/private_progression.c", release.GUIDE, "help/help.250"):
+        for name in (release.BINARY, "src_3.00/private_progression.c", "src_3.00/hollowdeep_bonus.c",
+                     release.GUIDE, "help/help.250", "help/help.94", *release.PROVENANCE.values()):
             with self.subTest(name=name):
                 path = self.candidate / name
                 before = path.read_bytes()
@@ -227,10 +367,26 @@ class ReceiptTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "exact manifest"):
             self.attempt()
 
+    def test_candidate_cannot_rebind_preserved_bonus_bytes_to_forged_hashes(self):
+        for name, group in (("src_3.00/update.c", "candidate_source_inputs"),
+                            ("help/help.94", "replay_world")):
+            original = copy.deepcopy(self.manifest)
+            path = self.candidate / name
+            before = path.read_bytes()
+            path.write_bytes(before + b"forged successor change")
+            self.manifest[group][name] = release.party.support.digest(path.read_bytes())
+            self.write_manifest()
+            with self.subTest(path=name), self.assertRaisesRegex(RuntimeError, "exact manifest"):
+                self.attempt()
+            path.write_bytes(before)
+            self.manifest = original
+            self.write_manifest()
+
     def test_manifest_cannot_change_predecessor_or_activation_inventory(self):
         original = copy.deepcopy(self.manifest)
         for field, value in (
             ("predecessor_manifest", "c" * 64), ("quest_journal", False), ("hunter_services", False),
+            ("predecessor_chain", {"bonus_banners": release.BASELINE}), ("bonus_banners", False),
             ("candidate", {**self.manifest["candidate"], "help/help.250": self.manifest["replay_world"]["help/help.250"]}),
             ("replay_world", {release.GUIDE: self.manifest["replay_world"][release.GUIDE]}),
             ("baseline", {name: None for name in release.TARGETS}),
@@ -252,7 +408,7 @@ class ReplayGuardTests(unittest.TestCase):
             output = root / "output"
             output.mkdir()
             manifest = {"baseline": {replay.stage.BINARY: "0" * 64}}
-            with self.assertRaisesRegex(RuntimeError, "approved Journal predecessor"):
+            with self.assertRaisesRegex(RuntimeError, "approved Bonus Banners predecessor"):
                 replay.prepare_rollback(output, manifest, source)
             self.assertFalse((output / "rollback-engine").exists())
             manifest["baseline"][replay.stage.BINARY] = replay.stage.party.support.digest(source.read_bytes())

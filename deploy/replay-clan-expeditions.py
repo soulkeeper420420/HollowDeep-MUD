@@ -37,6 +37,8 @@ wards = load("ward_stage", "stage-wards.py")
 
 
 def replay_help(config):
+    if config.get("bonus_banners"):
+        return {"help/help.94", "help/help.95"}
     if config.get("sheet"):
         return defense.HELP | {"help/spell.63", "help/help.248"}
     if config.get("mirror5"):
@@ -402,6 +404,20 @@ class Replay(ocean.Replay):
         self.command(mod, "hbonus status", "monster XP x1; monster gold x2")
         self.check("active mute and preset rewards survive restart", True)
         self.command(admin, "hbonus stop", "event stopped")
+        if getattr(self, "bonus_banners", False):
+            for name in (admin, mod):
+                self.command(name, "clear nobroad", "Broadcast messages enabled")
+            grid = self.command(mod, "*dmcommands", "Total DM commands:")
+            self.command(mod, "*goldbonus 2 2", "### 2x goldbonus next 2 minutes! ###")
+            self.command(mod, "*expbonus 2 2", "### 2x bonus experience next 2 minutes! ###")
+            self.check("DM grid and simultaneous bonus banners",
+                       "*expbonus" in grid and "*goldbonus" in grid and "*shutdown" not in grid)
+            self.clients[admin].read_until("### Last minute of goldbonus! ###", timeout=75)
+            self.clients[admin].read_until("### Last minute of experience bonus! ###", timeout=10)
+            self.clients[admin].read_until("### Goldbonus has ended. ###", timeout=75)
+            self.clients[admin].read_until("### Experience bonus has ended. ###", timeout=10)
+            self.command(admin, "hbonus status", "No active bonus")
+            self.check("last minute and expiration", True)
         self.drop()
         self.stop()
 
@@ -600,8 +616,11 @@ def worker(config_path):
             replay.run_elemental_mastery()
             checks = elemental.CHECKS
         elif cfg.get("staff_events"):
+            replay.bonus_banners = cfg.get("bonus_banners", False)
             replay.run_staff_events()
             checks = stage.STAFF_EVENT_CHECKS
+            if replay.bonus_banners:
+                checks = checks | {"DM grid and simultaneous bonus banners", "last minute and expiration"}
         elif cfg.get("artifact_night"):
             replay.run_artifact_night()
             checks = stage.ARTIFACT_CHECKS
@@ -668,6 +687,7 @@ def run(candidate, output):
                                   "world": world, "manifest": home.digest(raw),
                                   "wardens": manifest.get("wardens", False),
                                   "amenities": manifest.get("amenities", False),
+                                  "bonus_banners": manifest.get("bonus_banners", False),
                                   "staff_events": manifest.get("staff_events", False),
                                   "sheet": manifest.get("sheet", False),
                                   "mirror5": manifest.get("mirror5", False),

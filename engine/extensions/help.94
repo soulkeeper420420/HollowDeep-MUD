@@ -12,7 +12,11 @@ Admins: whole-number x1-x10, 1-1440 minutes.
 Owners: whole-number x1-x20, 1-1440 minutes.
 x1 means ordinary rewards for that event. Staff may stop events started
 by their own rank or lower. Moderators and implementors are equal peers.
-One event can run at a time; stop it explicitly before starting another.
+Start independent timers with *expbonus 2 2 and *goldbonus 2 2.
+The first number is the multiplier and the second is minutes.
+Use *expbonus stop or *goldbonus stop to end just one timer.
+Use hbonus stop to end both. Presets require both timers to be idle.
+Red means XP and yellow means gold. Watch for the last-minute warning.
 Example: hbonus start both 2 60
 Presets: lantern (double monster XP, 30 minutes), payday (double monster
 gold, 30 minutes), festival (double both, 20 minutes).

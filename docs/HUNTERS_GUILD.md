@@ -98,6 +98,35 @@ outfitter redemption in the isolated native replay. Runtime implementation is
 in [`hollowdeep_bounty.c`](../engine/extensions/hollowdeep_bounty.c), with in-game
 guidance in [`help.249`](../engine/extensions/help.249).
 
+### Verified native predecessor chain
+
+The desk-services candidate now extends the separately approved Bonus Banners
+release, which followed the live Quest Journal. Both original manifests are
+required; a narrow successor manifest does not acquire inherited feature flags
+by assumption.
+
+| Release | Exact manifest SHA-256 | Verified executable SHA-256 |
+| --- | --- | --- |
+| Quest Journal | `74402875707ae0b121d2178581201a31c9845ae5d4896602bab1c7d978530e95` | `d2a615ac94a95bd6070e53a8753174009864b8a0648ca49c516f0310a3dcef53` |
+| Bonus Banners | `680aa83bb5d7b642cfe6443364934a04406841c9b183f009b191804b3104aee9` | `83e81c67dfe72090f15e74268b337c9a53fad53d704f7750badbad65f96af79d` |
+
+`deploy/stage-hunter-services.py` takes the Bonus manifest as its third
+positional argument and the original Journal manifest through
+`--journal-manifest`. The same pair is required for guarded activation.
+Staging verifies the exact original bytes, both executable bindings, and the
+five approved source changes: `hollowdeep_bonus.c`, `hollowdeep_bonus.h`,
+`update.c`, `hollowdeep_help.c`, and `global.c`. Full source inventories must
+have identical paths, with every other source hash preserved. Bonus help 94
+and 95 comes from that release's own reviewed target bindings.
+
+The candidate retains both original manifests in its private `predecessors/`
+directory. Replay and activation revalidate those proofs, the complete source
+inventory, and all inherited Journal and Bonus help. Guild activation still
+replaces only the executable, `hollowdeep_bounty.c`, and help 249; it retains
+the empty-server check and exact live-file comparisons. Its rollback binary
+must match the Bonus Banners successor. Earlier Journal-based Guild candidates
+and replay receipts cannot authorize this new release.
+
 ## 4. Elite Monsters
 
 Every eighth eligible wandering spawn of each daily target in its region gains an [Elite] suffix, 25% more HP and 50% more base XP, rounded down. The original targeting keywords still work. These encounters grant one kill credit and leave contract payouts unchanged.

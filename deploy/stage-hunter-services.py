@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage Guild desk services over the exact reviewed Quest Journal release."""
+"""Stage Guild services over the exact Journal -> Bonus Banners release chain."""
 import argparse
 import importlib.util
 import json
@@ -13,14 +13,25 @@ previous = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(previous)
 party, sources, BINARY = previous.party, previous.sources, previous.BINARY
 
-# Exact Journal candidate built by the release operator. Its full native
-# replay and activation are pending; this pin is not a claim that they passed.
-# The live-source comparison still requires that exact predecessor in place.
-# Leave unset if the candidate is replaced or its review is withdrawn.
-BASELINE = "74402875707ae0b121d2178581201a31c9845ae5d4896602bab1c7d978530e95"
+# Both releases were separately activated and verified by the release operator.
+# Bonus Banners has a narrow manifest: its original bytes do not claim Journal
+# flags or inherited help. Keep both proofs and derive only their verified union.
+JOURNAL_MANIFEST = "74402875707ae0b121d2178581201a31c9845ae5d4896602bab1c7d978530e95"
+BASELINE = "680aa83bb5d7b642cfe6443364934a04406841c9b183f009b191804b3104aee9"
+JOURNAL_BINARY = "d2a615ac94a95bd6070e53a8753174009864b8a0648ca49c516f0310a3dcef53"
+BASELINE_BINARY = "83e81c67dfe72090f15e74268b337c9a53fad53d704f7750badbad65f96af79d"
+BONUS_SOURCES = frozenset("src_3.00/" + name for name in (
+    "hollowdeep_bonus.c", "hollowdeep_bonus.h", "update.c", "hollowdeep_help.c", "global.c"))
+BONUS_HELP = frozenset({"help/help.94", "help/help.95"})
+BONUS_TARGETS = BONUS_SOURCES | BONUS_HELP | {BINARY}
+JOURNAL_FEATURES = ("voidrealm", "staff_titles", "void2", "voidwards", "mirror5", "sheet",
+                    "regional", "bounties", "hunters", "quest_journal")
+BONUS_FEATURES = ("staff_events", "bonus_banners")
+PROVENANCE = {"quest_journal": "predecessors/quest-journal.json",
+              "bonus_banners": "predecessors/bonus-banners.json"}
 SOURCE = "hollowdeep_bounty.c"
 GUIDE = "help/help.249"
-HELP = frozenset(previous.HELP)
+HELP = frozenset(previous.HELP) | BONUS_HELP
 TARGETS = {BINARY, "src_3.00/" + SOURCE, GUIDE}
 DISCOVERY_CHECK = "hunter service discovery and earned rank gates"
 DOSSIER_CHECK = "hunter dossiers at all three desks and remote denial"
@@ -29,27 +40,114 @@ CHECKS = previous.CHECKS | {DISCOVERY_CHECK, DOSSIER_CHECK, PERSISTENCE_CHECK}
 
 
 def require_baseline():
-    if not isinstance(BASELINE, str) or not re.fullmatch(r"[0-9a-f]{64}", BASELINE):
-        raise RuntimeError("Hunter services are unpinned: review the completed Quest Journal manifest first")
+    if any(not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value)
+           for value in (JOURNAL_MANIFEST, BASELINE, JOURNAL_BINARY, BASELINE_BINARY)):
+        raise RuntimeError("Hunter services are unpinned: review the exact Journal and Bonus Banners chain first")
 
 
-def load_predecessor(path):
+def chain_identity():
+    return {"quest_journal": JOURNAL_MANIFEST, "bonus_banners": BASELINE}
+
+
+def hash_map(values, keys=None, *, nullable=False):
+    return (isinstance(values, dict) and (keys is None or set(values) == set(keys)) and
+            all(isinstance(name, str) and ((nullable and value is None) or
+                (isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value)))
+                for name, value in values.items()))
+
+
+def source_map(values):
+    return (hash_map(values) and bool(values) and
+            all(Path(name).parts == ("src_3.00", Path(name).name) and
+                sources.source_name(Path(name).name) for name in values))
+
+
+def verified_bindings(journal, bonus):
+    """Derive target bindings from two unchanged, independently pinned proofs."""
+    try:
+        journal_ok = (
+            isinstance(journal, dict) and all(journal.get(flag) is True for flag in JOURNAL_FEATURES) and
+            journal.get("rooms") == {} and hash_map(journal.get("candidate"), previous.TARGETS) and
+            hash_map(journal.get("baseline"), previous.TARGETS, nullable=True) and
+            {name for name, value in journal["baseline"].items() if value is None} ==
+                {"src_3.00/" + previous.INCLUDE, "help/help.250"} and
+            source_map(journal.get("candidate_source_inputs")) and
+            journal["candidate"][BINARY] == JOURNAL_BINARY
+        )
+        bonus_ok = (
+            isinstance(bonus, dict) and set(bonus) == {
+                "baseline", "candidate", "candidate_source_inputs", "rooms", "staff_events", "bonus_banners"} and
+            all(bonus.get(flag) is True for flag in BONUS_FEATURES) and bonus.get("rooms") == {} and
+            hash_map(bonus.get("baseline"), BONUS_TARGETS) and
+            hash_map(bonus.get("candidate"), BONUS_TARGETS) and source_map(bonus.get("candidate_source_inputs")) and
+            bonus["baseline"][BINARY] == JOURNAL_BINARY and bonus["candidate"][BINARY] == BASELINE_BINARY
+        )
+        if not journal_ok or not bonus_ok:
+            raise RuntimeError("The reviewed Journal and narrow Bonus Banners predecessor proofs are required")
+        old, current = journal["candidate_source_inputs"], bonus["candidate_source_inputs"]
+        if (set(old) != set(current) or
+                {name for name in old if old[name] != current[name]} != BONUS_SOURCES):
+            raise RuntimeError("Bonus Banners must change exactly the five reviewed Journal source paths")
+        if any(journal["candidate"][name] != old.get(name)
+               for name in journal["candidate"] if name.startswith("src_3.00/") and name != BINARY):
+            raise RuntimeError("Journal target bindings disagree with its full source inventory")
+        if (any(bonus["baseline"][name] != old[name] or bonus["candidate"][name] != current[name]
+                for name in BONUS_SOURCES) or
+                any(bonus["baseline"][name] != journal["candidate"][name]
+                    for name in BONUS_TARGETS & journal["candidate"].keys())):
+            raise RuntimeError("Bonus Banners baseline or source targets do not follow the reviewed Journal")
+        # Help 94/95 were outside the Journal's narrow target list. Their
+        # bindings come from the independently reviewed, exact Bonus manifest.
+        # The complete successor source inventory also binds unchanged inputs
+        # such as bounty.c, which neither narrow release needed to activate.
+        targets = {**journal["candidate"], **current, **bonus["candidate"]}
+        return {
+            "candidate": targets, "candidate_source_inputs": dict(current),
+            "replay_world": {name: targets[name] for name in HELP},
+            "features": {**{name: journal[name] for name in JOURNAL_FEATURES},
+                         **{name: bonus[name] for name in BONUS_FEATURES}},
+        }
+    except (KeyError, TypeError, AttributeError) as error:
+        raise RuntimeError("Incomplete Journal -> Bonus Banners predecessor bindings") from error
+
+
+class VerifiedPredecessor:
+    """Recheck original manifest bytes whenever their derived bindings are used."""
+    def __init__(self, journal_raw, bonus_raw):
+        self.journal_raw, self.bonus_raw = journal_raw, bonus_raw
+        self.bindings()
+
+    def bindings(self):
+        require_baseline()
+        if (party.support.digest(self.journal_raw) != JOURNAL_MANIFEST or
+                party.support.digest(self.bonus_raw) != BASELINE):
+            raise RuntimeError("Supply both exact reviewed Journal and Bonus Banners manifests")
+        try:
+            return verified_bindings(json.loads(self.journal_raw), json.loads(self.bonus_raw))
+        except (ValueError, UnicodeError) as error:
+            raise RuntimeError("The exact predecessor manifests are not valid JSON") from error
+
+
+def load_predecessor(bonus_path, journal_path=None):
     require_baseline()
-    raw = party.support.regular(path)
-    if party.support.digest(raw) != BASELINE:
-        raise RuntimeError("Supply the exact reviewed Quest Journal manifest")
-    return json.loads(raw)
+    if journal_path is None:
+        raise RuntimeError("Supply both exact reviewed manifests with --journal-manifest")
+    return VerifiedPredecessor(party.support.regular(journal_path), party.support.regular(bonus_path))
+
+
+def predecessor_bindings(predecessor):
+    if not isinstance(predecessor, VerifiedPredecessor):
+        raise RuntimeError("The verified two-manifest predecessor chain is required")
+    return predecessor.bindings()
 
 
 def verify_world(world, predecessor):
     require_baseline()
-    if (predecessor.get("quest_journal") is not True or predecessor.get("hunters") is not True or
-            predecessor.get("bounties") is not True):
-        raise RuntimeError("The reviewed Quest Journal predecessor is required")
+    bindings = predecessor_bindings(predecessor)
     snapshot = sources.snapshot_source(world)
-    if (sources.source_hashes(snapshot) != predecessor["candidate_source_inputs"] or
-            any(party.hash_at(world, name) != value for name, value in predecessor["candidate"].items())):
-        raise RuntimeError("Live files differ from the reviewed Quest Journal release")
+    if (sources.source_hashes(snapshot) != bindings["candidate_source_inputs"] or
+            any(party.hash_at(world, name) != value for name, value in bindings["candidate"].items())):
+        raise RuntimeError("Live files differ from the verified Journal -> Bonus Banners chain")
     previous.previous.verify_catalog(world)
     return snapshot
 
@@ -87,12 +185,22 @@ def validate_binary(candidate, baseline):
 def verify_candidate(output, manifest):
     require_baseline()
     try:
+        predecessor = load_predecessor(output / PROVENANCE["bonus_banners"], output / PROVENANCE["quest_journal"])
+        bindings = predecessor.bindings()
+        reviewed_source = party.support.digest(party.support.regular(ROOT / "engine/extensions" / SOURCE))
+        reviewed_guide = party.support.digest(party.support.regular(ROOT / "engine/extensions/help.249"))
         metadata_ok = (
-            manifest.get("hunter_services") is True and manifest.get("quest_journal") is True and
-            manifest.get("hunters") is True and manifest.get("bounties") is True and
+            manifest.get("hunter_services") is True and
+            all(manifest.get(flag) is value for flag, value in bindings["features"].items()) and
             manifest.get("predecessor_manifest") == BASELINE and
+            manifest.get("predecessor_chain") == chain_identity() and
             set(manifest["baseline"]) == TARGETS and set(manifest["candidate"]) == TARGETS and
-            set(manifest["replay_world"]) == HELP and
+            manifest["baseline"] == {name: bindings["candidate"][name] for name in TARGETS} and
+            manifest["candidate"]["src_3.00/" + SOURCE] == reviewed_source and
+            manifest["candidate"][GUIDE] == reviewed_guide and
+            manifest["candidate_source_inputs"] == {
+                **bindings["candidate_source_inputs"], "src_3.00/" + SOURCE: reviewed_source} and
+            manifest["replay_world"] == {**bindings["replay_world"], GUIDE: reviewed_guide} and
             all(isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value)
                 for group in ("baseline", "candidate", "replay_world") for value in manifest[group].values())
         )
@@ -101,10 +209,11 @@ def verify_candidate(output, manifest):
             replay_world(output) == manifest["replay_world"] and
             sources.source_hashes(sources.snapshot_source(output)) == manifest["candidate_source_inputs"]
         )
-    except (KeyError, TypeError, AttributeError):
+    except (KeyError, TypeError, AttributeError, OSError, RuntimeError):
         files_ok = False
     if not files_ok:
         raise RuntimeError("The hunter-services candidate differs from its exact manifest")
+    return predecessor
 
 
 def stage(world, output, predecessor):
@@ -112,14 +221,19 @@ def stage(world, output, predecessor):
     if output.exists() or output.is_symlink() or world == output or world in output.parents:
         raise RuntimeError("Use a fresh private candidate directory outside the live world")
     snapshot = verify_world(world, predecessor)
+    bindings = predecessor.bindings()
     before, inherited_help = fingerprint(world), replay_world(world)
     if any(value is None for value in (*before.values(), *inherited_help.values())):
-        raise RuntimeError("A required Journal predecessor file is missing")
+        raise RuntimeError("A required Journal or Bonus Banners predecessor file is missing")
     transform(snapshot)
     output.mkdir(mode=0o700)
     source = output / "src_3.00"
     source.mkdir(mode=0o700)
     (output / "help").mkdir(mode=0o700)
+    (output / "predecessors").mkdir(mode=0o700)
+    for name, raw in (("quest_journal", predecessor.journal_raw), ("bonus_banners", predecessor.bonus_raw)):
+        (output / PROVENANCE[name]).write_bytes(raw)
+        (output / PROVENANCE[name]).chmod(0o600)
     for name, data in snapshot.items():
         (source / name).write_bytes(data)
     for name in HELP:
@@ -134,11 +248,10 @@ def stage(world, output, predecessor):
     if before != fingerprint(world) or inherited_help != replay_world(world):
         raise RuntimeError("Live inputs changed during hunter-services staging")
     manifest = {
-        "predecessor_manifest": BASELINE, "baseline": before, "candidate": fingerprint(output),
+        "predecessor_manifest": BASELINE, "predecessor_chain": chain_identity(),
+        "baseline": before, "candidate": fingerprint(output),
         "candidate_source_inputs": sources.source_hashes(snapshot), "replay_world": replay_world(output),
-        "rooms": {}, "voidrealm": True, "staff_titles": True, "void2": True, "voidwards": True,
-        "mirror5": True, "sheet": True, "regional": True, "bounties": True,
-        "hunters": True, "quest_journal": True, "hunter_services": True,
+        "rooms": {}, **bindings["features"], "hunter_services": True,
     }
     verify_candidate(output, manifest)
     raw = (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode()
@@ -150,7 +263,10 @@ def activate(output, receipt, helpers, predecessor):
     require_baseline()
     raw = party.support.regular(output / "manifest.json")
     manifest = json.loads(raw)
-    verify_candidate(output, manifest)
+    verified = verify_candidate(output, manifest)
+    bindings = predecessor_bindings(predecessor)
+    if verified.bindings() != bindings:
+        raise RuntimeError("The activation predecessor differs from the staged manifest chain")
     checksum = party.support.digest(raw)
     party.support.protected_dir(receipt.parent)
     replay = json.loads(party.support.regular(receipt))
@@ -159,10 +275,10 @@ def activate(output, receipt, helpers, predecessor):
             not isinstance(replay.get("checks"), list) or
             not all(isinstance(check, str) for check in replay["checks"]) or
             len(replay["checks"]) != len(CHECKS) or set(replay["checks"]) != CHECKS or
-            manifest["baseline"][BINARY] != predecessor["candidate"][BINARY]):
+            manifest["baseline"][BINARY] != bindings["candidate"][BINARY]):
         raise RuntimeError("Hunter-services replay does not match the exact candidate")
     party.activate(output, checksum, helpers, targets=TARGETS,
-                   baseline_binary=predecessor["candidate"][BINARY], journal="hunter-services",
+                   baseline_binary=bindings["candidate"][BINARY], journal="hunter-services",
                    allow_existing_clans=True, verify_world=lambda world: verify_world(world, predecessor))
 
 
@@ -170,11 +286,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("world", type=Path)
     parser.add_argument("output", type=Path)
-    parser.add_argument("journal_manifest", type=Path)
+    parser.add_argument("bonus_manifest", type=Path)
+    parser.add_argument("--journal-manifest", type=Path, required=True,
+                        help="Exact original Journal manifest; required alongside the exact Bonus Banners successor")
     parser.add_argument("--apply", nargs=2, type=Path)
     args = parser.parse_args()
     try:
-        predecessor = load_predecessor(args.journal_manifest)
+        predecessor = load_predecessor(args.bonus_manifest, args.journal_manifest)
         if args.apply:
             activate(args.output.resolve(strict=True), args.apply[0].resolve(strict=True),
                      args.apply[1], predecessor)

@@ -130,7 +130,12 @@ int main(int argc, char **argv)
     run(visitor, "dmcommands", dmcommands); has(4, "No staff or DM powers assigned");
     run(impl, "dmcommands", dmcommands); has(5, "x1-x5, 1-60"); check(!strstr(output[5], "hstaff audit"));
     run(admin, "dmcommands", dmcommands); has(2, "x1-x10, 1-1440"); check(!strstr(output[2], "hbuild assign"));
+    F_SET(owner, PANSIC);
     run(owner, "dmcommands native", dmcommands); has(1, "NATIVE DM COMMANDS");
+    has(1, "Total DM commands:"); has(1, "*goldbonus"); has(1, "*expbonus"); has(1, "\033[36m");
+    F_CLR(owner, PANSIC);
+    run(impl, "*dmcommands", dmcommands); has(5, "*expbonus"); check(!strstr(output[5], "*shutdown"));
+    check(!strstr(output[5], "\033"));
     before = *visitor;
     run(visitor, "skills", skills); has(4, "teach -"); check(!memcmp(visitor, &before, sizeof(before)));
     visitor->class = CLERIC; run(visitor, "skills", skills); has(4, "teach -"); has(4, "turn -");

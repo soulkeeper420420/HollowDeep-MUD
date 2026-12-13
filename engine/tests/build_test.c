@@ -27,6 +27,8 @@ void print(int fd, const char *format, ...)
     vsnprintf(output + used, sizeof(output) - used, format, args);
     va_end(args);
 }
+int Tablesize;
+struct { creature *ply; iobuf *io; extra *extr; } Ply[PMAX];
 void broadcast(const char *format, ...) { (void)format; }
 void output_buf(void) {}
 void disconnect(int fd) { (void)fd; }
@@ -67,7 +69,7 @@ static void call(creature *player, const char *line)
     output[0] = 0;
     /* Deliberately omit the native tokens: handlers must parse literal text. */
     if (!strncmp(line, "hbuild", 6)) hbuild(player, &command);
-    else if (!strncmp(line, "hbonus", 6)) hbonus(player, &command);
+    else if (line[0] == '*' || !strncmp(line, "hbonus", 6)) hbonus(player, &command);
     else if (!strncmp(line, "hdm", 3)) hdm(player, &command);
     else if (!strncmp(line, "hmoderate", 9)) hmoderate(player, &command);
     else hstaff(player, &command);
@@ -279,6 +281,30 @@ int main(int argc, char **argv)
     money.value = 7; check(hd_bonus_can_take_gold(&visitor, &money));
     money.value = -1; check(!hd_bonus_can_take_gold(&visitor, &money));
     visitor.gold = 0;
+    call(&admin, "hbonus stop");
+    Tablesize = visitor.fd + 1;
+    Ply[visitor.fd].ply = &visitor;
+    F_SET(&visitor, PANSIC);
+    call(&visitor, "*goldbonus 2 2"); contains("permission required");
+    call(&moderator, "*goldbonus 2 2"); contains("\033[1;33m"); contains("### 2x goldbonus next 2 minutes! ###");
+    call(&founder, "*expbonus 3 3"); contains("\033[1;31m"); contains("### 3x bonus experience next 3 minutes! ###");
+    call(&moderator, "*expbonus 5 4"); contains("already active");
+    call(&moderator, "hbonus stop"); contains("creator's rank or higher");
+    check(hd_bonus_xp(&visitor, 100) == 300 && hd_bonus_gold(100) == 200);
+    output[0] = 0; clock_now += 59; hd_bonus_tick(); check(!*output);
+    clock_now++; hd_bonus_tick(); contains("### Last minute of goldbonus! ###");
+    output[0] = 0; hd_bonus_tick(); check(!*output);
+    clock_now += 60; hd_bonus_tick(); contains("Goldbonus has ended."); contains("Last minute of experience bonus!");
+    check(hd_bonus_xp(&visitor, 100) == 300 && hd_bonus_gold(100) == 100);
+    output[0] = 0; clock_now += 60; hd_bonus_tick(); contains("Experience bonus has ended.");
+    output[0] = 0; hd_bonus_tick(); check(!*output);
+    F_CLR(&visitor, PANSIC);
+    call(&moderator, "*goldbonus 2 2"); contains("goldbonus"); check(!strstr(output, "\033"));
+    call(&moderator, "*expbonus 2 2"); contains("bonus experience");
+    call(&moderator, "*goldbonus stop"); contains("Goldbonus has ended.");
+    check(hd_bonus_gold(100) == 100 && hd_bonus_xp(&visitor, 100) == 200);
+    call(&moderator, "*expbonus stop"); contains("Experience bonus has ended.");
+    Tablesize = 0;
     /* Persisted role IDs must retain their limits after a fresh load. */
     {
         const char *bad[] = {"HOLLOWDEEP_BONUS 1 6 1 1800100000 1\n",
