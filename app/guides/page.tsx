@@ -14,6 +14,10 @@ const guides = [
 const commands = [
   ['bounty', 'Find daily boards and the weekly hunt.'],
   ['bounty active', 'Check your current target and progress.'],
+  ['bounty rank', 'Compare global reputation and regional standing.'],
+  ['bounty merchant', 'See the six rewards and their redemption keys.'],
+  ['hclan rankings', 'Check this month’s clan standings.'],
+  ['hclan hall upgrades', 'Review guild hall amenities and vault requirements.'],
   ['look', 'Read the room and its exits.'], ['score', 'Check your original character statistics.'],
   ['id <item>', 'See item type, wear slot, stats, value and flags. Type inv for inventory or eq for equipment.'],
   ['report', 'Check HP, MP, armor class, and XP to the next level.'],
