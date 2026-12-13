@@ -405,6 +405,8 @@ class Replay(ocean.Replay):
         self.check("active mute and preset rewards survive restart", True)
         self.command(admin, "hbonus stop", "event stopped")
         if getattr(self, "bonus_banners", False):
+            for name in (admin, mod):
+                self.command(name, "clear nobroad", "Broadcast messages enabled")
             grid = self.command(mod, "*dmcommands", "Total DM commands:")
             self.command(mod, "*goldbonus 2 2", "### 2x goldbonus next 2 minutes! ###")
             self.command(mod, "*expbonus 2 2", "### 2x bonus experience next 2 minutes! ###")
