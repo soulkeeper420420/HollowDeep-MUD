@@ -40,9 +40,12 @@ int hd_bounty(creature *p, cmd *c)
     const char *action;
     unsigned int i, shown = 0, total = 0;
     int here, fd;
-    if (!p || p->type != PLAYER || (fd = p->fd) < 0 || !c) return 0;
+    if (!p || p->type != PLAYER || (fd = p->fd) < 0 || fd >= PMAX || !c) return 0;
     action = c->num > 1 ? c->str[1] : "list";
     if (c->num < 1 || c->num > 3) { hd_bounty_usage(fd); return 0; }
+    for (i = 0; i < (unsigned int)c->num; ++i) {
+        if (c->val[i] != 1) { hd_bounty_usage(fd); return 0; }
+    }
     if ((c->num == 1 || c->num == 2) &&
         (!strcmp(action, "list") || !strcmp(action, "active") ||
          !strcmp(action, "history") || !strcmp(action, "rank"))) {
