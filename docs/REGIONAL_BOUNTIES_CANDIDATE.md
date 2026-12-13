@@ -3,7 +3,8 @@
 **Not installed or released.** This candidate provides six permanent,
 one-time contracts (two scouting routes and four elite hunts), plus four
 repeatable contracts. It does not
-grant gold, XP, equipment, or additional drops.
+grant gold, XP or additional monster drops. Regional reputation unlocks
+four one-time equipment rewards through a candidate native award adapter.
 
 | Contract | Issuing board | Objective | Reputation |
 | --- | --- | --- | ---: |
@@ -70,7 +71,45 @@ native writer. Directory-sync failure after rename is uncertain; re-read
 the ledger before retrying. Power-loss testing remains a release gate.
 
 Ranks: Unranked (0), Recognized (1), Hunter (3), Warden (5), Veteran (10),
-Guardian (20), Champion (50), Exalted (100). No rank perks yet.
+Guardian (20), Champion (50), Exalted (100).
+
+## Regional reputation merchants
+
+Use `bounty merchant` anywhere to browse the catalog. At the issuing board,
+use `bounty redeem <id>` to request an eligible one-time item.
+
+| Reward ID | Name | Regional reputation | Wear slot | Native armor value |
+| --- | --- | ---: | --- | ---: |
+| trailguard | Kista Trailguard Cloak | 10 Kista | Body | 2 |
+| ridge-seal | Kista Ridgekeeper Seal | 20 Kista | Finger | 1 |
+| saltwatch | Oceancrest Saltwatch Mantle | 10 Oceancrest | Body | 2 |
+| tide-seal | Oceancrest Tidekeeper Seal | 20 Oceancrest | Finger | 1 |
+
+All items are ARMOR, weight 1, durability/charges fields 100, with no
+additional magical effect or gold value assigned. Armor values are native
+item fields, not a promise of an exact damage reduction. Reputation is
+an unlock threshold and is not spent. Claim once per character and item.
+The catalog shows rank eligibility only; it does not inspect receipt status.
+
+The adapter derives its award path from the reviewed Artifact Night store,
+rechecks current region rank, location and non-staff eligibility, checks
+inventory capacity and writes the item and its permanent receipt in a single
+native atomic player snapshot. It retains the existing no-save disconnect
+fence for uncertain or conflicting writes. Four proposed receipt IDs
+(ending 8b through 8e) must be checked against the private reserved-ID
+registry and existing saved receipts before activation. The source adapter
+rejects collisions visible in the source snapshot and requires the exact
+reviewed artifact award implementation.
+
+Merchant authorization and item construction are exercised with a stubbed
+native award interface; the transform test checks the generated receipt
+registration and atomic-store call. This is **not** proof of native
+transaction correctness. Before activation, exercise actual award success,
+full inventory, duplicate and concurrent attempts, write failure, uncertain
+commit, reconnect, restart, receipt capacity, remort, rollback-reader
+compatibility, and ordinary inventory transfer/sale rules. Preserve receipts
+in every supported save path; verify whether items can be traded or sold
+before claiming that they are character-bound.
 
 ## Native candidate verification
 
@@ -112,13 +151,16 @@ journal helper fsyncs the file before rename but does not fsync its parent.
   passed Verify and package: https://github.com/soulkeeper420420/HollowDeep-MUD/actions/runs/49048268741.
 - Repeatable-contract fixture tests are added (controlled clock, real ledger I/O,
   eligibility, claim caps, daily/weekly rollover, rollback and malformed records).
-  Fresh CI and exact ELF32 native replay remain unverified. No activation,
+  Fresh CI and exact ELF32 native replay remain unverified. The previous
+  repeatable-only run 49048872350 was canceled when the branch advanced.
+- Merchant command and store-transform fixtures have been added; actual
+  native award transaction validation remains outstanding. No activation,
   production changes or announcements.
 
 ## Future phases
 
 Add collection/delivery objectives, regional spawn-specific contracts,
-party credit and reward merchants. Use the existing native
+party credit, and additional merchant equipment after native verification. Use the existing native
 atomic reward receipt pattern for any gold, XP or item awards; test crash
 boundaries and preserve receipts through rollback. Do not add a reward or
 rotating contract reset until its persistence and duplicate-credit rules are
