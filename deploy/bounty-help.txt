@@ -1,0 +1,16 @@
+REGIONAL BOUNTY BOARDS (alias: bounties)
+
+bounty                   List contracts, board locations and progress.
+bounty active            Show accepted, unclaimed contracts.
+bounty history           Review completed contracts.
+bounty rank              Show your regional reputation.
+bounty accept <id>       Accept at the named board location.
+bounty survey <id>       Record the next checkpoint from its actual room.
+bounty claim <id>        Return to the original board after all checkpoints.
+
+Kista Stables: kista-scout (trailhead, Old Survey Lookout).
+Oceancrest Guild Registry: oceancrest-watch (southeast, south, southwest rim).
+
+Complete the checkpoints in order. Progress is saved for your character.
+Each contract is claimable once and earns one regional reputation point.
+No gold, XP or items are awarded by these introductory contracts.
