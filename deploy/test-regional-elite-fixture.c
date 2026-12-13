@@ -88,6 +88,7 @@ static void elite_test_parse(int success, const char *label)
 int main(void)
 {
     creature monster;
+    object coins;
     int i, number;
     elite_test_start_room(0); elite_test_end_room();
     elite_test_parse(1, "valid empty room");
@@ -147,6 +148,15 @@ int main(void)
     F_SET(&monster, MPERMT); F_SET(&monster, MCHARM);
     if (elite_fixture_monster_matches(&monster, 0)) fail("charmed saved creature accepted");
     elite_test_checks += 5;
+    elite_fixture_coin_definition(&coins);
+    if (coins.type != MONEY || strcmp(coins.name, "gold coins") ||
+        strcmp(coins.key[0], "gold") || strcmp(coins.key[1], "coin") ||
+        strcmp(coins.key[2], "coins") || coins.value != 1 || coins.weight != 1 ||
+        coins.shotscur != 1 || coins.shotsmax != 1 || !F_ISSET(&coins, OSOMEA) ||
+        coins.wearflag || coins.magicpower || coins.magicrealm || coins.questnum ||
+        coins.first_obj || coins.parent_obj || coins.parent_crt || coins.parent_rom)
+        fail("synthetic coin definition is not ordinary native money");
+    ++elite_test_checks;
     printf("%u regional elite fixture memory and allowlist checks passed.\n", elite_test_checks);
     return 0;
 }

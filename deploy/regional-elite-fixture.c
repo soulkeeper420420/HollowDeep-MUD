@@ -192,6 +192,48 @@ static void elite_fixture_templates(void)
     free(bytes); close(fd); close(directory);
 }
 
+static void elite_fixture_coin_definition(object *coins)
+{
+    memset(coins, 0, sizeof *coins);
+    snprintf(coins->name, sizeof coins->name, "gold coins");
+    snprintf(coins->description, sizeof coins->description,
+             "Synthetic ordinary coin substrate for the isolated elite replay.");
+    snprintf(coins->key[0], sizeof coins->key[0], "gold");
+    snprintf(coins->key[1], sizeof coins->key[1], "coin");
+    snprintf(coins->key[2], sizeof coins->key[2], "coins");
+    coins->type = MONEY;
+    coins->value = 1; coins->weight = 1;
+    coins->shotsmax = coins->shotscur = 1;
+    F_SET(coins, OSOMEA);
+}
+
+/* Only the isolated jail receives this ordinary object-0 substrate. Real
+ * elite gold and corpse handling remain unchanged: native corpse release
+ * loads object 0 and replaces its value/name before releasing shared loot.
+ * O_EXCL refuses every existing regular file, directory, symlink or collision;
+ * no production object file is copied, replaced or accepted as fixture data. */
+static void elite_fixture_coins(void)
+{
+    object *records;
+    struct stat info;
+    int directory, fd;
+    if (OFILESIZE != 100 || sizeof(object) != 352)
+        fail("synthetic coin file differs from the reviewed native ABI");
+    records = calloc(OFILESIZE, sizeof *records);
+    if (!records) fail("synthetic coin template allocation failed");
+    elite_fixture_coin_definition(&records[0]);
+    directory = elite_fixture_directory("objmon");
+    fd = openat(directory, "o00", O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_NONBLOCK, 0600);
+    if (fd < 0 || fstat(fd, &info) || !S_ISREG(info.st_mode) ||
+        info.st_uid != 65534 || info.st_gid != 65534 || info.st_nlink != 1 ||
+        (info.st_mode & 0777) != 0600)
+        fail("synthetic coin template already exists or its output is not isolated");
+    elite_fixture_write_all(fd, records, OFILESIZE * sizeof *records);
+    if (fsync(fd) || close(fd) || fsync(directory))
+        fail("synthetic coin template publication was not confirmed");
+    close(directory); free(records);
+}
+
 static void elite_fixture_take(size_t length, size_t *position, size_t count)
 {
     if (*position > length || count > length - *position)
@@ -657,9 +699,13 @@ int REGIONAL_ELITE_FIXTURE_MAIN(int argc, char **argv)
      * the harness has disconnected every client and stopped the game. */
     marker("/.home-ownership-mutation-window", MUTATION_SIGNATURE);
     if (argc == 2 && !strcmp(argv[1], "elite-setup")) {
+        elite_fixture_coins();
         elite_fixture_setup_room(-1);
         for (i = 0; i < 4; ++i) elite_fixture_setup_room((int)i);
-        puts("{\"operation\":\"elite-setup\",\"rooms\":[2,256,3042,2058,200],\"template_records_unchanged\":true}");
+        printf("{\"operation\":\"elite-setup\",\"rooms\":[2,256,3042,2058,200],"
+               "\"template_records_unchanged\":true,\"coin_template\":{\"path\":\"objmon/o00\","
+               "\"record\":0,\"records\":%u,\"bytes\":%u,\"synthetic\":true}}\n",
+               (unsigned)OFILESIZE, (unsigned)(OFILESIZE * sizeof(object)));
     } else if (argc == 3 && !strcmp(argv[1], "elite-reset") && !strcmp(argv[2], "all")) {
         for (i = 0; i < 4; ++i) elite_fixture_reset_room(i);
         puts("{\"operation\":\"elite-reset\",\"kind\":\"all\",\"floor_objects_preserved\":true}");

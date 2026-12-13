@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, Check, Copy, Download, Plus, Search, Star, Trash2, MessageCircle, Swords } from 'lucide-react';
 import { JOURNAL_RELEASE_STATUS, QUEST_JOURNAL_TARGETS, QUEST_JOURNAL_VIEWS, composeCombat, composeSocial, connectionText, createPreferenceStore, filterCommands, journalText, questJournalCommand, readFavorites, readJournal } from '../../lib/client-utils.mjs';
 import { HUNTER_DOSSIER_TARGETS, HUNTER_SERVICES_RELEASE_STATUS, HUNTER_SERVICE_VIEWS, hunterServiceCommand } from '../../lib/hunter-services.mjs';
+import { ELITE_GUIDE_COMMANDS, ELITE_RELEASE_STATUS, eliteGuideCommand } from '../../lib/elite-commands.mjs';
 import './ClientTools.css';
 
 type Note = { id: string; text: string; createdAt: string };
@@ -92,6 +93,12 @@ export function HunterServices({ onSelect, hiddenInput }: { onSelect: (command: 
     if (result.ok && 'command' in result && typeof result.command === 'string') onSelect(result.command);
     else setError(result.error ?? 'Choose a listed Guild service first.');
   }
+  function prepareElite(command: string) {
+    if (hiddenInput) return;
+    const result = eliteGuideCommand(command);
+    if (result.ok && 'command' in result && typeof result.command === 'string') onSelect(result.command);
+    else setError(result.error ?? 'Choose the elite guide or its native help.');
+  }
   return <div className="client-tools quest-journal hunter-services">
     <p>Review your Guild record and prepare a target dossier. <strong>The realm reports your saved eligibility and verified creature facts.</strong></p>
     {HUNTER_SERVICES_RELEASE_STATUS === 'candidate' && <p className="tools-notice" role="note">Release candidate: Guild desk services and dossiers are awaiting verification on the live realm.</p>}
@@ -107,6 +114,12 @@ export function HunterServices({ onSelect, hiddenInput }: { onSelect: (command: 
       </select></label>
       <p>All nine contracts have a dossier, including offers outside the current rotation. Read base level, maximum HP and recorded combat traits; encounter conditions may differ.</p>
       <div className="quest-journal-actions"><button disabled={hiddenInput} onClick={() => prepare('dossier', target)}>Prepare dossier<ArrowRight size={13}/></button></div>
+    </section>
+    <section className="quest-journal-detail" aria-labelledby="regional-elites-title">
+      <h3 id="regional-elites-title">Named regional elites</h3>
+      <p>Read the native guide for optional regional lairs and combat hints. These encounters have no Guild-rank requirement.</p>
+      {ELITE_RELEASE_STATUS === 'candidate' && <p className="tools-notice" role="note">Release candidate: named regional elites are awaiting verification on the live realm.</p>}
+      <div className="quest-journal-actions">{ELITE_GUIDE_COMMANDS.map(view => <button key={view.id} disabled={hiddenInput} onClick={() => prepareElite(view.command)}>{view.label}<ArrowRight size={13}/></button>)}</div>
     </section>
     {error && <p className="tools-notice" role="alert">{error}</p>}
     <p className="tools-fine-print">Each action fills the command line. After signing in to your character, press Enter to read the response in the realm output. These reads leave contracts, progress and rewards unchanged.</p>

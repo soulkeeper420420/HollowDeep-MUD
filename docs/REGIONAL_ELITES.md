@@ -198,6 +198,7 @@ python3 engine/tests/test_elite.py --archive /path/to/Mordor_3.00.tar.gz
 python3 engine/tests/test_elite_world.py --archive /path/to/Mordor_3.00.tar.gz
 python3 engine/tests/test_elite_native.py --archive /path/to/Mordor_3.00.tar.gz
 python3 deploy/test_regional_elite_stage.py
+python3 deploy/test_regional_elite_replay.py
 ```
 
 The archive runner requires SHA-256
@@ -217,10 +218,24 @@ both consumed decision outcomes, and full object properties. World tests cover
 the original archive and synthetic collisions, unsafe files, rejected builder
 overlaps, byte preservation, and isolated staging.
 
-Before release, a native replay must additionally exercise the inserted hooks:
-fight all three natural fixed-room spawns; flee and return during a telegraph;
-restore a wounded permanent population; verify existing ward reductions and
-physical contribution credit; demonstrate a no-drop and a successful regional
-drop; save/reload each piece of gear; and confirm ordinary monsters and existing
-bounty/Artifact Night targets retain their previous behavior. This replay also
-provides the first practical balance check for the chosen levels and damage.
+`deploy/replay-regional-elites.py` retains every Hunter Services replay gate and
+then exercises the exact candidate binary with all three natural fixed-room
+spawns, physical and magical damage, Mana Shield and Mirror Images, retreat,
+direct retargeting, and native restoration of a wounded permanent monster.
+The separate fixture only configures synthetic players and isolated routes,
+shortens the three local respawn intervals, and provides a synthetic ordinary
+coin template required by native corpse escrow. It never edits the candidate's
+elite templates or injects an elite creature. A caretaker witness uses the
+ordinary native room-save command before a process crash during a telegraph.
+
+The native loot scenario uses two positive mortal XP contributors and an idle
+third player who opens the shared corpse. It follows the real corpse ID, native
+loot and get commands, rejects repeat corpse consumption and a second regional
+item, and observes both drop and no-drop outcomes. Production randomness is
+unchanged; each region has a declared 120-death diagnostic bound. All three
+ordinary items are equipped, saved, reconnected and restarted through the real
+player store. Ordinary-monster and prior-progression gates remain mandatory.
+The coordinator's guard tests cover allowed fixture calls, stable object
+prefixes, bounded command retries, fresh telegraphs and exact receipt checks.
+An unexecuted coordinator or passing unit harness never substitutes for the
+required native replay receipt.
