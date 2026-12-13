@@ -3,10 +3,13 @@ DMCOMMANDS - Your staff and DM powers
 Syntax: dmcommands
         dmcommands native [page]
 Alias: dmhelp
+Use *dmcommands for a four-column list of allowed starred commands.
+The total counts visible names and aliases. Use dmcommands native 1 for pages.
+Staff can run *expbonus 2 2 and *goldbonus 2 2 together. See help hbonus.
 Also: help dm, help staff
 
 The default guide lists HollowDeep tools based on your saved staff role and
-builder assignments. The native index lists original * commands allowed by
+builder assignments. The native index includes original * commands allowed by
 your native caretaker/DM class. Command-specific target and room rules remain.
 The guide does not grant powers, change class or perform any listed action.
 

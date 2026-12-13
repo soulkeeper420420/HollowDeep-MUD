@@ -20,7 +20,10 @@ extern struct { char *splstr; int splno; int (*splfn)(); } spllist[];
  * named-operator-only command remains unavailable when DMNAME2 is empty. */
 int hd_native_command_allowed(creature *player, int number)
 {
-    if (!player || player->type != PLAYER || player->class < CARETAKER) return 0;
+    if (!player || player->type != PLAYER) return 0;
+    if (number == 94) return hd_staff_rank(hd_staff_role(player)) >= 1;
+    if (number == 95) return player->class >= CARETAKER || hd_staff_rank(hd_staff_role(player)) >= 1;
+    if (player->class < CARETAKER) return 0;
     switch (number) {
     case 113:
         return player->class >= DM && *DMNAME2 && !strcmp(player->name, DMNAME2);
@@ -85,6 +88,20 @@ static void catalog(creature *player, int mode, const char *query, int page)
     qsort(names, (size_t)count, sizeof(*names), compare_names);
     total = 0;
     for (i = 0; i < count; i++) if (!total || strcmp(names[i], names[total - 1])) names[total++] = names[i];
+    if (mode == 2 && page == 0) {
+        char cell[64];
+        int color = F_ISSET(player, PANSIC);
+        print(player->fd, "NATIVE DM COMMANDS\n");
+        for (i = 0; i < total; i++) {
+            snprintf(cell, sizeof cell, "%-17s", names[i]);
+            print(player->fd, "%s%s%s%s", color ? (i < 32 ? "\033[36m" : "\033[1;37m") : "",
+                  cell, color ? "\033[0m" : "", (i % 4 == 3 || i + 1 == total) ? "\n" : "");
+        }
+        print(player->fd, "%sTotal DM commands: %d%s\n", color ? "\033[1;34m" : "",
+              total, color ? "\033[0m" : "");
+        free(names);
+        return;
+    }
     pages = (total + PAGE_SIZE - 1) / PAGE_SIZE;
     if (!total) { print(player->fd, "No matching commands available in this index.\n"); free(names); return; }
     if (page < 1 || page > pages) { print(player->fd, "Choose a page from 1 to %d.\n", pages); free(names); return; }
@@ -166,7 +183,9 @@ int dmcommands(creature *player, cmd *command)
 {
     char token[5][32];
     int count = words(command, token), rank = hd_staff_rank(hd_staff_role(player)), build = hd_build_access(player, -1), page = 1;
+    if (count == 1 && !strcmp(token[0], "*dmcommands")) { catalog(player, 2, NULL, 0); return 0; }
     if (count >= 2 && !strcmp(token[1], "native")) {
+        page = 0;
         if (count > 3 || (count == 3 && !(page = page_number(token[2])))) goto usage;
         catalog(player, 2, NULL, page); return 0;
     }
@@ -176,6 +195,7 @@ int dmcommands(creature *player, cmd *command)
     if (rank >= 1) {
         print(player->fd, "%s\nhstaff whoami | list\nhmoderate review <name> | announce | mute | unmute | kick\nstaffclan who | say <message>\n", hd_staff_badge(player));
         print(player->fd, "hbonus presets | start <preset> | start <xp|gold|both> <multiplier> <minutes> | stop\n");
+        print(player->fd, "*expbonus <multiplier> <minutes> | *goldbonus <multiplier> <minutes>\n");
         print(player->fd, "Your event limits: x1-x%d, 1-%d minutes.\n", rank == 3 ? 20 : rank == 2 ? 10 : 5, rank >= 2 ? 1440 : 60);
     }
     if (hd_staff_can_read_game_log(player)) print(player->fd, "log [sessions|deaths] [1-30]\n");
@@ -185,6 +205,7 @@ int dmcommands(creature *player, cmd *command)
     else if (build < 0) print(player->fd, "Builder assignments could not be verified. No editing powers are listed.\n");
     if (player->class >= CARETAKER) print(player->fd, "NATIVE CLASS POWERS: dmcommands native [page]; help *<command>.\nLegacy target and named-operator restrictions still apply.\n");
     else print(player->fd, "Native * commands require the original caretaker/DM class. A staff role does not grant that class.\n");
+    if (player->class >= CARETAKER || rank >= 1) catalog(player, 2, NULL, 0);
     if (rank == 0 && build == 0 && player->class < CARETAKER) print(player->fd, "No staff or DM powers assigned.\n");
     print(player->fd, "Use help <command> for exact syntax. Target hierarchy and room limits still apply.\n");
     return 0;
