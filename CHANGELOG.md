@@ -1,5 +1,12 @@
 # HollowDeep release notes
 
+## Personal Quest Journal
+
+- `journal` and `hjournal` bring saved Chronicles, the Kista Pennant expedition, and active bounty work into one personal view. `journal available`, `journal info <id>`, and optional `journal hint <id>` show requirements and the next action; `journal completed` lists earned badges and the existing bounty claim history.
+- Journal reads use the existing saved progress and never accept, advance, claim, repair, or reset work. Completed Chronicle badges retain their status after remort. Unreadable progress is reported by section, while other valid sections remain visible.
+- The browser's Quest Journal prepares the same commands for the realm. Personal Adventure Journal notes remain separate and unchanged.
+- Native activation requires the exact regional-reputation predecessor, the staged ELF32 candidate, the journal replay and all existing bounty/merchant/ward checks. Publication and live verification are recorded separately in the release announcement.
+
 ## Bounty Boards and regional contracts
 
 - Regional boards at Brownhaven's Town Square, Oceancrest Memorial Fountain and Kista Stables each rotate one of two daily contracts at **00:00 UTC**. A shared weekly elite hunt rotates among three established bosses every **Monday at 00:00 UTC**.
@@ -9,7 +16,7 @@
 - `bounty history` shows the five most recent claims and lifetime total; `bounty rank` shows reputation, current hunter rank and the next threshold. The ranks are Novice, Tracker, Hunter, Veteran and Warden. Progress, history and reputation are retained through remort.
 - Independent runtime tests passed 3,027 assertions across nine scenario groups, including regional identity, saved monster restoration, contributions, rotation boundaries, repeated claims, uncertain-save recovery, corrupt records, command validation and overflow. AddressSanitizer and UndefinedBehaviorSanitizer also passed with leak detection disabled in the local ptrace environment. Native transaction tests passed 1,986 checks. The exact ELF32 server passed its isolated replay, including the existing spell and character-record regressions, all three boards, restored daily and weekly targets, personal contributor credit, reconnect/restart recovery, fixed payouts, duplicate-claim rejection and preservation of unrelated character assets.
 
-See the [Bounty Boards player guide](docs/PLAYER_GUIDE.md#bounty-boards-and-regional-contracts) for locations, commands, targets, level requirements, rewards and reputation thresholds. Behavior is defined in [`hollowdeep_bounty.c`](engine/extensions/hollowdeep_bounty.c) and [`hd_bounty_store.inc`](engine/extensions/hd_bounty_store.inc). Official realm availability is recorded in the [release announcement](https://www.hollowdeepmud.com/news.php#bounty-boards).
+See the [Bounty Boards player guide](docs/PLAYER_GUIDE.md#bounty-boards-and-regional-contracts) for locations, commands, targets, level requirements, rewards and reputation thresholds. Behavior is defined in [`hollowdeep_bounty.c`](engine/extensions/hollowdeep_bounty.c) and [`hd_bounty_store.inc`](engine/extensions/hd_bounty_store.inc). Official realm availability is recorded in the [release announcement](https://www.hollowdeepmud.com/hollowdeep-site/news.php#bounty-boards).
 
 ## Character record and active effects
 

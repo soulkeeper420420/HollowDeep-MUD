@@ -186,6 +186,44 @@ Earlier surveys count toward later accepted Chronicles. Badges are cosmetic; the
 
 The update command `hquest next` suggests a claimable badge first, otherwise an unfinished active goal or the next Chronicle to accept. It does not accept or claim automatically.
 
+## Quest Journal
+
+**Release candidate:** the Quest Journal is awaiting verification on the live
+realm. The commands below read your character's existing progress; they do
+not accept quests, advance objectives or claim rewards.
+
+Use `journal` or its alias `hjournal` to review active objectives from the
+four exploration Chronicles, the Kista Pennant expedition and your current
+bounty. Progress comes from the same saved records used by `hquest` and
+`bounty`, so it follows your character between the browser and native clients.
+
+| Command | What it shows |
+| --- | --- |
+| `journal` or `journal active` | Accepted quests, current objectives and saved progress. |
+| `journal available` | Other quests and the requirements you still need to meet. |
+| `journal info <id>` | Requirements, reward and progress for a named quest or bounty. |
+| `journal hint <id>` | Optional guidance for the named objective. |
+| `journal completed` | Earned Chronicle and Kista badges, recent bounty claims and lifetime bounty total. |
+| `journal bounty` | Regional board offers and the shared weekly hunt. |
+| `journal help` | Supported views and quest IDs. |
+
+Chronicle IDs are `first-steps`, `mapmaker`, `apprentice` and `veteran`. Use
+`kista-pennant` for the Kista expedition, or a contract ID from `bounty` for
+a hunt. For example, `journal info first-steps` reads its requirements;
+`journal hint kista-pennant` asks for guidance. Hints appear only when requested.
+
+Continue using the usual `hquest accept`, `hquest survey`, `hquest recover`,
+`hquest claim` and `bounty` commands to act on an objective. The journal
+does not create another progress record. Chronicle completion dates are not
+recorded; the bounty history retains its existing UTC claim dates and shows
+the five most recent successful claims.
+
+In the browser, open **Quest journal** from the sidebar or terminal toolbar.
+Choose a view or a quest to prepare an inspection command, review it in the
+command line and press Enter after signing in. **Saved quest progress appears
+in the realm output.** The existing **Adventure journal** remains available
+for personal notes saved in that browser.
+
 ## Bounty Boards and regional contracts
 
 Bounty boards offer regional hunts with a stated target, minimum level and reward. Visit a board to accept a contract, defeat its targets, then return to collect your reward. Rewards use HollowDeep's existing **gold** currency, alongside XP and cosmetic hunter reputation.

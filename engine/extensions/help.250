@@ -1,0 +1,38 @@
+JOURNAL  (alias: hjournal)
+
+Syntax: journal
+        journal active
+        journal available
+        journal info <id>
+        journal hint <id>
+        journal completed
+        journal bounty
+        journal help
+
+Your personal Quest Journal reads saved Chronicle, Kista Expedition and
+bounty progress. It does not accept, survey, recover, claim, abandon or
+redeem anything. Follow the displayed hquest or bounty command to act.
+
+With no argument, active shows unfinished accepted Chronicles, the current
+Kista Expedition objective and your accepted bounty. Available lists known
+Chronicles and the expedition that you have not accepted. A Chronicle's
+level requirement is checked at completion; you may accept it earlier.
+Use journal bounty for the current regional offers and weekly hunt.
+
+Info shows a known objective and remaining requirements. Hint adds optional
+guidance. IDs include first-steps, mapmaker, apprentice, veteran and
+kista-pennant, plus bounty IDs shown by the board. The journal never reads
+another character's progress.
+
+Completed shows claimed cosmetic badges and bounty history. Chronicle
+completion dates were never recorded, so none are invented. Bounty history
+shows the five most recent successful claims and lifetime completion count.
+Current character level does not erase a badge earned before remort.
+
+Progress is read from the game host and is shared between native and browser
+clients. Browser Adventure Journal notes are separate personal notes.
+If one saved section cannot be read, it is marked unavailable while the
+remaining sections stay visible. No missing or damaged record is replaced.
+
+The portable build provides Chronicle and Kista views. Bounty views require
+the native realm's installed bounty service; unavailable service is stated.

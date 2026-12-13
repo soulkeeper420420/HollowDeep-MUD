@@ -42,10 +42,11 @@ COMMAND_TABLE = tuple((number, name, name) for number, name in enumerate(EXTENSI
     (243, 'remort', 'hd_remort'), (243, 'rebirth', 'hd_remort'),
     (244, 'hhome', 'hd_home'), (244, 'home', 'hd_home'),
     (201, 'hprogress', 'hd_remort_progress'),
+    (250, 'journal', 'hd_journal'), (250, 'hjournal', 'hd_journal'),
 ) + GAME_COMMANDS
 EXTENSION_SOURCES = tuple(f'{name}.{suffix}' for name in
                           ('hollowdeep', 'hollowdeep_net', 'hollowdeep_staff', 'hollowdeep_stance', 'hollowdeep_build', 'hollowdeep_ranges', 'hollowdeep_bonus', 'hollowdeep_help', 'hollowdeep_social', 'hollowdeep_learning', 'hollowdeep_remort', 'hollowdeep_home', 'hollowdeep_game')
-                          for suffix in ('c', 'h')) + ('hd_home_store.h', 'hd_home_record.h')
+                          for suffix in ('c', 'h')) + ('hd_home_store.h', 'hd_home_record.h', 'hollowdeep_journal.inc')
 EXTRA_HELP = tuple(f'help.{number}' for number in (14, 39, 46, 78, 81, 82, 83, 100, 109, 123, 147, 148, 149, -2))
 EXTENSION_HELP = tuple(dict.fromkeys(f'help.{number}' for number, _, _ in COMMAND_TABLE if number >= 84)) + EXTRA_HELP
 
@@ -377,6 +378,7 @@ def apply_compatibility(work, admin):
                 'OBJECTS = ' + ' '.join(f'{name}.o' for name in CORE) + '\n\n'
                 'frp.new: $(OBJECTS)\n\t$(CC) $(LDFLAGS) $(OBJECTS) -o $@ $(LDLIBS)\n'
                 '%.o: %.c mstruct.h mtype.h mextern.h hollowdeep.h hollowdeep_net.h hollowdeep_staff.h hollowdeep_stance.h hollowdeep_build.h hollowdeep_ranges.h hollowdeep_bonus.h hollowdeep_help.h hollowdeep_social.h hollowdeep_learning.h hollowdeep_remort.h hollowdeep_home.h hollowdeep_game.h hd_home_store.h hd_home_record.h\n\t$(CC) $(CFLAGS) -c $< -o $@\n'
+                'hollowdeep.o: hollowdeep_journal.inc\n'
                 'clean:\n\trm -f $(OBJECTS) frp.new\n.PHONY: clean\n')
     (source / 'Makefile').write_text(makefile)
     patch.extend(difflib.unified_diff(original_make.splitlines(True), makefile.splitlines(True),
@@ -432,6 +434,7 @@ def sync_extensions(work):
             or '#include "hollowdeep_remort.h"' not in table
             or '#include "hollowdeep_home.h"' not in table
             or '#include "hollowdeep_game.h"' not in table
+            or 'hollowdeep.o: hollowdeep_journal.inc' not in makefile
             or 'return hd_study(ply_ptr, cmnd);' not in (source_dir / 'magic1.c').read_text(encoding='latin-1')
             or 'hd_bonus_xp(ply_ptr, expdiv)' not in (source_dir / 'creature.c').read_text(encoding='latin-1')
             or 'hd_bonus_gold(crt_ptr->gold)' not in (source_dir / 'creature.c').read_text(encoding='latin-1')
@@ -442,7 +445,7 @@ def sync_extensions(work):
                          'native updater or prepare a separate fresh checkout; keep the existing world and saves intact.')
     changes = []
     for name in EXTENSION_SOURCES + EXTENSION_HELP:
-        target = work / (SOURCE_DIR if name.endswith(('.c', '.h')) else 'help') / name
+        target = work / (SOURCE_DIR if name.endswith(('.c', '.h', '.inc')) else 'help') / name
         source = ROOT / 'extensions' / name
         if not source.is_file() or source.is_symlink() or target.is_symlink():
             raise ValueError('Expected regular extension files; refusing a symlink or missing source.')

@@ -63,6 +63,7 @@ class PrepareTests(unittest.TestCase):
         self.assertIn('hollowdeep_bonus.o', makefile)
         self.assertIn('hollowdeep_remort.o', makefile)
         self.assertIn('hollowdeep_home.o', makefile)
+        self.assertIn('hollowdeep.o: hollowdeep_journal.inc', makefile)
         self.assertNotIn('HD74_PRIVATE_NATIVE', makefile)
         self.assertNotIn('HD_HOME_NATIVE', makefile)
         self.assertNotIn('hd_player_store.o', makefile)
@@ -73,12 +74,14 @@ class PrepareTests(unittest.TestCase):
                                          (243, 'rebirth', 'hd_remort'),
                                          (244, 'hhome', 'hd_home'),
                                          (244, 'home', 'hd_home'),
+                                         (250, 'journal', 'hd_journal'),
+                                         (250, 'hjournal', 'hd_journal'),
                                          (201, 'hprogress', 'hd_remort_progress')):
             self.assertIn(f'{{ "{command}", {number}, {handler} }}', table)
             self.assertTrue((self.world / 'help' / f'help.{number}').is_file())
         self.assertEqual((source / 'hollowdeep_remort.c').read_bytes(),
                          (manage.ROOT / 'extensions/hollowdeep_remort.c').read_bytes())
-        for name in ('hollowdeep_home.c', 'hollowdeep_home.h', 'hd_home_store.h', 'hd_home_record.h'):
+        for name in ('hollowdeep_home.c', 'hollowdeep_home.h', 'hd_home_store.h', 'hd_home_record.h', 'hollowdeep_journal.inc'):
             self.assertEqual((source / name).read_bytes(), (manage.ROOT / 'extensions' / name).read_bytes())
         self.assertFalse((source / 'hd_home_store.inc').exists())
         self.assertFalse((self.world / 'rooms/r08500').exists())
@@ -154,6 +157,28 @@ class PrepareTests(unittest.TestCase):
             self.assertEqual(room.read_bytes(), previous_room)
         finally:
             room.write_bytes(prepared)
+
+    def test_journal_include_sync_stays_in_source_and_requires_registered_commands(self):
+        source = self.world / 'src_3.00'
+        target = source / 'hollowdeep_journal.inc'
+        original = target.read_bytes()
+        table = source / 'global.c'
+        original_table = table.read_text(encoding='latin-1')
+        try:
+            target.write_bytes(original + b'\n/* retained local edit */\n')
+            table.write_text(original_table.replace('{ "journal", 250, hd_journal }',
+                                                   '{ "journal", 250, obsolete_journal }'))
+            with self.assertRaisesRegex(ValueError, 'guarded'):
+                manage.sync_extensions(self.world)
+            self.assertTrue(target.read_bytes().endswith(b'/* retained local edit */\n'))
+            table.write_text(original_table)
+            manage.sync_extensions(self.world)
+            self.assertEqual(target.read_bytes(), original)
+            self.assertFalse((self.world / 'help/hollowdeep_journal.inc').exists())
+            self.assertTrue(any(self.world.glob('extension-backup-*/hollowdeep_journal.inc')))
+        finally:
+            table.write_text(original_table)
+            target.write_bytes(original)
 
     def test_old_remort_build_or_dispatch_requires_guarded_update(self):
         source = self.world / 'src_3.00'

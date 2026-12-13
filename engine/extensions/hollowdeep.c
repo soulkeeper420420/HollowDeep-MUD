@@ -282,6 +282,7 @@ int hcommands(creature *player, cmd *command)
         print(player->fd, "Compact status: hprofile status\n");
         print(player->fd, "Known spells: spells (or spell)\n");
         print(player->fd, "Training: hclass progress | Next goal: hquest next\n");
+        print(player->fd, "Quest journal: journal | journal hint <id>\n");
         return 0;
     }
     if (!strcmp(topic, "social")) {
@@ -311,6 +312,7 @@ int hcommands(creature *player, cmd *command)
     print(player->fd, "Timed monster XP/gold events: hbonus\n");
     print(player->fd, "Together: who, say <message>, tell <name> <message>, follow <name>, group, gtalk <message>\n");
     print(player->fd, "Chronicles: hquest, hquest accept <id>, hquest survey, hquest claim <id>, hprofile\n");
+    print(player->fd, "Quest journal: journal | journal available | journal completed | journal hint <id>\n");
     print(player->fd, "Class guide: hclass [class-name]. Original rules: help <command>.\n");
     print(player->fd, "Quick views: hprofile status, hclass progress, hquest next\n");
     print(player->fd, "Find commands: help commands | help search <text> | skills [all] | dmcommands\n");
@@ -724,3 +726,6 @@ int hquest(creature *player, cmd *command)
     print(player->fd, "hquest accept <id> | hquest survey | hquest claim <id> | hprofile\n");
     return 0;
 }
+
+/* A separate include lets the native adapter retain its progression helpers. */
+#include "hollowdeep_journal.inc"

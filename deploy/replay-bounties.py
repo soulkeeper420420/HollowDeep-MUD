@@ -58,10 +58,10 @@ class Replay(previous.Replay):
 
     def bounty_move(self, name, direction, expected):
         # Spell recovery also gates travel in the unchanged native movement code.
-        pattern = re.compile(re.escape(expected) + r"|Please wait \d+ more seconds")
+        pattern = re.compile(re.escape(expected) + r"|Please wait \d+ more seconds?")
         for _ in range(5):
             response = self.command(name, direction, pattern)
-            cooldown = re.search(r"Please wait (\d+) more seconds", response)
+            cooldown = re.search(r"Please wait (\d+) more seconds?", response)
             if cooldown:
                 seconds = int(cooldown.group(1))
                 if seconds > 10:
