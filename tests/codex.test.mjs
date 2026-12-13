@@ -91,7 +91,7 @@ test('prepared command links cannot encode control characters, malformed Unicode
 
 test('Chronicles are explicitly separate extensions with bounded cosmetic goals', () => {
   const chronicles = searchCodex('', 'Chronicles').filter(entry => entry.id !== 'extension-journal');
-  assert.deepEqual(chronicles.map(entry => entry.command), ['hcommands', 'hclass', 'hquest', 'hquest kista-pennant', 'hprofile']);
+  assert.deepEqual(chronicles.map(entry => entry.command), ['hcommands', 'hclass', 'hquest', 'hquest journal', 'hquest kista-pennant', 'hprofile']);
   for (const entry of chronicles) {
     assert.equal(entry.extension, true);
     assert.ok(entry.tags.includes('Hollowdeep extension'));
@@ -135,5 +135,19 @@ test('regional rewards match all six native keys and shortcuts only inspect', as
     assert.ok(line.includes(cost + (cost === '10' ? ' standing' : '') + ' for ' + name));
   }
   assert.deepEqual(filterCommands('', 'Bounties').map(item => item.command),
-    ['bounty', 'bounty active', 'bounty rank', 'bounty merchant']);
+    ['bounty', 'bounty active', 'bounty rank', 'bounty merchant', 'bounty brownhaven', 'bounty oceancrest', 'bounty kista', 'bounty guild', 'bounty elite', 'bounty history']);
+});
+
+test('each new hunting and journal shortcut is searchable and prepares only a read', async () => {
+  const { hunterCommands } = await import('../lib/hunter-commands.mjs');
+  const linked = new Set(CODEX_ENTRIES.flatMap(item => [item.command, ...item.relatedCommands]));
+  for (const {command, category} of hunterCommands) {
+    assert.match(command, /^(hquest journal( (ready|completed|active|available))?|bounty (guild|elite|history|kista|brownhaven|oceancrest))$/);
+    assert.equal(filterCommands(command, category).filter(item => item.command === command).length, 1);
+    assert.ok(linked.has(command), command);
+    assert.equal(commandHref(command), '/?command=' + encodeURIComponent(command));
+  }
+  assert.equal(searchCodex('Master of the Nine')[0].command, 'bounty guild');
+  assert.equal(searchCodex('pirate captain')[0].command, 'bounty elite');
+  assert.equal(searchCodex('journal ready', 'Chronicles')[0].command, 'hquest journal');
 });
