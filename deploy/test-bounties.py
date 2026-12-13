@@ -48,7 +48,12 @@ void print(int fd, const char *fmt, ...) {
 TEST = r'''
 static creature hero, friend;
 static room location;
-static int checks;
+static int checks, last_dispatch, award_calls, award_result, reload_calls;
+int hd_bounty_award(creature *p, int kind) {
+    assert(hd_bounty_reward_allowed(p, kind));
+    ++award_calls; return award_result;
+}
+int hd_bounty_award_reload(creature *p) { assert(p); ++reload_calls; return -77; }
 static void action(creature *p, int number, const char *words, int selector,
                    const char *expected) {
     cmd c;
@@ -67,7 +72,7 @@ static void action(creature *p, int number, const char *words, int selector,
     }
     if (selector && c.num) c.val[c.num-1] = selector;
     output[0] = 0;
-    hd_bounty(p, &c);
+    last_dispatch = hd_bounty(p, &c);
     if (!strstr(output, expected)) {
         fprintf(stderr, "%s: expected '%s', got '%s'\n", words, expected, output);
         exit(1);
@@ -240,6 +245,40 @@ static void repeat_tests(void) {
     assert(unlink("hollowdeep-data/friend.repeat-hunt") == 0);
     action(&hero, 1, "bounty rank", 0, "Total regional reputation: 18");
 }
+static void merchant_tests(void) {
+    object item;
+    unsigned int i;
+    action(&hero, 1, "bounty merchant", 0, "REGIONAL REPUTATION MERCHANTS");
+    action(&hero, 1, "bounty redeem missing", 0, "Unknown merchant reward");
+    action(&hero, 1, "bounty redeem trailguard", 0, "Visit the merchant");
+    action(&friend, 2002, "bounty redeem trailguard", 0, "Requires 10");
+    action(&hero, 2002, "bounty redeem ridge-seal", 0, "Requires 20");
+    action(&hero, 8600, "bounty redeem saltwatch", 0, "Requires 10");
+    test_staff = 1;
+    action(&hero, 2002, "bounty redeem trailguard", 0, "non-staff adventurer");
+    test_staff = 0;
+    assert(award_calls == 0);
+    award_result = -1;
+    action(&hero, 2002, "bounty redeem trailguard", 0, "could not be saved");
+    award_result = 0;
+    action(&hero, 2002, "bounty redeem trailguard", 0, "You received Kista Trailguard Cloak");
+    award_result = 1;
+    action(&hero, 2002, "bounty redeem trailguard", 0, "already redeemed");
+    award_result = -2;
+    output[0] = 0;
+    action(&hero, 2002, "bounty redeem trailguard", 0, "");
+    assert(last_dispatch == -77 && reload_calls == 1 && award_calls == 4);
+    award_result = -4;
+    action(&hero, 2002, "bounty redeem trailguard", 0, "");
+    assert(last_dispatch == -77 && reload_calls == 2);
+    for (i = 0; i < HD_MERCHANT_COUNT; ++i) {
+        hd_bounty_reward_item((int)i, &item);
+        assert(!strcmp(item.name, hd_merchant_rewards[i].name));
+        assert(item.type == ARMOR && item.wearflag == hd_merchant_rewards[i].wear);
+        assert(item.weight == 1 && item.armor == hd_merchant_rewards[i].armor);
+    }
+    action(&hero, 1, "bounty rank", 0, "Total regional reputation: 18");
+}
 int main(void) {
     hero.type = friend.type = PLAYER;
     hero.fd = 1; friend.fd = 2;
@@ -288,6 +327,7 @@ int main(void) {
     action(&hero, 1, "bounty rank", 0, "Total regional reputation: 10");
     assert(unlink("hollowdeep-data/friend.bounty-kista-scout") == 0);
     repeat_tests();
+    merchant_tests();
     printf("PASS: %d regional bounty checks using real journal functions\n", checks);
     return 0;
 }
@@ -307,7 +347,7 @@ def main():
     helpers = native[native.index("static int state_path("):native.index("static int load_state(")]
     error = native[native.index("static void storage_error("):native.index("static int kista_status(")]
     body = "\n".join((DEPLOY / name).read_text() for name in
-                     ("bounty-command.inc", "bounty-repeat.inc"))
+                     ("bounty-command.inc", "bounty-repeat.inc", "bounty-merchant.inc"))
     # Test command registration, collision and accidental reapplication guards.
     base = {"global.c": b'extern int hd_effect();\n{ "effects", 248, hd_effect },\n',
             "hollowdeep.c": native.encode("latin-1").split(b"/* Included in hollowdeep.c")[0],
@@ -327,6 +367,25 @@ def main():
         pass
     else:
         raise AssertionError("reapplication was not rejected")
+    reward_base = {
+        "hd_artifact_store.inc": (ROOT / "engine/extensions/hd_artifact_store.inc").read_bytes(),
+        "hd_player_store.c": b'        || !strcmp(claim, "ffffffffffffffffffffffffffffff8a")\n#include "hd_artifact_store.inc"\n',
+        "hollowdeep_home.c": b"static void home_fence(creature *player) {}\n",
+    }
+    stage.transform_rewards(reward_base)
+    assert all(len(receipt) == 32 for receipt in stage.REWARD_IDS)
+    assert b"hd_bounty_reward_allowed(player, kind)" in reward_base["hd_player_store.c"]
+    assert b"hd_bounty_award(creature *player" in reward_base["hd_player_store.c"]
+    assert b"hd_atomic_player_snapshot" in reward_base["hd_player_store.c"]
+    assert b'again.\\n");' in reward_base["hollowdeep_home.c"]
+    assert all(reward_base["hd_player_store.c"].count(receipt.encode()) == 2
+               for receipt in stage.REWARD_IDS)
+    try:
+        stage.transform_rewards(reward_base)
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError("reward adapter accepted already-used receipt IDs")
     with tempfile.TemporaryDirectory(prefix="hollowdeep-bounties-") as tmp:
         work = Path(tmp)
         test = work / "bounty-test.c"
