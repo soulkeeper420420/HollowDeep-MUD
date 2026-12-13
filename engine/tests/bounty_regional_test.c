@@ -2,6 +2,44 @@
 #include <stdint.h>
 #include <stdio.h>
 #include "../extensions/hd_bounty_regional.h"
+#include "../extensions/hd_bounty_regional_wire.h"
+#include <string.h>
+
+static void test_wire(void)
+{
+    struct hd_bounty_regional state = {{2,3,5}}, next = {{99,99,99}};
+    char wire[65], bad[65];
+    unsigned i;
+    assert(hd_regional_decode(NULL, 0, 100, &next));
+    assert(next.earned[0] == 0 && next.earned[1] == 0 && next.earned[2] == 0);
+    assert(hd_regional_encode(&state, 10, wire, sizeof wire));
+    assert(!strcmp(wire, "4844524700000001000000020000000300000005000000000000000000000000"));
+    assert(hd_regional_decode(wire, 64, 10, &next));
+    assert(!memcmp(&state, &next, sizeof state));
+    assert(!hd_regional_decode(wire, 64, 9, &next));
+    assert(!hd_regional_decode(wire, 63, 10, &next));
+    assert(!hd_regional_decode(wire, 65, 10, &next));
+    assert(!hd_regional_decode(NULL, 64, 10, &next));
+    assert(!hd_regional_decode(wire, 0, 10, &next));
+    assert(!hd_regional_encode(&state, 9, bad, sizeof bad));
+    assert(!hd_regional_encode(&state, 10, bad, 64));
+    for (i = 0; i < 64; ++i) {
+        memcpy(bad, wire, sizeof bad);
+        bad[i] = 'X';
+        assert(!hd_regional_decode(bad, 64, 10, &next));
+    }
+    memcpy(bad, wire, sizeof bad); bad[15] = '2';
+    assert(!hd_regional_decode(bad, 64, 10, &next));
+    memcpy(bad, wire, sizeof bad); bad[63] = '1';
+    assert(!hd_regional_decode(bad, 64, 10, &next));
+    assert(!memcmp(&state, &next, sizeof state));
+    state.earned[0] = UINT32_MAX;
+    assert(!hd_regional_encode(&state, UINT32_MAX, bad, sizeof bad));
+    state.earned[1] = state.earned[2] = 0;
+    assert(hd_regional_encode(&state, UINT32_MAX, wire, sizeof wire));
+    assert(hd_regional_decode(wire, 64, UINT32_MAX, &next));
+    assert(next.earned[0] == UINT32_MAX);
+}
 
 int main(void)
 {
@@ -31,6 +69,7 @@ int main(void)
     assert(!hd_bounty_regional_claim(&state, 5, 2, &state));
     assert(hd_bounty_regional_claim(&state, 7, 5, &state));
     assert(state.earned[2] == UINT32_MAX);
+    test_wire();
     puts("PASS: regional mapping, weekly exclusion, invalid inputs, overflow and alias safety");
     return 0;
 }
