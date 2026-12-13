@@ -1,3 +1,4 @@
+import { hunterCommands } from '../../lib/hunter-commands.mjs';
 import { browserPath } from '../../lib/browser-path.mjs';
 import { HOME_RELEASE_STATUS, PROGRESSION_RELEASE_STATUS, REMORT_RELEASE_STATUS } from '../../lib/client-utils.mjs';
 import { ArrowLeft, ArrowRight, BookOpen, Flame, Sword, Users } from 'lucide-react';
@@ -6,12 +7,14 @@ import './guides.css';
 const repo = 'https://github.com/soulkeeper420420/HollowDeep-MUD';
 const guides = [
   { title: 'Your first adventure', file: 'PLAYER_GUIDE.md', icon: Sword, text: 'Learn your class, find its trainer, build your spellbook, and explore the Chronicles.' },
+  { title: 'Hunter’s Guild', file: 'HUNTERS_GUILD.md', icon: Sword, text: 'Find a regional hunt, collect seals and track weekly trophies on your way to Master of the Nine.' },
   { title: 'Your next life', file: 'REMORT_RELEASE.md', icon: BookOpen, text: 'Review the level-60 remort requirements, choose another class, and see what you retain.' },
   { title: 'A home of your own', file: 'HOME_OWNERSHIP_RELEASE.md', icon: BookOpen, text: 'Find a home in Kista, keep belongings in private storage, and choose named guests. Review the rules before buying.' },
   { title: 'Parties and player clans', file: 'PLAYER_GUIDE.md#party-bonuses-and-player-clans', icon: Users, text: 'Earn double party XP, buy a Clan Deed for 100,000 gold, and compete for monthly rank perks.' },
   { title: 'The Atlas comparison', file: 'ATLAS_COMPARISON.md', icon: Users, text: 'See how Hollowdeep compares with The Secret of Atlas, and which features remain on the roadmap.' },
 ];
 const commands = [
+  ...hunterCommands.map(({ command, description }) => [command, description]),
   ['bounty', 'Find daily boards and the weekly hunt.'],
   ['bounty active', 'Check your current target and progress.'],
   ['bounty rank', 'Compare global reputation and regional standing.'],
