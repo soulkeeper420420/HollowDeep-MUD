@@ -38,7 +38,7 @@
     "github_release_url": "https://github.com/soulkeeper420420/HollowDeep-MUD/releases/tag/kista-player-homes",
     "discord_workflow_run": 48694779460
   },
-  "artifact_use": "Candidate artifact set: Quest Journal; not yet published or activated. The generic standalone installers contain the matching maintained portable source and target the named historical predecessors below. Native remort and player homes require the reviewed native atomic store. Portable home commands report that homes are unavailable and do not create properties or change a character. The current realm uses guarded native adapters; these generic installers must not be run over it. Portable journal views include Chronicle and Kista progress. Native bounty integration is provided by the guarded Quest Journal adapter.",
+  "artifact_use": "Candidate artifact set: Hunter Guild desk services; not yet published or activated. The generic standalone installers contain the matching maintained portable source and target the named historical predecessors below. Native remort and player homes require the reviewed native atomic store. Portable home commands report that homes are unavailable and do not create properties or change a character. The current realm uses guarded native adapters; these generic installers must not be run over it. Portable journal views include Chronicle and Kista progress. Native bounty journal integration and Hunter Guild desk services require their guarded native adapters.",
   "native_predecessors": {
     "hollowdeep-native-update.py": "6b7331917578a7963453245ee2b64d5e3ab929cddbe64635aa5008fb46f734ee",
     "hollowdeep-native-update-from-repair.py": "5017286c11aeaba8b539a8c9be841c815db56f63561bf4ff976838657da7dccb",
@@ -47,18 +47,18 @@
   "artifacts": [
     {
       "file": "hollowdeep-native-update.py",
-      "sha256": "4ec7e26388ca94b221260c296078ba81c4e31203614d1330791a996957443d16",
-      "payload_sha256": "575ab7f3a364397baef964a353c28a38b75626a14501b6ea09fc8a68e7181f7d"
+      "sha256": "9d4c3fe899415515fda3e856fe2e38097ddf8454f3dfb41a085868d5c11ebafc",
+      "payload_sha256": "2bd5bf3ad7ead603983e1dc66b9b47c886c6fc76da3fb6df7937ad9170743d56"
     },
     {
       "file": "hollowdeep-native-update-from-repair.py",
-      "sha256": "5032b53807251daa20e0fcc8971078be4949696c3ea24a285feffeaf720daf4e",
-      "payload_sha256": "7465ec8c51adae9b79403e4c8be210b0365c27fc64a5e7bf4a130c31943127e2"
+      "sha256": "e590d310bdf76b97083e206554ed3f2010ea0c0a8e0a0498d8d0f660b7df6db7",
+      "payload_sha256": "0165f1dfd02549a510d0a38069dd6791cde02dff4c3ce44e573414ae17207281"
     },
     {
       "file": "hollowdeep-native-update-from-legacy.py",
-      "sha256": "c0eb253d7acae8819f02e380a59adb3dc53655595b341ab176aa54cdc5dab06a",
-      "payload_sha256": "4ec66788df383dd255d70f8ef35b974ea08b048630ec0166bc95f047dfa50587"
+      "sha256": "cedc6a21f16d26870c6ffae23ffe5ae83c5600ccdf22f5094f8df38b2d8344cb",
+      "payload_sha256": "d99fcac70da16ec1481aca4647870fae73847425b56b5eb0b468e338433e146c"
     },
     {
       "file": "hollowdeep-browser-setup.py",
@@ -67,18 +67,18 @@
     },
     {
       "file": "hollowdeep-update.py",
-      "sha256": "324a4c2574d7178d6a9f14abedd0486728790829911268e35771043034d54ccb",
+      "sha256": "c2fa3336c376b0223b1804af02248e7e2727368ab161449990a78d08c7e90935",
       "kind": "automatic selector with all three reviewed native installers"
     }
   ],
   "installer_publication": {
     "status": "candidate",
-    "release": "quest-journal",
+    "release": "hunter-services",
     "published": false,
     "workshop_index_files": 98,
-    "workshop_index_sha256": "57fc365d7563e1dbd9fc11f082f2cfb96d3d05eb324d378fb7117b163a80b582"
+    "workshop_index_sha256": "93332547712dd88490115e6d3e03df8996c0d64eecf4cca3b40c483747f3a600"
   },
-  "source_kit_sha256": "b32cf350275662691abaeed4097a276daf9603bd64f5b5e2a2189fe6ec3ba699",
+  "source_kit_sha256": "132af95f6ebc246e8c1c035d18dba3ba4173e19c93c17c31a964f385221c89f7",
   "oceancrest_guild_halls": {
     "reviewed_source_commit": "3cc3426b73925c32703275c92c0058c4c064d06f",
     "native_replay": {
@@ -177,20 +177,89 @@
         }
       ],
       "artifact_use": "The generic standalone installers contain the matching maintained portable source and target the named historical predecessors below. Native remort and player homes require the reviewed native atomic store. Portable home commands report that homes are unavailable and do not create properties or change a character. The current realm uses guarded native adapters; these generic installers must not be run over it."
+    },
+    {
+      "label": "Previous Quest Journal installer artifacts",
+      "source_kit_sha256": "b32cf350275662691abaeed4097a276daf9603bd64f5b5e2a2189fe6ec3ba699",
+      "installer_publication": {
+        "status": "verified; release publication in progress",
+        "release": "quest-journal",
+        "published": false,
+        "workshop_index_files": 98,
+        "workshop_index_sha256": "57fc365d7563e1dbd9fc11f082f2cfb96d3d05eb324d378fb7117b163a80b582"
+      },
+      "artifacts": [
+        {
+          "file": "hollowdeep-native-update.py",
+          "sha256": "4ec7e26388ca94b221260c296078ba81c4e31203614d1330791a996957443d16",
+          "payload_sha256": "575ab7f3a364397baef964a353c28a38b75626a14501b6ea09fc8a68e7181f7d"
+        },
+        {
+          "file": "hollowdeep-native-update-from-repair.py",
+          "sha256": "5032b53807251daa20e0fcc8971078be4949696c3ea24a285feffeaf720daf4e",
+          "payload_sha256": "7465ec8c51adae9b79403e4c8be210b0365c27fc64a5e7bf4a130c31943127e2"
+        },
+        {
+          "file": "hollowdeep-native-update-from-legacy.py",
+          "sha256": "c0eb253d7acae8819f02e380a59adb3dc53655595b341ab176aa54cdc5dab06a",
+          "payload_sha256": "4ec66788df383dd255d70f8ef35b974ea08b048630ec0166bc95f047dfa50587"
+        },
+        {
+          "file": "hollowdeep-browser-setup.py",
+          "sha256": "376ab8780a5c903263eabf19267f765c89179c0f9f7e9de242af98d8535409c8",
+          "payload_sha256": "4c514b4e99a2b58f51fb8fd086c95827717768d620656f8cbb2ea053700436ed"
+        },
+        {
+          "file": "hollowdeep-update.py",
+          "sha256": "324a4c2574d7178d6a9f14abedd0486728790829911268e35771043034d54ccb",
+          "kind": "automatic selector with all three reviewed native installers"
+        }
+      ],
+      "artifact_use": "Quest Journal artifacts match the maintained portable source; the live realm was activated through the guarded native adapter. The generic standalone installers contain the matching maintained portable source and target the named historical predecessors below. Native remort and player homes require the reviewed native atomic store. Portable home commands report that homes are unavailable and do not create properties or change a character. The current realm uses guarded native adapters; these generic installers must not be run over it. Portable journal views include Chronicle and Kista progress. Native bounty integration is provided by the guarded Quest Journal adapter."
     }
   ],
   "quest_journal": {
-    "status": "candidate",
-    "live": false,
-    "reviewed_source_commit": "6ae8320ea24ac355265318cc2364e3cf83ab51a3",
+    "status": "live",
+    "live": true,
+    "reviewed_source_commit": "6a35ba657ea84522c64678a24ddb558bf349be55",
     "activation_adapter": "deploy/stage-journal.py",
     "replay_runner": "deploy/replay-journal.py",
     "required_predecessor_manifest_sha256": "67f565cacb3fe98e4cf19b4c73be8c136daf09d940e7cfa2119579437017df6d",
-    "native_activation": "Pending exact-candidate native replay and verification of the installed predecessor.",
+    "native_activation": "Activated and verified on 13 December 2026 (America/New_York).",
     "portable_journal_checks_passed": 3038,
     "bounty_delegation_checks_passed": 3535,
     "source_kit_sha256": "b32cf350275662691abaeed4097a276daf9603bd64f5b5e2a2189fe6ec3ba699",
     "workshop_index_sha256": "57fc365d7563e1dbd9fc11f082f2cfb96d3d05eb324d378fb7117b163a80b582",
-    "reproducible_packaging": "Two independent runs with umasks 022 and 077 produced identical kit and index hashes."
+    "reproducible_packaging": "Two independent runs with umasks 022 and 077 produced identical kit and index hashes.",
+    "tested_manifest_sha256": "74402875707ae0b121d2178581201a31c9845ae5d4896602bab1c7d978530e95",
+    "running_binary_sha256": "d2a615ac94a95bd6070e53a8753174009864b8a0648ca49c516f0310a3dcef53",
+    "installed_targets_verified": 22,
+    "running_binary_verified": true,
+    "native_service_active": true,
+    "browser_service_active": true,
+    "isolated_replay_checks_passed": 21,
+    "ci_run": 49178736126,
+    "website_publication": "pending",
+    "discord_announcement": "pending"
+  },
+  "hunter_services": {
+    "status": "candidate",
+    "live": false,
+    "reviewed_source_commit": "75f248abd1b2186559fb5dd49466cc0c13391a8e",
+    "activation_adapter": "deploy/stage-hunter-services.py",
+    "replay_runner": "deploy/replay-hunter-services.py",
+    "required_predecessor_manifest_sha256": "74402875707ae0b121d2178581201a31c9845ae5d4896602bab1c7d978530e95",
+    "native_activation": "Pending exact-candidate native build and replay, followed by verification of the installed Quest Journal predecessor.",
+    "local_bounty_harness_checks_passed": 4301,
+    "local_bounty_harness_architecture": "64-bit",
+    "local_adapter_tests_passed": 17,
+    "local_targeted_client_tests_passed": 31,
+    "typescript_check": "passed",
+    "source_kit_sha256": "132af95f6ebc246e8c1c035d18dba3ba4173e19c93c17c31a964f385221c89f7",
+    "workshop_index_sha256": "93332547712dd88490115e6d3e03df8996c0d64eecf4cca3b40c483747f3a600",
+    "reproducible_packaging": "Two independent runs with umasks 022 and 077 produced identical kit and index hashes.",
+    "local_client_tests_passed": 88,
+    "local_installer_tests_passed": 84,
+    "production_browser_build": "passed"
   }
 }

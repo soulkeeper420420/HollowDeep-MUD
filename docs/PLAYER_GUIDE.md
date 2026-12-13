@@ -188,8 +188,8 @@ The update command `hquest next` suggests a claimable badge first, otherwise an 
 
 ## Quest Journal
 
-**Release candidate:** the Quest Journal is awaiting verification on the live
-realm. The commands below read your character's existing progress; they do
+**Live:** the Quest Journal was activated and verified on the native realm
+on 13 December 2026. The commands below read your character's existing progress; they do
 not accept quests, advance objectives or claim rewards.
 
 Use `journal` or its alias `hjournal` to review active objectives from the
