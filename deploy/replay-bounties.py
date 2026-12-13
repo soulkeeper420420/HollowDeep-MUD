@@ -231,8 +231,8 @@ class Replay(previous.Replay):
         self.login(hero)
         self.command(hero, "bounty redeem havenring", "already redeemed")
         self.command(hero, "bounty redeem lantern", "already redeemed")
-        self.command(hero, "inventory", "Brownhaven Lantern Cloak")
-        self.command(hero, "inventory", "Brownhaven Watch Ring")
+        self.command(hero, "equipment", "Brownhaven Lantern Cloak")
+        self.command(hero, "equipment", "Brownhaven Watch Ring")
         final = self.snapshot(hero)
         self.check("outfitter delivery and legacy save rollback",
                    final["receipts"][key] == after["receipts"][key] and
