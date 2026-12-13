@@ -30,6 +30,10 @@ static const struct hd_bounty_definition {
 };
 #define HD_BOUNTY_COUNT (sizeof hd_bounties / sizeof hd_bounties[0])
 
+static int hd_repeat_command(creature *, cmd *, const char *);
+static int hd_repeat_totals(creature *, unsigned int *, unsigned int *);
+static void hd_repeat_elite_defeated(creature *, creature *, unsigned int);
+
 static int hd_bounty_load(creature *p, unsigned int i, struct hd_state *s)
 {
     const struct hd_bounty_definition *b = &hd_bounties[i];
@@ -44,7 +48,9 @@ static int hd_bounty_load(creature *p, unsigned int i, struct hd_state *s)
 
 static const char *hd_bounty_rank_name(unsigned int points)
 {
-    return points >= 5 ? "Warden" : points >= 3 ? "Hunter" :
+    return points >= 100 ? "Exalted" : points >= 50 ? "Champion" :
+           points >= 20 ? "Guardian" : points >= 10 ? "Veteran" :
+           points >= 5 ? "Warden" : points >= 3 ? "Hunter" :
            points >= 1 ? "Recognized" : "Unranked";
 }
 
@@ -77,6 +83,7 @@ void hd_bounty_boss_defeated(creature *boss, creature *killer)
     for (entry = boss->first_enm; entry; entry = entry->next_tag)
         if (entry->damage > 0 && !strcmp(entry->enemy, killer->name)) break;
     if (!entry) return;
+    hd_repeat_elite_defeated(boss, killer, i);
     if (!hd_bounty_load(killer, i, &state)) { storage_error(killer); return; }
     if (!state.accepted || state.claimed || state.room_count) return;
     state.rooms[state.room_count++] = b->rooms[0];
@@ -87,7 +94,7 @@ void hd_bounty_boss_defeated(creature *boss, creature *killer)
 
 static void hd_bounty_usage(int fd)
 {
-    print(fd, "Usage: bounty [active|history|rank|accept <id>|survey <id>|claim <id>]\n");
+    print(fd, "Usage: bounty [daily|weekly|active|history|rank|accept <id>|survey <id>|claim <id>]\n");
 }
 
 int hd_bounty(creature *p, cmd *c)
@@ -96,7 +103,7 @@ int hd_bounty(creature *p, cmd *c)
     struct hd_state *s;
     const struct hd_bounty_definition *b;
     const char *action;
-    unsigned int i, j, points, shown = 0, total = 0;
+    unsigned int i, j, points, shown = 0, total = 0, kista = 0, ocean = 0;
     int here, fd;
     if (!p || p->type != PLAYER || (fd = p->fd) < 0 || fd >= PMAX || !c) return 0;
     action = c->num > 1 ? c->str[1] : "list";
@@ -104,6 +111,7 @@ int hd_bounty(creature *p, cmd *c)
     for (i = 0; i < (unsigned int)c->num; ++i) {
         if (c->val[i] != 1) { hd_bounty_usage(fd); return 0; }
     }
+    if (hd_repeat_command(p, c, action)) return 0;
     if ((c->num == 1 || c->num == 2) &&
         (!strcmp(action, "list") || !strcmp(action, "active") ||
          !strcmp(action, "history") || !strcmp(action, "rank"))) {
@@ -111,7 +119,12 @@ int hd_bounty(creature *p, cmd *c)
         for (i = 0; i < HD_BOUNTY_COUNT; ++i) {
             if (!hd_bounty_load(p, i, &states[i])) { storage_error(p); return 0; }
         }
+        if (!strcmp(action, "rank") && !hd_repeat_totals(p, &kista, &ocean)) {
+            print(fd, "Repeatable contract ledger unavailable; check bounty status before retrying.\n"); return 0;
+        }
+        total = kista + ocean;
         print(fd, "REGIONAL BOUNTY BOARDS\n");
+        if (!strcmp(action, "list")) print(fd, "Repeatable boards: bounty daily | bounty weekly\n");
         for (i = 0; i < HD_BOUNTY_COUNT; ++i) {
             s = &states[i]; b = &hd_bounties[i];
             if (s->claimed) total += b->reward;
@@ -119,7 +132,7 @@ int hd_bounty(creature *p, cmd *c)
                 for (j = 0; j < i; ++j)
                     if (!strcmp(b->region, hd_bounties[j].region)) break;
                 if (j != i) continue;
-                points = 0;
+                points = !strcmp(b->region, "Kista") ? kista : ocean;
                 for (j = i; j < HD_BOUNTY_COUNT; ++j)
                     if (states[j].claimed && !strcmp(b->region, hd_bounties[j].region))
                         points += hd_bounties[j].reward;
