@@ -106,3 +106,18 @@ test('Chronicles are explicitly separate extensions with bounded cosmetic goals'
   assert.match(quest.paragraphs.join(' '), /real room counts only once/);
   assert.match(quest.paragraphs.join(' '), /do not award gold, experience, or class abilities/);
 });
+
+test('regional rewards match all six native keys and shortcuts only inspect', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const native = await readFile(new URL('../engine/extensions/hollowdeep_bounty.h', import.meta.url), 'utf8');
+  const rewards = [...native.matchAll(/\{"([a-z]+)", "([^"]+)", (\d+), (\d+)\}/g)];
+  assert.equal(rewards.length, 6);
+  for (const [, key, name, room, cost] of rewards) {
+    const entry = searchCodex(key, 'World').find(item => item.id === 'extension-bounty-rewards');
+    const line = entry.paragraphs.find(text => text.includes(name + ' (' + key + ')'));
+    assert.ok(line.includes(({2:'Town Square',1000:'Memorial Fountain',2002:'Stables'})[room]));
+    assert.ok(line.includes(cost + (cost === '10' ? ' standing' : '') + ' for ' + name));
+  }
+  assert.deepEqual(filterCommands('', 'Bounties').map(item => item.command),
+    ['bounty', 'bounty active', 'bounty rank', 'bounty merchant']);
+});

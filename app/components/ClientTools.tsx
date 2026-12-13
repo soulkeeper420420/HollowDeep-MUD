@@ -6,7 +6,7 @@ import { composeCombat, composeSocial, connectionText, createPreferenceStore, fi
 import './ClientTools.css';
 
 type Note = { id: string; text: string; createdAt: string };
-const CATEGORIES = ['All', 'Favorites', 'Navigation', 'Information', 'Social', 'Combat', 'Items', 'Progression', 'Homes', 'Chronicles'];
+const CATEGORIES = ['All', 'Favorites', 'Navigation', 'Information', 'Social', 'Combat', 'Items', 'Progression', 'Homes', 'Bounties', 'Chronicles'];
 const favoriteStore = createPreferenceStore('hollowdeep-favorites');
 const journalStore = createPreferenceStore('hollowdeep-journal');
 function browserStorage() { try { return window.localStorage; } catch { return undefined; } }
