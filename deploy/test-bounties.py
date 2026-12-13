@@ -29,6 +29,8 @@ PREAMBLE = r'''
 #define HD_MAX_ROOMS 128
 #define HD_PATH_BYTES 512
 static char output[8192];
+static int test_staff;
+int hd_staff_role(creature *p) { (void)p; return test_staff; }
 void print(int fd, const char *fmt, ...) {
     va_list ap;
     size_t used = strlen(output);
@@ -74,6 +76,76 @@ static void corrupt(const char *path, const char *data) {
     FILE *f = fopen(path, "w");
     assert(f && fputs(data, f) >= 0 && fclose(f) == 0);
 }
+static void defeat(creature *boss, creature *killer, const char *expected) {
+    output[0] = 0;
+    hd_bounty_boss_defeated(boss, killer);
+    if (expected ? !strstr(output, expected) : output[0] != 0) {
+        fprintf(stderr, "Unexpected kill credit: %s\n", output); exit(1);
+    }
+    ++checks;
+}
+static void elite_tests(void) {
+    creature boss;
+    etag contribution;
+    room elsewhere;
+    unsigned int i;
+    memset(&boss, 0, sizeof boss);
+    memset(&contribution, 0, sizeof contribution);
+    memset(&elsewhere, 0, sizeof elsewhere);
+    hero.class = friend.class = FIGHTER;
+    hero.hpcur = friend.hpcur = 10;
+    boss.type = MONSTER; boss.experience = 100;
+    boss.parent_rom = &location;
+    boss.first_enm = &contribution;
+    strcpy(contribution.enemy, hero.name);
+    contribution.damage = 10;
+    F_SET(&boss, MPERMT);
+    for (i = 0; i < HD_BOUNTY_COUNT; ++i) {
+        const struct hd_bounty_definition *b = &hd_bounties[i];
+        char command[100];
+        if (!b->boss) continue;
+        strcpy(boss.name, b->boss);
+        location.rom_num = b->rooms[0];
+        hero.parent_rom = &location;
+        defeat(&boss, &hero, NULL); /* no accepted contract */
+        snprintf(command, sizeof command, "bounty accept %s", b->id);
+        test_staff = 1;
+        action(&hero, b->board, command, 0, "non-staff adventurer");
+        test_staff = 0;
+        action(&hero, b->board, command, 0, "Accepted:");
+        snprintf(command, sizeof command, "bounty survey %s", b->id);
+        action(&hero, b->rooms[0], command, 0, "native boss defeat");
+        location.rom_num = 1;
+        defeat(&boss, &hero, NULL); /* wrong room */
+        location.rom_num = b->rooms[0];
+        hero.parent_rom = &elsewhere;
+        defeat(&boss, &hero, NULL);
+        hero.parent_rom = &location;
+        F_CLR(&boss, MPERMT); defeat(&boss, &hero, NULL); F_SET(&boss, MPERMT);
+        F_SET(&boss, MDMFOL); defeat(&boss, &hero, NULL); F_CLR(&boss, MDMFOL);
+        F_SET(&boss, MTRADE); defeat(&boss, &hero, NULL); F_CLR(&boss, MTRADE);
+        contribution.damage = 0; defeat(&boss, &hero, NULL); contribution.damage = 10;
+        strcpy(contribution.enemy, friend.name); defeat(&boss, &hero, NULL);
+        strcpy(contribution.enemy, hero.name);
+        hero.hpcur = 0; defeat(&boss, &hero, NULL); hero.hpcur = 10;
+        test_staff = 1; defeat(&boss, &hero, NULL); test_staff = -1;
+        defeat(&boss, &hero, NULL); test_staff = 0;
+        friend.parent_rom = &location;
+        defeat(&boss, &friend, NULL);
+        defeat(&boss, &hero, "Bounty target defeated");
+        defeat(&boss, &hero, NULL); /* duplicate death notification */
+        snprintf(command, sizeof command, "bounty claim %s", b->id);
+        action(&hero, b->rooms[0], command, 0, "Visit the board");
+        action(&hero, b->board, command, 0, "Earned 2");
+        action(&hero, b->board, command, 0, "already claimed");
+        location.rom_num = b->rooms[0];
+        defeat(&boss, &hero, NULL); /* claimed contract cannot be reopened */
+    }
+    action(&hero, 1, "bounty rank", 0, "Kista: 5 reputation - Warden");
+    action(&hero, 1, "bounty rank", 0, "Oceancrest: 5 reputation - Warden");
+    action(&hero, 1, "bounty rank", 0, "Total regional reputation: 10");
+    action(&friend, 1, "bounty rank", 0, "Total regional reputation: 0");
+}
 int main(void) {
     hero.type = friend.type = PLAYER;
     hero.fd = 1; friend.fd = 2;
@@ -112,13 +184,14 @@ int main(void) {
     strcpy(hero.name, "Hero");
     action(&hero, 1, "bounty rank", 0, "Total regional reputation: 2");
     action(&hero, 2002, "bounty claim kista-scout", 0, "already claimed");
+    elite_tests();
     corrupt("hollowdeep-data/friend.bounty-kista-scout", "HOLLOWDEEP 1 1 1 1\n8940\n");
     action(&friend, 2002, "bounty rank", 0, "could not be read or saved");
     action(&friend, 2002, "bounty claim kista-scout", 0, "could not be read or saved");
     assert(unlink("hollowdeep-data/friend.bounty-kista-scout") == 0);
     assert(symlink("hero.bounty-kista-scout", "hollowdeep-data/friend.bounty-kista-scout") == 0);
     action(&friend, 2002, "bounty accept kista-scout", 0, "could not be read or saved");
-    action(&hero, 1, "bounty rank", 0, "Total regional reputation: 2");
+    action(&hero, 1, "bounty rank", 0, "Total regional reputation: 10");
     printf("PASS: %d regional bounty checks using real journal functions\n", checks);
     return 0;
 }
@@ -140,11 +213,15 @@ def main():
     body = (DEPLOY / "bounty-command.inc").read_text()
     # Test command registration, collision and accidental reapplication guards.
     base = {"global.c": b'extern int hd_effect();\n{ "effects", 248, hd_effect },\n',
-            "hollowdeep.c": native.encode("latin-1").split(b"/* Included in hollowdeep.c")[0]}
+            "hollowdeep.c": native.encode("latin-1").split(b"/* Included in hollowdeep.c")[0],
+            "creature.c": b'void die(crt_ptr, att_ptr)\n'
+                b'            int kind = hd_elemental_loot_kind(crt_ptr, att_ptr);\n'
+                b'            if (kind >= 0 && hd_elemental_scroll(&scroll, kind, mrand(1, 100))) {\n'}
     stage.transform(base, body)
     assert b'{ "bounty", 249, hd_bounty },' in base["global.c"]
     assert b'{ "bounties", 249, hd_bounty },' in base["global.c"]
     assert base["hollowdeep.c"].endswith(body.encode())
+    assert base["creature.c"].count(b"hd_bounty_boss_defeated(crt_ptr, att_ptr);") == 1
     try:
         stage.transform(base, body)
     except RuntimeError:
