@@ -3,7 +3,9 @@ REGIONAL BOUNTY BOARDS (alias: bounties)
 bounty                   List contracts, board locations and progress.
 bounty active            Show accepted, unclaimed contracts.
 bounty history           Review completed contracts.
-bounty rank              Show your regional reputation.
+bounty rank              Show lifetime regional reputation.
+bounty daily             List daily contracts and current progress.
+bounty weekly            List this week's elite targets and progress.
 bounty accept <id>       Accept at the named board location.
 bounty survey <id>       Record the next scouting checkpoint from its room.
 bounty claim <id>        Return to the issuing board after completion.
@@ -23,4 +25,20 @@ Elite contracts credit the living non-staff final attacker who contributed
 damage in the verified boss's room. No survey command grants kill credit.
 Complete each contract once; no repeat credit or gold, XP or item awards.
 
-Regional ranks: Unranked (0), Recognized (1), Hunter (3), Warden (5).
+REPEATABLE CONTRACTS
+  daily-scout       Kista: trailhead, then Old Survey Lookout (+1).
+  daily-hunt        Oceancrest: defeat 5 ordinary XP-bearing monsters (+1).
+  weekly-kista      Kista: alternating Red/Adamantine Dragon (+3).
+  weekly-ocean      Oceancrest: alternating Frost Giant/Blue Dragon (+3).
+
+Use the same accept, survey and claim commands at the named board.
+Daily contracts reset at midnight UTC; weekly contracts reset Monday UTC.
+Unclaimed progress expires; earned reputation remains. Only current-period
+claims are allowed. Use bounty daily or bounty weekly to see repeat status.
+The daily monster hunt is realm-wide, not limited to Oceancrest. Ordinary
+kills exclude permanent spawns, tradespeople and staff-controlled followers.
+Elite and ordinary kill credit requires a living non-staff final attacker
+with recorded positive damage in the same room.
+
+Ranks: Unranked 0, Recognized 1, Hunter 3, Warden 5, Veteran 10,
+Guardian 20, Champion 50, Exalted 100. No rank perks or currency payouts.
