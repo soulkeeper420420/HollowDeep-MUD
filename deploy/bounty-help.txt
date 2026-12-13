@@ -5,12 +5,22 @@ bounty active            Show accepted, unclaimed contracts.
 bounty history           Review completed contracts.
 bounty rank              Show your regional reputation.
 bounty accept <id>       Accept at the named board location.
-bounty survey <id>       Record the next checkpoint from its actual room.
-bounty claim <id>        Return to the original board after all checkpoints.
+bounty survey <id>       Record the next scouting checkpoint from its room.
+bounty claim <id>        Return to the issuing board after completion.
 
-Kista Stables: kista-scout (trailhead, Old Survey Lookout).
-Oceancrest Guild Registry: oceancrest-watch (southeast, south, southwest rim).
+Kista Stables:
+  kista-scout       Trailhead, then Old Survey Lookout (1 reputation).
+  red-dragon        Defeat the red dragon in its habitat (2 reputation).
+  adamantine-dragon Defeat the Adamantine Dragon in its cave (2 reputation).
 
-Complete the checkpoints in order. Progress is saved for your character.
-Each contract is claimable once and earns one regional reputation point.
-No gold, XP or items are awarded by these introductory contracts.
+Oceancrest Guild Registry:
+  oceancrest-watch  Southeast, south, southwest rim (1 reputation).
+  frost-giant       Defeat Brumfundl in the Great Frost Giant Throne Room (2).
+  blue-dragon       Defeat Annetol the Blue Dragon in Annetol's Cave (2).
+
+The named boards commission the hunts; the targets may be far away.
+Elite contracts credit the living non-staff final attacker who contributed
+damage in the verified boss's room. No survey command grants kill credit.
+Complete each contract once; no repeat credit or gold, XP or item awards.
+
+Regional ranks: Unranked (0), Recognized (1), Hunter (3), Warden (5).
