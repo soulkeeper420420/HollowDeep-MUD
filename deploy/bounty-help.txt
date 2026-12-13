@@ -1,0 +1,57 @@
+REGIONAL BOUNTY BOARDS (alias: bounties)
+
+bounty                   List contracts, board locations and progress.
+bounty active            Show accepted, unclaimed contracts.
+bounty history           Review completed contracts.
+bounty rank              Show lifetime regional reputation.
+bounty merchant          Browse reputation reward equipment.
+bounty redeem <id>       Redeem a one-time earned reward at its board.
+bounty daily             List daily contracts and current progress.
+bounty weekly            List this week's elite targets and progress.
+bounty accept <id>       Accept at the named board location.
+bounty survey <id>       Record the next scouting checkpoint from its room.
+bounty claim <id>        Return to the issuing board after completion.
+
+Kista Stables:
+  kista-scout       Trailhead, then Old Survey Lookout (1 reputation).
+  red-dragon        Defeat the red dragon in its habitat (2 reputation).
+  adamantine-dragon Defeat the Adamantine Dragon in its cave (2 reputation).
+
+Oceancrest Guild Registry:
+  oceancrest-watch  Southeast, south, southwest rim (1 reputation).
+  frost-giant       Defeat Brumfundl in the Great Frost Giant Throne Room (2).
+  blue-dragon       Defeat Annetol the Blue Dragon in Annetol's Cave (2).
+
+The named boards commission the hunts; the targets may be far away.
+Elite contracts credit the living non-staff final attacker who contributed
+damage in the verified boss's room. No survey command grants kill credit.
+Complete each contract once; no repeat credit or gold, XP or item awards.
+
+REPEATABLE CONTRACTS
+  daily-scout       Kista: trailhead, then Old Survey Lookout (+1).
+  daily-hunt        Oceancrest: defeat 5 ordinary XP-bearing monsters (+1).
+  weekly-kista      Kista: alternating Red/Adamantine Dragon (+3).
+  weekly-ocean      Oceancrest: alternating Frost Giant/Blue Dragon (+3).
+
+Use the same accept, survey and claim commands at the named board.
+Daily contracts reset at midnight UTC; weekly contracts reset Monday UTC.
+Unclaimed progress expires; earned reputation remains. Only current-period
+claims are allowed. Use bounty daily or bounty weekly to see repeat status.
+The daily monster hunt is realm-wide, not limited to Oceancrest. Ordinary
+kills exclude permanent spawns, tradespeople and staff-controlled followers.
+Elite and ordinary kill credit requires a living non-staff final attacker
+with recorded positive damage in the same room.
+
+Ranks: Unranked 0, Recognized 1, Hunter 3, Warden 5, Veteran 10,
+Guardian 20, Champion 50, Exalted 100.
+
+REGIONAL MERCHANT REWARDS
+  trailguard  Kista Trailguard Cloak (10 Kista REP, body, armor 2).
+  ridge-seal  Kista Ridgekeeper Seal (20 Kista REP, finger, armor 1).
+  saltwatch   Oceancrest Saltwatch Mantle (10 Oceancrest REP, body, armor 2).
+  tide-seal   Oceancrest Tidekeeper Seal (20 Oceancrest REP, finger, armor 1).
+
+Reputation is an unlock requirement, not spent. Each item is claimable once
+per character, subject to native inventory capacity and a successful save.
+The catalog shows rank eligibility; redeem checks the persistent claim receipt.
+No currency payouts or additional rank perks.
