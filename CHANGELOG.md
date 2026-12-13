@@ -1,5 +1,16 @@
 # HollowDeep release notes
 
+## Bounty Boards and regional contracts
+
+- Regional boards at Brownhaven's Town Square, Oceancrest Memorial Fountain and Kista Stables each rotate one of two daily contracts at **00:00 UTC**. A shared weekly elite hunt rotates among three established bosses every **Monday at 00:00 UTC**.
+- Use `bounty` or `bounties` to read the boards; `bounty info <id>`, `bounty accept <id>`, `bounty active`, `bounty claim` and `bounty abandon` handle a contract. One contract may be active at a time. Accepted work retains its original target, reward and claim period across refreshes and reconnects, until claimed or abandoned.
+- Progress requires personal damage contribution and kill XP while alive in the target's region and room. Eligible party members advance their own accepted contracts. Idle followers, pets, charmed or possessed targets, ordinary staff summons and staff characters receive no bounty credit. Permanent monsters restored from saved world rooms remain eligible after validation against the room population and original monster template.
+- Claims award fixed amounts of the existing **gold** currency, XP and cosmetic hunter reputation. Contract rewards are separate from monster reward multipliers. The reward and claim record are saved in the same character transaction, with duplicate claims guarded by the contract's original daily or weekly period.
+- `bounty history` shows the five most recent claims and lifetime total; `bounty rank` shows reputation, current hunter rank and the next threshold. The ranks are Novice, Tracker, Hunter, Veteran and Warden. Progress, history and reputation are retained through remort.
+- Independent runtime tests passed 3,027 assertions across nine scenario groups, including regional identity, saved monster restoration, contributions, rotation boundaries, repeated claims, uncertain-save recovery, corrupt records, command validation and overflow. AddressSanitizer and UndefinedBehaviorSanitizer also passed with leak detection disabled in the local ptrace environment. Native transaction tests passed 1,986 checks. The exact ELF32 server passed its isolated replay, including the existing spell and character-record regressions, all three boards, restored daily and weekly targets, personal contributor credit, reconnect/restart recovery, fixed payouts, duplicate-claim rejection and preservation of unrelated character assets.
+
+See the [Bounty Boards player guide](docs/PLAYER_GUIDE.md#bounty-boards-and-regional-contracts) for locations, commands, targets, level requirements, rewards and reputation thresholds. Behavior is defined in [`hollowdeep_bounty.c`](engine/extensions/hollowdeep_bounty.c) and [`hd_bounty_store.inc`](engine/extensions/hd_bounty_store.inc). Official realm availability is recorded in the [release announcement](https://www.hollowdeepmud.com/news.php#bounty-boards).
+
 ## Character record and active effects
 
 - Use `effect` or `effects` to see your own active spells and ward timers. Mirror Images shows its remaining hits out of five; Reflect Magic shows its remaining spell block. Expired effects refresh before the list is displayed.

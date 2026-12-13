@@ -186,6 +186,83 @@ Earlier surveys count toward later accepted Chronicles. Badges are cosmetic; the
 
 The update command `hquest next` suggests a claimable badge first, otherwise an unfinished active goal or the next Chronicle to accept. It does not accept or claim automatically.
 
+## Bounty Boards and regional contracts
+
+Bounty boards offer regional hunts with a stated target, minimum level and reward. Visit a board to accept a contract, defeat its targets, then return to collect your reward. Rewards use HollowDeep's existing **gold** currency, alongside XP and cosmetic hunter reputation.
+
+| Board | Location | Daily contract area |
+| --- | --- | --- |
+| Brownhaven | Town Square | Avatar mansion ruins or Brownhaven sewers |
+| Oceancrest | Oceancrest Memorial Fountain | Goblin Underground |
+| Kista | Kista Stables and Exercise Yard | Moat around the Kista Towers |
+
+Each board posts **one of its two daily contracts**, rotating at **00:00 UTC**. All three boards also advertise the same **weekly elite hunt**, rotating every **Monday at 00:00 UTC**. You can read the offers anywhere with `bounty`; accepting a daily contract requires its issuing board. A weekly contract can be accepted and claimed at any of the three boards.
+
+### Read, accept and complete a contract
+
+| Command | What it does |
+| --- | --- |
+| `bounty`, `bounty board` or `bounty list` | Show today's regional offers, the weekly hunt and board locations. `bounties` is an alias. |
+| `bounty info <id>` | Read a contract's target, area, minimum level and exact reward. |
+| `bounty accept <id>` | Accept a currently posted contract at the appropriate board. |
+| `bounty active` | Check your own saved target and progress from anywhere. |
+| `bounty claim` | Claim a completed contract at its issuing board, or any board for a weekly hunt. |
+| `bounty abandon` | Discard your active contract and its progress. Earned rewards and history remain. |
+| `bounty history` | Show your five most recent successful claims and lifetime completion total. |
+| `bounty rank` | Show your hunter reputation, current rank and next rank threshold. |
+| `help bounty` | Read the command reference and contribution rules. |
+
+Use the text ID shown on the board. For example, when `mansion-rats` is posted at Brownhaven's Town Square:
+
+```text
+bounty info mansion-rats
+bounty accept mansion-rats
+```
+
+Defeat six giant rats in the Avatar mansion ruins, use `bounty active` to check progress, and return to the Town Square for `bounty claim` when the contract shows **READY TO CLAIM**. A giant rat in another part of the world does not count toward that contract.
+
+You can hold **one active contract total**, including daily and weekly work. An accepted contract **does not expire** when a board refreshes: it keeps its original target, reward and daily or weekly period until you claim or abandon it. Reconnects and remort retain that work. Each posted contract can pay once per character for its original period. Repeating `bounty claim`, reconnecting or abandoning work does not reset a previous successful claim.
+
+### Current contract catalog
+
+Only the current rotation is available to accept. The table lists all six daily options and all three weekly options.
+
+| Contract ID | Board or schedule | Target and required region | Minimum level | Reward |
+| --- | --- | --- | ---: | --- |
+| `mansion-rats` | Brownhaven daily | 6 giant rats in the Avatar mansion ruins | 2 | 30 gold, 25 XP, 1 reputation |
+| `sewer-sweep` | Brownhaven daily | 6 sewer rats in the Brownhaven sewers | 3 | 50 gold, 60 XP, 1 reputation |
+| `goblin-patrol` | Oceancrest daily | 6 goblins in the Goblin Underground | 3 | 50 gold, 60 XP, 1 reputation |
+| `goblin-guards` | Oceancrest daily | 4 goblin guards in the Goblin Underground | 5 | 75 gold, 100 XP, 2 reputation |
+| `moat-alligators` | Kista daily | 4 alligators in the Kista moat | 5 | 100 gold, 150 XP, 2 reputation |
+| `moat-crocodiles` | Kista daily | 4 crocodiles in the Kista moat | 6 | 150 gold, 200 XP, 3 reputation |
+| `crypt-keeper` | Weekly, any board | The crypt keeper in The Crypt | 9 | 150 gold, 200 XP, 5 reputation |
+| `pirate-captain` | Weekly, any board | Pirate captain on The Widow Maker Aft Deck | 10 | 200 gold, 250 XP, 6 reputation |
+| `paranoid-wizard` | Weekly, any board | Paranoid wizard in Wizard's Lair | 8 | 150 gold, 150 XP, 5 reputation |
+
+The minimum level controls acceptance; it is not a promise that a fight will be easy. Inspect your equipment and abilities before travelling to a target. Weekly hunts require the established permanent boss at the named location.
+
+### Contribution and rewards
+
+You must personally deal enough damage to earn kill XP, remain alive and be in the same room as the defeated target. Each eligible party member advances their **own accepted contract**; following someone without contributing does not earn progress. Natural targets in the contract's region qualify, including validated permanent monsters restored from saved world rooms. Pets, charmed or possessed creatures and ordinary staff summons do not count. Contracts are for adventuring characters without staff privileges.
+
+The listed contract gold and XP are fixed. Monster XP/gold events and party bonuses apply under their existing combat rules and do not multiply the additional contract reward. A successful claim saves the reward and completion record together. If a save cannot be confirmed, follow the game's reconnect instruction and check `bounty active`, `bounty history` and your character record before trying again. A reward that would exceed a supported character limit leaves the completed contract unclaimed.
+
+### Hunter reputation
+
+Reputation is personal, persists through remort and grants cosmetic hunter ranks. It does not grant combat bonuses, equipment or staff authority. These ranks are separate from your character class and staff title.
+
+| Hunter rank | Total reputation required |
+| --- | ---: |
+| Novice | 0 |
+| Tracker | 10 |
+| Hunter | 30 |
+| Veteran | 75 |
+| Warden | 150 |
+
+The game announces a new hunter rank when a successful claim reaches its threshold. `bounty rank` shows how much reputation remains until the next rank.
+
+The catalog and rules above match the [command implementation](../engine/extensions/hollowdeep_bounty.c) and [native save adapter](../engine/extensions/hd_bounty_store.inc).
+
 ## Combat stances — update commands
 
 Use `hstance` to inspect your current stance, then choose one deliberately:

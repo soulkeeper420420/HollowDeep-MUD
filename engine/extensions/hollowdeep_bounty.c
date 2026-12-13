@@ -1,0 +1,535 @@
+/* Regional contracts use the same atomic snapshot as their gold/XP reward. */
+#include "mstruct.h"
+#include "hollowdeep_bounty.h"
+#include "hollowdeep_home.h"
+#include "hollowdeep_staff.h"
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include <time.h>
+
+extern void print(int, const char *, ...);
+extern int load_crt(int, creature **);
+extern void free_crt(creature *);
+extern int Tablesize;
+extern struct { creature *ply; iobuf *io; extra *extr; } Ply[PMAX];
+
+#define BOUNTY_TIME_MAX 2147483647UL
+#define BOUNTY_ORIGINS (CMAX * 2)
+
+struct bounty_contract {
+    const char *id, *title, *target, *region, *tier;
+    int board, room_first, room_last, monster, required, level;
+    long gold, xp;
+    unsigned reputation;
+};
+
+static const struct bounty_contract contracts[HD_BOUNTY_CONTRACTS] = {
+    {"mansion-rats", "Rats in the Ruins", "giant rat", "Avatar mansion ruins",
+     "Common", 0, 200, 239, 17, 6, 2, 30, 25, 1},
+    {"sewer-sweep", "Sweep the Sewers", "sewer rat", "Brownhaven sewers",
+     "Common", 0, 240, 267, 40, 6, 3, 50, 60, 1},
+    {"goblin-patrol", "Break the Goblin Patrol", "goblin", "Goblin Underground",
+     "Common", 1, 3010, 3065, 322, 6, 3, 50, 60, 1},
+    {"goblin-guards", "Thin the Goblin Guard", "goblin guard", "Goblin Underground",
+     "Uncommon", 1, 3024, 3065, 502, 4, 5, 75, 100, 2},
+    {"moat-alligators", "Keep the Moat Clear", "alligator", "Kista moat",
+     "Uncommon", 2, 2053, 2059, 218, 4, 5, 100, 150, 2},
+    {"moat-crocodiles", "Crocodile Watch", "crocodile", "Kista moat",
+     "Uncommon", 2, 2053, 2059, 219, 4, 6, 150, 200, 3},
+    {"crypt-keeper", "Silence the Crypt Keeper", "the crypt keeper", "The Crypt",
+     "Elite", -1, 1392, 1392, 154, 1, 9, 150, 200, 5},
+    {"pirate-captain", "The Widow Maker's Captain", "pirate captain", "The Widow Maker Aft Deck",
+     "Elite", -1, 967, 967, 319, 1, 10, 200, 250, 6},
+    {"paranoid-wizard", "A Warrant for the Wizard", "paranoid wizard", "Wizard's Lair",
+     "Elite", -1, 3088, 3088, 331, 1, 8, 150, 150, 5}
+};
+
+static const struct bounty_board {
+    const char *name, *place;
+    int room;
+} boards[] = {
+    {"Brownhaven", "Town Square", 2},
+    {"Oceancrest", "Oceancrest Memorial Fountain", 1000},
+    {"Kista", "Kista Stables and Exercise Yard", 2002}
+};
+
+/* These identities exist only in memory. Only the natural random/permanent
+ * spawn paths register them, after placing the creature in its actual room.
+ * Loading a template for staff, building, inspection or a pet grants no origin.
+ * free_crt always forgets it; consuming the death hook forgets it as well. */
+static struct bounty_origin {
+    const creature *monster;
+    int template_id;
+    char original_name[80];
+    unsigned char credited[(PMAX + 7) / 8];
+} origins[BOUNTY_ORIGINS];
+
+void hd_bounty_monster_forget(creature *monster)
+{
+    unsigned i;
+    if (!monster) return;
+    for (i = 0; i < BOUNTY_ORIGINS; i++)
+        if (origins[i].monster == monster) memset(&origins[i], 0, sizeof(origins[i]));
+}
+
+void hd_bounty_monster_origin(creature *monster, int template_id)
+{
+    unsigned i;
+    int target = 0;
+    if (!monster) return;
+    hd_bounty_monster_forget(monster);
+    if (monster->type != MONSTER || !monster->parent_rom || monster->hpcur <= 0 ||
+        strnlen(monster->name, sizeof monster->name) == sizeof monster->name) return;
+    for (i = 0; i < HD_BOUNTY_CONTRACTS; i++)
+        if (contracts[i].monster == template_id) target = 1;
+    if (!target) return;
+    for (i = 0; i < BOUNTY_ORIGINS; i++) if (!origins[i].monster) {
+        origins[i].monster = monster;
+        origins[i].template_id = template_id;
+        memcpy(origins[i].original_name, monster->name, sizeof monster->name);
+        return;
+    }
+    /* A full registry refuses new credit rather than evicting a live origin. */
+}
+
+static struct bounty_origin *monster_origin(creature *monster)
+{
+    unsigned i;
+    for (i = 0; i < BOUNTY_ORIGINS; i++)
+        if (origins[i].monster == monster &&
+            !strncmp(origins[i].original_name, monster->name, sizeof monster->name))
+            return &origins[i];
+    return NULL;
+}
+
+static int monster_possessed(const creature *monster)
+{
+    int fd;
+    for (fd = 0; fd < Tablesize && fd < PMAX; fd++)
+        if (Ply[fd].extr && Ply[fd].extr->alias_crt == monster) return 1;
+    return 0;
+}
+
+/* Native room eviction persists its permanent population. Restore provenance
+ * only from a successfully decoded world room, against its permanent slots
+ * and a fresh authoritative template. Generic creature loads and ordinary
+ * staff summons do not call this boundary; saved permanent world populations
+ * are trusted only after the checks below. No legacy save field is repurposed. */
+void hd_bounty_restore_room(room *location)
+{
+    ctag *tag;
+    creature *monster, *base;
+    const struct bounty_contract *contract;
+    unsigned count = 0, index;
+    int slot, matches;
+    if (!location) return;
+    for (tag = location->first_mon; tag; tag = tag->next_tag)
+        if (++count > CMAX || !tag->crt) return;
+    for (tag = location->first_mon; tag; tag = tag->next_tag) {
+        monster = tag->crt;
+        hd_bounty_monster_forget(monster);
+        if (monster->type != MONSTER || monster->parent_rom != location ||
+            !F_ISSET(monster, MPERMT) || F_ISSET(monster, MCHARM) ||
+            F_ISSET(monster, MTRADE) || F_ISSET(monster, MDMFOL) ||
+            F_ISSET(monster, MUNKIL) || monster->following || monster_possessed(monster) ||
+            monster->hpcur <= 0 || monster->hpmax <= 0 || monster->hpcur > monster->hpmax ||
+            monster->experience <= 0) continue;
+        for (index = 0; index < HD_BOUNTY_CONTRACTS; index++) {
+            contract = &contracts[index];
+            if (location->rom_num < contract->room_first || location->rom_num > contract->room_last ||
+                strncmp(monster->name, contract->target, sizeof monster->name)) continue;
+            for (slot = 0; slot < 10; slot++)
+                if (location->perm_mon[slot].misc == contract->monster) break;
+            if (slot == 10) continue;
+            base = NULL;
+            if (load_crt(contract->monster, &base) < 0 || !base) {
+                if (base && base != monster) free_crt(base);
+                continue;
+            }
+            /* load_crt returns an owned copy, never the room's live creature. */
+            if (base == monster) continue;
+            matches = base->type == MONSTER &&
+                !strncmp(base->name, monster->name, sizeof monster->name) &&
+                !memcmp(base->key, monster->key, sizeof monster->key) &&
+                base->level == monster->level && base->class == monster->class &&
+                base->race == monster->race && base->hpmax == monster->hpmax &&
+                base->experience == monster->experience;
+            if (matches) hd_bounty_monster_origin(monster, contract->monster);
+            free_crt(base);
+            break;
+        }
+    }
+}
+
+static int session(const creature *player)
+{
+    int fd = player ? player->fd : -1;
+    size_t i, length;
+    if (!player || player->type != PLAYER || fd < 0 || fd >= PMAX || fd >= Tablesize ||
+        Ply[fd].ply != player || !Ply[fd].io || !Ply[fd].extr || Ply[fd].extr->alias_crt)
+        return 0;
+    length = strnlen(player->name, sizeof player->name);
+    if (length < 3 || length >= HD_HOME_NAME_BYTES || player->name[0] < 'A' || player->name[0] > 'Z') return 0;
+    for (i = 1; i < length; i++) if (player->name[i] < 'a' || player->name[i] > 'z') return 0;
+    return 1;
+}
+
+static int adventurer(creature *player)
+{
+    return session(player) && player->class >= ASSASSIN && player->class < CARETAKER &&
+        player->hpcur > 0 && !hd_home_pending_reload(player) &&
+        hd_staff_role(player) == HD_ROLE_PLAYER;
+}
+
+static unsigned long bounty_time(void)
+{
+#ifdef HD_BOUNTY_TEST_TIME
+    extern long hd_bounty_test_now(void);
+    long now = hd_bounty_test_now();
+#else
+    time_t now = time(NULL);
+#endif
+    return now > 0 && (unsigned long)now <= BOUNTY_TIME_MAX ? (unsigned long)now : 0;
+}
+
+static int board_at(const creature *player)
+{
+    unsigned i;
+    if (!player->parent_rom) return -1;
+    for (i = 0; i < sizeof boards / sizeof boards[0]; i++)
+        if (player->parent_rom->rom_num == boards[i].room) return (int)i;
+    return -1;
+}
+
+void hd_bounty_room_notice(creature *player)
+{
+    if (session(player) && board_at(player) >= 0)
+        print(player->fd, "A regional bounty board stands here. Type bounty to read it.\n");
+}
+
+static int contract_index(const char *id)
+{
+    unsigned i;
+    for (i = 0; i < HD_BOUNTY_CONTRACTS; i++) if (!strcmp(id, contracts[i].id)) return (int)i;
+    return -1;
+}
+
+static uint32_t contract_cycle(int index, uint32_t day)
+{
+    return index < 6 ? day + 1 : (day + 3) / 7 + 1;
+}
+
+static int offered(int index, uint32_t day)
+{
+    return index < 6 ? index % 2 == (int)(day % 2) : index == 6 + (int)(((day + 3) / 7) % 3);
+}
+
+static int clock_forward(const struct hd_bounty_record *state, uint32_t day)
+{
+    unsigned i;
+    if (state->history_count && state->history_day[0] > day + 1) return 0;
+    for (i = 0; i < HD_BOUNTY_CONTRACTS; i++)
+        if (state->last_claim[i] > contract_cycle((int)i, day)) return 0;
+    return !state->active_id || state->active_cycle <= contract_cycle((int)state->active_id - 1, day);
+}
+
+static const char *rank_name(uint32_t reputation)
+{
+    if (reputation >= 150) return "Warden";
+    if (reputation >= 75) return "Veteran";
+    if (reputation >= 30) return "Hunter";
+    if (reputation >= 10) return "Tracker";
+    return "Novice";
+}
+
+static void help(creature *player)
+{
+    print(player->fd, "BOUNTY BOARDS / Regional contracts\n");
+    print(player->fd, "bounty | bounty board | bounty list\n");
+    print(player->fd, "bounty info <id> | bounty accept <id>\n");
+    print(player->fd, "bounty active | bounty claim | bounty abandon\n");
+    print(player->fd, "bounty history | bounty rank\n");
+    print(player->fd, "Accept and claim at the contract's board; weekly hunts use any board.\n");
+    print(player->fd, "One active contract. Accepted work never expires at a board refresh.\n");
+    print(player->fd, "Daily boards: 00:00 UTC. Weekly hunt: Monday 00:00 UTC.\n");
+    print(player->fd, "Each contract pays once per posted day or week, for each character.\n");
+    print(player->fd, "Contribute damage in the target's room; idle followers earn no credit.\n");
+    print(player->fd, "Pets, charmed creatures and ordinary staff summons do not count.\n");
+    print(player->fd, "Abandoning discards only the active contract's progress.\n");
+}
+
+static void show_detail(creature *player, int index)
+{
+    const struct bounty_contract *c = &contracts[index];
+    print(player->fd, "%s [%s %s]\n", c->title, c->tier, index < 6 ? "daily" : "weekly");
+    print(player->fd, "ID: %s | Minimum level: %d\n", c->id, c->level);
+    print(player->fd, "Defeat %d x %s in %s.\n", c->required, c->target, c->region);
+    print(player->fd, "Reward: %ld gold, %ld XP, %u hunter reputation.\n", c->gold, c->xp, c->reputation);
+    if (c->board < 0) print(player->fd, "Accept and claim: any regional bounty board.\n");
+    else print(player->fd, "Accept and claim: %s, %s.\n", boards[c->board].place, boards[c->board].name);
+    print(player->fd, "Contract rewards are fixed; monster XP/gold events do not multiply them.\n");
+}
+
+static void show_active(creature *player, const struct hd_bounty_record *state)
+{
+    const struct bounty_contract *c;
+    if (!state->active_id) {
+        print(player->fd, "No active bounty. Visit a board and use bounty accept <id>.\n");
+        return;
+    }
+    c = &contracts[state->active_id - 1];
+    print(player->fd, "ACTIVE BOUNTY / %s\n", c->title);
+    print(player->fd, "%s: %u/%d | %s\n", c->id, state->progress, c->required,
+          state->progress == (unsigned)c->required ? "READY TO CLAIM" : "In progress");
+    print(player->fd, "Target: %s in %s.\n", c->target, c->region);
+    print(player->fd, "Reward: %ld gold, %ld XP, %u reputation.\n", c->gold, c->xp, c->reputation);
+    if (c->board < 0) print(player->fd, "Claim at any regional bounty board.\n");
+    else print(player->fd, "Claim at %s in %s.\n", boards[c->board].place, boards[c->board].name);
+    print(player->fd, "This accepted contract remains yours when the board refreshes.\n");
+}
+
+static void show_offer(creature *player, const struct hd_bounty_record *state, int index, uint32_t day)
+{
+    const struct bounty_contract *c = &contracts[index];
+    const char *status = state->last_claim[index] >= contract_cycle(index, day) ? "Claimed" :
+        state->active_id == (unsigned)(index + 1) ? "Accepted" : player->level < c->level ? "Level locked" : "Available";
+    print(player->fd, "  %s | Level %d+ | %s\n", c->id, c->level, status);
+    print(player->fd, "  %d x %s | %ld gold / %ld XP / %u reputation\n",
+          c->required, c->target, c->gold, c->xp, c->reputation);
+}
+
+static void show_boards(creature *player, const struct hd_bounty_record *state, uint32_t day)
+{
+    int i, here = board_at(player);
+    print(player->fd, "HOLLOWDEEP / REGIONAL BOUNTY BOARDS\n");
+    for (i = 0; i < 3; i++) {
+        print(player->fd, "%s - %s%s\n", boards[i].name, boards[i].place, here == i ? " [You are here]" : "");
+        show_offer(player, state, i * 2 + (int)(day % 2), day);
+    }
+    print(player->fd, "WEEKLY ELITE HUNT - accepted at any board\n");
+    show_offer(player, state, 6 + (int)(((day + 3) / 7) % 3), day);
+    print(player->fd, "Daily refresh: 00:00 UTC. Weekly refresh: Monday 00:00 UTC.\n");
+    print(player->fd, "bounty info <id> | bounty accept <id> | bounty active\n");
+    if (state->active_id) print(player->fd, "You have an active contract; finish or abandon it before accepting another.\n");
+}
+
+static void show_rank(creature *player, const struct hd_bounty_record *state)
+{
+    unsigned next = state->reputation < 10 ? 10 : state->reputation < 30 ? 30 :
+        state->reputation < 75 ? 75 : state->reputation < 150 ? 150 : 0;
+    print(player->fd, "HUNTER RECORD / %s\n", player->name);
+    print(player->fd, "Rank: %s | Reputation: %u | Contracts claimed: %u\n",
+          rank_name(state->reputation), state->reputation, state->completed);
+    if (next) print(player->fd, "Next rank: %s at %u reputation (%u more).\n", rank_name(next), next, next - state->reputation);
+    else print(player->fd, "You hold the highest current hunter rank.\n");
+    print(player->fd, "Hunter rank is an earned honor; it does not change your staff title.\n");
+}
+
+static void show_history(creature *player, const struct hd_bounty_record *state)
+{
+    unsigned i;
+    print(player->fd, "BOUNTY HISTORY / %u lifetime claims\n", state->completed);
+    if (!state->history_count) print(player->fd, "No bounties claimed yet.\n");
+    for (i = 0; i < state->history_count; i++) {
+        time_t when = (time_t)((state->history_day[i] - 1) * 86400UL);
+        struct tm *date = gmtime(&when);
+        char stamp[20] = "unknown date";
+        if (date) strftime(stamp, sizeof stamp, "%Y-%m-%d", date);
+        print(player->fd, "%s UTC - %s\n", stamp, contracts[state->history_id[i] - 1].title);
+    }
+    print(player->fd, "The five most recent successful claims are shown.\n");
+}
+
+static int save_change(creature *player, const struct hd_bounty_record *old,
+                       const struct hd_bounty_record *next, long gold, long xp)
+{
+    int result = hd_bounty_update(player, old, next, gold, xp);
+    if (result == HD_HOME_UNCERTAIN || result == HD_HOME_CONFLICT) {
+        hd_bounty_reload(player);
+        return DISCONNECT;
+    }
+    if (result != HD_HOME_OK) {
+        print(player->fd, "The bounty change could not be saved. Your contract and rewards are unchanged.\n");
+        return -1;
+    }
+    return 0;
+}
+
+int hd_bounty(creature *player, cmd *command)
+{
+    struct hd_bounty_record state, next;
+    char verb[25], action[25] = "board", argument[25] = "", tail;
+    int words, index, here, result;
+    unsigned i;
+    unsigned long now;
+    uint32_t day;
+    const struct bounty_contract *c;
+    if (!session(player) || !command) return 0;
+    if (hd_home_pending_reload(player)) return hd_bounty_reload(player);
+    if (strnlen(command->fullstr, sizeof command->fullstr) == sizeof command->fullstr) goto usage;
+    words = sscanf(command->fullstr, "%24s %24s %24s %c", verb, action, argument, &tail);
+    if (words < 1 || words > 3 || (strcmp(verb, "bounty") && strcmp(verb, "bounties"))) goto usage;
+    if ((words == 2 && !strcmp(action, "help"))) goto usage;
+    if (!hd_bounty_read(player->name, &state)) {
+        print(player->fd, "Your bounty record could not be read. Save your character and try again; ask staff if it persists.\n");
+        return 0;
+    }
+    if (!hd_bounty_record_valid(&state)) {
+        print(player->fd, "Your bounty record needs a host check. No progress or reward was changed.\n");
+        return 0;
+    }
+    if (words == 2 && !strcmp(action, "active")) { show_active(player, &state); return 0; }
+    if (words == 2 && !strcmp(action, "history")) { show_history(player, &state); return 0; }
+    if (words == 2 && !strcmp(action, "rank")) { show_rank(player, &state); return 0; }
+    if (words == 3 && !strcmp(action, "info")) {
+        index = contract_index(argument);
+        if (index < 0) goto unknown;
+        show_detail(player, index);
+        return 0;
+    }
+    now = bounty_time();
+    if (!now) { print(player->fd, "The bounty board's clock is unavailable. Try again later.\n"); return 0; }
+    day = (uint32_t)(now / 86400UL);
+    if (words == 1 || (words == 2 && (!strcmp(action, "board") || !strcmp(action, "list")))) {
+        show_boards(player, &state, day);
+        return 0;
+    }
+    if ((words != 3 || strcmp(action, "accept")) &&
+        (words != 2 || (strcmp(action, "claim") && strcmp(action, "abandon")))) goto usage;
+    if (!adventurer(player)) {
+        print(player->fd, "Bounty contracts require a living adventuring character without staff privileges.\n");
+        return 0;
+    }
+    if (!clock_forward(&state, day)) {
+        print(player->fd, "The board's clock predates your saved record. Your accepted work is safe; try again later.\n");
+        return 0;
+    }
+    next = state;
+    here = board_at(player);
+    if (!strcmp(action, "accept")) {
+        index = contract_index(argument);
+        if (index < 0) goto unknown;
+        c = &contracts[index];
+        if (state.active_id) { print(player->fd, "You already have an active bounty. Finish or abandon it first.\n"); return 0; }
+        if (here < 0 || (c->board >= 0 && here != c->board)) {
+            if (c->board < 0) print(player->fd, "Visit a regional bounty board to accept this weekly hunt.\n");
+            else print(player->fd, "Accept this contract at %s in %s.\n", boards[c->board].place, boards[c->board].name);
+            return 0;
+        }
+        if (!offered(index, day)) { print(player->fd, "That contract is not currently posted. Use bounty to see this rotation.\n"); return 0; }
+        if (state.last_claim[index] >= contract_cycle(index, day)) {
+            print(player->fd, "You already claimed that contract for this posted cycle.\n"); return 0;
+        }
+        if (player->level < c->level) { print(player->fd, "This contract requires level %d.\n", c->level); return 0; }
+        next.active_id = (uint32_t)index + 1;
+        next.active_cycle = contract_cycle(index, day);
+        next.progress = 0;
+        result = save_change(player, &state, &next, 0, 0);
+        if (result) return result == DISCONNECT ? DISCONNECT : 0;
+        print(player->fd, "Bounty accepted: %s.\n", c->title);
+        print(player->fd, "Defeat %d x %s in %s.\n", c->required, c->target, c->region);
+        print(player->fd, "Use bounty active to check progress. Accepted work survives refreshes and reconnects.\n");
+        return 0;
+    }
+    if (!state.active_id) { print(player->fd, "No active bounty to %s.\n", action); return 0; }
+    index = (int)state.active_id - 1;
+    c = &contracts[index];
+    if (!strcmp(action, "abandon")) {
+        next.active_id = next.active_cycle = next.progress = 0;
+        result = save_change(player, &state, &next, 0, 0);
+        if (result) return result == DISCONNECT ? DISCONNECT : 0;
+        print(player->fd, "Bounty abandoned: %s. Your claimed rewards and hunter record remain.\n", c->title);
+        return 0;
+    }
+    if (state.progress != (unsigned)c->required) {
+        print(player->fd, "This bounty is not ready: %u/%d targets defeated.\n", state.progress, c->required); return 0;
+    }
+    if (here < 0 || (c->board >= 0 && here != c->board)) {
+        if (c->board < 0) print(player->fd, "Return to a regional bounty board to claim this weekly hunt.\n");
+        else print(player->fd, "Return to %s in %s to claim this bounty.\n", boards[c->board].place, boards[c->board].name);
+        return 0;
+    }
+    if (state.last_claim[index] >= state.active_cycle || state.completed == UINT32_MAX ||
+        state.reputation > UINT32_MAX - c->reputation || player->gold < 0 || player->experience < 0 ||
+        (unsigned long long)player->gold + c->gold > HD_BOUNTY_REWARD_LIMIT ||
+        (unsigned long long)player->experience + c->xp > HD_BOUNTY_REWARD_LIMIT) {
+        print(player->fd, "The full bounty reward cannot be added safely. Your ready contract remains unclaimed.\n");
+        return 0;
+    }
+    next.last_claim[index] = state.active_cycle;
+    next.completed++;
+    next.reputation += c->reputation;
+    for (i = HD_BOUNTY_HISTORY - 1; i; i--) {
+        next.history_id[i] = state.history_id[i - 1];
+        next.history_day[i] = state.history_day[i - 1];
+    }
+    next.history_id[0] = state.active_id;
+    next.history_day[0] = day + 1;
+    if (next.history_count < HD_BOUNTY_HISTORY) next.history_count++;
+    next.active_id = next.active_cycle = next.progress = 0;
+    result = save_change(player, &state, &next, c->gold, c->xp);
+    if (result) return result == DISCONNECT ? DISCONNECT : 0;
+    print(player->fd, "Bounty claimed: %s.\n", c->title);
+    print(player->fd, "Received %ld gold, %ld XP and %u hunter reputation.\n", c->gold, c->xp, c->reputation);
+    if (strcmp(rank_name(state.reputation), rank_name(next.reputation)))
+        print(player->fd, "Hunter rank gained: %s!\n", rank_name(next.reputation));
+    return 0;
+unknown:
+    print(player->fd, "Unknown contract ID. Use bounty to see the posted contracts.\n");
+    return 0;
+usage:
+    help(player);
+    return 0;
+}
+
+void hd_bounty_kill(creature *player, creature *monster)
+{
+    struct bounty_origin *origin;
+    struct hd_bounty_record state, next;
+    const struct bounty_contract *c;
+    etag *enemy;
+    int result, slot, room_id, contributed = 0;
+    unsigned visited = 0;
+    if (!monster || monster->type != MONSTER || !monster->parent_rom || monster->hpcur > 0 ||
+        monster->experience <= 0 || monster->hpmax <= 0 || F_ISSET(monster, MTRADE) ||
+        F_ISSET(monster, MCHARM) || F_ISSET(monster, MDMFOL) || F_ISSET(monster, MUNKIL) ||
+        monster->following || !adventurer(player) || player->parent_rom != monster->parent_rom ||
+        !(origin = monster_origin(monster))) return;
+    if (monster_possessed(monster)) return;
+    for (enemy = monster->first_enm; enemy; enemy = enemy->next_tag) {
+        if (++visited > CMAX + PMAX) return;
+        if (strnlen(enemy->enemy, sizeof enemy->enemy) == sizeof enemy->enemy) return;
+        if (!strcmp(enemy->enemy, player->name) && enemy->damage > 0 &&
+            (long long)monster->experience * enemy->damage / monster->hpmax > 0) contributed = 1;
+    }
+    if (!contributed || (origin->credited[player->fd / 8] & (1U << (player->fd % 8)))) return;
+    origin->credited[player->fd / 8] |= (unsigned char)(1U << (player->fd % 8));
+    if (!hd_bounty_read(player->name, &state) || !hd_bounty_record_valid(&state)) {
+        print(player->fd, "Bounty progress could not be read. Ask staff to check your saved record.\n");
+        return;
+    }
+    if (!state.active_id) return;
+    c = &contracts[state.active_id - 1];
+    room_id = monster->parent_rom->rom_num;
+    if (origin->template_id != c->monster || room_id < c->room_first || room_id > c->room_last ||
+        state.progress >= (unsigned)c->required) return;
+    if (state.active_id > 6) {
+        if (!F_ISSET(monster, MPERMT)) return;
+        for (slot = 0; slot < 10; slot++)
+            if (monster->parent_rom->perm_mon[slot].misc == c->monster) break;
+        if (slot == 10) return;
+    }
+    next = state;
+    next.progress++;
+    result = hd_bounty_update(player, &state, &next, 0, 0);
+    if (result == HD_HOME_UNCERTAIN || result == HD_HOME_CONFLICT) {
+        hd_bounty_fence(player);
+        print(player->fd, "Bounty progress needs a reconnect to confirm its saved state.\n");
+    } else if (result != HD_HOME_OK) {
+        print(player->fd, "This bounty progress could not be saved. Your previous progress remains.\n");
+    } else {
+        print(player->fd, "Bounty: %s %u/%d%s\n", c->id, next.progress, c->required,
+              next.progress == (unsigned)c->required ? " - READY TO CLAIM" : "");
+    }
+}
