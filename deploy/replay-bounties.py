@@ -58,10 +58,10 @@ class Replay(previous.Replay):
 
     def bounty_move(self, name, direction, expected):
         # Spell recovery also gates travel in the unchanged native movement code.
-        pattern = re.compile(re.escape(expected) + r"|Please wait \d+ more seconds")
+        pattern = re.compile(re.escape(expected) + r"|Please wait \d+ more seconds?")
         for _ in range(5):
             response = self.command(name, direction, pattern)
-            cooldown = re.search(r"Please wait (\d+) more seconds", response)
+            cooldown = re.search(r"Please wait (\d+) more seconds?", response)
             if cooldown:
                 seconds = int(cooldown.group(1))
                 if seconds > 10:
@@ -106,6 +106,14 @@ class Replay(previous.Replay):
             greeting = self.login(name)
             if "bounty board" not in greeting:
                 raise RuntimeError("Native room display did not show the board notice")
+        if self.hunters:
+            self.command(hero, "hquest journal", "QUEST JOURNAL")
+            self.command(hero, "hquest journal available", "available")
+            self.command(hero, "bounty brownhaven", "Town Square")
+            self.command(hero, "bounty oceancrest", "Memorial Fountain")
+            self.command(hero, "bounty kista", "Stables and Exercise Yard")
+            self.command(hero, "bounty guild", "Applicant")
+            self.command(hero, "bounty elite", "ELITE HUNTS")
         board = self.command(hero, "bounty", "WEEKLY ELITE HUNT")
         if not all(word in board for word in ("Brownhaven", "Oceancrest", "Kista")):
             raise RuntimeError("Regional board directory is incomplete")
@@ -190,6 +198,10 @@ class Replay(previous.Replay):
         self.command(hero, "bounty accept " + weekly[0], "already claimed")
         self.command(hero, "bounty history", "2 lifetime claims")
         self.command(hero, "bounty rank", "Brownhaven standing: 1")
+        if self.hunters:
+            guild = self.command(hero, "bounty guild", "Chartered")
+            self.command(hero, "bounty elite", "Trophy earned")
+            self.check("quest journal, town boards, charter and weekly trophy", "Elite trophies 1/3" in guild)
         self.check("weekly elite contract and private history", self.bounty_state(hero)["completed"] == 2)
         self.drop()
         self.stop()
@@ -256,6 +268,9 @@ def worker(config_path):
         if (set(config["world"]) != stage.HELP or home.digest(home.regular(binary)) != config["binary"] or
                 any(home.digest(home.regular(replay.rootfs / name)) != sha for name, sha in config["world"].items())):
             raise RuntimeError("Bounty replay files differ from the candidate")
+        replay.hunters = config.get("hunters", False)
+        if replay.hunters:
+            stage.CHECKS.add("quest journal, town boards, charter and weekly trophy")
         replay.run_voidrealm(True, True, True, True, True)
         replay.run_bounties()
         old = config_path.parent / "rollback-engine"
@@ -308,7 +323,7 @@ def run(candidate, output):
     old.write_bytes(home.regular(Path("/srv/hollowdeep/world") / stage.BINARY).read_bytes())
     old.chmod(0o755)
     config = output / "replay-config.json"
-    config.write_text(json.dumps({"previous": manifest["baseline"][stage.BINARY], "host_namespaces": home.namespaces(), "binary": manifest["candidate"][stage.BINARY],
+    config.write_text(json.dumps({"hunters":manifest.get("hunters", False), "previous": manifest["baseline"][stage.BINARY], "host_namespaces": home.namespaces(), "binary": manifest["candidate"][stage.BINARY],
                                   "world": {name: manifest["candidate"][name] for name in stage.HELP},
                                   "manifest": home.digest(raw)}) + "\n")
     with (output / "replay.log").open("wb") as log:

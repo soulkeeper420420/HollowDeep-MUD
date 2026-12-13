@@ -621,6 +621,44 @@ static int next_quest(creature *player, const struct hd_state *state)
     return 0;
 }
 
+/* Project the two saved journals without creating another save format. */
+static int journal_view(creature *player, const struct hd_state *state, const char *filter)
+{
+    struct hd_state expedition;
+    unsigned i, shown = 0, level = (unsigned char)player->level;
+    if (strcmp(filter, "all") && strcmp(filter, "active") && strcmp(filter, "ready") &&
+        strcmp(filter, "completed") && strcmp(filter, "available")) {
+        print(player->fd, "hquest journal [active|ready|completed|available]\n");
+        return 0;
+    }
+    if (!load_kista(player, &expedition)) { storage_error(player); return 0; }
+    print(player->fd, "QUEST JOURNAL / %s / %s\n", player->name, filter);
+    for (i = 0; i <= HD_QUEST_COUNT; i++) {
+        const struct hd_quest *q = i < HD_QUEST_COUNT ? &QUESTS[i] : NULL;
+        unsigned bit = 1U << i;
+        unsigned accepted = q ? state->accepted & bit : expedition.accepted;
+        unsigned done = q ? state->claimed & bit : expedition.claimed;
+        unsigned ready = q ? state->room_count >= q->rooms && level >= q->level : expedition.room_count;
+        const char *status = done ? "completed" : !accepted ? "available" : ready ? "ready" : "active";
+        if (strcmp(filter, "all") && strcmp(filter, status) &&
+            !(accepted && !done && !strcmp(filter, "active"))) continue;
+        shown++;
+        print(player->fd, "[%s] %s\n", status, q ? q->title : "Kista Expedition");
+        if (!q) { kista_status(player, &expedition); continue; }
+        if (done) print(player->fd, "  Badge: %s\n", q->badge);
+        else if (!accepted) print(player->fd, "  hquest accept %s\n", q->id);
+        else if (ready) print(player->fd, "  hquest claim %s for %s\n", q->id, q->badge);
+        else {
+            if (state->room_count < q->rooms)
+                print(player->fd, "  Survey %u more places with hquest survey.\n", q->rooms - state->room_count);
+            if (level < q->level)
+                print(player->fd, "  Reach level %u with hclass progress and training.\n", q->level);
+        }
+    }
+    if (!shown) print(player->fd, "No matching quests. Use hquest journal for all entries.\n");
+    return 0;
+}
+
 int hquest(creature *player, cmd *command)
 {
     struct hd_state state;
@@ -632,6 +670,8 @@ int hquest(creature *player, cmd *command)
         (!strcmp(action, "accept") || !strcmp(action, "recover") || !strcmp(action, "claim")))
         return kista_quest(player, action);
     if (!load_state(player, &state)) { storage_error(player); return 0; }
+    if (!strcmp(action, "journal")) return journal_view(player, &state,
+        command->num == 2 ? "all" : command->num == 3 ? command->str[2] : "?");
     if (!strcmp(action, "next")) {
         struct hd_state expedition;
         if (load_kista(player, &expedition) && expedition.accepted && !expedition.claimed)
@@ -680,7 +720,7 @@ int hquest(creature *player, cmd *command)
         print(player->fd, "  Places %u/%u; level %u/%u. Badge: %s.\n", state.room_count, QUESTS[i].rooms,
               (unsigned char)player->level, QUESTS[i].level, QUESTS[i].badge);
     }
-    print(player->fd, "Kista Expedition: hquest " HD_KISTA_QUEST "\n");
+    print(player->fd, "hquest journal [active|ready|completed|available]\nKista Expedition: hquest " HD_KISTA_QUEST "\n");
     print(player->fd, "hquest accept <id> | hquest survey | hquest claim <id> | hprofile\n");
     return 0;
 }

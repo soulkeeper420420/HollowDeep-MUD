@@ -473,6 +473,7 @@ static void kista_views(void)
     strcpy(returning.name, "Surveyor");
     returning.parent_rom = &location;
     quest(&returning, "hquest kista-pennant"); contains("Pennant recovered");
+    quest(&returning, "hquest journal ready"); contains("Pennant recovered");
     quest(&returning, "hquest next"); contains("Pennant recovered");
     quest(&returning, "hquest claim kista-pennant"); contains("Return to Kista Stables"); excludes("You return");
     location.rom_num = 2002;
@@ -504,12 +505,15 @@ int main(int argc, char **argv)
     quest(&player, "hquest claim first-steps"); contains("Accept this chronicle");
     quest(&player, "hquest accept first-steps"); contains("Accepted:");
     quest(&player, "hquest next"); contains("Remaining: 3 places; 0 levels.");
+    quest(&player, "hquest journal active"); contains("Survey 3 more"); excludes("hquest accept");
     quest(&player, "hquest claim first-steps"); contains("Not complete");
     for (i = 1; i <= 3; i++) { location.rom_num = i; quest(&player, "hquest survey"); contains("Unique places:"); }
     quest(&player, "hquest survey"); contains("already in your chronicle");
     location.rom_num = 0; quest(&player, "hquest survey"); contains("cannot survey"); location.rom_num = 3;
     quest(&player, "hquest next"); contains("Ready to claim"); contains("hquest claim first-steps");
+    quest(&player, "hquest journal ready"); contains("hquest claim first-steps");
     quest(&player, "hquest claim first-steps"); contains("Wayfarer badge");
+    quest(&player, "hquest journal completed"); contains("Wayfarer"); excludes("hquest claim");
     quest(&player, "hquest claim first-steps"); contains("already earned");
     output[0] = '\0'; hprofile(&player, &command); contains("Badge: Wayfarer"); contains("Recorded places: 3");
     strcpy(player.name, "Second"); output[0] = '\0'; hprofile(&player, &command); contains("No badges yet"); contains("Recorded places: 0"); strcpy(player.name, "Tester");
