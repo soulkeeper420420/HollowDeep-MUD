@@ -118,7 +118,7 @@ def transform_rewards(snapshot):
     home = snapshot["hollowdeep_home.c"]
     if b"static void home_fence(creature *player)" not in home or b"hd_bounty_award_reload" in home:
         raise RuntimeError("Native no-save reload fence differs")
-    snapshot["hollowdeep_home.c"] = home + b'''
+    snapshot["hollowdeep_home.c"] = home + br'''
 int hd_bounty_award_reload(creature *player)
 {
     home_fence(player);
