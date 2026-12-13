@@ -344,7 +344,7 @@ def preflight(candidate):
         subprocess.run([sys.executable, "-B", str(script), *arguments], check=True, timeout=90)
 
 
-def run(candidate, output):
+def run(candidate, output, rollback_binary=None):
     if os.geteuid() != 0 or any(candidate == root or root in candidate.parents for root in isolation.FORBIDDEN_ROOTS):
         raise RuntimeError("Use the isolated staged candidate on the native build host")
     os.umask(0o077)
@@ -365,10 +365,11 @@ def run(candidate, output):
     fixture = home.build_fixture(candidate, output, adapter, defines)
     home.prepare_rootfs(candidate, fixture, output, adapter, sorted(stage.HELP))
     old = output / "rollback-engine"
-    old.write_bytes(home.regular(Path("/srv/hollowdeep/world") / stage.BINARY).read_bytes())
+    predecessor_binary = rollback_binary or Path("/srv/hollowdeep/world") / stage.BINARY
+    old.write_bytes(home.regular(predecessor_binary).read_bytes())
     old.chmod(0o755)
     if home.digest(old) != manifest["baseline"][stage.BINARY]:
-        raise RuntimeError("The rollback binary differs from the approved regional predecessor")
+        raise RuntimeError("The rollback binary differs from the reviewed hunter predecessor")
     config = output / "replay-config.json"
     config.write_text(json.dumps({
         "hunters": manifest.get("hunters") is True,
@@ -396,10 +397,13 @@ if __name__ == "__main__":
     parser.add_argument("candidate", type=Path, nargs="?")
     parser.add_argument("output", type=Path, nargs="?")
     parser.add_argument("--worker", type=Path)
+    parser.add_argument("--rollback-binary", type=Path,
+                        help="Reviewed predecessor binary; must match the candidate baseline hash")
     args = parser.parse_args()
     if args.worker:
         worker(args.worker)
     elif args.candidate and args.output:
-        run(args.candidate.resolve(strict=True), args.output)
+        run(args.candidate.resolve(strict=True), args.output,
+            args.rollback_binary.resolve(strict=True) if args.rollback_binary else None)
     else:
         parser.error("Supply the candidate and a fresh replay directory")
