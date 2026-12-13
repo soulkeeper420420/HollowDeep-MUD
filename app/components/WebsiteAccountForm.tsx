@@ -8,9 +8,12 @@ import { validCharacterLogin } from '../../lib/character-login.mjs';
 export type CharacterCredentials = { username: string; password: string };
 
 export function WebsiteAccountForm({
+  registering, onSwitch,
   onSignIn,
   onCreate,
 }: {
+  registering: boolean;
+  onSwitch: (value: boolean) => void;
   onSignIn: (credentials: CharacterCredentials) => void;
   onCreate: () => void;
 }) {
@@ -40,6 +43,12 @@ export function WebsiteAccountForm({
       </div>
     </header>
     <div className="realm-login-content">
+      {registering ? <>
+        <h3>Register a character</h3>
+        <p>Choose an unused name at the MUD’s name prompt. Confirm the new character, then follow the game’s questions. Use a password unique to HollowDeep.</p>
+        <button className="join-button realm-login-submit" type="button" onClick={onCreate}><UserRoundPlus size={16}/>Begin registration</button>
+        <div className="realm-login-new"><button type="button" className="secondary-button" onClick={() => onSwitch(false)}>Already have a character? Sign in</button></div>
+      </> : <>
       <h3>Sign in</h3>
       <p>Enter your HollowDeep character name and password.</p>
       <form className="website-account-form" onSubmit={submit}>
@@ -50,8 +59,9 @@ export function WebsiteAccountForm({
       </form>
       <div className="realm-login-new">
         <p>First time in HollowDeep?</p>
-        <button className="secondary-button" type="button" onClick={onCreate}><UserRoundPlus size={16}/>Create a character</button>
+        <button className="secondary-button" type="button" onClick={() => onSwitch(true)}><UserRoundPlus size={16}/>Create a character</button>
       </div>
+      </>}
     </div>
   </div>;
 }

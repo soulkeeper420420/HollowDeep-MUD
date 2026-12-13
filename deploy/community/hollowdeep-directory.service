@@ -1,0 +1,14 @@
+[Unit]
+Description=Publish public HollowDeep guild membership
+
+[Service]
+Type=oneshot
+User=hollowdeep
+RuntimeDirectory=hollowdeep-directory
+RuntimeDirectoryPreserve=yes
+UMask=0022
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ExecStart=/usr/bin/python3 -I /usr/local/lib/hollowdeep-directory/roster.py
