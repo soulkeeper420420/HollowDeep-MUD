@@ -37,6 +37,8 @@ wards = load("ward_stage", "stage-wards.py")
 
 
 def replay_help(config):
+    if config.get("sheet"):
+        return defense.HELP | {"help/spell.63", "help/help.248"}
     if config.get("mirror5"):
         return defense.HELP | {"help/spell.63"}
     if config.get("voidwards"):
@@ -60,7 +62,7 @@ def replay_help(config):
 
 
 class Replay(ocean.Replay):
-    def run_voidrealm(self, titles=False, expanded=False, protected=False, mirror5=False):
+    def run_voidrealm(self, titles=False, expanded=False, protected=False, mirror5=False, sheet=False):
         self.fixture("seed")
         player = home.GUEST
         self.start()
@@ -99,6 +101,13 @@ class Replay(ocean.Replay):
                     raise RuntimeError("Revoked staff badge in public profile")
             elif role:
                 self.command(player, "who", {2: "[GOD]", 4: "[IMP]", 5: "[BLD]", 1: "[CT]"}[role])
+            if sheet and role == 3:
+                self.command(player, "help effect", "Mirror Images")
+                self.command(player, "effect Homeowner", "Usage: effect")
+                self.command(player, "cast mirror-images", "You invoke mirror-images")
+                self.command(player, "effect", "5/5 hits remaining")
+                self.command(observer, "effects", "No active spell effects.")
+                time.sleep(3.1)
             if role == 5:
                 self.command(player, "hbuild mine", "BUILDER ROOM RANGES")
                 self.command(player, "hbuild create 990", "assigned room range")
@@ -196,15 +205,28 @@ class Replay(ocean.Replay):
                 before = mana(self.command(player, "spells", name))
                 if mana(self.command(player, cmd, "already active")) != before:
                     raise RuntimeError("Duplicate cast spent MP")
-            info = self.clients[player].command("info", "seconds remaining", paginate=True)
-            if any(name + ":" not in info for name, *_ in defense.SPELLS):
-                raise RuntimeError("Missing ward countdown")
+            if sheet:
+                record = self.clients[player].command("info", "CHARACTER RECORD", paginate=True)
+                if "Spells under:" in record or "seconds remaining" in record or not all(field in record for field in
+                        ("Spellbook", "Attributes", "Hit Points", "Magic Points", "345,678", "Void:", "Proficiencies", "Magical Realms")):
+                    raise RuntimeError("Incomplete character sheet: " + repr(record))
+                effects = self.command(player, "effects", "seconds remaining")
+                if any(name not in effects for name, *_ in defense.SPELLS):
+                    raise RuntimeError("Missing active wards")
+                print(record, effects, flush=True)
+            else:
+                info = self.clients[player].command("info", "seconds remaining", paginate=True)
+                if any(name + ":" not in info for name, *_ in defense.SPELLS):
+                    raise RuntimeError("Missing ward countdown")
             self.command(player, "save", "Player saved.")
             self.drop()
             self.stop(abrupt=True)
             self.start()
             self.login(player)
             info = self.clients[player].command("info", "Void:", paginate=True)
+            if sheet:
+                self.command(player, "effect", "No active spell effects.")
+                self.check("personal spell effects and sheet", True)
             known = self.command(player, "spells", "shadowcloak")
             self.check("Void defenses", all(name in known and name + ":" not in info
                                            for name, *_ in defense.SPELLS))
@@ -558,10 +580,12 @@ def worker(config_path):
                 any(home.digest(home.regular(replay.rootfs / name)) != sha for name, sha in cfg["world"].items())):
             raise RuntimeError("Replay inputs differ from the tested candidate.")
         if cfg.get("voidrealm"):
-            replay.run_voidrealm(cfg.get("staff_titles"), cfg.get("void2"), cfg.get("voidwards"), cfg.get("mirror5"))
+            replay.run_voidrealm(cfg.get("staff_titles"), cfg.get("void2"), cfg.get("voidwards"), cfg.get("mirror5"), cfg.get("sheet"))
             checks = tier.CHECKS if cfg.get("void2") else voidrealm.CHECKS
             if cfg.get("voidwards"):
                 checks = defense.CHECKS
+            if cfg.get("sheet"):
+                checks = checks | {"personal spell effects and sheet"}
             if cfg.get("mirror5"):
                 checks = checks | {"five Mirror Images"}
             if cfg.get("staff_titles"):
@@ -634,6 +658,9 @@ def run(candidate, output):
     if manifest.get("mirror5"):
         subprocess.run([sys.executable, "-B", str(Path(__file__).with_name("test-voidwards.py")),
                         str(candidate), "--mirror5"], check=True, timeout=30)
+    if manifest.get("sheet"):
+        subprocess.run([sys.executable, "-B", str(Path(__file__).with_name("test-sheet.py")),
+                        str(candidate)], check=True, timeout=90)
     fixture = home.build_fixture(candidate, output, adapter, defines)
     home.prepare_rootfs(candidate, fixture, output, adapter, sorted(world))
     config = output / "replay-config.json"
@@ -642,6 +669,7 @@ def run(candidate, output):
                                   "wardens": manifest.get("wardens", False),
                                   "amenities": manifest.get("amenities", False),
                                   "staff_events": manifest.get("staff_events", False),
+                                  "sheet": manifest.get("sheet", False),
                                   "mirror5": manifest.get("mirror5", False),
                                   "voidwards": manifest.get("voidwards", False),
                                   "void2": manifest.get("void2", False),

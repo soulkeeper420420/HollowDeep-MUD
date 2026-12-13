@@ -53,6 +53,33 @@ quit
 
 If the game asks you to wait before quitting, wait for the displayed interval and send `quit` again. A refused quit is not queued automatically.
 
+## Your character record and active effects
+
+Use `info` to open your character record. Its sections show your identity and
+role title, attributes, health and mana bars, XP and remaining XP to level,
+gold, armor, inventory weight, weapon proficiencies, and all five magical
+realms. XP and gold use comma separators. At the level cap, the record says
+that the cap has been reached.
+
+Press Return at the prompt to open your spellbook, or Q to finish. This is the
+same list as `spells`, including temporary spells granted by your current staff
+role. Listing those spells does not permanently teach them.
+
+| Command | What it shows |
+| --- | --- |
+| `info` | Your character record, followed by the spellbook when you press Return. |
+| `effect` or `effects` | Your active spell effects and remaining ward timers. |
+| `help effect` | A short guide to the effects display. |
+
+Mirror Images includes both time remaining and the number of hits remaining
+out of five. Reflect Magic includes its remaining spell block. Spent or expired
+wards disappear from the list; legacy spells refresh through the game's normal
+expiry rules, including permanent staff effects. The list is personal and does
+not accept another character as a target.
+
+The character record and effects list support ANSI color and plain text. Use
+`set ansi` to change the game's color setting.
+
 ## Character progression
 
 **Progression release live:** trainer lookup, scroll inspection, and protected learning are installed on the native realm. The earlier class-progression release passed 40 isolated replay checks, including character reconnect and a full game restart. The current remort release passed 33 further checks described in the [remort guide](REMORT_RELEASE.md). Live verification checked the installed files, running binary, services and login greeting; it did not replay those tests with production characters.
