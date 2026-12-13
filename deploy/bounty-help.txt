@@ -4,6 +4,8 @@ bounty                   List contracts, board locations and progress.
 bounty active            Show accepted, unclaimed contracts.
 bounty history           Review completed contracts.
 bounty rank              Show lifetime regional reputation.
+bounty merchant          Browse reputation reward equipment.
+bounty redeem <id>       Redeem a one-time earned reward at its board.
 bounty daily             List daily contracts and current progress.
 bounty weekly            List this week's elite targets and progress.
 bounty accept <id>       Accept at the named board location.
@@ -41,4 +43,15 @@ Elite and ordinary kill credit requires a living non-staff final attacker
 with recorded positive damage in the same room.
 
 Ranks: Unranked 0, Recognized 1, Hunter 3, Warden 5, Veteran 10,
-Guardian 20, Champion 50, Exalted 100. No rank perks or currency payouts.
+Guardian 20, Champion 50, Exalted 100.
+
+REGIONAL MERCHANT REWARDS
+  trailguard  Kista Trailguard Cloak (10 Kista REP, body, armor 2).
+  ridge-seal  Kista Ridgekeeper Seal (20 Kista REP, finger, armor 1).
+  saltwatch   Oceancrest Saltwatch Mantle (10 Oceancrest REP, body, armor 2).
+  tide-seal   Oceancrest Tidekeeper Seal (20 Oceancrest REP, finger, armor 1).
+
+Reputation is an unlock requirement, not spent. Each item is claimable once
+per character, subject to native inventory capacity and a successful save.
+The catalog shows rank eligibility; redeem checks the persistent claim receipt.
+No currency payouts or additional rank perks.
