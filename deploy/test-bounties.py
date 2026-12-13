@@ -25,6 +25,10 @@ PREAMBLE = r'''
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <time.h>
+static time_t test_clock = 1800000000;
+static time_t bounty_test_time(time_t *out) { if (out) *out = test_clock; return test_clock; }
+#define time bounty_test_time
 #define HOLLOWDEEP_DATA_DIR "hollowdeep-data"
 #define HD_MAX_ROOMS 128
 #define HD_PATH_BYTES 512
@@ -146,6 +150,96 @@ static void elite_tests(void) {
     action(&hero, 1, "bounty rank", 0, "Total regional reputation: 10");
     action(&friend, 1, "bounty rank", 0, "Total regional reputation: 0");
 }
+static void repeat_tests(void) {
+    creature monster;
+    etag contribution;
+    struct hd_repeat_state s;
+    const struct hd_bounty_definition *target;
+    unsigned long first_week;
+    unsigned int i;
+    time_t initial = test_clock;
+    memset(&monster, 0, sizeof monster);
+    memset(&contribution, 0, sizeof contribution);
+    hero.class = FIGHTER; hero.hpcur = 10;
+    action(&hero, 1, "bounty daily", 0, "daily-hunt");
+    action(&hero, 1, "bounty weekly", 0, "weekly-kista");
+    action(&hero, 1, "bounty accept daily-scout", 0, "Visit the board");
+    action(&hero, 2002, "bounty accept daily-scout", 0, "Accepted");
+    action(&hero, 8946, "bounty survey daily-scout", 0, "Next: Kista trailhead");
+    action(&hero, 8940, "bounty survey daily-scout", 0, "1/2");
+    action(&hero, 8940, "bounty survey daily-scout", 0, "Next: Old Survey Lookout");
+    action(&hero, 8946, "bounty survey daily-scout", 0, "2/2");
+    action(&hero, 2002, "bounty claim daily-scout", 0, "Earned 1");
+    action(&hero, 2002, "bounty claim daily-scout", 0, "already claimed this period");
+    action(&hero, 8600, "bounty accept daily-hunt", 0, "Accepted");
+    action(&hero, 8600, "bounty survey daily-hunt", 0, "native monster defeats");
+    action(&hero, 8600, "bounty claim daily-hunt", 0, "incomplete: 0/5");
+    monster.type = MONSTER; monster.experience = 50; monster.parent_rom = &location;
+    monster.first_enm = &contribution;
+    strcpy(monster.name, "test monster"); strcpy(contribution.enemy, hero.name);
+    contribution.damage = 10;
+    location.rom_num = 123;
+    hero.parent_rom = &location;
+    F_SET(&monster, MDMFOL);
+    hd_bounty_ordinary_defeated(&monster, &hero);
+    F_CLR(&monster, MDMFOL); F_SET(&monster, MTRADE);
+    hd_bounty_ordinary_defeated(&monster, &hero);
+    F_CLR(&monster, MTRADE); F_SET(&monster, MPERMT);
+    hd_bounty_ordinary_defeated(&monster, &hero);
+    F_CLR(&monster, MPERMT);
+    test_staff = 1; hd_bounty_ordinary_defeated(&monster, &hero); test_staff = 0;
+    contribution.damage = 0; hd_bounty_ordinary_defeated(&monster, &hero);
+    contribution.damage = 10;
+    monster.experience = 0; hd_bounty_ordinary_defeated(&monster, &hero); monster.experience = 50;
+    assert(hd_repeat_load(&hero, 1, hd_repeat_period(1), &s) && s.progress == 0);
+    for (i = 0; i < 7; ++i) hd_bounty_ordinary_defeated(&monster, &hero);
+    assert(hd_repeat_load(&hero, 1, hd_repeat_period(1), &s) && s.progress == 5);
+    action(&hero, 8600, "bounty claim daily-hunt", 0, "Earned 1");
+    action(&hero, 8600, "bounty claim daily-hunt", 0, "already claimed this period");
+    action(&friend, 1, "bounty rank", 0, "Total regional reputation: 0");
+
+    first_week = hd_repeat_period(2);
+    action(&hero, 2002, "bounty accept weekly-kista", 0, "Accepted");
+    F_SET(&monster, MPERMT);
+    target = hd_repeat_target(2, first_week);
+    i = hd_repeats[2].first + (first_week + 1) % 2;
+    strcpy(monster.name, hd_bounties[i].boss);
+    location.rom_num = hd_bounties[i].rooms[0];
+    defeat(&monster, &hero, NULL); /* wrong weekly boss */
+    strcpy(monster.name, target->boss); location.rom_num = target->rooms[0];
+    defeat(&monster, &hero, "Bounty progress:");
+    defeat(&monster, &hero, NULL);
+    action(&hero, 2002, "bounty claim weekly-kista", 0, "Earned 3");
+    action(&hero, 1, "bounty rank", 0, "Kista: 9 reputation - Warden");
+    action(&hero, 1, "bounty rank", 0, "Total regional reputation: 15");
+
+    /* UTC midnight opens daily contracts; earned points remain. */
+    test_clock = (time_t)((hd_repeat_period(0) + 1) * 86400UL);
+    action(&hero, 2002, "bounty accept daily-scout", 0, "Accepted");
+    action(&hero, 2002, "bounty claim daily-scout", 0, "incomplete: 0/2");
+    assert(hd_repeat_load(&hero, 0, hd_repeat_period(0), &s) && s.earned == 1);
+    test_clock = initial; /* backward clock cannot reopen a persisted older day */
+    action(&hero, 2002, "bounty accept daily-scout", 0, "ledger unavailable");
+    test_clock = (time_t)((first_week * 7 + 4) * 86400UL);
+    assert(hd_repeat_period(2) == first_week + 1);
+    assert(hd_repeat_target(2, first_week + 1) != target);
+    action(&hero, 2002, "bounty accept weekly-kista", 0, "Accepted");
+    action(&hero, 2002, "bounty claim weekly-kista", 0, "incomplete: 0/1");
+    assert(hd_repeat_load(&hero, 2, hd_repeat_period(2), &s) && s.earned == 3);
+    target = hd_repeat_target(2, hd_repeat_period(2));
+    strcpy(monster.name, target->boss); location.rom_num = target->rooms[0];
+    defeat(&monster, &hero, "Bounty progress:");
+    action(&hero, 2002, "bounty claim weekly-kista", 0, "Earned 3");
+    action(&hero, 1, "bounty rank", 0, "Kista: 12 reputation - Veteran");
+    action(&hero, 1, "bounty rank", 0, "Total regional reputation: 18");
+    corrupt("hollowdeep-data/friend.repeat-hunt", "HDREPEAT 1 99999999999999999999999 0 0 0 0\n");
+    action(&friend, 8600, "bounty accept daily-hunt", 0, "ledger unavailable");
+    assert(unlink("hollowdeep-data/friend.repeat-hunt") == 0);
+    assert(symlink("hero.repeat-hunt", "hollowdeep-data/friend.repeat-hunt") == 0);
+    action(&friend, 8600, "bounty accept daily-hunt", 0, "ledger unavailable");
+    assert(unlink("hollowdeep-data/friend.repeat-hunt") == 0);
+    action(&hero, 1, "bounty rank", 0, "Total regional reputation: 18");
+}
 int main(void) {
     hero.type = friend.type = PLAYER;
     hero.fd = 1; friend.fd = 2;
@@ -192,6 +286,8 @@ int main(void) {
     assert(symlink("hero.bounty-kista-scout", "hollowdeep-data/friend.bounty-kista-scout") == 0);
     action(&friend, 2002, "bounty accept kista-scout", 0, "could not be read or saved");
     action(&hero, 1, "bounty rank", 0, "Total regional reputation: 10");
+    assert(unlink("hollowdeep-data/friend.bounty-kista-scout") == 0);
+    repeat_tests();
     printf("PASS: %d regional bounty checks using real journal functions\n", checks);
     return 0;
 }
@@ -210,11 +306,13 @@ def main():
     state = native[native.index("struct hd_state {"):native.index("static const char *CLASSES[]")]
     helpers = native[native.index("static int state_path("):native.index("static int load_state(")]
     error = native[native.index("static void storage_error("):native.index("static int kista_status(")]
-    body = (DEPLOY / "bounty-command.inc").read_text()
+    body = "\n".join((DEPLOY / name).read_text() for name in
+                     ("bounty-command.inc", "bounty-repeat.inc"))
     # Test command registration, collision and accidental reapplication guards.
     base = {"global.c": b'extern int hd_effect();\n{ "effects", 248, hd_effect },\n',
             "hollowdeep.c": native.encode("latin-1").split(b"/* Included in hollowdeep.c")[0],
             "creature.c": b'void die(crt_ptr, att_ptr)\n'
+                b'        hd_party_begin(crt_ptr, &party);\n'
                 b'            int kind = hd_elemental_loot_kind(crt_ptr, att_ptr);\n'
                 b'            if (kind >= 0 && hd_elemental_scroll(&scroll, kind, mrand(1, 100))) {\n'}
     stage.transform(base, body)
@@ -222,6 +320,7 @@ def main():
     assert b'{ "bounties", 249, hd_bounty },' in base["global.c"]
     assert base["hollowdeep.c"].endswith(body.encode())
     assert base["creature.c"].count(b"hd_bounty_boss_defeated(crt_ptr, att_ptr);") == 1
+    assert base["creature.c"].count(b"hd_bounty_ordinary_defeated(crt_ptr, att_ptr);") == 1
     try:
         stage.transform(base, body)
     except RuntimeError:
