@@ -8,7 +8,7 @@ The Atlas comparison was revisited against its [official classic overview and he
 | --- | --- | --- |
 | Character paths | Starting classes and separate remort paths. | Deployed level-60 remort into a different core class, with explicit preview/confirmation and written retention rules. Bard training is available at Kista’s Amphitheater Stage. |
 | Progression | Class trainers, XP/gold requirements, and learning spells from scrolls. | Deployed guidance reads the running game's actual XP and fee, lists curated public training halls, and previews carried scrolls. Learning saves the spell and one-scroll consumption together through the live character store. |
-| Exploration | World quests. | Four survey Chronicles plus the published Kista Pennant expedition. These rewards are cosmetic badges. |
+| Exploration | World quests. | Four survey Chronicles plus the published Kista Pennant expedition award cosmetic badges. Implemented regional Bounty Boards add rotating daily and weekly hunts with gold, XP and cosmetic hunter reputation. |
 | Social play | Clans. | Follow/group/party communication, staff channels, and player clan/party source and deployment adapters. Additional ownership work is outside this progression release. |
 | Property and trade | Documented home and shop deeds, named friend permissions and separate chest storage. | Deployed: one home per character, owner-only storage and eight named visiting guests. Shops, transfers and shared clan vaults remain planned. |
 | Access | Browser play and native MUD clients. | Native endpoint `172.233.176.81:4040` and the installed official [browser client](https://www.hollowdeepmud.com/browser-play/). |
@@ -26,9 +26,11 @@ Atlas's separate [beta changelog](https://www.atlasmud.com/changelog.html) descr
 Class progression, trainer guidance, protected scroll learning, remort,
 Bard training and homes with private storage are deployed. The next priorities are:
 
-1. Add quests and group content that make progression and ownership useful.
+1. Extend quests and group content beyond the implemented rotating regional contracts.
 2. Develop shops and further clan property as separate economy releases.
 3. Extend class-specific learning and advancement content from measured play.
+
+The [Bounty Boards update](PLAYER_GUIDE.md#bounty-boards-and-regional-contracts) is implemented and passed the exact native-server replay, including saved-monster restoration, contributing-player credit, reconnect/restart recovery and atomic claims. Its three board locations, nine-contract catalog, fixed rewards and hunter ranks are original HollowDeep rules. Deployment is recorded separately in the [official release announcement](https://www.hollowdeepmud.com/hollowdeep-site/news.php#bounty-boards).
 
 ### The first ownership milestone
 
