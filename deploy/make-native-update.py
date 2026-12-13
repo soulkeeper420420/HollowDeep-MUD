@@ -142,7 +142,7 @@ def main():
         ['/usr/bin/python3', '{kit}/tests/test_runtime.py', '--archive', '{archive}', '--cc', '{cc}'],
     ]
     # Optional new native modules use the same explicit source/compiler interface.
-    for name in ('test_staff.py', 'test_stance.py', 'test_build.py', 'test_rewards.py', 'test_parser.py', 'test_help.py', 'test_learning.py', 'test_remort.py', 'test_remort_store.py'):
+    for name in ('test_staff.py', 'test_stance.py', 'test_build.py', 'test_rewards.py', 'test_parser.py', 'test_help.py', 'test_learning.py', 'test_journal.py', 'test_remort.py', 'test_remort_store.py'):
         if 'tests/' + name in engine:
             tests.insert(-1, ['/usr/bin/python3', '{kit}/tests/' + name, '--source', '{source}', '--cc', '{cc}'])
     if 'tests/test_bard_trainer.py' in engine:

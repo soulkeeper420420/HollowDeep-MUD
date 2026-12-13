@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CHRONICLE_QUESTS, CODEX_CATEGORIES, CODEX_CLASS_COUNT, CODEX_ENTRIES, CODEX_SPELL_COUNT, commandHref, searchCodex } from '../lib/realm-codex.mjs';
-import { HOME_RELEASE_STATUS, PROGRESSION_RELEASE_STATUS, REMORT_RELEASE_STATUS, filterCommands, validateCommand } from '../lib/client-utils.mjs';
+import { HOME_RELEASE_STATUS, JOURNAL_RELEASE_STATUS, PROGRESSION_RELEASE_STATUS, REMORT_RELEASE_STATUS, filterCommands, validateCommand } from '../lib/client-utils.mjs';
 
 test('library retains the ten core native class references', () => {
   assert.equal(CODEX_CLASS_COUNT, 10);
@@ -90,7 +90,7 @@ test('prepared command links cannot encode control characters, malformed Unicode
 });
 
 test('Chronicles are explicitly separate extensions with bounded cosmetic goals', () => {
-  const chronicles = searchCodex('', 'Chronicles');
+  const chronicles = searchCodex('', 'Chronicles').filter(entry => entry.id !== 'extension-journal');
   assert.deepEqual(chronicles.map(entry => entry.command), ['hcommands', 'hclass', 'hquest', 'hquest journal', 'hquest kista-pennant', 'hprofile']);
   for (const entry of chronicles) {
     assert.equal(entry.extension, true);
@@ -105,6 +105,22 @@ test('Chronicles are explicitly separate extensions with bounded cosmetic goals'
   const quest = chronicles.find(entry => entry.command === 'hquest');
   assert.match(quest.paragraphs.join(' '), /real room counts only once/);
   assert.match(quest.paragraphs.join(' '), /do not award gold, experience, or class abilities/);
+});
+
+test('Quest Journal guide distinguishes saved quest state from browser notes and only offers inspection', () => {
+  const guide = searchCodex('quest journal', 'Chronicles').find(entry => entry.id === 'extension-journal');
+  assert.ok(guide);
+  assert.equal(guide.releaseStatus, JOURNAL_RELEASE_STATUS);
+  assert.equal(guide.source, 'engine/extensions/hollowdeep_journal.inc · help/help.250');
+  assert.match(guide.paragraphs.join(' '), /Saved quest progress appears in the realm output/);
+  assert.match(guide.paragraphs.join(' '), /Chronicle completion dates are not recorded/);
+  assert.match(guide.paragraphs.join(' '), /Adventure journal continues to hold personal notes/);
+  const palette = filterCommands('', 'Quest Journal');
+  for (const command of [guide.command, ...guide.relatedCommands]) {
+    assert.match(command, /^(?:hjournal|journal(?: (?:active|available|completed|bounty|help|(?:info|hint) [a-z-]+))?)$/);
+    assert.ok(palette.some(item => command === item.command || (item.template && command.startsWith(item.command))), command);
+    assert.equal(new URL(commandHref(command), 'https://hollowdeep.example').searchParams.get('command'), command);
+  }
 });
 
 test('regional rewards match all six native keys and shortcuts only inspect', async () => {

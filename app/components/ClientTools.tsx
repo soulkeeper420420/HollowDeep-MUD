@@ -2,11 +2,11 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, Check, Copy, Download, Plus, Search, Star, Trash2, MessageCircle, Swords } from 'lucide-react';
-import { composeCombat, composeSocial, connectionText, createPreferenceStore, filterCommands, journalText, readFavorites, readJournal } from '../../lib/client-utils.mjs';
+import { JOURNAL_RELEASE_STATUS, QUEST_JOURNAL_TARGETS, QUEST_JOURNAL_VIEWS, composeCombat, composeSocial, connectionText, createPreferenceStore, filterCommands, journalText, questJournalCommand, readFavorites, readJournal } from '../../lib/client-utils.mjs';
 import './ClientTools.css';
 
 type Note = { id: string; text: string; createdAt: string };
-const CATEGORIES = ['All', 'Favorites', 'Navigation', 'Information', 'Social', 'Combat', 'Items', 'Progression', 'Homes', 'Bounties', 'Chronicles'];
+const CATEGORIES = ['All', 'Favorites', 'Navigation', 'Information', 'Social', 'Combat', 'Items', 'Progression', 'Homes', 'Bounties', 'Chronicles', 'Quest Journal'];
 const favoriteStore = createPreferenceStore('hollowdeep-favorites');
 const journalStore = createPreferenceStore('hollowdeep-journal');
 function browserStorage() { try { return window.localStorage; } catch { return undefined; } }
@@ -49,6 +49,36 @@ export function CommandPalette({ onSelect }: { onSelect: (command: string) => vo
     {!commands.length && <div className="tools-empty"><Search size={22}/><h3>{category === 'Favorites' && !query ? 'Your favorite commands go here.' : 'No commands found.'}</h3><p>{category === 'Favorites' && !query ? 'Use the star beside a command to keep it close at hand.' : 'Try another word or choose a different category.'}</p></div>}
     {notice && <p className="tools-notice" role="status">{notice}</p>}
     <p className="tools-fine-print">These shortcuts send commands to Mordor. Use <code>help</code> in the game for its full rules and command syntax.</p>
+  </div>;
+}
+
+export function QuestJournal({ onSelect, hiddenInput }: { onSelect: (command: string) => void; hiddenInput: boolean }) {
+  const [target, setTarget] = useState('first-steps');
+  const [error, setError] = useState('');
+  function prepare(action: string, id?: string) {
+    if (hiddenInput) return;
+    const result = questJournalCommand(action, id);
+    if (result.ok && 'command' in result && typeof result.command === 'string') onSelect(result.command);
+    else setError(result.error ?? 'Choose a journal view first.');
+  }
+  return <div className="client-tools quest-journal">
+    <p>Read your character’s saved quests, missing requirements and completed honors. <strong>Saved quest progress appears in the realm output.</strong></p>
+    {JOURNAL_RELEASE_STATUS === 'candidate' && <p className="tools-notice" role="note">Release candidate: Quest Journal commands are awaiting verification on the live realm.</p>}
+    {hiddenInput && <p className="tools-notice" role="status">Finish the hidden reply in the command line before preparing a journal command.</p>}
+    <div className="quest-journal-views" aria-label="Quest journal views">{QUEST_JOURNAL_VIEWS.map(view => <button key={view.action} disabled={hiddenInput} onClick={() => prepare(view.action)}>
+      <strong>{view.label}</strong><span>{view.description}</span><code>{view.command}</code>
+    </button>)}</div>
+    <section className="quest-journal-detail" aria-labelledby="quest-journal-detail-title">
+      <h3 id="quest-journal-detail-title">Follow a particular quest</h3>
+      <label htmlFor="quest-journal-target">Quest or contract<select id="quest-journal-target" value={target} onChange={event => { setTarget(event.target.value); setError(''); }}>
+        {['Chronicles', 'Bounties'].map(group => <optgroup key={group} label={group}>{QUEST_JOURNAL_TARGETS.filter(item => item.group === group).map(item => <option key={item.id} value={item.id}>{item.label} · {item.id}</option>)}</optgroup>)}
+      </select></label>
+      <p>Read requirements and progress first. Request a hint when you want guidance for the next objective.</p>
+      <div className="quest-journal-actions"><button disabled={hiddenInput} onClick={() => prepare('info', target)}>Prepare quest details<ArrowRight size={13}/></button><button disabled={hiddenInput} onClick={() => prepare('hint', target)}>Prepare optional hint<ArrowRight size={13}/></button></div>
+    </section>
+    {error && <p className="tools-notice" role="alert">{error}</p>}
+    <p className="tools-fine-print">Choose a view to prepare its command, then press Enter after signing in to your character. Journal commands only read progress. Accept, survey, recover and claim through the quest’s usual commands.</p>
+    <p className="tools-fine-print">Your Adventure journal remains available for personal notes saved in this browser. Quest progress follows your character between clients.</p>
   </div>;
 }
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { HOME_RELEASE_STATUS, validateCommand, filterCommands, readFavorites, readJournal, journalText, connectionText, composeSocial, composeCombat, createPreferenceStore } from '../lib/client-utils.mjs';
+import { HOME_RELEASE_STATUS, JOURNAL_RELEASE_STATUS, QUEST_JOURNAL_TARGETS, QUEST_JOURNAL_VIEWS, questJournalCommand, validateCommand, filterCommands, readFavorites, readJournal, journalText, connectionText, composeSocial, composeCombat, createPreferenceStore } from '../lib/client-utils.mjs';
 
 test('command validation enforces actual UTF-8 bytes without silently truncating player input', () => {
   assert.deepEqual(validateCommand('look'), { ok: true });
@@ -39,6 +39,42 @@ test('journal loading rejects invalid entries, keeps order, deduplicates and enf
   assert.ok(exported.includes('A clue.'));
   assert.ok(exported.includes(good.createdAt));
   assert.deepEqual(readJournal(JSON.stringify([{...good,id:''},{...good,id:' '},null,5])), []);
+});
+
+test('quest journal shortcuts only prepare supported personal inspection commands', () => {
+  for (const action of ['active', 'available', 'completed', 'bounty', 'help']) {
+    assert.deepEqual(questJournalCommand(action), { ok: true, command: `journal ${action}` });
+    assert.equal(questJournalCommand(action, 'Someoneelse').ok, false);
+  }
+  assert.equal(QUEST_JOURNAL_VIEWS.length, 5);
+  for (const { id } of QUEST_JOURNAL_TARGETS) {
+    for (const action of ['info', 'hint']) {
+      const prepared = questJournalCommand(action, id);
+      assert.deepEqual(prepared, { ok: true, command: `journal ${action} ${id}` });
+      assert.equal(validateCommand(prepared.command).ok, true);
+    }
+  }
+  for (const action of ['accept', 'claim', 'survey', 'recover', 'abandon', 'redeem', 'active\nquit', null, undefined])
+    assert.equal(questJournalCommand(action, 'first-steps').ok, false);
+  for (const id of ['', undefined, 'Someoneelse', 'first-steps extra', 'first-steps\nquit', 'first-steps\r', '\ud800'])
+    assert.equal(questJournalCommand('info', id).ok, false);
+  const commands = filterCommands('', 'Quest Journal');
+  assert.ok(['candidate', 'live'].includes(JOURNAL_RELEASE_STATUS));
+  assert.ok(commands.every(entry => entry.releaseStatus === JOURNAL_RELEASE_STATUS && !entry.caution));
+  for (const entry of commands) assert.doesNotMatch(entry.command, /\b(?:accept|claim|survey|recover|abandon|redeem)\b/);
+  assert.equal(commands.find(entry => entry.id === 'hjournal')?.command, 'hjournal');
+});
+
+test('quest detail choices cover the real Chronicle and bounty IDs without fabricating progress', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { CHRONICLE_QUESTS } = await import('../lib/realm-codex.mjs');
+  const bountySource = await readFile(new URL('../engine/extensions/hollowdeep_bounty.c', import.meta.url), 'utf8');
+  const contractTable = bountySource.match(/static const struct bounty_contract contracts\[HD_BOUNTY_CONTRACTS\] = \{([\s\S]*?)\n\};/)[1];
+  const bountyIds = [...contractTable.matchAll(/\{"([a-z-]+)",/g)].map(match => match[1]);
+  assert.deepEqual(QUEST_JOURNAL_TARGETS.filter(item => item.group === 'Chronicles').map(item => item.id), [...CHRONICLE_QUESTS.map(item => item.id), 'kista-pennant']);
+  assert.deepEqual(QUEST_JOURNAL_TARGETS.filter(item => item.group === 'Bounties').map(item => item.id), bountyIds);
+  assert.equal(new Set(QUEST_JOURNAL_TARGETS.map(item => item.id)).size, QUEST_JOURNAL_TARGETS.length);
+  assert.ok(QUEST_JOURNAL_TARGETS.every(item => !('progress' in item) && !('completedAt' in item)));
 });
 
 test('native connection export requires configured host/port and never fabricates an address', () => {

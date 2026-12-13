@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, rmSync
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { MAX_FILE_BYTES, addFile, createPatch, deleteFile, importTextFiles, parseProject, renameFile, serializeProject, starterProject, updateFile, validatePath, validateProject } from '../lib/workbench.mjs';
+import { MAX_FILES, MAX_FILE_BYTES, addFile, createPatch, deleteFile, importTextFiles, parseProject, renameFile, serializeProject, starterProject, updateFile, validatePath, validateProject } from '../lib/workbench.mjs';
 const project = files => validateProject({ format: 'hollowdeep-workshop', version: 1, name: 'Test realm', files });
 const file = (path, content) => ({ path, content, baseContent: content });
 
@@ -27,6 +27,16 @@ test('corrupt, duplicate, binary and oversized imports fail without partial proj
   assert.throws(() => project([file('a.c', 'x'.repeat(MAX_FILE_BYTES + 1))]));
   assert.throws(() => importTextFiles(start, [{ path: 'new.c', content: 'ok' }, { path: '../bad.c', content: 'no' }]));
   assert.equal(start.files.length, 1);
+});
+test('the complete kit fits within a bounded 128-file workshop, including deletions', () => {
+  const files = Array.from({length: 128}, (_, index) => file(`source${index}.c`, '/* bounded source */\n'));
+  assert.equal(MAX_FILES, 128);
+  const full = project(files);
+  assert.equal(parseProject(serializeProject(full)).files.length, 128);
+  assert.throws(() => project([...files, file('overflow.c', '')]), /at most 128 files/);
+  const deletion = deleteFile(full, 'source0.c');
+  assert.equal(deletion.files.length, 128);
+  assert.throws(() => addFile(deletion, 'overflow.c', ''), /including pending deletions/);
 });
 test('C include fragments retain the same path, text, and size checks as other source files', () => {
   const path = 'extensions/hd_clan_deed_store.inc';
