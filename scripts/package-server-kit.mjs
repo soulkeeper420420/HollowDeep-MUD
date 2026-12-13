@@ -26,7 +26,9 @@ async function include(source, path, editable = true) {
   await copyFile(source, join(stage, path));
 }
 async function walk(path, editable = true) {
-  for (const item of await readdir(path, {withFileTypes:true})) {
+  const entries = await readdir(path, {withFileTypes:true});
+  entries.sort((left, right) => left.name < right.name ? -1 : left.name > right.name ? 1 : 0);
+  for (const item of entries) {
     if (item.name.startsWith('.') || item.name === '__pycache__') continue;
     const full = join(path, item.name);
     if (item.isDirectory()) {
@@ -43,7 +45,13 @@ try {
   for (const name of ['index.mjs','protocol.mjs','package.json','package-lock.json']) await include(join(root,'server',name), 'bridge/'+name);
   await copyFile(archive, join(stage, 'Mordor_3.00.tar.gz'));
   await writeFile(join(output, 'index.json'), serializeProject({format:'hollowdeep-workshop',version:1,name:'Hollowdeep server kit',files}));
-  execFileSync('tar', ['-czf',join(output,'hollowdeep-server-kit.tar.gz'),'-C',temp,'hollowdeep-server-kit'], {stdio:'inherit'});
+  // Source contents, not checkout time, user IDs, or the host's umask, define
+  // the kit. gzip -n also omits its original filename and timestamp header.
+  execFileSync('tar', [
+    '--sort=name', '--mtime=@0', '--owner=0', '--group=0', '--numeric-owner',
+    '--mode=u=rwX,go=rX', '--use-compress-program=gzip -n',
+    '-cf', join(output, 'hollowdeep-server-kit.tar.gz'), '-C', temp, 'hollowdeep-server-kit'
+  ], {stdio:'inherit', env:{...process.env, LC_ALL:'C', TZ:'UTC'}});
   const bundle = await readFile(join(output,'hollowdeep-server-kit.tar.gz'));
   await writeFile(join(output,'hollowdeep-server-kit.sha256'), createHash('sha256').update(bundle).digest('hex')+'  hollowdeep-server-kit.tar.gz\n');
   console.log(`Packaged ${sourceCount} maintained source/test files and original distribution (${bundle.length} bytes); editor manifest contains ${files.length} runtime, help, and bridge files.`);

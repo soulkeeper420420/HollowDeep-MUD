@@ -101,6 +101,7 @@ jobs:
           python3 -B deploy/test_home_replay.py
           python3 -B deploy/test_home_ownership_replay.py
           python3 -B deploy/test_journal_stage.py
+          python3 -B deploy/test_journal_replay.py
       - name: Generate and check deployment artifacts
         run: |
           python3 deploy/make-console-setup.py
@@ -113,7 +114,9 @@ jobs:
           python3 deploy/make-runtime-recovery.py
           python3 deploy/test_console_bootstrap.py
           python3 deploy/test_enable_public.py
-          python3 deploy/test_native_update.py
+          # Checks tracked installer payloads against current engine sources,
+          # as well as the freshly generated artifacts and maintained kit.
+          python3 -B deploy/test_native_update.py
           python3 deploy/make-simple-update.py
           python3 deploy/test_simple_update.py
           python3 deploy/test_bridge_installer.py

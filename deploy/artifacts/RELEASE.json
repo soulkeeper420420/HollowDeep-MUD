@@ -38,7 +38,7 @@
     "github_release_url": "https://github.com/soulkeeper420420/HollowDeep-MUD/releases/tag/kista-player-homes",
     "discord_workflow_run": 48694779460
   },
-  "artifact_use": "The generic standalone installers contain the matching maintained portable source and target the named historical predecessors below. Native remort and player homes require the reviewed native atomic store. Portable home commands report that homes are unavailable and do not create properties or change a character. The current realm uses guarded native adapters; these generic installers must not be run over it.",
+  "artifact_use": "Candidate artifact set: Quest Journal; not yet published or activated. The generic standalone installers contain the matching maintained portable source and target the named historical predecessors below. Native remort and player homes require the reviewed native atomic store. Portable home commands report that homes are unavailable and do not create properties or change a character. The current realm uses guarded native adapters; these generic installers must not be run over it. Portable journal views include Chronicle and Kista progress. Native bounty integration is provided by the guarded Quest Journal adapter.",
   "native_predecessors": {
     "hollowdeep-native-update.py": "6b7331917578a7963453245ee2b64d5e3ab929cddbe64635aa5008fb46f734ee",
     "hollowdeep-native-update-from-repair.py": "5017286c11aeaba8b539a8c9be841c815db56f63561bf4ff976838657da7dccb",
@@ -47,18 +47,18 @@
   "artifacts": [
     {
       "file": "hollowdeep-native-update.py",
-      "sha256": "a5ec96968e5aa3a6dbecf7a88f57edc4f33dd6e3c5f3cc580cf7963c1bef0164",
-      "payload_sha256": "3f142355ee64e79166bb8432ad4aa2525c5ae40ae9724b3dc7a28f3379c87f6d"
+      "sha256": "4ec7e26388ca94b221260c296078ba81c4e31203614d1330791a996957443d16",
+      "payload_sha256": "575ab7f3a364397baef964a353c28a38b75626a14501b6ea09fc8a68e7181f7d"
     },
     {
       "file": "hollowdeep-native-update-from-repair.py",
-      "sha256": "0800cb3d537040951c29170e064a4f9dde065365f69c7f5d327e00cf891b13ff",
-      "payload_sha256": "9e4b74a4c544762622514e0bac272ca9d233c0435fe3790b28abe64c23c431e9"
+      "sha256": "5032b53807251daa20e0fcc8971078be4949696c3ea24a285feffeaf720daf4e",
+      "payload_sha256": "7465ec8c51adae9b79403e4c8be210b0365c27fc64a5e7bf4a130c31943127e2"
     },
     {
       "file": "hollowdeep-native-update-from-legacy.py",
-      "sha256": "4cb06abd74df3cc908bcaee3ec9efa553d3f8613aa0091fa33cb4f907da60986",
-      "payload_sha256": "6937474d6e12fcf7391ce93324e6692b3fe51beb0f4b0a9208eb4a6c29ce63d5"
+      "sha256": "c0eb253d7acae8819f02e380a59adb3dc53655595b341ab176aa54cdc5dab06a",
+      "payload_sha256": "4ec66788df383dd255d70f8ef35b974ea08b048630ec0166bc95f047dfa50587"
     },
     {
       "file": "hollowdeep-browser-setup.py",
@@ -67,16 +67,18 @@
     },
     {
       "file": "hollowdeep-update.py",
-      "sha256": "85f8c32a522d45cc8b96b62b2a9f46e20167425f998a3f294399f49d09136143",
+      "sha256": "324a4c2574d7178d6a9f14abedd0486728790829911268e35771043034d54ccb",
       "kind": "automatic selector with all three reviewed native installers"
     }
   ],
   "installer_publication": {
-    "status": "Elemental Mastery",
-    "workshop_index_files": 89,
-    "workshop_index_sha256": "4ecd0f4d2ccc2a31b923f2f47c79e2447a5d8b8095457d2738bf7c1f2231a285"
+    "status": "candidate",
+    "release": "quest-journal",
+    "published": false,
+    "workshop_index_files": 98,
+    "workshop_index_sha256": "57fc365d7563e1dbd9fc11f082f2cfb96d3d05eb324d378fb7117b163a80b582"
   },
-  "source_kit_sha256": "2bf4814cbe7ff4cd4c1225830fbebe7dc984eb1fb88f017f36bb5dbf735eccb9",
+  "source_kit_sha256": "b32cf350275662691abaeed4097a276daf9603bd64f5b5e2a2189fe6ec3ba699",
   "oceancrest_guild_halls": {
     "reviewed_source_commit": "3cc3426b73925c32703275c92c0058c4c064d06f",
     "native_replay": {
@@ -137,5 +139,58 @@
     "tested_manifest_sha256": "c24d0071c4a6f21cc56fcd6c0f5bfbc92175bc35ae5b3b2aef7a1d0fdcd1fc5a",
     "tested_binary_sha256": "dff90ed8f1e62083b075ca94af247b31db3f37babd169ad0d6a45bb3548a92a6",
     "isolated_replay_checks_passed": 3
+  },
+  "artifact_history": [
+    {
+      "label": "Previous Elemental Mastery installer artifacts",
+      "source_kit_sha256": "2bf4814cbe7ff4cd4c1225830fbebe7dc984eb1fb88f017f36bb5dbf735eccb9",
+      "installer_publication": {
+        "status": "Elemental Mastery",
+        "workshop_index_files": 89,
+        "workshop_index_sha256": "4ecd0f4d2ccc2a31b923f2f47c79e2447a5d8b8095457d2738bf7c1f2231a285"
+      },
+      "artifacts": [
+        {
+          "file": "hollowdeep-native-update.py",
+          "sha256": "a5ec96968e5aa3a6dbecf7a88f57edc4f33dd6e3c5f3cc580cf7963c1bef0164",
+          "payload_sha256": "3f142355ee64e79166bb8432ad4aa2525c5ae40ae9724b3dc7a28f3379c87f6d"
+        },
+        {
+          "file": "hollowdeep-native-update-from-repair.py",
+          "sha256": "0800cb3d537040951c29170e064a4f9dde065365f69c7f5d327e00cf891b13ff",
+          "payload_sha256": "9e4b74a4c544762622514e0bac272ca9d233c0435fe3790b28abe64c23c431e9"
+        },
+        {
+          "file": "hollowdeep-native-update-from-legacy.py",
+          "sha256": "4cb06abd74df3cc908bcaee3ec9efa553d3f8613aa0091fa33cb4f907da60986",
+          "payload_sha256": "6937474d6e12fcf7391ce93324e6692b3fe51beb0f4b0a9208eb4a6c29ce63d5"
+        },
+        {
+          "file": "hollowdeep-browser-setup.py",
+          "sha256": "376ab8780a5c903263eabf19267f765c89179c0f9f7e9de242af98d8535409c8",
+          "payload_sha256": "4c514b4e99a2b58f51fb8fd086c95827717768d620656f8cbb2ea053700436ed"
+        },
+        {
+          "file": "hollowdeep-update.py",
+          "sha256": "85f8c32a522d45cc8b96b62b2a9f46e20167425f998a3f294399f49d09136143",
+          "kind": "automatic selector with all three reviewed native installers"
+        }
+      ],
+      "artifact_use": "The generic standalone installers contain the matching maintained portable source and target the named historical predecessors below. Native remort and player homes require the reviewed native atomic store. Portable home commands report that homes are unavailable and do not create properties or change a character. The current realm uses guarded native adapters; these generic installers must not be run over it."
+    }
+  ],
+  "quest_journal": {
+    "status": "candidate",
+    "live": false,
+    "reviewed_source_commit": "6ae8320ea24ac355265318cc2364e3cf83ab51a3",
+    "activation_adapter": "deploy/stage-journal.py",
+    "replay_runner": "deploy/replay-journal.py",
+    "required_predecessor_manifest_sha256": "67f565cacb3fe98e4cf19b4c73be8c136daf09d940e7cfa2119579437017df6d",
+    "native_activation": "Pending exact-candidate native replay and verification of the installed predecessor.",
+    "portable_journal_checks_passed": 3038,
+    "bounty_delegation_checks_passed": 3535,
+    "source_kit_sha256": "b32cf350275662691abaeed4097a276daf9603bd64f5b5e2a2189fe6ec3ba699",
+    "workshop_index_sha256": "57fc365d7563e1dbd9fc11f082f2cfb96d3d05eb324d378fb7117b163a80b582",
+    "reproducible_packaging": "Two independent runs with umasks 022 and 077 produced identical kit and index hashes."
   }
 }

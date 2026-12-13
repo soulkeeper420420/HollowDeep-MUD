@@ -24,6 +24,40 @@ generator = load('native_update_generator', ROOT / 'deploy/make-native-update.py
 
 
 class SourcePackagingTests(unittest.TestCase):
+    def test_tracked_native_artifacts_embed_current_engine_and_journal_tests(self):
+        release = ROOT / 'deploy/artifacts'
+        records = {item['file']: item for item in json.loads((release / 'RELEASE.json').read_text())['artifacts']}
+        maintained = generator.maintained_engine_files(ROOT / 'engine')
+        expected_hashes = {name: update.digest(content) for name, content in maintained.items()}
+        journal_test = ['/usr/bin/python3', '{kit}/tests/test_journal.py', '--source', '{source}', '--cc', '{cc}']
+        for name in ('hollowdeep-native-update.py', 'hollowdeep-native-update-from-repair.py',
+                     'hollowdeep-native-update-from-legacy.py'):
+            with self.subTest(artifact=name):
+                path = release / name
+                checksum, data, _ = generator.read_previous_update(path, records[name]['sha256'])
+                self.assertEqual(checksum, records[name]['payload_sha256'])
+                self.assertEqual(set(data['engine']), set(maintained), name + ': maintained source inventory drift')
+                for source, content in data['engine'].items():
+                    self.assertEqual(update.digest(content), expected_hashes[source], name + ': stale ' + source)
+                self.assertEqual(data['tests'].count(journal_test), 1, name + ': missing or repeated journal gate')
+                self.assertEqual(data['world_updates']['src_3.00/hollowdeep_journal.inc'],
+                                 maintained['extensions/hollowdeep_journal.inc'])
+                self.assertEqual(data['world_updates']['help/help.250'], maintained['extensions/help.250'])
+
+    def test_kit_archive_metadata_is_reproducible(self):
+        path = ROOT / 'private/workshop-files/hollowdeep-server-kit.tar.gz'
+        header = path.read_bytes()[:10]
+        self.assertEqual(header[4:8], bytes(4), 'gzip timestamp must not depend on packaging time')
+        self.assertEqual(header[3] & 8, 0, 'gzip must omit the original filename')
+        with tarfile.open(path) as archive:
+            members = archive.getmembers()
+        self.assertEqual([member.name for member in members], sorted(member.name for member in members))
+        for member in members:
+            with self.subTest(member=member.name):
+                self.assertEqual((member.uid, member.gid, member.mtime), (0, 0, 0))
+                self.assertEqual((member.uname, member.gname), ('', ''))
+                self.assertIn(member.mode, (0o644, 0o755))
+
     def test_current_engine_matches_maintained_kit_and_keeps_all_tests(self):
         with tarfile.open(ROOT / 'private/workshop-files/hollowdeep-server-kit.tar.gz') as archive:
             expected = {}
@@ -40,6 +74,8 @@ class SourcePackagingTests(unittest.TestCase):
                  if item.is_file() and '__pycache__' not in item.parts and not item.name.startswith('.')}
         self.assertEqual({name: content for name, content in actual.items() if name.startswith('tests/')}, tests)
         self.assertIn('tests/test_learning.py', tests)
+        self.assertIn('tests/test_journal.py', tests)
+        self.assertIn('tests/journal_test.c', tests)
 
     def test_historical_experiments_are_excluded_and_new_directories_require_review(self):
         with tempfile.TemporaryDirectory() as temporary:
