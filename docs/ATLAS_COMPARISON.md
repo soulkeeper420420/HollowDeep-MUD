@@ -8,7 +8,7 @@ The Atlas comparison was revisited against its [official classic overview and he
 | --- | --- | --- |
 | Character paths | Starting classes and separate remort paths. | Deployed level-60 remort into a different core class, with explicit preview/confirmation and written retention rules. Bard training is available at Kista’s Amphitheater Stage. |
 | Progression | Class trainers, XP/gold requirements, and learning spells from scrolls. | Deployed guidance reads the running game's actual XP and fee, lists curated public training halls, and previews carried scrolls. Learning saves the spell and one-scroll consumption together through the live character store. |
-| Exploration | World quests. | Four survey Chronicles and the Kista Pennant expedition award cosmetic badges. Regional Bounty Boards add rotating daily and weekly hunts, gold, XP, hunter reputation and regional outfitter rewards. The Quest Journal candidate brings existing objectives, requirements, optional hints and completion records into one personal view. |
+| Exploration | World quests. | Four survey Chronicles and the Kista Pennant expedition award cosmetic badges. Regional Bounty Boards add rotating daily and weekly hunts, gold, XP, hunter reputation and regional outfitter rewards. The live Quest Journal brings existing objectives, requirements, optional hints and completion records into one personal view. |
 | Social play | Clans. | Follow/group/party communication, staff channels, and player clan/party source and deployment adapters. Additional ownership work is outside this progression release. |
 | Property and trade | Documented home and shop deeds, named friend permissions and separate chest storage. | Deployed: one home per character, owner-only storage and eight named visiting guests. Shops, transfers and shared clan vaults remain planned. |
 | Access | Browser play and native MUD clients. | Native endpoint `172.233.176.81:4040` and the installed official [browser client](https://www.hollowdeepmud.com/browser-play/). |
@@ -32,12 +32,14 @@ Bard training and homes with private storage are deployed. The next priorities a
 
 ### Quest Journal and regional contracts
 
-The [Quest Journal candidate](PLAYER_GUIDE.md#quest-journal) reads existing
+The [Quest Journal](PLAYER_GUIDE.md#quest-journal) reads existing
 Chronicle, Kista expedition and bounty records. It provides active objectives,
 requirements, optional hints and completed honors without accepting, advancing
 or claiming a quest. The browser prepares journal inspection commands and
 shows the saved progress in the realm output; personal Adventure journal
-notes remain separate. Native live verification is pending for this candidate.
+notes remain separate. The exact native candidate passed 21 isolated replay
+scenarios and was activated with matching installed and running executable
+hashes. See the [release verification](QUEST_JOURNAL_RELEASE.md).
 
 The [Bounty Boards release](PLAYER_GUIDE.md#bounty-boards-and-regional-contracts)
 provides three regional boards and nine rotating contracts. Accepted work

@@ -38,7 +38,7 @@
     "github_release_url": "https://github.com/soulkeeper420420/HollowDeep-MUD/releases/tag/kista-player-homes",
     "discord_workflow_run": 48694779460
   },
-  "artifact_use": "Candidate artifact set: Quest Journal; not yet published or activated. The generic standalone installers contain the matching maintained portable source and target the named historical predecessors below. Native remort and player homes require the reviewed native atomic store. Portable home commands report that homes are unavailable and do not create properties or change a character. The current realm uses guarded native adapters; these generic installers must not be run over it. Portable journal views include Chronicle and Kista progress. Native bounty integration is provided by the guarded Quest Journal adapter.",
+  "artifact_use": "Quest Journal artifacts match the maintained portable source; the live realm was activated through the guarded native adapter. The generic standalone installers contain the matching maintained portable source and target the named historical predecessors below. Native remort and player homes require the reviewed native atomic store. Portable home commands report that homes are unavailable and do not create properties or change a character. The current realm uses guarded native adapters; these generic installers must not be run over it. Portable journal views include Chronicle and Kista progress. Native bounty integration is provided by the guarded Quest Journal adapter.",
   "native_predecessors": {
     "hollowdeep-native-update.py": "6b7331917578a7963453245ee2b64d5e3ab929cddbe64635aa5008fb46f734ee",
     "hollowdeep-native-update-from-repair.py": "5017286c11aeaba8b539a8c9be841c815db56f63561bf4ff976838657da7dccb",
@@ -72,7 +72,7 @@
     }
   ],
   "installer_publication": {
-    "status": "candidate",
+    "status": "verified; release publication in progress",
     "release": "quest-journal",
     "published": false,
     "workshop_index_files": 98,
@@ -180,17 +180,27 @@
     }
   ],
   "quest_journal": {
-    "status": "candidate",
-    "live": false,
-    "reviewed_source_commit": "6ae8320ea24ac355265318cc2364e3cf83ab51a3",
+    "status": "live",
+    "live": true,
+    "reviewed_source_commit": "6a35ba657ea84522c64678a24ddb558bf349be55",
     "activation_adapter": "deploy/stage-journal.py",
     "replay_runner": "deploy/replay-journal.py",
     "required_predecessor_manifest_sha256": "67f565cacb3fe98e4cf19b4c73be8c136daf09d940e7cfa2119579437017df6d",
-    "native_activation": "Pending exact-candidate native replay and verification of the installed predecessor.",
+    "native_activation": "Activated and verified on 13 December 2026 (America/New_York).",
     "portable_journal_checks_passed": 3038,
     "bounty_delegation_checks_passed": 3535,
     "source_kit_sha256": "b32cf350275662691abaeed4097a276daf9603bd64f5b5e2a2189fe6ec3ba699",
     "workshop_index_sha256": "57fc365d7563e1dbd9fc11f082f2cfb96d3d05eb324d378fb7117b163a80b582",
-    "reproducible_packaging": "Two independent runs with umasks 022 and 077 produced identical kit and index hashes."
+    "reproducible_packaging": "Two independent runs with umasks 022 and 077 produced identical kit and index hashes.",
+    "tested_manifest_sha256": "74402875707ae0b121d2178581201a31c9845ae5d4896602bab1c7d978530e95",
+    "running_binary_sha256": "d2a615ac94a95bd6070e53a8753174009864b8a0648ca49c516f0310a3dcef53",
+    "installed_targets_verified": 22,
+    "running_binary_verified": true,
+    "native_service_active": true,
+    "browser_service_active": true,
+    "isolated_replay_checks_passed": 21,
+    "ci_run": 49178736126,
+    "website_publication": "pending",
+    "discord_announcement": "pending"
   }
 }

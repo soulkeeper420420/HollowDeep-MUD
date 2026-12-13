@@ -5,7 +5,7 @@
 - `journal` and `hjournal` bring saved Chronicles, the Kista Pennant expedition, and active bounty work into one personal view. `journal available`, `journal info <id>`, and optional `journal hint <id>` show requirements and the next action; `journal completed` lists earned badges and the existing bounty claim history.
 - Journal reads use the existing saved progress and never accept, advance, claim, repair, or reset work. Completed Chronicle badges retain their status after remort. Unreadable progress is reported by section, while other valid sections remain visible.
 - The browser's Quest Journal prepares the same commands for the realm. Personal Adventure Journal notes remain separate and unchanged.
-- Native activation requires the exact regional-reputation predecessor, the staged ELF32 candidate, the journal replay and all existing bounty/merchant/ward checks. Publication and live verification are recorded separately in the release announcement.
+- Native activation requires the exact hunter-progression predecessor, the staged ELF32 candidate, the journal replay and all existing bounty/merchant/ward checks. The native release was activated and verified on 13 December 2026 after all 21 isolated replay scenarios passed. See the [release verification](docs/QUEST_JOURNAL_RELEASE.md) for publication status.
 
 ## Bounty Boards and regional contracts
 
