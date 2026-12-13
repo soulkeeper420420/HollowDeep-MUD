@@ -23,7 +23,8 @@ ROOMS = (2002, 8940, 8946, 8600, 758, 760, 759, 804, 2090, 2498, 977)
 def transform(snapshot, body=None):
     """Patch the command table, journal translation unit, and reviewed boss death hook."""
     if body is None:
-        body = (HERE / "bounty-command.inc").read_text(encoding="ascii")
+        body = "\n".join((HERE / name).read_text(encoding="ascii")
+                         for name in ("bounty-command.inc", "bounty-repeat.inc"))
     g = snapshot["global.c"].decode("latin-1")
     anchor = '{ "effects", 248, hd_effect },'
     declaration = "extern int hd_effect();"
@@ -53,6 +54,14 @@ def transform(snapshot, body=None):
         "                extern void hd_bounty_boss_defeated(creature *, creature *);\n"
         "                hd_bounty_boss_defeated(crt_ptr, att_ptr);\n"
         "            }\n" + hook, 1)
+    ordinary = "        hd_party_begin(crt_ptr, &party);"
+    if death.count(ordinary) != 1 or not start < death.index(ordinary) < death.index(marker):
+        raise RuntimeError("Unexpected ordinary monster death anchor")
+    death = death.replace(ordinary, ordinary +
+        "\n        {\n"
+        "            extern void hd_bounty_ordinary_defeated(creature *, creature *);\n"
+        "            hd_bounty_ordinary_defeated(crt_ptr, att_ptr);\n"
+        "        }", 1)
     snapshot["creature.c"] = death.encode("latin-1")
     snapshot["global.c"] = g.encode("latin-1")
     snapshot["hollowdeep.c"] = (source + "\n" + body).encode("latin-1")
@@ -114,14 +123,14 @@ def stage(world, output, predecessor_path, expected_sha):
     binary = party.support.regular(output / BINARY)
     if (not binary.startswith(b"\x7fELF\x01\x01\x01") or binary[18:20] != b"\x03\x00" or
             any(marker in binary for marker in sources.FORBIDDEN_MARKERS) or
-            party.symbols(output / BINARY) != party.symbols(world / BINARY) | {"hd_bounty", "hd_bounty_boss_defeated"}):
+            party.symbols(output / BINARY) != party.symbols(world / BINARY) | {"hd_bounty", "hd_bounty_boss_defeated", "hd_bounty_ordinary_defeated"}):
         raise RuntimeError("Unexpected candidate binary")
     _, final_rooms = verify()
     if before != fingerprint(world) or final_rooms != room_hashes:
         raise RuntimeError("Live inputs changed during staging")
     manifest = {key: previous[key] for key in
                 ("sheet", "mirror5", "voidwards", "void2", "voidrealm", "staff_titles")}
-    manifest.update(bounties=True, elite_bounties=True, activation_allowed=False, baseline=before,
+    manifest.update(bounties=True, elite_bounties=True, repeatable_bounties=True, activation_allowed=False, baseline=before,
                     candidate=fingerprint(output), predecessor_sha256=expected_sha,
                     candidate_source_inputs=sources.source_hashes(snapshot),
                     verified_room_inputs=room_hashes, rooms={})
