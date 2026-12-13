@@ -275,7 +275,7 @@ static void merchant_tests(void) {
         hd_bounty_reward_item((int)i, &item);
         assert(!strcmp(item.name, hd_merchant_rewards[i].name));
         assert(item.type == ARMOR && item.wearflag == hd_merchant_rewards[i].wear);
-        assert(item.weight == 1 && item.armor == hd_merchant_rewards[i].armor);
+        assert(item.weight == 1 && (unsigned int)item.armor == hd_merchant_rewards[i].armor);
     }
     action(&hero, 1, "bounty rank", 0, "Total regional reputation: 18");
 }
