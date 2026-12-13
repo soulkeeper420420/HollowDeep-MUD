@@ -31,6 +31,7 @@ static const struct hd_bounty_definition {
 #define HD_BOUNTY_COUNT (sizeof hd_bounties / sizeof hd_bounties[0])
 
 static int hd_repeat_command(creature *, cmd *, const char *);
+static int hd_merchant_command(creature *, cmd *, const char *);
 static int hd_repeat_totals(creature *, unsigned int *, unsigned int *);
 static void hd_repeat_elite_defeated(creature *, creature *, unsigned int);
 
@@ -94,7 +95,7 @@ void hd_bounty_boss_defeated(creature *boss, creature *killer)
 
 static void hd_bounty_usage(int fd)
 {
-    print(fd, "Usage: bounty [daily|weekly|active|history|rank|accept <id>|survey <id>|claim <id>]\n");
+    print(fd, "Usage: bounty [merchant|redeem <id>|daily|weekly|active|history|rank|accept <id>|survey <id>|claim <id>]\n");
 }
 
 int hd_bounty(creature *p, cmd *c)
@@ -111,6 +112,8 @@ int hd_bounty(creature *p, cmd *c)
     for (i = 0; i < (unsigned int)c->num; ++i) {
         if (c->val[i] != 1) { hd_bounty_usage(fd); return 0; }
     }
+    if (!strcmp(action, "merchant") || !strcmp(action, "redeem"))
+        return hd_merchant_command(p, c, action);
     if (hd_repeat_command(p, c, action)) return 0;
     if ((c->num == 1 || c->num == 2) &&
         (!strcmp(action, "list") || !strcmp(action, "active") ||
@@ -124,7 +127,7 @@ int hd_bounty(creature *p, cmd *c)
         }
         total = kista + ocean;
         print(fd, "REGIONAL BOUNTY BOARDS\n");
-        if (!strcmp(action, "list")) print(fd, "Repeatable boards: bounty daily | bounty weekly\n");
+        if (!strcmp(action, "list")) print(fd, "Repeatable boards: bounty daily | bounty weekly\nMerchant rewards: bounty merchant\n");
         for (i = 0; i < HD_BOUNTY_COUNT; ++i) {
             s = &states[i]; b = &hd_bounties[i];
             if (s->claimed) total += b->reward;
