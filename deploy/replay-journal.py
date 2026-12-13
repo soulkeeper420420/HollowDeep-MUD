@@ -35,6 +35,42 @@ CHRONICLE_CORRUPT = b"HOLLOWDEEP 1 16 0 0\n"
 KISTA_CORRUPT = b"HOLLOWDEEP 1 1 1 0\n"
 
 
+def wrapped_expectation(expected):
+    """Allow whitespace wrapping between the same literal expected words."""
+    if isinstance(expected, re.Pattern):
+        return expected
+    if isinstance(expected, str) and expected.split():
+        return re.compile(r"\s+".join(re.escape(word) for word in expected.split()))
+    if isinstance(expected, tuple) and expected:
+        return tuple(wrapped_expectation(item) for item in expected)
+    raise ValueError("A journal expectation must contain text, a regex, or a nonempty tuple")
+
+
+def wrapped_command(client, line, expected, **options):
+    expected = wrapped_expectation(expected)
+
+    def members(value):
+        if isinstance(value, tuple):
+            for item in value:
+                yield from members(item)
+        else:
+            yield value
+
+    patterns = tuple(members(expected))
+    # The native client accepts one regex, but tuple entries use literal
+    # substring checks. Read through the command's real prompt once, then
+    # retain the tuple's all-of requirement over the complete response.
+    response = client.command(line, patterns[-1], **options)
+    if any(pattern.search(response) is None for pattern in patterns):
+        raise RuntimeError("Journal response is missing exact expected words: " + line)
+    return response
+
+
+def journal_text(response):
+    """Keep raw postconditions insensitive only to terminal whitespace."""
+    return " ".join(response.split())
+
+
 class Replay(bounty.Replay):
     def __init__(self, config, output):
         super().__init__(config, output)
@@ -66,8 +102,8 @@ class Replay(bounty.Replay):
         before = self.journal_files()
         responses = {}
         for line, expected in cases:
-            responses[line] = self.clients[name].command(
-                line, expected, paginate=line.startswith("help "), empty_page_eof=True)
+            responses[line] = wrapped_command(
+                self.clients[name], line, expected, paginate=line.startswith("help "), empty_page_eof=True)
         if self.journal_files() != before:
             raise RuntimeError("A read-only journal command changed authoritative saved files")
         return responses
@@ -169,7 +205,8 @@ class Replay(bounty.Replay):
                    "journal info first-steps " + other, "hjournal bounty " + other,
                    "journal info", "journal info first-steps-extra-extra-extra", "journal nonsense")
         rejected = self.journal_reads(hero, tuple((line, "QUEST JOURNAL (alias: hjournal)") for line in invalid))
-        if any("CHRONICLES\n" in response or "BOUNTY HISTORY" in response or "Bounty claimed" in response
+        if any("CHRONICLES" in journal_text(response) or "BOUNTY HISTORY" in journal_text(response) or
+               "Bounty claimed" in journal_text(response)
                for response in rejected.values()):
             raise RuntimeError("A malformed journal request reached a personal or mutating operation")
         self.journal_reads(low, (("journal hint veteran", ("level 4/5", "1 levels", "hclass trainer")),))
@@ -201,8 +238,8 @@ class Replay(bounty.Replay):
             ("journal hint kista-pennant", "the ridge and stream routes reach the lookout"),
             ("journal completed", ("first-steps - Beyond the threshold [COMPLETED]", "Wayfarer", "2 lifetime claims")),
         ))
-        if ("first-steps -" in progress["journal active"] or
-                re.search(r"\b\d{4}-\d{2}-\d{2}\b", progress["journal completed"].split("BOUNTY HISTORY", 1)[0])):
+        if ("first-steps -" in journal_text(progress["journal active"]) or
+                re.search(r"\b\d{4}-\d{2}-\d{2}\b", journal_text(progress["journal completed"]).split("BOUNTY HISTORY", 1)[0])):
             raise RuntimeError("Completed Chronicle appeared active or acquired an invented completion date")
         personal = self.journal_reads(other, (
             ("journal active", (f"QUEST JOURNAL / {other} / active", "No active Chronicles.", "No active Kista Expedition.")),
@@ -245,9 +282,9 @@ class Replay(bounty.Replay):
             ("journal info kista-pennant", "The badge is already yours."),
             ("journal available", ("apprentice -", "veteran -")),
         ))
-        if ("kista-pennant -" in completed["journal available"] or
-                "first-steps -" in completed["journal available"] or
-                "mapmaker -" in completed["journal available"]):
+        if ("kista-pennant -" in journal_text(completed["journal available"]) or
+                "first-steps -" in journal_text(completed["journal available"]) or
+                "mapmaker -" in journal_text(completed["journal available"])):
             raise RuntimeError("Accepted work was offered as unaccepted journal work")
         self.check(OBJECTIVES_CHECK, True)
         saved = {suffix: home.regular(self.journal_sidecar(suffix)).read_bytes() for suffix in ("journal", "kista")}
@@ -268,7 +305,7 @@ class Replay(bounty.Replay):
             self.start()
             self.login(hero)
             response = self.journal_reads(hero, (("journal completed", expected),))["journal completed"]
-            if absent in response or home.regular(self.journal_sidecar(suffix)).read_bytes() != corrupt:
+            if absent in journal_text(response) or home.regular(self.journal_sidecar(suffix)).read_bytes() != corrupt:
                 raise RuntimeError("Journal concealed or repaired malformed authoritative state")
             self.drop()
             self.stop()

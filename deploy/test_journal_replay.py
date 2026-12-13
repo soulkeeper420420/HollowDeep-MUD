@@ -6,6 +6,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -114,12 +115,65 @@ class JournalReplayTests(unittest.TestCase):
         self.assertEqual(self.runner.journal_reads(replay.home.GUEST, (("journal", "view"),)), {"journal": "saved view"})
         self.assertEqual(before, self.runner.journal_files())
         created = self.data / "homeguest.journal"
-        client.command.side_effect = lambda *args, **kwargs: created.write_bytes(b"unexpected progress")
+        def create_progress(*args, **kwargs):
+            created.write_bytes(b"unexpected progress")
+            return "saved view"
+
+        client.command.side_effect = create_progress
         with self.assertRaisesRegex(RuntimeError, "changed authoritative"):
             self.runner.journal_reads(replay.home.GUEST, (("journal", "view"),))
-        client.command.side_effect = lambda *args, **kwargs: (self.runner.rootfs / "player" / replay.home.GUEST).write_bytes(b"changed bounty")
+        def change_record(*args, **kwargs):
+            (self.runner.rootfs / "player" / replay.home.GUEST).write_bytes(b"changed bounty")
+            return "saved view"
+
+        client.command.side_effect = change_record
         with self.assertRaisesRegex(RuntimeError, "changed authoritative"):
             self.runner.journal_reads(replay.home.GUEST, (("journal bounty", "view"),))
+
+    def test_wrapped_hint_uses_real_native_prompt_reader(self):
+        connection = Mock()
+        client = replay.home.telnet.Client(connection, SimpleNamespace(poll=lambda: None), [],
+                                           prompt_pattern=replay.home.PROMPT)
+        response = ("Hint: surveys are shared across your Chronicles; each real room counts\n"
+                    " once.\n(600 H 600 M): ")
+        client.pending = response
+        self.runner.clients[replay.home.GUEST] = client
+        result = self.runner.journal_reads(replay.home.GUEST, (
+            ("journal hint first-steps", "each real room counts once"),))
+        self.assertEqual(result["journal hint first-steps"], response)
+        self.assertEqual(client.pending, "")
+        connection.sendall.assert_called_once_with(b"journal hint first-steps\r\n")
+        connection.recv.assert_not_called()
+
+    def test_wrapped_expectations_require_the_same_words_and_punctuation(self):
+        pattern = replay.wrapped_expectation("each real room counts once")
+        self.assertRegex("each real room counts\n once.", pattern)
+        for wrong in ("each real room counts twice", "each real room counts another once",
+                      "each false room counts once", "each real roomcounts once"):
+            self.assertIsNone(pattern.search(wrong), wrong)
+        punctuated = replay.wrapped_expectation("Progress: 3/10 places; level 15/1.")
+        self.assertIsNone(punctuated.search("Progress: 3/10 places; level 15/1x"))
+
+    def test_wrapped_tuple_keeps_every_requirement_and_existing_regex_identity(self):
+        existing = re.compile(r"BOUNTY\s+HISTORY / 2 lifetime claims")
+        expected = ("Wayfarer badge", ("Kista Trailfinder", existing))
+        transformed = replay.wrapped_expectation(expected)
+        self.assertIs(transformed[1][1], existing)
+        client = Mock()
+        client.command.return_value = "Kista\n Trailfinder\nWayfarer\n badge\nBOUNTY HISTORY / 2 lifetime claims\n"
+        self.assertEqual(replay.wrapped_command(client, "journal completed", expected), client.command.return_value)
+        self.assertIs(client.command.call_args.args[1], existing)
+        client.command.return_value = "Wrong badge\nKista Trailfinder\nBOUNTY HISTORY / 2 lifetime claims\n"
+        with self.assertRaisesRegex(RuntimeError, "missing exact expected words"):
+            replay.wrapped_command(client, "journal completed", expected)
+
+    def test_wrapped_postconditions_retain_forbidden_rows_and_history_boundary(self):
+        response = ("first-steps\n - Beyond the threshold\nNo completed\n Chronicles.\n"
+                    "BOUNTY\n HISTORY / 2 lifetime claims\n2026-12-13 UTC - Hunt\n")
+        text = replay.journal_text(response)
+        self.assertIn("first-steps -", text)
+        self.assertIn("No completed Chronicles.", text)
+        self.assertNotIn("2026-12-13", text.split("BOUNTY HISTORY", 1)[0])
 
     def test_stopped_fixture_changes_only_the_fixed_existing_sidecar(self):
         before = self.runner.journal_files()
