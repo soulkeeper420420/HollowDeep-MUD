@@ -149,6 +149,30 @@ class Guards(unittest.TestCase):
         after["completed"] += 1
         self.assertNotEqual(replay.stable_bounty(before), replay.stable_bounty(after))
 
+    def test_discovery_compares_files_inside_read_window_and_saves_semantic_assets(self):
+        instance = object.__new__(replay.Replay)
+        events = []
+        instance.clients = {name: name for name in replay.SUBJECTS}
+        instance.start = lambda: events.append("start")
+        instance.login = lambda name: events.append("login:" + name)
+        instance.drop = lambda: events.append("drop")
+        instance.stop = lambda: events.append("stop")
+        instance.command = lambda name, line, expected: events.append(line + ":" + name)
+        instance.elite_assets = lambda name: {"gold": 1, "objects": ("same",)}
+        instance.bounty_state = lambda name: {"room": 2, "completed": 2}
+        def files():
+            events.append("files")
+            return {"player/fixed-synthetic": "same"}
+        instance.hunter_files = files
+        instance.check = lambda name, passed: events.append("checked:" + str(passed))
+        with patch.object(replay.journal, "wrapped_command", side_effect=lambda *args, **kwargs: events.append("guide")):
+            instance.run_elite_discovery()
+        first, last = [i for i, event in enumerate(events) if event == "files"]
+        self.assertEqual(sum(event.startswith("save:") for event in events[:first]), 3)
+        self.assertNotIn("save:" + replay.home.GUEST, events[first:last + 1])
+        self.assertEqual(sum(event.startswith("save:") for event in events[last + 1:]), 3)
+        self.assertIn("checked:True", events)
+
 
 if __name__ == "__main__":
     unittest.main()

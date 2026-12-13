@@ -291,6 +291,11 @@ class Replay(previous.Replay):
         self.start()
         for name in SUBJECTS:
             self.login(name)
+        # Native login can equip carried armor and normalize ordinary saved
+        # fields. Establish a persisted baseline before opening the read-only
+        # command window; explicit saves are never part of that window.
+        for name in SUBJECTS:
+            self.command(name, "save", "Player saved.")
         assets = {name: self.elite_assets(name) for name in SUBJECTS}
         records = {name: self.bounty_state(name) for name in SUBJECTS}
         files = self.hunter_files()
@@ -306,11 +311,23 @@ class Replay(previous.Replay):
                                    ("elite " + home.STRANGER, "Usage: elites (alias: elite)")):
                 journal.wrapped_command(self.clients[name], line, expected,
                                         paginate=line.startswith("help "), empty_page_eof=True)
+        observed_files = self.hunter_files()
+        changed_paths = sorted(path for path in set(files) | set(observed_files)
+                               if files.get(path) != observed_files.get(path))
+        if changed_paths:
+            raise RuntimeError("Elite guide reads changed saved files: " + ", ".join(changed_paths))
         for name in SUBJECTS:
             self.command(name, "save", "Player saved.")
-        self.check(stage.DISCOVERY_CHECK,
-                   files == self.hunter_files() and records == {n: self.bounty_state(n) for n in SUBJECTS} and
-                   assets == {n: self.elite_assets(n) for n in SUBJECTS})
+        for name in SUBJECTS:
+            after_assets, after_record = self.elite_assets(name), self.bounty_state(name)
+            changed_assets = sorted(key for key in set(assets[name]) | set(after_assets)
+                                    if assets[name].get(key) != after_assets.get(key))
+            changed_record = sorted(key for key in set(records[name]) | set(after_record)
+                                    if records[name].get(key) != after_record.get(key))
+            if changed_assets or changed_record:
+                raise RuntimeError("Elite guide save changed " + name + " fields: assets=" +
+                                   ",".join(changed_assets) + "; bounty=" + ",".join(changed_record))
+        self.check(stage.DISCOVERY_CHECK, True)
         self.drop()
         self.stop()
 
