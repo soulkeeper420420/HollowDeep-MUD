@@ -209,7 +209,8 @@ class Replay(previous.Replay):
         self.command(hero, "save", "Player saved.")
         after = self.snapshot(hero)
         key = "f"*30 + "8f"
-        if (after["inventory_nodes"] != before["inventory_nodes"]+2 or
+        if ({obj["id"] for obj in after["inventory"]} - {obj["id"] for obj in before["inventory"]} != {97998, 97999} or
+                after["inventory_nodes"] != before["inventory_nodes"]+2 or
                 after["receipts"][key][40:48] != "00000003" or
                 any(before[k] != after[k] for k in ("gold","experience","home","roster"))):
             raise RuntimeError("Unexpected merchant transaction")
