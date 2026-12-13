@@ -448,6 +448,26 @@ static void merchant_transactions(void)
         set.entries[pos].manifest_sha256[40]='f';
         CHECK(!bounty_from_receipts(&set,&invalid));
     }
+    /* An uncertain publication can already be durable. Neither a live
+     * item nor a second publication may follow before reloading. */
+    bounty_reset();
+    owner.parent_rom=&board;
+    old=after;
+    old.redeemed=0;
+    set=initial_receipts;
+    CHECK(bounty_to_receipts(&set,&old));
+    disk_write(&owner,&set);
+    next=old;
+    next.redeemed=1;
+    mutation_start();
+    fault=ATOMIC_UNCERTAIN;
+    CHECK(hd_bounty_update(&owner,&old,&next,0,0)==HD_HOME_UNCERTAIN);
+    CHECK(!owner.first_obj);
+    fault=CLEAN;
+    bounty_read(&after);
+    CHECK(after.redeemed==1);
+    mutation_start();
+    CHECK(hd_bounty_update(&owner,&old,&next,0,0)==HD_HOME_CONFLICT && !atomic_calls);
     owner.parent_rom=NULL;
 }
 

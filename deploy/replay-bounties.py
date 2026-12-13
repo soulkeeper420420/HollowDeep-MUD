@@ -41,7 +41,7 @@ class Replay(previous.Replay):
     def bounty_fixture(self, operation, name=None):
         if operation == "bounty-state" and name in (home.GUEST, home.STRANGER, home.BUYER):
             arguments, window = [operation, name], contextlib.nullcontext()
-        elif operation in ("bounty-setup", "bounty-reset-spawns") and name is None:
+        elif operation in ("bounty-setup", "bounty-reset-spawns", "bounty-standing") and name is None:
             arguments, window = [operation], self.mutation_window()
         else:
             raise RuntimeError("Unknown bounty fixture operation or synthetic identity")
@@ -195,6 +195,51 @@ class Replay(previous.Replay):
         self.stop()
 
 
+    def run_outfitter(self, binary, previous_binary):
+        hero = home.GUEST
+        self.bounty_fixture("bounty-standing")
+        self.start()
+        self.login(hero)
+        self.command(hero, "bounty rank", "Brownhaven standing: 20")
+        self.command(hero, "bounty redeem saltwatch", "Visit Oceancrest")
+        before = self.snapshot(hero)
+        self.command(hero, "bounty redeem lantern", "You receive Brownhaven Lantern Cloak")
+        self.command(hero, "bounty redeem havenring", "You receive Brownhaven Watch Ring")
+        self.command(hero, "bounty redeem lantern", "already redeemed")
+        self.command(hero, "save", "Player saved.")
+        after = self.snapshot(hero)
+        key = "f"*30 + "8f"
+        if (after["inventory_nodes"] != before["inventory_nodes"]+2 or
+                after["receipts"][key][40:48] != "00000003" or
+                any(before[k] != after[k] for k in ("gold","experience","home","roster"))):
+            raise RuntimeError("Unexpected merchant transaction")
+        self.drop()
+        self.stop(abrupt=True)
+        # A private bind mount changes only the executable inside this worker.
+        subprocess.run(["mount","--bind",str(previous_binary),str(binary)],check=True)
+        try:
+            self.start()
+            self.login(hero)
+            self.command(hero, "bounty rank", "Contracts claimed: 2")
+            self.command(hero, "save", "Player saved.")
+            self.drop()
+            self.stop()
+        finally:
+            subprocess.run(["umount",str(binary)],check=True)
+        self.start()
+        self.login(hero)
+        self.command(hero, "bounty redeem havenring", "already redeemed")
+        self.command(hero, "bounty redeem lantern", "already redeemed")
+        self.command(hero, "inventory", "Brownhaven Lantern Cloak")
+        self.command(hero, "inventory", "Brownhaven Watch Ring")
+        final = self.snapshot(hero)
+        self.check("outfitter delivery and legacy save rollback",
+                   final["receipts"][key] == after["receipts"][key] and
+                   final["inventory_nodes"] == after["inventory_nodes"])
+        self.drop()
+        self.stop()
+
+
 def worker(config_path):
     config = json.loads(home.regular(config_path).read_text())
     if (os.geteuid() != 0 or os.getpid() != 1 or
@@ -212,6 +257,10 @@ def worker(config_path):
             raise RuntimeError("Bounty replay files differ from the candidate")
         replay.run_voidrealm(True, True, True, True, True)
         replay.run_bounties()
+        old = config_path.parent / "rollback-engine"
+        if home.digest(home.regular(old)) != config["previous"]:
+            raise RuntimeError("Wrong rollback binary")
+        replay.run_outfitter(binary, old)
         replay.check("native bounty store failures and corruption", True)
         replay.check("regional bounty command and rotation boundaries", True)
         if (home.digest(home.regular(binary)) != config["binary"] or
@@ -254,8 +303,11 @@ def run(candidate, output):
     defines = ("HD_OCEANCREST_REPLAY", "HD_VOID_REALM_REPLAY", "HD_VOID2_REPLAY", "HD_VOIDWARDS_REPLAY")
     fixture = home.build_fixture(candidate, output, adapter, defines)
     home.prepare_rootfs(candidate, fixture, output, adapter, sorted(stage.HELP))
+    old = output / "rollback-engine"
+    old.write_bytes(home.regular(Path("/srv/hollowdeep/world") / stage.BINARY).read_bytes())
+    old.chmod(0o755)
     config = output / "replay-config.json"
-    config.write_text(json.dumps({"host_namespaces": home.namespaces(), "binary": manifest["candidate"][stage.BINARY],
+    config.write_text(json.dumps({"previous": manifest["baseline"][stage.BINARY], "host_namespaces": home.namespaces(), "binary": manifest["candidate"][stage.BINARY],
                                   "world": {name: manifest["candidate"][name] for name in stage.HELP},
                                   "manifest": home.digest(raw)}) + "\n")
     with (output / "replay.log").open("wb") as log:

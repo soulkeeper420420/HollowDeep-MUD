@@ -20,6 +20,7 @@ PATCHED = ("Makefile", "hd_player_store.c")
 HELP = sheet.HELP | {"help/help.248", "help/help.249"}
 TARGETS = {BINARY, *HELP, *(f"src_3.00/{name}" for name in (*NEW, *PATCHED))}
 CHECKS = sheet.CHECKS | {
+    "outfitter delivery and legacy save rollback",
     "regional boards and native help", "contract acceptance and natural target credit",
     "contract progress survives reconnect and restart", "contract claim pays once and preserves assets",
     "weekly elite contract and private history", "native bounty store failures and corruption",
