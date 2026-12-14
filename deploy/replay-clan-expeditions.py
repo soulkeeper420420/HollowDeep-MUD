@@ -37,7 +37,7 @@ wards = load("ward_stage", "stage-wards.py")
 
 
 def replay_help(config):
-    if config.get("bonus_banners"):
+    if config.get("bonus_banners") or config.get("flag_atlas"):
         return {"help/help.94", "help/help.95"}
     if config.get("sheet"):
         return defense.HELP | {"help/spell.63", "help/help.248"}
