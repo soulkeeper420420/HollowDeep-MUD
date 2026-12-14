@@ -21,6 +21,7 @@
 #define HD_MONSTER_ELITE_FREQUENT 2
 #define HD_MONSTER_BOSS 3
 #define HD_ROOM_NO_ENTRY 1
+#define HD_ROOM_SANCTUARY 2
 #define HD_EXIT_NO_PASSAGE 1
 typedef struct { unsigned char bits[32]; } hd_bank;
 
@@ -103,6 +104,23 @@ static inline int hd_exit_key(char key[80], int room_id, const char *name, size_
     }
     folded[n] = 0;
     return snprintf(key, 80, "%d-%s", room_id, folded) < 80;
+}
+
+/* A missing room policy retains native rules. An unreadable policy
+ * fails closed for the reviewed combat paths. */
+static inline int hd_sanctuary_status(int room_id)
+{
+    char key[80];
+    hd_bank bank;
+    if (!hd_room_key(key, room_id)) return -1;
+    if (!hd_bank_read(&bank, 'R', key)) return -1;
+    return hd_bit(&bank, HD_ROOM_SANCTUARY) ? 1 : 0;
+}
+
+static inline const char *hd_sanctuary_message(int status)
+{
+    return status > 0 ? "Sanctuary prevents hostile combat here." :
+        "Room combat policy unavailable. Ask a DM to review this room.";
 }
 
 enum hd_route_result {
