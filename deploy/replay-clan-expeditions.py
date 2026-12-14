@@ -37,6 +37,8 @@ wards = load("ward_stage", "stage-wards.py")
 
 
 def replay_help(config):
+    if config.get("item_marks"):
+        return {"help/help.245", "help/help.95"}
     if config.get("bonus_banners") or config.get("flag_atlas"):
         return {"help/help.94", "help/help.95"}
     if config.get("sheet"):
@@ -366,6 +368,33 @@ class Replay(ocean.Replay):
         self.drop()
         self.stop()
 
+    def run_item_marks(self):
+        self.fixture("seed")
+        player = home.GUEST
+        self.start()
+        self.login(player)
+        self.command(player, "id moonring", "BIND_ON_EQUIP")
+        self.command(player, "wear moonring", "You wear")
+        self.command(player, "id moonring", "Bound to " + player)
+        self.command(player, "remove moonring", "You removed")
+        self.command(player, "drop moonring", "Item protection")
+        self.command(player, "drop all", "Protected item")
+        self.check("binding and drop protection", True)
+        self.command(player, "salvage moonring confirm", "cannot be salvaged")
+        self.command(player, "salvage rustplate", "metal scrap")
+        self.command(player, "salvage rustplate confirm", "You recover one metal scrap")
+        self.command(player, "salvage scrap confirm", "cannot be salvaged")
+        self.check("salvage and item permissions", True)
+        self.command(player, "save", "Player saved")
+        self.drop()
+        self.stop(abrupt=True)
+        self.start()
+        self.login(player)
+        self.command(player, "id moonring", "Bound to " + player)
+        self.command(player, "id scrap", "metal scrap")
+        self.check("marks survive restart", True)
+        self.drop()
+
     def run_staff_events(self):
         self.fixture("seed")
         admin, mod, target = home.OWNER, home.GUEST, home.STRANGER
@@ -600,12 +629,15 @@ def worker(config_path):
     try:
         binary = replay.rootfs / "bin/hollowdeep"
         expected = replay_help(cfg)
-        if not any(cfg.get(mode) for mode in ("voidrealm", "room_heal", "wards", "elemental_mastery", "staff_events", "artifact_night")):
+        if not any(cfg.get(mode) for mode in ("item_marks", "voidrealm", "room_heal", "wards", "elemental_mastery", "staff_events", "artifact_night")):
             expected |= {f"rooms/r{number:05}" for number in stage.ROOMS}
         if (set(cfg["world"]) != expected or home.digest(home.regular(binary)) != cfg["binary"] or
                 any(home.digest(home.regular(replay.rootfs / name)) != sha for name, sha in cfg["world"].items())):
             raise RuntimeError("Replay inputs differ from the tested candidate.")
-        if cfg.get("voidrealm"):
+        if cfg.get("item_marks"):
+            replay.run_item_marks()
+            checks = {"binding and drop protection", "salvage and item permissions", "marks survive restart"}
+        elif cfg.get("voidrealm"):
             replay.run_voidrealm(cfg.get("staff_titles"), cfg.get("void2"), cfg.get("voidwards"), cfg.get("mirror5"), cfg.get("sheet"))
             checks = tier.CHECKS if cfg.get("void2") else voidrealm.CHECKS
             if cfg.get("voidwards"):
@@ -673,6 +705,8 @@ def run(candidate, output):
     output.mkdir(mode=0o700)
     adapter = SimpleNamespace(party=stage.party, BINARY=stage.BINARY)
     defines = ("HD_OCEANCREST_REPLAY",)
+    if manifest.get("item_marks"):
+        defines += ("HD_ITEM_REPLAY",)
     if manifest.get("amenities"):
         defines += ("HD_GUILD_AMENITIES_REPLAY",)
     if manifest.get("elemental_mastery"):
@@ -700,6 +734,7 @@ def run(candidate, output):
                                   "world": world, "manifest": home.digest(raw),
                                   "wardens": manifest.get("wardens", False),
                                   "amenities": manifest.get("amenities", False),
+                                  "item_marks": manifest.get("item_marks", False),
                                   "flag_atlas": manifest.get("flag_atlas", False),
                                   "bonus_banners": manifest.get("bonus_banners", False),
                                   "staff_events": manifest.get("staff_events", False),

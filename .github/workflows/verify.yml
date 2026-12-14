@@ -102,6 +102,8 @@ jobs:
           python3 -B deploy/test_home_ownership_replay.py
           python3 -B deploy/test_journal_stage.py
           python3 -B deploy/test_journal_replay.py
+          python3 -B deploy/test_hunter_services_stage.py
+          python3 -B deploy/test_hunter_item_stage.py
       - name: Generate and check deployment artifacts
         run: |
           python3 deploy/make-console-setup.py

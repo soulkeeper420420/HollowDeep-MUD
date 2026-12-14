@@ -27,3 +27,6 @@ ext1 is separate from native flags. Never use ext numbers with native editors.
 *pflags self lists your active flags. Native DMs can also use *rflags here,
 *xflags north, *oflags sword (inventory) or *mflags goblin (here).
 Use the first keyword. The first matching entry is displayed.
+
+Native DMs: see help identify for *itemflag. Object ext1-ext10 are
+per-copy marks. Inspect the carried item with *oflags <keyword> or id.

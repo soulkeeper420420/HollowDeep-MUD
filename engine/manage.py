@@ -33,6 +33,7 @@ CORE = ('global files1 files2 files3 command1 command2 command3 command4 '
 EXTENSION_COMMANDS = ('hcommands', 'hclass', 'hquest', 'hprofile', 'hstaff', 'hmoderate', 'hstance', 'spells', 'hbuild', 'hdm', 'hbonus', 'dmcommands', 'staffclan', 'skills')
 GAME_COMMANDS = (
     (245, 'identify', 'hd_identify'), (245, 'id', 'hd_identify'),
+    (245, 'salvage', 'hd_identify'), (245, '*itemflag', 'hd_identify'),
     (246, 'log', 'hd_game_log'),
     (6, 'i', 'inventory'), (6, 'in', 'inventory'), (6, 'inv', 'inventory'),
     (11, 'eq', 'equipment'),
@@ -48,7 +49,7 @@ COMMAND_TABLE = tuple((number, name, name) for number, name in enumerate(EXTENSI
 ) + GAME_COMMANDS
 EXTENSION_SOURCES = tuple(f'{name}.{suffix}' for name in
                           ('hollowdeep', 'hollowdeep_net', 'hollowdeep_staff', 'hollowdeep_stance', 'hollowdeep_build', 'hollowdeep_ranges', 'hollowdeep_bonus', 'hollowdeep_help', 'hollowdeep_social', 'hollowdeep_learning', 'hollowdeep_remort', 'hollowdeep_home', 'hollowdeep_game')
-                          for suffix in ('c', 'h')) + ('hd_home_store.h', 'hd_home_record.h', 'hollowdeep_journal.inc', 'hd_flags.h', 'hd_flag_catalog.inc')
+                          for suffix in ('c', 'h')) + ('hd_home_store.h', 'hd_home_record.h', 'hollowdeep_journal.inc', 'hd_flags.h', 'hd_flag_catalog.inc', 'hd_item_flags.h', 'hd_item_commands.inc')
 EXTRA_HELP = tuple(f'help.{number}' for number in (14, 39, 46, 78, 81, 82, 83, 100, 109, 123, 147, 148, 149, -2))
 EXTENSION_HELP = tuple(dict.fromkeys(f'help.{number}' for number, _, _ in COMMAND_TABLE if number >= 84)) + EXTRA_HELP
 
@@ -377,6 +378,11 @@ def apply_compatibility(work, admin):
             raise ValueError('Expected all four native coin pickup checks')
         return text.replace(anchor, 'if(!hd_bonus_can_take_gold(ply_ptr, obj_ptr) || weight_ply(ply_ptr) + weight_obj(obj_ptr) >')
     edit('command2.c', gold_pickup)
+    spec = importlib.util.spec_from_file_location('item_hooks', ROOT / 'item_hooks.py')
+    hooks = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(hooks)
+    for module in hooks.MODULES:
+        edit(module, lambda text: hooks.patch(module, text))
     original_make = (source / 'Makefile').read_text()
     makefile = ('# Hollowdeep development build of original Mordor 3.00. Original notices retained.\n'
                 'CC ?= cc\n'
@@ -387,7 +393,7 @@ def apply_compatibility(work, admin):
                 'LDFLAGS = -m32\nLDLIBS = -lm\n'
                 'OBJECTS = ' + ' '.join(f'{name}.o' for name in CORE) + '\n\n'
                 'frp.new: $(OBJECTS)\n\t$(CC) $(LDFLAGS) $(OBJECTS) -o $@ $(LDLIBS)\n'
-                '%.o: %.c mstruct.h mtype.h mextern.h hollowdeep.h hollowdeep_net.h hollowdeep_staff.h hollowdeep_stance.h hollowdeep_build.h hollowdeep_ranges.h hollowdeep_bonus.h hollowdeep_help.h hollowdeep_social.h hollowdeep_learning.h hollowdeep_remort.h hollowdeep_home.h hollowdeep_game.h hd_home_store.h hd_home_record.h hd_flags.h hd_flag_catalog.inc\n\t$(CC) $(CFLAGS) -c $< -o $@\n'
+                '%.o: %.c mstruct.h mtype.h mextern.h hollowdeep.h hollowdeep_net.h hollowdeep_staff.h hollowdeep_stance.h hollowdeep_build.h hollowdeep_ranges.h hollowdeep_bonus.h hollowdeep_help.h hollowdeep_social.h hollowdeep_learning.h hollowdeep_remort.h hollowdeep_home.h hollowdeep_game.h hd_home_store.h hd_home_record.h hd_flags.h hd_flag_catalog.inc hd_item_flags.h hd_item_commands.inc\n\t$(CC) $(CFLAGS) -c $< -o $@\n'
                 'hollowdeep.o: hollowdeep_journal.inc\n'
                 'clean:\n\trm -f $(OBJECTS) frp.new\n.PHONY: clean\n')
     (source / 'Makefile').write_text(makefile)

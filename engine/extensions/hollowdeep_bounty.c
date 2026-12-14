@@ -229,8 +229,10 @@ static int board_at(const creature *player)
 
 void hd_bounty_room_notice(creature *player)
 {
-    if (session(player) && board_at(player) >= 0)
+    if (session(player) && board_at(player) >= 0) {
         print(player->fd, "A regional bounty board stands here. Type bounty to read it.\n");
+        print(player->fd, "A Hunter's Guild desk shares the board. Type bounty services for its services.\n");
+    }
 }
 
 static int contract_index(const char *id)
@@ -275,6 +277,8 @@ static void help(creature *player)
     print(player->fd, "bounty info <id> | bounty accept <id>\n");
     print(player->fd, "bounty active | bounty claim | bounty abandon\n");
     print(player->fd, "bounty history | bounty rank\nbounty merchant | bounty redeem <key>\n");
+    print(player->fd, "bounty services | bounty dossier <id>\n");
+    print(player->fd, "Tracker (10 reputation) unlocks verified dossiers at any regional Guild desk.\n");
     print(player->fd, "Accept and claim at the contract's board; weekly hunts use any board.\n");
     print(player->fd, "One active contract. Accepted work never expires at a board refresh.\n");
     print(player->fd, "Daily boards: 00:00 UTC. Weekly hunt: Monday 00:00 UTC.\n");
@@ -375,6 +379,7 @@ static void guild_record(creature *player, const struct hd_bounty_record *state,
     if (seals == 3) print(player->fd, "Honor: Three Roads\n");
     if (trophies == 3) print(player->fd, "Honor: Crown of the Hunt\n");
     if (seals == 3 && trophies == 3) print(player->fd, "Guild distinction: Master of the Nine\n");
+    print(player->fd, "Guild desks: bounty services | bounty dossier <id> (Tracker, at any regional board)\n");
     if (state->active_id) { show_active(player, state); return; }
     /* Prefer a missing seal or trophy, then the highest reputation. */
     for (i = 0; i < (int)HD_BOUNTY_CONTRACTS; ++i) {
@@ -405,6 +410,7 @@ static void show_boards(creature *player, const struct hd_bounty_record *state, 
     show_offer(player, state, 6 + (int)(((day + 3) / 7) % 3), day);
     print(player->fd, "Daily refresh: 00:00 UTC. Weekly refresh: Monday 00:00 UTC.\n");
     print(player->fd, "bounty info <id> | bounty accept <id> | bounty active\n");
+    print(player->fd, "Guild desks: bounty services | bounty dossier <id>\n");
     if (state->active_id) print(player->fd, "You have an active contract; finish or abandon it before accepting another.\n");
 }
 
@@ -424,6 +430,108 @@ static void show_rank(creature *player, const struct hd_bounty_record *state)
         print(player->fd, "Daily claims build local standing. See bounty merchant for rewards.\n");
     }
     print(player->fd, "Hunter rank is an earned honor; it does not change your staff title.\n");
+}
+
+static void show_merchant(creature *player, const struct hd_bounty_record *state)
+{
+    unsigned i;
+    print(player->fd, "Regional outfitters | bounty redeem <key> at the issuing board\n");
+    for (i = 0; i < 6; ++i) {
+        const struct hd_service_reward *r = &hd_service_catalog()[i];
+        if (!(i % 2)) print(player->fd, "%s | %s | %u standing\n", boards[i / 2].name,
+            boards[i / 2].place, state->local.earned[i / 2]);
+        print(player->fd, "  %s [%s] %u required - %s\n", r->name, r->key, r->points,
+            state->redeemed & (1U << i) ? "claimed" :
+            state->local.earned[i / 2] >= r->points ? "available" : "locked");
+    }
+}
+
+static void show_guild_desks(creature *player)
+{
+    unsigned i;
+    int here = board_at(player);
+    for (i = 0; i < sizeof boards / sizeof boards[0]; ++i)
+        print(player->fd, "  %s - %s%s\n", boards[i].name, boards[i].place,
+              here == (int)i ? " [You are here]" : "");
+}
+
+static void show_guild_services(creature *player, const struct hd_bounty_record *state)
+{
+    int here = board_at(player);
+    print(player->fd, "HUNTER'S GUILD / SERVICES\n");
+    if (!state->completed)
+        print(player->fd, "Dossiers: locked until your first successful bounty claim earns a Guild charter.\n");
+    else if (state->reputation < 10)
+        print(player->fd, "Dossiers: locked until Tracker (10 reputation; %u more needed).\n",
+              10 - state->reputation);
+    else if (here < 0)
+        print(player->fd, "Dossiers: unlocked. Visit a Guild desk at any regional bounty board.\n");
+    else
+        print(player->fd, "Dossiers: ready at the %s Guild desk.\n", boards[here].name);
+    print(player->fd, "Use bounty dossier <id> for any of the nine contracts, including unposted offers.\n");
+    print(player->fd, "Guild desks share the regional bounty boards:\n");
+    show_guild_desks(player);
+    print(player->fd, "Reading a dossier leaves your current contract unchanged.\n");
+    show_merchant(player, state);
+    print(player->fd, "Outfitters keep their local-standing requirements. Redemption does not spend standing.\n");
+}
+
+static void show_guild_dossier(creature *player, const struct hd_bounty_record *state, int index)
+{
+    static const struct { int flag; const char *label; } traits[] = {
+        {MAGGRE, "aggressive"}, {MGAGGR, "aggressive toward good characters"},
+        {MEAGGR, "aggressive toward evil characters"}, {MFOLLO, "pursues attackers"},
+        {MFLEER, "may flee"}, {MPOISS, "poisoning attacks"}, {MUNDED, "undead"},
+        {MMAGIC, "spellcasting"}, {MBRETH, "breath weapon"},
+        {MMGONL, "unharmed by weapon attacks"}, {MENONL, "requires enchanted weapons for weapon damage"},
+        {MDINVI, "detects invisibility"}, {MRMAGI, "magic resistance"},
+        {MENEDR, "energy drain"}, {MDISEA, "disease attacks"},
+        {MDISIT, "dissolves equipment"}, {MRBEFD, "stun resistance"},
+        {MNOCIR, "resists circling"}, {MBLNDR, "blinding attacks"}, {MUNKIL, "cannot be harmed"}
+    };
+    const struct bounty_contract *c = &contracts[index];
+    creature *base = NULL;
+    unsigned i, shown = 0;
+    if (!state->completed) {
+        print(player->fd, "Claim your first bounty to earn a Hunter's Guild charter before requesting a dossier.\n");
+        return;
+    }
+    if (state->reputation < 10) {
+        print(player->fd, "Guild dossiers require Tracker (10 reputation; %u more needed).\n",
+              10 - state->reputation);
+        return;
+    }
+    if (board_at(player) < 0) {
+        print(player->fd, "Visit a Hunter's Guild desk at any regional bounty board to read a dossier:\n");
+        show_guild_desks(player);
+        return;
+    }
+    /* load_crt supplies an owned template copy. Inspect no live encounter,
+     * register no spawn provenance, and release the copy on every path. */
+    if (load_crt(c->monster, &base) < 0 || !base) {
+        if (base) free_crt(base);
+        print(player->fd, "The Guild cannot verify that target's template right now. Try again later.\n");
+        return;
+    }
+    if (base->type != MONSTER || base->level <= 0 || base->hpmax <= 0 ||
+        strnlen(base->name, sizeof base->name) == sizeof base->name || strcmp(base->name, c->target)) {
+        free_crt(base);
+        print(player->fd, "The Guild cannot verify that target's template. Ask staff to check the dossier.\n");
+        return;
+    }
+    print(player->fd, "HUNTER'S GUILD / DOSSIER\n");
+    print(player->fd, "%s [%s]\nTarget: %s in %s.\n", c->title, c->id, base->name, c->region);
+    print(player->fd, "Template level: %d | Maximum HP: %d\n", (int)base->level, (int)base->hpmax);
+    print(player->fd, "Recorded combat traits: ");
+    for (i = 0; i < sizeof traits / sizeof traits[0]; ++i) if (F_ISSET(base, traits[i].flag)) {
+        print(player->fd, "%s%s", shown ? "; " : "", traits[i].label);
+        ++shown;
+    }
+    if (!shown) print(player->fd, "no listed combat flags are set");
+    print(player->fd, ".\n");
+    free_crt(base);
+    print(player->fd, "Guild records describe the base creature. Conditions during an encounter may differ.\n");
+    print(player->fd, "Use bounty info %s for contract requirements and rewards.\n", c->id);
 }
 
 static void show_history(creature *player, const struct hd_bounty_record *state)
@@ -482,16 +590,15 @@ int hd_bounty(creature *player, cmd *command)
     if (words == 2 && !strcmp(action, "active")) { show_active(player, &state); return 0; }
     if (words == 2 && !strcmp(action, "history")) { show_history(player, &state); return 0; }
     if (words == 2 && !strcmp(action, "rank")) { show_rank(player, &state); return 0; }
+    if (words == 2 && !strcmp(action, "services")) { show_guild_services(player, &state); return 0; }
+    if (words == 3 && !strcmp(action, "dossier")) {
+        index = contract_index(argument);
+        if (index < 0) goto unknown;
+        show_guild_dossier(player, &state, index);
+        return 0;
+    }
     if (words == 2 && !strcmp(action,"merchant")) {
-        print(player->fd,"Regional outfitters | bounty redeem <key> at the issuing board\n");
-        for (i=0; i<6; ++i) {
-            const struct hd_service_reward *r=&hd_service_catalog()[i];
-            if (!(i%2)) print(player->fd,"%s | %s | %u standing\n",boards[i/2].name,
-                boards[i/2].place,state.local.earned[i/2]);
-            print(player->fd,"  %s [%s] %u required - %s\n",r->name,r->key,r->points,
-                state.redeemed & (1U<<i) ? "claimed" :
-                state.local.earned[i/2]>=r->points ? "available" : "locked");
-        }
+        show_merchant(player, &state);
         return 0;
     }
     if (words == 3 && !strcmp(action,"redeem")) {

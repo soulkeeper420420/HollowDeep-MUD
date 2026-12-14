@@ -1,10 +1,12 @@
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 from struct import pack, pack_into
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from export import collect
 
@@ -48,7 +50,9 @@ class AtlasExportTest(unittest.TestCase):
             self.assertEqual(result["groups"][0], [20, "Kista", 20, 40, 1, 2002])
             self.assertEqual(result["skipped"], 1)
 
-    def test_oceancrest_uses_membership_routes_and_exports_only_the_clan_tag(self):
+    @patch('export.datetime')
+    def test_oceancrest_uses_membership_routes_and_exports_only_the_clan_tag(self, clock):
+        clock.now.return_value = datetime(2026, 12, 13, 0, 0, tzinfo=timezone.utc)
         with tempfile.TemporaryDirectory() as scratch:
             path = Path(scratch)
             rooms, data = path / "rooms", path / "hollowdeep-data"
