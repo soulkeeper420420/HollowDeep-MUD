@@ -173,5 +173,54 @@ class SuccessorTest(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             module.verify_replay_candidate(self.output, self.hunter_dir, hunter=self.hunter, items=self.items)
 
+replay = module.load("combined_replay_test", "replay-hunter-item-marks.py")
+
+
+class ReceiptTest(unittest.TestCase):
+    def setUp(self):
+        self.manifest, self.binary = "a" * 64, "b" * 64
+        self.hunter_checks = {"hunter discovery", "hunter persistence"}
+        self.items = self.record(replay.ITEM_CHECKS)
+        self.hunter = self.record(self.hunter_checks)
+
+    def record(self, checks):
+        return {"status": "passed", "manifest": self.manifest,
+                "binary": self.binary, "checks": sorted(checks)}
+
+    def combine(self):
+        return replay.combined_receipt(self.items, self.hunter, self.manifest,
+                                       self.binary, self.hunter_checks)
+
+    def test_both_exact_receipts_required(self):
+        result = self.combine()
+        self.assertEqual(set(result["checks"]), replay.ITEM_CHECKS | self.hunter_checks)
+        self.assertIn("not authorized", result["activation"])
+
+    def test_hunter_receipt_for_other_binary_refused(self):
+        self.hunter["binary"] = "c" * 64
+        with self.assertRaises(RuntimeError):
+            self.combine()
+
+    def test_wrong_item_manifest_refused(self):
+        self.items["manifest"] = "c" * 64
+        with self.assertRaises(RuntimeError):
+            self.combine()
+
+    def test_duplicate_and_missing_checks_refused(self):
+        self.items["checks"][0] = self.items["checks"][1]
+        with self.assertRaises(RuntimeError):
+            self.combine()
+
+    def test_incomplete_status_refused(self):
+        self.hunter["status"] = "failed"
+        with self.assertRaises(RuntimeError):
+            self.combine()
+
+    def test_extra_hunter_check_refused(self):
+        self.hunter["checks"].append("unreviewed")
+        with self.assertRaises(RuntimeError):
+            self.combine()
+
+
 if __name__ == "__main__":
     unittest.main()
