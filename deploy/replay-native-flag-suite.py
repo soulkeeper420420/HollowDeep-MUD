@@ -2,14 +2,15 @@
 """Replay new world and player policies on the exact private flag-suite executable.
 
 This is a supplementary native replay, not the full activation receipt.
-It does not certify the inherited 27 Hunter/Item checks or actual mounted
-travel, which require their own scenarios. All records are synthetic.
+It does not certify the inherited 27 Hunter/Item checks or DM-only monster
+configuration, which require their own scenarios. All records are synthetic.
 """
 import argparse
 import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import signal
 import socket
 import subprocess
@@ -24,6 +25,13 @@ CHECKS = {
     "sanctuary denies hostile melee but permits ordinary exit",
     "walking through mount-restricted room and exit",
 }
+MOUNT_CHECKS = {
+    "real Horse purchase and mounted directional denial preserves Endurance",
+    "mounted room closure and riding state survive reconnect and restart",
+    "unrestricted mounted movement saves room and Endurance together",
+    "dismounted owner can walk through mount restrictions",
+}
+MOUNT_RECEIPTS = {f"ffffffffffffffffffffffffffffff{n:02x}" for n in range(0x80, 0x84)}
 
 
 def load(name, filename):
@@ -37,7 +45,8 @@ def seed_policy(replay, category, key, bits):
     """Set only a known synthetic world bank while the disposable server is stopped."""
     if replay.clients or (replay.process is not None and replay.process.poll() is None):
         raise RuntimeError("Stop the isolated realm before seeding a policy")
-    allowed = {("R", "1"), ("R", "128"), ("X", "1-east")}
+    allowed = {("R", "1"), ("R", "128"), ("X", "1-east"),
+               ("X", "2002-north"), ("R", "8910")}
     if (category, key) not in allowed or not 0 <= bits < 8:
         raise RuntimeError("Unexpected synthetic route policy")
     directory = replay.rootfs / "hollowdeep-data/flags-v1"
@@ -119,6 +128,117 @@ def play(replay, home):
     replay.stop()
 
 
+def endurance(text):
+    """Accept ANSI-coloured status text, but never an unrelated HP/MP prompt."""
+    clean = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", text)
+    values = re.findall(r"\bEndurance\s*:?\s*(\d+)\s*/\s*(\d+)\b", clean, re.I)
+    if len(values) != 1:
+        raise RuntimeError("Expected one authoritative mounted Endurance value")
+    current, maximum = map(int, values[0])
+    if not 0 <= current <= maximum or maximum <= 0:
+        raise RuntimeError("Invalid mounted Endurance value")
+    return current, maximum
+
+
+def mount_state(replay, name):
+    response = replay.command(name, "mount status", re.compile(r"Endurance", re.I))
+    charge = endurance(response)
+    replay.command(name, "save", "Player saved.")
+    saved = replay.snapshot(name)
+    receipts = saved["receipts"]
+    if not MOUNT_RECEIPTS.issubset(receipts) or any(
+            not re.fullmatch(r"[0-9a-f]{64}", receipts[key]) for key in MOUNT_RECEIPTS):
+        raise RuntimeError("Incomplete authoritative mount snapshot")
+    return saved["room"], saved["gold"], charge, {key: receipts[key] for key in MOUNT_RECEIPTS}
+
+
+def play_mounts(replay, home):
+    rider, walker = home.GUEST, home.STRANGER
+    replay.fixture("seed")
+    seed_policy(replay, "X", "2002-north", 2)  # NO_MOUNTS exit only
+    replay.start()
+    replay.login(rider)
+    replay.login(walker)
+    initial = replay.snapshot(rider)
+    if initial["room"] != 2002 or initial["gold"] < 500:
+        raise RuntimeError("Expected the fixed synthetic Kista rider with purchase funds")
+    replay.command(rider, "mount buy", re.compile(r"\bhorse\b", re.I))
+    replay.command(rider, "retrieve 1", re.compile(r"\bhorse\b", re.I))
+    replay.command(rider, "mount 1", re.compile(r"\bhorse\b", re.I))
+    before = mount_state(replay, rider)
+    if before[0] != 2002 or before[1] != initial["gold"] - 500 or before[2][0] <= 1:
+        raise RuntimeError("Expected purchased Horse and sufficient mounted Endurance")
+    denied = "Dismount before travelling along this route."
+    for command in ("north", "go north"):
+        replay.command(rider, command, denied)
+        if mount_state(replay, rider) != before:
+            raise RuntimeError("Denied exit changed room, gold, Endurance or mount receipts")
+    replay.command(walker, "north", "Kista Stable Lane")
+    replay.command(walker, "save", "Player saved.")
+    if replay.snapshot(walker)["room"] != 8910:
+        raise RuntimeError("Mount-restricted exit incorrectly denied walking")
+    replay.check("real Horse purchase and mounted directional denial preserves Endurance", True)
+
+    replay.drop(rider)
+    replay.login(rider)
+    if mount_state(replay, rider) != before:
+        raise RuntimeError("Mounted state or Endurance changed on reconnect")
+    replay.command(rider, "north", denied)
+    if mount_state(replay, rider) != before:
+        raise RuntimeError("Reconnected rider bypassed exit policy")
+    replay.drop()
+    replay.stop()
+
+    seed_policy(replay, "X", "2002-north", 0)
+    seed_policy(replay, "R", "8910", 4)  # NO_MOUNTS destination only
+    replay.start()
+    replay.login(rider)
+    if mount_state(replay, rider) != before:
+        raise RuntimeError("Mounted state or Endurance changed on restart")
+    for command in ("north", "go north"):
+        replay.command(rider, command, denied)
+        if mount_state(replay, rider) != before:
+            raise RuntimeError("Denied destination changed saved mount state")
+    replay.check("mounted room closure and riding state survive reconnect and restart", True)
+    replay.drop()
+    replay.stop()
+
+    seed_policy(replay, "R", "8910", 0)
+    replay.start()
+    replay.login(rider)
+    if mount_state(replay, rider) != before:
+        raise RuntimeError("Rider state changed before unrestricted travel")
+    replay.command(rider, "north", "Kista Stable Lane")
+    moved = mount_state(replay, rider)
+    if (moved[0] != 8910 or moved[1] != before[1] or
+            moved[2][1] != before[2][1] or moved[2][0] >= before[2][0] or moved[3] == before[3]):
+        raise RuntimeError("Successful mounted travel did not save room and Endurance together")
+    replay.drop(rider)
+    replay.login(rider)
+    if mount_state(replay, rider) != moved:
+        raise RuntimeError("Successful mounted travel was not restored on reconnect")
+    replay.check("unrestricted mounted movement saves room and Endurance together", True)
+
+    replay.command(rider, "dismount", re.compile(r"dismount|horse", re.I))
+    replay.command(rider, "south", "Kista Stables and Exercise Yard")
+    replay.command(rider, "save", "Player saved.")
+    replay.drop()
+    replay.stop()
+    seed_policy(replay, "R", "8910", 4)
+    seed_policy(replay, "X", "2002-north", 2)
+    replay.start()
+    replay.login(rider)
+    replay.command(rider, "go north", "Kista Stable Lane")
+    replay.command(rider, "mount list", re.compile(r"\bhorse\b", re.I))
+    replay.command(rider, "save", "Player saved.")
+    saved = replay.snapshot(rider)
+    if saved["room"] != 8910 or saved["gold"] != before[1] or not MOUNT_RECEIPTS.issubset(saved["receipts"]):
+        raise RuntimeError("Dismounted travel did not preserve mount ownership and gold")
+    replay.check("dismounted owner can walk through mount restrictions", True)
+    replay.drop()
+    replay.stop()
+
+
 def worker(config):
     helpers = load("suite_worker_helpers", "replay-oceancrest-halls.py")
     home, isolation = helpers.home, helpers.isolation
@@ -131,18 +251,23 @@ def worker(config):
     isolation.loopback()
     if {name for _, name in socket.if_nameindex()} != {"lo"}:
         raise RuntimeError("Replay requires loopback-only networking")
+    scenario = cfg.get("scenario", "policies")
+    if scenario not in ("policies", "mounts"):
+        raise RuntimeError("Unknown native flag replay scenario")
+    required = MOUNT_CHECKS if scenario == "mounts" else CHECKS
     replay = helpers.Replay(cfg, config.parent)
     binary = replay.rootfs / "bin/hollowdeep"
     try:
         if home.digest(home.regular(binary)) != cfg["binary"]:
             raise RuntimeError("Isolated executable differs from staged candidate")
-        play(replay, home)
-        if (len(replay.checks) != len(CHECKS) or set(replay.checks) != CHECKS or
+        (play_mounts if scenario == "mounts" else play)(replay, home)
+        if (len(replay.checks) != len(required) or set(replay.checks) != required or
                 home.digest(home.regular(binary)) != cfg["binary"]):
             raise RuntimeError("Incomplete or changed native policy replay")
-        with (config.parent / "policy-replay.json").open("x") as handle:
+        receipt = "mount-replay.json" if scenario == "mounts" else "policy-replay.json"
+        with (config.parent / receipt).open("x") as handle:
             json.dump({"status": "passed", "manifest": cfg["manifest"], "binary": cfg["binary"],
-                       "checks": sorted(CHECKS)}, handle, indent=2, sort_keys=True)
+                       "checks": sorted(required)}, handle, indent=2, sort_keys=True)
             handle.write("\n")
     finally:
         for client in replay.clients.values():
@@ -175,15 +300,20 @@ def run(candidate, predecessor, output, candidate_pin, predecessor_pin, proof_pi
     checks = []
     for name, script, required, receipt, world in (
         ("policies", Path(__file__).resolve(), CHECKS, "policy-replay.json", {}),
+        ("mounts", Path(__file__).resolve(), MOUNT_CHECKS, "mount-replay.json", {}),
         ("mirror", HERE / "replay-mirror-target.py", mirror.CHECKS,
          "mirror-target-replay.json", {mirror.HELP: manifest["replay_world"][mirror.HELP]}),
     ):
         folder = output / name
         folder.mkdir(mode=0o700)
-        fixture = home.build_fixture(candidate, folder, adapter, ("HD_OCEANCREST_REPLAY",))
+        defines = ("HD_OCEANCREST_REPLAY",)
+        if name == "mounts":
+            defines += ("HD_MOUNT_ROUTE_REPLAY",)
+        fixture = home.build_fixture(candidate, folder, adapter, defines)
         home.prepare_rootfs(candidate, fixture, folder, adapter, sorted(world))
         config = folder / "replay-config.json"
-        cfg = {"host_namespaces": home.namespaces(), "manifest": candidate_pin, "binary": binary}
+        cfg = {"host_namespaces": home.namespaces(), "manifest": candidate_pin, "binary": binary,
+               "scenario": name}
         if name == "mirror":
             cfg["help"] = world[mirror.HELP]
         config.write_text(json.dumps(cfg) + "\n")
@@ -207,7 +337,7 @@ def run(candidate, predecessor, output, candidate_pin, predecessor_pin, proof_pi
     with (output / "supplemental-replay.json").open("x") as handle:
         json.dump({"status": "passed", "manifest": candidate_pin, "binary": binary,
                    "checks": sorted(checks),
-                   "activation": "not authorized; inherited and mounted travel replay still required"},
+                   "activation": "not authorized; inherited and DM policy replay still required"},
                   handle, indent=2, sort_keys=True)
         handle.write("\n")
     print(f"PASS: {len(checks)} supplemental native checks on one executable", flush=True)
