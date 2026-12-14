@@ -214,10 +214,22 @@ static const struct hd_flag_entry hd_catalog[] = {
     {'X', XPTHEF, "XPTHEF", "Class selection - Thief"},
     {'X', XPBARD, "XPBARD", "Class selection - Bard"},
     {'X', XPMONK, "XPMONK", "Class selection - Monk"},
+    {'O', 64, "SOULBOUND", "Bound to the owner, protected from transfer and sale"},
+    {'O', 65, "BIND_ON_EQUIP", "Binds on first deliberate equip"},
+    {'O', 66, "NODROP", "Blocks dropping and container placement"},
+    {'O', 67, "NOSELL", "Blocks pawn sales"},
+    {'O', 68, "NOTRADE", "Blocks trading, gifts, theft and floor transfers"},
+    {'O', 69, "QUEST_ITEM", "Protected quest marker without completion credit"},
+    {'O', 70, "SET_PIECE", "Two or four distinct pieces improve AC"},
+    {'O', 71, "SALVAGEABLE", "Reclaim metal scrap with salvage"},
+    {'O', 72, "UNIQUE_EQUIP", "Only one equipped per name"},
+    {'O', 73, "KEPT_ON_DEATH", "Keep equipped item on death"},
     {'P', 64, "MUTE_BONUS", "Mute XP and gold banners via hbonus alerts off"}
 };
 
 #include "hd_flags.h"
+#include "hd_item_flags.h"
+#include <stddef.h>
 #include <strings.h>
 static int flag_contains(const char *text, const char *term)
 {
@@ -288,13 +300,17 @@ static int hd_flags(creature *p, int count, char token[5][32])
         if (term && (exact ? strcasecmp(term, f->name) :
             (!flag_contains(f->name, term) && !flag_contains(f->description, term)))) continue;
         if (bits) {
-            if (category == 'P' && n == 64) active = hd_bit(&prefs, HD_MUTE_BONUS);
+            if (category == 'O' && n >= 64) {
+                const object *obj=(const object *)(bits - offsetof(object,flags));
+                active=hi_mask(obj)!=HI_INVALID && (hi_mask(obj)&(1u<<(n-64)));
+            }
+            else if (category == 'P' && n == 64) active = hd_bit(&prefs, HD_MUTE_BONUS);
             else if (category == 'R' && n == RTRAIN) active = (bits[0] >> RTRAIN) & 15;
             else active = n < (category == 'X' ? 32u : 64u) && (bits[n/8] & (1u << (n%8)));
             if (!active) continue;
         }
         if (total++ / 12 != page-1) continue;
-        if (n == 64) print(p->fd, "P ext1 ");
+        if (n >= 64) print(p->fd, "%c ext%d ", f->category, (int)n-63);
         else if (f->category == 'R' && n == RTRAIN) print(p->fd, "R 4-7 ");
         else print(p->fd, "%c %d ", f->category, (int)n+1);
         print(p->fd, "%s%s%s - %s\n", color ? (bits ? "\033[1;32m" : "\033[36m") : "",

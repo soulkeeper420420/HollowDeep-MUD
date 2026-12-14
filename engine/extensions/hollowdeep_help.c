@@ -21,6 +21,7 @@ extern struct { char *splstr; int splno; int (*splfn)(); } spllist[];
 int hd_native_command_allowed(creature *player, int number)
 {
     if (!player || player->type != PLAYER) return 0;
+    if (number == HD_IDENTIFY_COMMAND) return player->class >= DM;
     if (number == 94) return hd_staff_rank(hd_staff_role(player)) >= 1;
     if (number == 95) return player->class >= CARETAKER || hd_staff_rank(hd_staff_role(player)) >= 1;
     if (player->class < CARETAKER) return 0;

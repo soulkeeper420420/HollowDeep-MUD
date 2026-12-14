@@ -13,3 +13,32 @@ Examples: id sword
           identify shield
 
 Other shortcuts: inv for inventory, eq for equipment.
+
+ITEM MARKS
+Inspect a specific copy with id. Marked copies can differ even with the
+same name. BIND_ON_EQUIP binds on wear, wear all, wield or hold. Login
+leaves unbound pieces in inventory. SOULBOUND names the owner and prevents
+sale, transfer and floor drops. QUEST_ITEM protects a copy the same way
+without awarding quest progress. NODROP prevents floor drops. NOTRADE also
+blocks gifts, transport, theft and barter. NOSELL prevents pawning.
+Transfer, sale and drop restrictions also block putting the item into
+containers. Drop individual items if a protected item blocks drop all.
+KEPT_ON_DEATH retains equipment on death. It does not prevent breakage.
+UNIQUE_EQUIP allows one equipped copy per item name. SET_PIECE armor
+with one set number grants 2 better AC for two distinct names or 5 for
+four. Only the strongest set counts. Remove pieces to change sets.
+
+salvage <keyword> previews conversion of one SALVAGEABLE item to metal
+scrap. Use salvage <keyword> confirm to consume it. Use an exact unique
+keyword for unequipped gear. Protected and quest items are excluded.
+Scrap is a material with no sale value. Use save after making changes.
+
+Native DMs only, on one carried copy
+*itemflag ring bind_on_equip on
+*itemflag ring unique_equip on
+*itemflag ring set_piece 3
+*itemflag ring set_piece off
+Use on or off for the other marks. Set numbers are 1-99.
+SOULBOUND on binds to yourself. Use BIND_ON_EQUIP for a gift.
+Only ordinary weapons, armor and miscellaneous items with room for marks
+are eligible. Marking a copy never updates an entire item template.
