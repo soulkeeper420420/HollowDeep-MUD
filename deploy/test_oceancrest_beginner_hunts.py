@@ -286,6 +286,7 @@ def smoke(world, manifest, writer, log_path):
             hero = runtime.connect(port, process, [password])
             clients.append(hero)
             hero.create("Trailhero", password)
+            hero.command("clear noauto", "Auto attack mode enabled.")
             owner = runtime.connect(port, process, [password], prompt_pattern=runtime.PLAIN_PROMPT)
             clients.append(owner)
             owner.create("Realmkeeper", password)
@@ -403,7 +404,13 @@ def main():
             shutil.copyfile(args.output / name, world / name)
         subprocess.run([sys.executable, str(ROOT / "engine/manage.py"), "build", "--work", str(world), "--cc", args.cc],
                        check=True, timeout=240)
-        smoke(world, manifest, writer, folder / "engine.log")
+        # The portable server is built with -DCOMPRESS. Link its exact
+        # codec only into the synthetic test reader, never the world writer.
+        reader = folder / "trail-reader"
+        subprocess.run([args.cc, "-m32", "-std=gnu99", "-DTRAIL_REPLAY", "-I", str(source),
+                        str(HERE / "oceancrest-native-records.c"), str(source / "compress.o"),
+                        "-o", str(reader)], check=True, timeout=30)
+        smoke(world, manifest, reader, folder / "engine.log")
         assert all(stage.native.digest((args.output / name).read_bytes()) == manifest["candidate"][name]
                    for name in stage.TARGETS)
         print("PASS: reviewed candidate unchanged after disposable native test", flush=True)

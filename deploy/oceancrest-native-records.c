@@ -6,6 +6,12 @@
 #include <errno.h>
 #include "mstruct.h"
 
+#ifdef TRAIL_REPLAY
+/* Only linked to the pinned engine codec for the disposable gameplay test. */
+extern int uncompress(char *, char *, int);
+void merror(void) { exit(4); }
+#endif
+
 static long integer(const char *value, long low, long high)
 {
     char *end;
@@ -38,24 +44,29 @@ int main(int argc, char **argv)
                (unsigned)sizeof(struct lasttime), (unsigned)offsetof(room, flags));
         return 0;
     }
+#ifdef TRAIL_REPLAY
     /* Read-only synthetic player snapshot. No password, inventory or other
      * private record fields are printed. This does not alter the serializer's
      * manifest layout or any emitted world record. */
     if (argc == 3 && !strcmp(argv[1], "inspect-trailhero")) {
         creature p;
+        static char packed[50000], raw[100000];
         FILE *file = fopen(argv[2], "rb");
         if (!file) return 4;
-        if (fread(&p, sizeof p, 1, file) != 1) {
-            fclose(file); return 4;
-        }
-        if (fclose(file) || p.type != PLAYER ||
-            !memchr(p.name, 0, sizeof p.name) || strcmp(p.name, "Trailhero"))
-            return 4;
+        size_t n = fread(packed, 1, sizeof packed, file);
+        int failed = ferror(file);
+        if (fclose(file) || failed || n < 2 || n == sizeof packed) return 4;
+        int decoded = uncompress(packed, raw, (int)n);
+        if (decoded < (int)sizeof p || decoded > (int)sizeof raw) return 4;
+        memcpy(&p, raw, sizeof p);
+        if (p.type != PLAYER || !memchr(p.name, 0, sizeof p.name) ||
+            strcmp(p.name, "Trailhero")) return 4;
         printf("{\"level\":%d,\"hp\":%d,\"maxhp\":%d,\"room\":%d,"
                "\"xp\":%ld,\"gold\":%ld}\n",
                p.level, p.hpcur, p.hpmax, p.rom_num, p.experience, p.gold);
         return 0;
     }
+#endif
     if (argc == 14 && !strcmp(argv[1], "monster")) {
         creature m;
         memset(&m, 0, sizeof m);
