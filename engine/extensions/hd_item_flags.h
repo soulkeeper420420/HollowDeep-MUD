@@ -35,7 +35,10 @@ static inline unsigned hi_mask(const object *o)
     r=hi_record(o);
     if (memcmp(r,"HDO1",4) || !memchr(o->use_output,0,48)) return 0;
     m=r[4]+256u*r[5];
+    /* A checksum alone does not make an impossible record valid. */
     if (hi_check(r)!=r[31] || !m || m>1023 || !memchr(r+7,0,20) ||
+        r[6]>99 || r[27] || r[28] || r[29] || r[30] ||
+        (m&(HI_BOUND|HI_BIND))==(HI_BOUND|HI_BIND) ||
         !!(m&HI_BOUND)!=!!r[7] || !!(m&HI_SET)!=!!r[6]) return HI_INVALID;
     return m;
 }
@@ -44,6 +47,7 @@ static inline int hi_write(object *o,unsigned m,unsigned set,const char *owner)
     unsigned char buf[32]={0};
     size_t len=strnlen(owner,20);
     if (len>=20 || set>99 || m>1023 || hi_mask(o)==HI_INVALID ||
+        (m&(HI_BOUND|HI_BIND))==(HI_BOUND|HI_BIND) ||
         !memchr(o->use_output,0,48) || (!hi_mask(o) && memcmp(hi_record(o),buf,32)) ||
         !!(m&HI_SET)!=!!set || !!(m&HI_BOUND)!=!!len) return 0;
     if (m) {
