@@ -1,0 +1,52 @@
+name: Inspect pinned Oceancrest world and native monster layout
+on:
+  push:
+    branches: [feature/oceancrest-beginner-hunts]
+    paths:
+      - '.github/workflows/inspect-oceancrest.yml'
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inspect stock room and monster serialization (read-only)
+        run: |
+          set -euo pipefail
+          tar -xzf private/workshop-files/hollowdeep-server-kit.tar.gz -C "$RUNNER_TEMP" hollowdeep-server-kit/Mordor_3.00.tar.gz
+          python3 - <<'PY'
+          import os, tarfile, struct, hashlib, re
+          from pathlib import Path
+          p=Path(os.environ['RUNNER_TEMP'])/'hollowdeep-server-kit/Mordor_3.00.tar.gz'
+          assert hashlib.sha256(p.read_bytes()).hexdigest()=='05fa24e9d475636bb77020e00a3c2b77a21516af63eef7baf6779ffc1f75e0c0'
+          with tarfile.open(p) as t:
+              names={m.name for m in t.getmembers()}
+              for name in ('mstruct.h','mtype.h','mdefine.h','room.c','update.c','files1.c','files2.c','files3.c','creature.c'):
+                  path='src_3.00/'+name
+                  if path not in names: continue
+                  text=t.extractfile(path).read().decode('latin-1')
+                  if name=='mstruct.h':
+                      print('-----',name); print(text)
+                  elif name in ('mtype.h','mdefine.h'):
+                      print('-----',name); print('\n'.join(l for l in text.splitlines() if re.search(r'MMAX|RMAX|MFILESIZE|M[A-Z]{5}|R[A-Z]{5}|PERMONLY|MONSTER',l)))
+                  else:
+                      lines=text.splitlines()
+                      wanted=set()
+                      for i,line in enumerate(lines):
+                          if re.search(r'\b(rand_mon|wander|perm_mon|add_permcrt_rom|load_crt|write_rom|RANDOM|random_mon)\b',line):
+                              wanted.update(range(max(0,i-4),min(len(lines),i+9)))
+                      print('-----',name); print('\n'.join(f'{i+1}: {lines[i]}' for i in sorted(wanted)))
+              print('----- Oceancrest stock room names and exits')
+              for n in [*range(700,800),*range(1000,1050),*range(8920,8931)]:
+                  key=f'rooms/r{n:05d}'
+                  if key not in names: continue
+                  b=t.extractfile(key).read()
+                  if len(b)<484: continue
+                  count=struct.unpack_from('<i',b,480)[0]
+                  if not 0<=count<=100: continue
+                  exits=[(b[484+44*i:504+44*i].split(b'\0')[0].decode('latin-1'),struct.unpack_from('<h',b,504+44*i)[0]) for i in range(count)]
+                  print(n,b[2:82].split(b'\0')[0].decode('latin-1'),exits, 'sha256='+hashlib.sha256(b).hexdigest() if n==1000 else '')
+              print('----- Monster template files', sorted(n for n in names if re.fullmatch(r'objmon/m[0-9]+',n)))
+          PY
