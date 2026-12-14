@@ -229,7 +229,9 @@ static const struct hd_flag_entry hd_catalog[] = {
     {'M', 66, "BOSS", "Template boss classification; prevents elite promotion stacking"},
     {'R', 64, "NO_ENTRY", "Block ordinary movement into this room; not a teleport or login restriction"},
     {'R', 65, "SANCTUARY", "Prevent reviewed native attacks, hostile spells and automatic combat turns"},
+    {'R', 66, "NO_MOUNTS", "Require dismounted ordinary entry in a mount-aware native world"},
     {'X', 64, "NO_PASSAGE", "Block ordinary movement through this named exit in this room"},
+    {'X', 65, "NO_MOUNTS", "Require dismounted ordinary travel through this direction"},
     {'P', 64, "MUTE_BONUS", "Mute XP and gold banners via hbonus alerts off"},
     {'P', 65, "MUTE_BOUNTY_PROGRESS", "Mute routine bounty progress via bounty alerts off; completion remains visible"}
 };
@@ -295,6 +297,9 @@ static int flag_world_edit(creature *p, char category, char token[5][32])
     const char *display = category == 'R' ? "NO_ENTRY" : "NO_PASSAGE";
     if (category == 'R' && !strcmp(token[2], "sanctuary")) {
         symbol = "sanctuary"; display = "SANCTUARY"; bit = HD_ROOM_SANCTUARY;
+    } else if (!strcmp(token[2], "no_mounts")) {
+        symbol = "no_mounts"; display = "NO_MOUNTS";
+        bit = category == 'R' ? HD_ROOM_NO_MOUNTS : HD_EXIT_NO_MOUNTS;
     }
     if (p->class < DM || F_ISSET(p, PALIAS)) {
         print(p->fd, "Native DM required for world policy editing.\n");
@@ -302,7 +307,7 @@ static int flag_world_edit(creature *p, char category, char token[5][32])
     }
     if (strcmp(token[2], symbol) || (strcmp(token[3], "on") && strcmp(token[3], "off")) ||
         !flag_world_key(p, category, token[1], key)) {
-        print(p->fd, "Use *rflags here NO_ENTRY|SANCTUARY on|off or *xflags <exact-exit> NO_PASSAGE on|off.\n");
+        print(p->fd, "Use *rflags here NO_ENTRY|SANCTUARY|NO_MOUNTS on|off or *xflags <exact-exit> NO_PASSAGE|NO_MOUNTS on|off.\n");
         return 0;
     }
     if (!hd_bank_update(category, key, bit, !strcmp(token[3], "on"))) {

@@ -22,7 +22,9 @@
 #define HD_MONSTER_BOSS 3
 #define HD_ROOM_NO_ENTRY 1
 #define HD_ROOM_SANCTUARY 2
+#define HD_ROOM_NO_MOUNTS 3
 #define HD_EXIT_NO_PASSAGE 1
+#define HD_EXIT_NO_MOUNTS 2
 typedef struct { unsigned char bits[32]; } hd_bank;
 
 static inline int hd_bit(const hd_bank *b, unsigned n)
@@ -125,28 +127,49 @@ static inline const char *hd_sanctuary_message(int status)
 
 enum hd_route_result {
     HD_ROUTE_OPEN = 1, HD_ROUTE_ROOM_CLOSED = 0,
-    HD_ROUTE_EXIT_CLOSED = -1, HD_ROUTE_UNAVAILABLE = -2
+    HD_ROUTE_EXIT_CLOSED = -1, HD_ROUTE_UNAVAILABLE = -2,
+    HD_ROUTE_MOUNT_CLOSED = -3
 };
 
-static inline int hd_route_status(int from, const char *name, size_t capacity, int to)
+/* A mount-aware native caller supplies its authoritative read-only riding
+ * probe. Portable worlds have no native mount subsystem and use NULL.
+ * Do not consult character storage on an unrestricted route. */
+typedef int (*hd_mount_probe)(void *context);
+
+static inline int hd_route_checked(int from, const char *name, size_t capacity, int to,
+                                   hd_mount_probe probe, void *context)
 {
     char key[80];
     hd_bank bank;
+    int restricted = 0;
     if (hd_exit_key(key, from, name, capacity)) {
         if (!hd_bank_read(&bank, 'X', key)) return HD_ROUTE_UNAVAILABLE;
         if (hd_bit(&bank, HD_EXIT_NO_PASSAGE)) return HD_ROUTE_EXIT_CLOSED;
+        restricted = hd_bit(&bank, HD_EXIT_NO_MOUNTS);
     }
     if (hd_room_key(key, to)) {
         if (!hd_bank_read(&bank, 'R', key)) return HD_ROUTE_UNAVAILABLE;
         if (hd_bit(&bank, HD_ROOM_NO_ENTRY)) return HD_ROUTE_ROOM_CLOSED;
+        restricted = restricted || hd_bit(&bank, HD_ROOM_NO_MOUNTS);
+    }
+    if (restricted && probe) {
+        int mounted = probe(context);
+        if (mounted < 0) return HD_ROUTE_UNAVAILABLE;
+        if (mounted > 0) return HD_ROUTE_MOUNT_CLOSED;
     }
     return HD_ROUTE_OPEN;
+}
+
+static inline int hd_route_status(int from, const char *name, size_t capacity, int to)
+{
+    return hd_route_checked(from, name, capacity, to, NULL, NULL);
 }
 
 static inline const char *hd_route_message(int result)
 {
     if (result == HD_ROUTE_ROOM_CLOSED) return "That room is closed to ordinary entry.";
     if (result == HD_ROUTE_EXIT_CLOSED) return "That exit is closed to ordinary travel.";
+    if (result == HD_ROUTE_MOUNT_CLOSED) return "Dismount before travelling along this route.";
     return "Travel policy unavailable. Ask a DM to review this route.";
 }
 #endif

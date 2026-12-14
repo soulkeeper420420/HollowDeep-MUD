@@ -17,6 +17,12 @@
 static char output[8][32768], viewed[256];
 static creature players[5];
 static int checks;
+static int mount_probe_calls;
+static int route_mount_probe(void *context)
+{
+    ++mount_probe_calls;
+    return *(const int *)context;
+}
 long hd_staff_test_now(void) { return 1800000000L; }
 void print(int fd, const char *format, ...)
 {
@@ -148,6 +154,43 @@ int main(int argc, char **argv)
         run(owner,"*flags info NO_ENTRY",dmcommands); has(1,"R ext1 NO_ENTRY");
         run(owner,"*flags info NO_PASSAGE",dmcommands); has(1,"X ext1 NO_PASSAGE");
         run(owner,"*flags info SANCTUARY",dmcommands); has(1,"R ext2 SANCTUARY");
+        {
+            int riding = 1;
+            run(owner,"*flags info NO_MOUNTS",dmcommands); has(1,"R ext3 NO_MOUNTS"); has(1,"X ext2 NO_MOUNTS");
+            mount_probe_calls = 0;
+            check(hd_route_checked(10,"east",5,20,route_mount_probe,&riding)==HD_ROUTE_OPEN && !mount_probe_calls);
+            mod->parent_rom = &r;
+            run(mod,"*rflags here NO_MOUNTS on",dmcommands); has(3,"Native DM required");
+            mod->parent_rom = NULL;
+            check(hd_route_checked(20,"west",5,10,route_mount_probe,&riding)==HD_ROUTE_OPEN && !mount_probe_calls);
+            run(owner,"*rflags here NO_MOUNTS on",dmcommands); has(1,"Updated NO_MOUNTS on");
+            run(owner,"*rflags here",dmcommands); has(1,"R ext3 NO_MOUNTS");
+            check(hd_route_checked(20,"west",5,10,route_mount_probe,&riding)==HD_ROUTE_MOUNT_CLOSED && mount_probe_calls==1);
+            check(hd_route_checked(10,"east",5,20,route_mount_probe,&riding)==HD_ROUTE_OPEN && mount_probe_calls==1);
+            riding = 0;
+            check(hd_route_checked(20,"west",5,10,route_mount_probe,&riding)==HD_ROUTE_OPEN);
+            riding = -1;
+            check(hd_route_checked(20,"west",5,10,route_mount_probe,&riding)==HD_ROUTE_UNAVAILABLE);
+            run(owner,"*rflags here NO_ENTRY on",dmcommands); has(1,"Updated NO_ENTRY on");
+            mount_probe_calls = 0;
+            check(hd_route_checked(20,"west",5,10,route_mount_probe,&riding)==HD_ROUTE_ROOM_CLOSED && !mount_probe_calls);
+            run(owner,"*rflags here NO_ENTRY off",dmcommands); has(1,"Updated NO_ENTRY off");
+            check(hd_route_checked(20,"west",5,10,route_mount_probe,&riding)==HD_ROUTE_UNAVAILABLE);
+            run(owner,"*rflags here NO_MOUNTS off",dmcommands); has(1,"Updated NO_MOUNTS off");
+            run(owner,"*xflags east NO_MOUNTS on",dmcommands); has(1,"Updated NO_MOUNTS on");
+            run(owner,"*xflags east",dmcommands); has(1,"X ext2 NO_MOUNTS");
+            riding = 1;
+            check(hd_route_checked(10,"EAST",5,20,route_mount_probe,&riding)==HD_ROUTE_MOUNT_CLOSED);
+            check(hd_route_checked(20,"west",5,10,route_mount_probe,&riding)==HD_ROUTE_OPEN);
+            check(hd_route_status(10,"east",5,20)==HD_ROUTE_OPEN);
+            run(owner,"*xflags east NO_PASSAGE on",dmcommands); has(1,"Updated NO_PASSAGE on");
+            mount_probe_calls = 0;
+            check(hd_route_checked(10,"east",5,20,route_mount_probe,&riding)==HD_ROUTE_EXIT_CLOSED && !mount_probe_calls);
+            run(owner,"*xflags east NO_PASSAGE off",dmcommands); has(1,"Updated NO_PASSAGE off");
+            check(hd_route_checked(10,"east",5,20,route_mount_probe,&riding)==HD_ROUTE_MOUNT_CLOSED);
+            run(owner,"*xflags east NO_MOUNTS off",dmcommands); has(1,"Updated NO_MOUNTS off");
+            check(hd_route_checked(10,"east",5,20,route_mount_probe,&riding)==HD_ROUTE_OPEN);
+        }
         check(hd_sanctuary_status(10) == 0 && hd_sanctuary_status(20) == 0);
         mod->parent_rom = &r;
         run(mod, "*rflags here SANCTUARY on", dmcommands); has(3,"Native DM required");

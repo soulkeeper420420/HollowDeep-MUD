@@ -1,0 +1,131 @@
+name: Prepare mount route flag candidate
+
+on:
+  push:
+    branches: [feature/mount-route-flags]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Rebuild the reviewed-source candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+          kit=private/workshop-files/hollowdeep-server-kit.tar.gz
+          old_sha=7414ab81d12261303dd543961694e9ac6d588bd31e7db631401f05940df6ed49
+          printf '%s  %s\n' "$old_sha" "$kit" | sha256sum -c -
+          tar -xzf "$kit" -C "$RUNNER_TEMP" hollowdeep-server-kit/Mordor_3.00.tar.gz
+          node scripts/package-server-kit.mjs "$RUNNER_TEMP/hollowdeep-server-kit/Mordor_3.00.tar.gz"
+          python3 - <<'PY'
+          import hashlib, pathlib
+          old = '7414ab81d12261303dd543961694e9ac6d588bd31e7db631401f05940df6ed49'
+          kit = pathlib.Path('private/workshop-files/hollowdeep-server-kit.tar.gz')
+          new = hashlib.sha256(kit.read_bytes()).hexdigest()
+          if new == old:
+              raise ValueError('Candidate source archive did not change')
+          for name, count in [('install-ubuntu.sh',1), ('enable-public.py',1), ('console-bootstrap.py',2), ('make-console-setup.py',1)]:
+              path = pathlib.Path('deploy') / name
+              text = path.read_text()
+              if text.count(old) != count:
+                  raise ValueError(f'Unexpected source pin inventory in {path}')
+              path.write_text(text.replace(old, new))
+          PY
+          python3 deploy/make-console-setup.py
+          python3 deploy/make-native-update.py
+          mv outputs/hollowdeep-native-update.py outputs/hollowdeep-native-update-from-legacy.py
+          python3 deploy/make-native-update.py --from-update deploy/baseline/staff-builder-repair.py --from-sha256 3f1bdb212d5fc7c95c6967c0be93dc280b816f11654e30151f8d085571ac4316
+          mv outputs/hollowdeep-native-update.py outputs/hollowdeep-native-update-from-repair.py
+          python3 deploy/make-native-update.py --from-update deploy/baseline/spells-update.py --from-sha256 2e366aac5195273541d4d1ad033e3352eb14eab484b0bcf0564bca7932bcfe81
+          python3 deploy/make-bridge-installer.py
+          python3 - <<'PY'
+          import ast, hashlib, json, pathlib, shutil
+          root = pathlib.Path('deploy/artifacts')
+          meta_path = root / 'RELEASE.json'
+          meta = json.loads(meta_path.read_text())
+          records = {record['file']:record for record in meta['artifacts']}
+          for name in ('hollowdeep-native-update.py','hollowdeep-native-update-from-repair.py','hollowdeep-native-update-from-legacy.py','hollowdeep-browser-setup.py'):
+              path = root / name
+              shutil.copyfile(pathlib.Path('outputs') / name, path)
+              raw = path.read_bytes()
+              payloads = [ast.literal_eval(node.value) for node in ast.parse(raw).body if isinstance(node,ast.Assign) and isinstance(node.targets[0],ast.Name) and node.targets[0].id == 'PAYLOAD_SHA256']
+              if len(payloads) != 1:
+                  raise ValueError(f'Unexpected payload constants in {name}')
+              records[name].update(sha256=hashlib.sha256(raw).hexdigest(),payload_sha256=payloads[0])
+          kit = pathlib.Path('private/workshop-files/hollowdeep-server-kit.tar.gz')
+          index = kit.with_name('index.json')
+          meta['source_kit_sha256'] = hashlib.sha256(kit.read_bytes()).hexdigest()
+          meta['installer_publication'] = {'status':'release candidate; not published','release':'mount-route-flags','published':False,'workshop_index_files':len(json.loads(index.read_text())['files']),'workshop_index_sha256':hashlib.sha256(index.read_bytes()).hexdigest()}
+          meta_path.write_text(json.dumps(meta,indent=2)+'\n')
+          PY
+          python3 deploy/make-simple-update.py
+          cp outputs/hollowdeep-update.py deploy/artifacts/hollowdeep-update.py
+          python3 - <<'PY'
+          import hashlib, json, pathlib
+          root = pathlib.Path('deploy/artifacts')
+          meta_path = root / 'RELEASE.json'
+          meta = json.loads(meta_path.read_text())
+          lines = []
+          for record in sorted(meta['artifacts'],key=lambda record:record['file']):
+              name = record['file']
+              record['sha256'] = hashlib.sha256((root/name).read_bytes()).hexdigest()
+              lines.append(record['sha256'] + '  ' + name)
+          meta_path.write_text(json.dumps(meta,indent=2)+'\n')
+          (root/'SHA256SUMS').write_text('\n'.join(lines)+'\n')
+          PY
+      - name: Verify generated candidate
+        shell: bash
+        run: |
+          python3 deploy/test_console_bootstrap.py
+          python3 deploy/test_enable_public.py
+          python3 -B deploy/test_native_update.py
+          python3 deploy/test_simple_update.py
+          python3 deploy/test_bridge_installer.py
+          (cd deploy/artifacts && sha256sum -c SHA256SUMS)
+          (cd private/workshop-files && sha256sum -c hollowdeep-server-kit.sha256)
+          git diff --check -- deploy/artifacts/RELEASE.json deploy/artifacts/SHA256SUMS deploy/install-ubuntu.sh deploy/enable-public.py deploy/console-bootstrap.py deploy/make-console-setup.py
+          git diff --binary HEAD -- deploy engine private/workshop-files > "$RUNNER_TEMP/mount-route-flags.patch"
+      - name: Install 32-bit build tools
+        timeout-minutes: 5
+        run: |
+          cat > "$RUNNER_TEMP/hollowdeep-ubuntu.list" <<'APT'
+          deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://archive.ubuntu.com/ubuntu noble main universe restricted multiverse
+          deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://archive.ubuntu.com/ubuntu noble-updates main universe restricted multiverse
+          deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://security.ubuntu.com/ubuntu noble-security main universe restricted multiverse
+          APT
+          apt_options=(-o "Dir::Etc::sourcelist=$RUNNER_TEMP/hollowdeep-ubuntu.list" -o Dir::Etc::sourceparts=- -o Acquire::Retries=2 -o Acquire::https::Timeout=30)
+          sudo env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get "${apt_options[@]}" update
+          sudo env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get "${apt_options[@]}" install -y build-essential gcc-multilib libc6-dev-i386
+          cat > "$RUNNER_TEMP/gcc32" <<'CC'
+          #!/bin/sh
+          exec gcc -m32 "$@"
+          CC
+          chmod +x "$RUNNER_TEMP/gcc32"
+      - name: Verify mount route policies and inherited flags in disposable ELF32 tests
+        run: |
+          python3 engine/manage.py prepare --archive "$RUNNER_TEMP/hollowdeep-server-kit/Mordor_3.00.tar.gz" --destination "$RUNNER_TEMP/alerts-world" --admin Realmkeeper
+          CC="$RUNNER_TEMP/gcc32" python3 engine/tests/test_bounty.py --source "$RUNNER_TEMP/alerts-world/src_3.00"
+          python3 engine/tests/test_help.py --source "$RUNNER_TEMP/alerts-world/src_3.00" --cc "$RUNNER_TEMP/gcc32"
+          python3 -B deploy/test-mount-route.py --cc "$RUNNER_TEMP/gcc32"
+          python3 engine/tests/test_runtime.py --archive "$RUNNER_TEMP/hollowdeep-server-kit/Mordor_3.00.tar.gz" --cc gcc
+      - name: Retain candidate for human review
+        uses: actions/upload-artifact@v4
+        with:
+          name: mount-route-flags-candidate
+          retention-days: 7
+          if-no-files-found: error
+          path: ${{ runner.temp }}/mount-route-flags.patch
