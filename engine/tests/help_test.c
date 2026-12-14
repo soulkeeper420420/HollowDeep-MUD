@@ -1,6 +1,7 @@
 /* Use actual command names, permission storage and skill handlers. */
 #include "mstruct.h"
 #include "hollowdeep_help.h"
+#include "hd_flags.h"
 #include "hollowdeep_game.h"
 #include "hollowdeep_staff.h"
 #include "hollowdeep_ranges.h"
@@ -103,6 +104,48 @@ int main(int argc, char **argv)
     run(admin, "hstaff grant Modhero mod", hstaff); has(2, "now has the mod role");
     run(admin, "hstaff grant Implhero implementor", hstaff); has(2, "now has the implementor role");
     catalog_check(visitor); catalog_check(owner);
+    {
+        hd_bank bank;
+        const char *k;
+        unsigned bit;
+        room r = {0};
+        object obj = {0};
+        creature mob = {0};
+        exit_ ex = {0};
+        otag ot = {NULL, &obj};
+        ctag mt = {NULL, &mob};
+        xtag xt = {NULL, &ex};
+        for (k = "OMPRX"; *k; ++k) {
+            check(hd_bank_read(&bank, *k, "123") && !hd_bit(&bank, 256));
+            for (bit = 1; bit <= 256; ++bit) check(hd_bank_update(*k, "123", bit, 1));
+            check(hd_bank_read(&bank, *k, "123"));
+            for (bit = 1; bit <= 256; ++bit) check(hd_bit(&bank, bit));
+            check(hd_bank_update(*k, "123", 1, 0) && hd_bank_read(&bank, *k, "123"));
+            check(!hd_bit(&bank, 1) && hd_bit(&bank, 2) && hd_bit(&bank, 256));
+        }
+        check(!hd_bank_update('P', "../bad", 1, 1));
+        check(!hd_bank_update('P', "bad", 0, 1) && !hd_bank_update('P', "bad", 257, 1));
+        file = fopen(HD_FLAG_ROOT "/P-bad", "w"); assert(file); fputs("broken",file); assert(!fclose(file));
+        check(!hd_bank_update('P', "bad", 1, 1));
+        check(!symlink("P-bad", HD_FLAG_ROOT "/P-link") && !hd_bank_update('P',"link",1,1));
+        run(visitor, "*flags info OLUCKY", dmcommands); check(!*output[4]);
+        run(mod, "*flags search fire", dmcommands); has(3,"RFIRER");
+        run(mod, "*rflags here", dmcommands); has(3,"Native DM required");
+        run(owner, "*flags info olucky", dmcommands); has(1,"O 45 OLUCKY");
+        run(owner, "*oflags 4", dmcommands); has(1,"Page 4/4");
+        run(owner, "*mflags 6", dmcommands); has(1,"Choose a page");
+        run(owner, "*flags info soulbound", dmcommands); has(1,"No matching");
+        owner->parent_rom = &r; owner->first_obj = &ot; r.first_mon = &mt; r.first_ext = &xt;
+        strcpy(obj.key[0],"sword"); strcpy(mob.key[0],"orc"); strcpy(ex.name,"east");
+        F_SET(&r,RTRAIN+2); F_SET(&obj,OLUCKY); F_SET(&mob,MROBOT); F_SET(&ex,XPMONK);
+        run(owner,"*rflags here",dmcommands); has(1,"R 4-7 RTRAIN");
+        run(owner,"*oflags sword",dmcommands); has(1,"OLUCKY");
+        run(owner,"*mflags orc",dmcommands); has(1,"MROBOT");
+        run(owner,"*xflags east",dmcommands); has(1,"XPMONK");
+        check(hd_bank_update('P',owner->name,HD_MUTE_BONUS,1));
+        run(owner,"*pflags self",dmcommands); has(1,"MUTE_BONUS");
+        owner->parent_rom = NULL; owner->first_obj = NULL;
+    }
     run(visitor, "help log", help); check(!viewed[0]);
     run(mod, "help log", help); check(strstr(viewed, "help.246") != NULL);
     run(impl, "help log", help); check(!viewed[0]);

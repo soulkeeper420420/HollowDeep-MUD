@@ -18,3 +18,12 @@ Owners have additional tools. Builder assignments are independent of roles.
 An Owner with an ordinary playable class does not acquire native * commands.
 The named-operator-only *flushrooms command stays unavailable while its
 configured operator name is empty. See help hstaff, help hbuild and help hdm.
+
+Read-only flag reference for staff
+*flags search fire [page] | *flags info OLUCKY
+*oflags | *mflags | *pflags | *rflags | *xflags
+Add a page number for more results. Native numbers start at one.
+ext1 is separate from native flags. Never use ext numbers with native editors.
+*pflags self lists your active flags. Native DMs can also use *rflags here,
+*xflags north, *oflags sword (inventory) or *mflags goblin (here).
+Use the first keyword. The first matching entry is displayed.
