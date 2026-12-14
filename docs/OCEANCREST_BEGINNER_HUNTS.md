@@ -51,6 +51,23 @@ test workflow checks exact templates, spawn tables, permanent timers,
 collisions and disposable realm traversal. CI on the original engine does
 not certify the private live native executable.
 
+The stage tool defaults to the stock fountain SHA-256. If the retained
+private world has a legitimately changed fountain record, independently
+review its current identity, exits and contents, then explicitly pass
+`--entrance-sha256` with that reviewed checksum. This stages a fresh
+candidate; it never approves an older candidate against a new world.
+Verify an existing candidate read-only:
+
+```sh
+python3 -B deploy/stage-oceancrest-beginner-hunts.py "$REVIEWED_WORLD" \
+    "$REVIEWED_NATIVE_SOURCE" "$NEW_CANDIDATE" \
+    --entrance-sha256 "$REVIEWED_FOUNTAIN_SHA" --verify-sha256 "$CANDIDATE_SHA"
+```
+
+The verifier independently regenerates every target byte and manifest
+field; merely changing a candidate and its checksums is not sufficient.
+No file is installed and no server is restarted by this command.
+
 Before any live installation, review the candidate and perform private
 native monster/room load, spawn, defeat, respawn and restart tests with
 disposable characters. Recheck the real room and monster inventory under
