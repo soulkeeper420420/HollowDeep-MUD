@@ -155,6 +155,58 @@ def validate_binary(native, candidate, predecessor):
         raise RuntimeError("Native flag executable must retain every prior symbol and add only the mount-state probe")
 
 
+
+def verify_candidate(native, candidate, predecessor, candidate_pin, manifest_pin,
+                     proof_pin, spell_help, spell_pin):
+    """Re-derive every changed byte and bind the private ELF32 replay inputs."""
+    support, sources, party = native.party.support, native.sources, native.party
+    if not isinstance(candidate_pin, str) or not re.fullmatch(r"[0-9a-f]{64}", candidate_pin):
+        raise RuntimeError("Supply the independently reviewed candidate SHA-256")
+    for directory in (candidate, candidate / "src_3.00", candidate / "help"):
+        support.protected_dir(directory)
+    raw = support.regular(candidate / "manifest.json")
+    if support.digest(raw) != candidate_pin:
+        raise RuntimeError("Native flag candidate manifest checksum mismatch")
+    manifest = json.loads(raw)
+    baseline, inherited, original, old_spell = bindings(
+        native, predecessor, manifest_pin, proof_pin, spell_help, spell_pin)
+    updated = transform(original)
+    actual = sources.snapshot_source(candidate)
+    if actual != updated:
+        raise RuntimeError("Candidate source differs from reviewed native transforms")
+    changed = {"src_3.00/" + name for name in updated if original.get(name) != updated[name]}
+    targets = changed | GUIDES | {BINARY, SPELL}
+    before = {name: party.hash_at(predecessor, name) for name in sorted(targets)}
+    before[SPELL] = spell_pin
+    after = {name: party.hash_at(candidate, name) for name in sorted(targets)}
+    world = dict(inherited)
+    for name in GUIDES:
+        world[name] = support.digest(support.regular(EXT / Path(name).name))
+    mirror = load("suite_verify_mirror", HERE / "mirror-target.py")
+    world[SPELL] = support.digest(mirror.transform_help(old_spell.decode("latin-1")).encode("latin-1"))
+    if any(party.hash_at(candidate, name) != sha for name, sha in world.items()):
+        raise RuntimeError("Candidate help differs from reviewed and inherited pages")
+    expected = {
+        "baseline": before, "candidate": after, "candidate_source_inputs": sources.source_hashes(updated),
+        "rooms": {}, "native_flag_suite": True, "mirror_target": True,
+        "predecessor_manifest": manifest_pin, "predecessor_stage_proof": proof_pin,
+        "predecessor_spell_help": spell_pin, "replay_world": world,
+        "status": "staged; complete isolated native replay and activation review required",
+    }
+    if (manifest != expected or any(value is None for value in after.values()) or
+            any(before[name] == after[name] for name in targets)):
+        raise RuntimeError("Native flag suite target inventory differs from reviewed proof")
+    validate_binary(native, candidate / BINARY, predecessor / BINARY)
+    if (support.regular(candidate / "manifest.json") != raw or
+            sources.snapshot_source(candidate) != updated or
+            any(party.hash_at(candidate, name) != sha for name, sha in {**after, **world}.items()) or
+            bindings(native, predecessor, manifest_pin, proof_pin, spell_help, spell_pin) !=
+                (baseline, inherited, original, old_spell)):
+        raise RuntimeError("Native flag proof changed during verification")
+    return manifest, baseline, inherited
+
+
+
 def stage(predecessor, output, manifest_pin, proof_pin, spell_help, spell_pin):
     native = load("suite_native", HERE / "stage-item-marks.py")
     mirror = load("suite_mirror_help", HERE / "mirror-target.py")
@@ -208,6 +260,7 @@ def stage(predecessor, output, manifest_pin, proof_pin, spell_help, spell_pin):
     raw = (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode()
     with (output / "manifest.json").open("xb") as handle:
         handle.write(raw)
+    verify_candidate(native, output, predecessor, support.digest(raw), manifest_pin, proof_pin, spell_help, spell_pin)
     print("PRIVATE NATIVE FLAG SUITE CANDIDATE", support.digest(raw), flush=True)
 
 
