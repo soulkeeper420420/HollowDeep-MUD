@@ -57,7 +57,8 @@ class SuccessorTest(unittest.TestCase):
         self.baseline = {"candidate": {BINARY: hash_at(self.live, BINARY),
                                        BOUNTY: hash_at(self.live, BOUNTY),
                                        GUILD_HELP: hash_at(self.live, GUILD_HELP)},
-                         "candidate_source_inputs": hashes(snapshot(self.live))}
+                         "candidate_source_inputs": hashes(snapshot(self.live)),
+                         "replay_world": {HELP: hash_at(self.live, HELP), GUILD_HELP: hash_at(self.live, GUILD_HELP)}}
         raw = json.dumps(self.baseline).encode()
         write(self.hunter_dir, "manifest.json", raw)
         for name, value in (("HUNTER_MANIFEST", digest(raw)), ("HUNTER_BINARY", hash_at(self.live, BINARY))):
@@ -72,7 +73,7 @@ class SuccessorTest(unittest.TestCase):
                                      stage=Mock(side_effect=self.fake_stage))
         verified = SimpleNamespace(bindings=lambda: {"candidate": {HELP: hash_at(self.hunter_dir, HELP),
                                                                     **self.baseline["candidate"]}})
-        self.hunter = SimpleNamespace(BINARY=BINARY, party=self.items.party,
+        self.hunter = SimpleNamespace(BINARY=BINARY, HELP={HELP, GUILD_HELP}, party=self.items.party,
                                       verify_candidate=Mock(return_value=verified),
                                       previous=SimpleNamespace(previous=SimpleNamespace(verify_catalog=Mock())))
 
@@ -93,7 +94,10 @@ class SuccessorTest(unittest.TestCase):
         self.assertEqual(hash_at(self.output, BOUNTY), hash_at(self.live, BOUNTY))
         self.assertEqual(proof["item_manifest"], hash_at(self.output, "manifest.json"))
         self.assertIn("activation review required", proof["status"])
-        self.hunter.verify_candidate.assert_called_once()
+        self.assertEqual(self.hunter.verify_candidate.call_count, 2)
+        self.assertEqual(proof["replay_world"][GUILD_HELP], hash_at(self.hunter_dir, GUILD_HELP))
+        self.assertEqual(proof["replay_world"][HELP], hash_at(self.output, HELP))
+        self.assertEqual(hash_at(self.output, GUILD_HELP), hash_at(self.hunter_dir, GUILD_HELP))
         self.hunter.previous.previous.verify_catalog.assert_called_once_with(self.live)
 
     def test_modified_hunter_manifest_rejected_before_build(self):
@@ -143,6 +147,31 @@ class SuccessorTest(unittest.TestCase):
             self.stage()
         self.items.stage.assert_not_called()
 
+
+    def test_replay_help_tampering_rejected(self):
+        self.stage()
+        write(self.output, GUILD_HELP, b"wrong inherited help")
+        with self.assertRaises(RuntimeError):
+            module.verify_replay_candidate(self.output, self.hunter_dir, hunter=self.hunter, items=self.items)
+
+    def test_replay_proof_tampering_rejected(self):
+        self.stage()
+        proof = json.loads((self.output / "hunter-item-stage.json").read_bytes())
+        proof["candidate_binary"] = "0" * 64
+        write(self.output, "hunter-item-stage.json", json.dumps(proof).encode())
+        with self.assertRaises(RuntimeError):
+            module.verify_replay_candidate(self.output, self.hunter_dir, hunter=self.hunter, items=self.items)
+
+    def test_rehashed_manifest_with_wrong_predecessor_rejected(self):
+        self.stage()
+        manifest = json.loads((self.output / "manifest.json").read_bytes())
+        manifest["baseline"][OBJECT] = "0" * 64
+        write(self.output, "manifest.json", json.dumps(manifest).encode())
+        proof = json.loads((self.output / "hunter-item-stage.json").read_bytes())
+        proof["item_manifest"] = hash_at(self.output, "manifest.json")
+        write(self.output, "hunter-item-stage.json", json.dumps(proof).encode())
+        with self.assertRaises(RuntimeError):
+            module.verify_replay_candidate(self.output, self.hunter_dir, hunter=self.hunter, items=self.items)
 
 if __name__ == "__main__":
     unittest.main()
