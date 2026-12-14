@@ -77,6 +77,8 @@ jobs:
           CC="$RUNNER_TEMP/gcc32" python3 engine/tests/test_game_commands.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
           CC="$RUNNER_TEMP/gcc32" python3 engine/tests/test_artifact_night.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
           CC="$RUNNER_TEMP/gcc32" python3 engine/tests/test_bounty.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
+          python3 -B deploy/test-mirror-target.py --cc "$RUNNER_TEMP/gcc32"
+          python3 -B deploy/test_mirror_target_release.py
           CC="$RUNNER_TEMP/gcc32" python3 engine/tests/test_journal.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
           CC="$RUNNER_TEMP/gcc32" python3 engine/tests/test_extensions.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
           CC="$RUNNER_TEMP/gcc32" python3 engine/tests/test_learning.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"

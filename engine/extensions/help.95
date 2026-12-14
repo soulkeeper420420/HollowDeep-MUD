@@ -36,3 +36,13 @@ Monster ext1-ext3 are separate template policy flags, not live creature bits.
 Native DMs: bounty monsterflags <contract-id> [NO_ELITE|ELITE_FREQUENT|BOSS on|off].
 Use the command without a flag to inspect the template policy.
 *mflags <keyword> still inspects the local monster's native flags only.
+
+Native DMs can set persistent room/exit travel policies:
+  *rflags here NO_ENTRY on|off
+  *xflags <exact-exit> NO_PASSAGE on|off
+NO_ENTRY blocks ordinary move/go into a room, not leaving it.
+NO_PASSAGE blocks that direction in the current room only. Use an exact,
+unique single-word exit name. Reverse exits are independent. Native locks,
+class restrictions and other access checks still apply. These policies do
+not cover teleport, recall, login, staff relocation or all mount routes.
+Inspect active flags with *rflags here or *xflags <exact-exit>.

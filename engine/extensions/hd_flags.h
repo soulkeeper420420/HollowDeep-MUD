@@ -20,6 +20,8 @@
 #define HD_MONSTER_NO_ELITE 1
 #define HD_MONSTER_ELITE_FREQUENT 2
 #define HD_MONSTER_BOSS 3
+#define HD_ROOM_NO_ENTRY 1
+#define HD_EXIT_NO_PASSAGE 1
 typedef struct { unsigned char bits[32]; } hd_bank;
 
 static inline int hd_bit(const hd_bank *b, unsigned n)
@@ -78,5 +80,55 @@ static inline int hd_bank_update(char type, const char *key, unsigned n, int val
     ok = write(fd, raw, sizeof raw) == sizeof raw && !fsync(fd);
     if (close(fd) || !ok || rename(temp, path)) { unlink(temp); return 0; }
     return 1;
+}
+
+/* Stable world-side policy keys. Unsupported named exits retain native
+ * behavior; their destination room policy still applies. */
+static inline int hd_room_key(char key[80], int room_id)
+{
+    return room_id > 0 && snprintf(key, 80, "%d", room_id) < 80;
+}
+
+static inline int hd_exit_key(char key[80], int room_id, const char *name, size_t capacity)
+{
+    char folded[32];
+    size_t i, n = strnlen(name, capacity);
+    if (room_id <= 0 || !n || n == capacity || n >= sizeof folded) return 0;
+    for (i = 0; i < n; ++i) {
+        unsigned char ch = (unsigned char)name[i];
+        if (ch >= 'A' && ch <= 'Z') ch = (unsigned char)(ch - 'A' + 'a');
+        if (!((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') ||
+              ch == '_' || ch == '-')) return 0;
+        folded[i] = (char)ch;
+    }
+    folded[n] = 0;
+    return snprintf(key, 80, "%d-%s", room_id, folded) < 80;
+}
+
+enum hd_route_result {
+    HD_ROUTE_OPEN = 1, HD_ROUTE_ROOM_CLOSED = 0,
+    HD_ROUTE_EXIT_CLOSED = -1, HD_ROUTE_UNAVAILABLE = -2
+};
+
+static inline int hd_route_status(int from, const char *name, size_t capacity, int to)
+{
+    char key[80];
+    hd_bank bank;
+    if (hd_exit_key(key, from, name, capacity)) {
+        if (!hd_bank_read(&bank, 'X', key)) return HD_ROUTE_UNAVAILABLE;
+        if (hd_bit(&bank, HD_EXIT_NO_PASSAGE)) return HD_ROUTE_EXIT_CLOSED;
+    }
+    if (hd_room_key(key, to)) {
+        if (!hd_bank_read(&bank, 'R', key)) return HD_ROUTE_UNAVAILABLE;
+        if (hd_bit(&bank, HD_ROOM_NO_ENTRY)) return HD_ROUTE_ROOM_CLOSED;
+    }
+    return HD_ROUTE_OPEN;
+}
+
+static inline const char *hd_route_message(int result)
+{
+    if (result == HD_ROUTE_ROOM_CLOSED) return "That room is closed to ordinary entry.";
+    if (result == HD_ROUTE_EXIT_CLOSED) return "That exit is closed to ordinary travel.";
+    return "Travel policy unavailable. Ask a DM to review this route.";
 }
 #endif
