@@ -40,6 +40,19 @@ Each eligible wandering kill rolls once for equipment. There is a 20% chance of 
 
 The finishing player must be alive, present and credited with damage. Staff, charmed creatures, merchants and DM followers do not trigger these rewards. Monsters must match their home encounter. The gear is separate from normal XP and gold. It has no base sale value.
 
+### Oceancrest equipment sets
+
+Wear two different pieces from one row for **+1 AC** or all three for **+2 AC total**. Only the strongest set bonus applies, including staff-assigned sets. An item assigned to a staff set counts toward that set alone. Items in your pack, broken pieces and duplicate copies do not increase the count.
+
+| Set | Pieces | Where to hunt |
+|---|---|---|
+| Wharfguard | Sailcloth cap, sand crab mitts, Rustclaw shellguard | Wharf rats, sand crabs and Rustclaw |
+| Reefwalker | Saltproof boots, reefscale sleeves, Brinebelly charm | Saltwater slimes, reef serpents and Brinebelly |
+| Stormwatch | Stormfang hood, coral mantle, squall pendant | Stormfang wolves, level 5–6 wanderers for the mantle and level 9–10 wanderers for the pendant |
+| Tidewarden | Drowned mail, moonpool band, Saltwater Warden crown | Drowned marauders, level 1–2 wanderers for the band and the Saltwater Warden |
+
+Try `id shellguard` before and after wearing it. The set line lists the keywords and how many pieces you have equipped. The best bonus line shows the strongest set bonus across your outfit. Earlier Oceancrest drops and pieces with magical prefixes both count.
+
 ### Equipment rarity
 
 Use `identify shellguard` or `id shellguard` on carried or equipped gear. If you have several, use `id shellguard 2` for the second match. The displayed stats already include the bonus.

@@ -304,7 +304,7 @@ def create_fighter(client, name, password, isolation, *, profession='fighter'):
         raise runtime.SmokeFailure('client echo was not restored after character creation')
 
 
-def smoke(world, manifest, writer, log_path, isolation=None, *, loot=False, rarity=False):
+def smoke(world, manifest, writer, log_path, isolation=None, *, loot=False, rarity=False, sets=False):
     exe = world / "src_3.00/frp.new"
     password = secrets.token_hex(6)
     process = None
@@ -381,11 +381,15 @@ def smoke(world, manifest, writer, log_path, isolation=None, *, loot=False, rari
                     roll = re.compile(r"Rarity:\s+Signature\s+Affix:\s+(?:Guarded \(\+1 AC\)|Tempered \(\+60 durability\))")
                     detail = hero.command("identify shellguard", roll)
                     original = roll.search(detail).group(0)
+                    if sets and "Set: Wharfguard (0/3 worn)" not in detail:
+                        raise AssertionError("Carried piece counted or missing set")
                     expected = "5 AC" if "Guarded" in original else "160/160"
                     if expected not in detail:
                         raise AssertionError("Rolled bonus missing from the native totals")
                 hero.command("wear shellguard", re.compile("you wear .*Rustclaw shellguard", re.I))
                 hero.command("equipment", re.compile("Rustclaw shellguard", re.I))
+                if sets:
+                    hero.command("id shellguard", re.compile(r"Wharfguard .1/3 worn"))
                 print("PASS: looted and equipped Rustclaw shellguard", flush=True)
             assert_absent(hero, boss_room["name"], boss["name"])
             # The native builder saves PERMONLY via the ordinary room writer.
@@ -424,6 +428,9 @@ def smoke(world, manifest, writer, log_path, isolation=None, *, loot=False, rari
                 if rarity:
                     hero.command("id shellguard", original)
                     print("PASS: affix and rarity survived equip and restart", flush=True)
+                if sets:
+                    hero.command("id shellguard", re.compile(r"Wharfguard .1/3 worn"))
+                    print("PASS: worn set count survived restart", flush=True)
                 print("PASS: signature armor remained equipped after restart", flush=True)
             saved = saved_hero(hero, world, writer)
             if (saved["xp"], saved["gold"], saved["room"]) != (reward["xp"], reward["gold"], boss_room["id"]):
