@@ -388,6 +388,11 @@ def apply_compatibility(work, admin):
     spec.loader.exec_module(routes)
     for module in routes.MODULES:
         edit(module, lambda text: routes.patch(module, text))
+    spec = importlib.util.spec_from_file_location('sanctuary_hooks', ROOT / 'sanctuary_hooks.py')
+    sanctuary = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sanctuary)
+    for module in sanctuary.MODULES:
+        edit(module, lambda text: sanctuary.patch(module, text))
     original_make = (source / 'Makefile').read_text()
     makefile = ('# Hollowdeep development build of original Mordor 3.00. Original notices retained.\n'
                 'CC ?= cc\n'

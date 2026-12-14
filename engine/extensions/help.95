@@ -46,3 +46,11 @@ unique single-word exit name. Reverse exits are independent. Native locks,
 class restrictions and other access checks still apply. These policies do
 not cover teleport, recall, login, staff relocation or all mount routes.
 Inspect active flags with *rflags here or *xflags <exact-exit>.
+
+  *rflags here SANCTUARY on|off
+Blocks ordinary attacks, bash, backstab, native offensive spells, energy
+ drain, touch of death and automatic combat turns in this room. Healing
+and other beneficial magic retain their existing rules. This initial policy
+is not blanket immunity to hazards, existing conditions, unique specials
+or separately installed custom damage spells. No combat rules are changed
+in rooms with no policy; unreadable policy records deny reviewed combat.

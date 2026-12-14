@@ -228,6 +228,7 @@ static const struct hd_flag_entry hd_catalog[] = {
     {'M', 65, "ELITE_FREQUENT", "Eligible wandering bounty spawns promote every fourth instead of eighth"},
     {'M', 66, "BOSS", "Template boss classification; prevents elite promotion stacking"},
     {'R', 64, "NO_ENTRY", "Block ordinary movement into this room; not a teleport or login restriction"},
+    {'R', 65, "SANCTUARY", "Prevent reviewed native attacks, hostile spells and automatic combat turns"},
     {'X', 64, "NO_PASSAGE", "Block ordinary movement through this named exit in this room"},
     {'P', 64, "MUTE_BONUS", "Mute XP and gold banners via hbonus alerts off"},
     {'P', 65, "MUTE_BOUNTY_PROGRESS", "Mute routine bounty progress via bounty alerts off; completion remains visible"}
@@ -290,21 +291,26 @@ static int flag_world_edit(creature *p, char category, char token[5][32])
 {
     char key[80];
     const char *symbol = category == 'R' ? "no_entry" : "no_passage";
+    unsigned bit = 1;
+    const char *display = category == 'R' ? "NO_ENTRY" : "NO_PASSAGE";
+    if (category == 'R' && !strcmp(token[2], "sanctuary")) {
+        symbol = "sanctuary"; display = "SANCTUARY"; bit = HD_ROOM_SANCTUARY;
+    }
     if (p->class < DM || F_ISSET(p, PALIAS)) {
         print(p->fd, "Native DM required for world policy editing.\n");
         return 0;
     }
     if (strcmp(token[2], symbol) || (strcmp(token[3], "on") && strcmp(token[3], "off")) ||
         !flag_world_key(p, category, token[1], key)) {
-        print(p->fd, "Use *rflags here NO_ENTRY on|off or *xflags <exact-exit> NO_PASSAGE on|off.\n");
+        print(p->fd, "Use *rflags here NO_ENTRY|SANCTUARY on|off or *xflags <exact-exit> NO_PASSAGE on|off.\n");
         return 0;
     }
-    if (!hd_bank_update(category, key, 1, !strcmp(token[3], "on"))) {
+    if (!hd_bank_update(category, key, bit, !strcmp(token[3], "on"))) {
         print(p->fd, "World policy unavailable. No change saved.\n");
         return 0;
     }
     print(p->fd, "Updated %s %s on %c-%s.\n",
-          category == 'R' ? "NO_ENTRY" : "NO_PASSAGE", token[3], category, key);
+          display, token[3], category, key);
     return 0;
 }
 
