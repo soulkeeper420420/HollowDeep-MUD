@@ -1,0 +1,137 @@
+name: Prepare combined Hunter and Item Flags candidate
+
+on:
+  push:
+    branches: [feature/hunter-item-integration]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Overlay exact reviewed item source changes
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=ca96a6d324e5c54b488b345d5d528e93225f8848
+          hunter=e2efb4d36684e9d59a079f9b039d8f9ffcc5461e
+          item=b676903d4ac06ec44c03ddb8f675fdda2d965317
+          git fetch --no-tags --depth=1 origin "$base" "$hunter" "$item"
+          files=(
+            deploy/admin-atlas/test_export.py
+            deploy/home-ownership-fixture.c
+            deploy/replay-clan-expeditions.py
+            deploy/stage-item-marks.py
+            engine/extensions/hd_flag_catalog.inc
+            engine/extensions/hd_item_commands.inc
+            engine/extensions/hd_item_flags.h
+            engine/extensions/help.245
+            engine/extensions/help.95
+            engine/extensions/hollowdeep_game.c
+            engine/extensions/hollowdeep_help.c
+            engine/item_hooks.py
+            engine/manage.py
+            engine/tests/game_commands_test.c
+            engine/tests/help_test.c
+            engine/tests/test_remort.py
+          )
+          git diff --quiet "$base" "$hunter" -- "${files[@]}"
+          git restore --source="$item" --staged --worktree -- "${files[@]}"
+          git diff --cached --check
+      - name: Rebuild the reviewed-source candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+          kit=private/workshop-files/hollowdeep-server-kit.tar.gz
+          old_sha=d1227c80b7f69737ea6b9680cfa84e0bf6ba1ae56093274b173ba77b7f19e5e3
+          printf '%s  %s\n' "$old_sha" "$kit" | sha256sum -c -
+          tar -xzf "$kit" -C "$RUNNER_TEMP" hollowdeep-server-kit/Mordor_3.00.tar.gz
+          node scripts/package-server-kit.mjs "$RUNNER_TEMP/hollowdeep-server-kit/Mordor_3.00.tar.gz"
+          python3 - <<'PY'
+          import hashlib, pathlib
+          old = 'd1227c80b7f69737ea6b9680cfa84e0bf6ba1ae56093274b173ba77b7f19e5e3'
+          kit = pathlib.Path('private/workshop-files/hollowdeep-server-kit.tar.gz')
+          new = hashlib.sha256(kit.read_bytes()).hexdigest()
+          if new == old:
+              raise ValueError('Candidate source archive did not change')
+          for name, count in [('install-ubuntu.sh',1), ('enable-public.py',1), ('console-bootstrap.py',2), ('make-console-setup.py',1)]:
+              path = pathlib.Path('deploy') / name
+              text = path.read_text()
+              if text.count(old) != count:
+                  raise ValueError(f'Unexpected source pin inventory in {path}')
+              path.write_text(text.replace(old, new))
+          PY
+          python3 deploy/make-console-setup.py
+          python3 deploy/make-native-update.py
+          mv outputs/hollowdeep-native-update.py outputs/hollowdeep-native-update-from-legacy.py
+          python3 deploy/make-native-update.py --from-update deploy/baseline/staff-builder-repair.py --from-sha256 3f1bdb212d5fc7c95c6967c0be93dc280b816f11654e30151f8d085571ac4316
+          mv outputs/hollowdeep-native-update.py outputs/hollowdeep-native-update-from-repair.py
+          python3 deploy/make-native-update.py --from-update deploy/baseline/spells-update.py --from-sha256 2e366aac5195273541d4d1ad033e3352eb14eab484b0bcf0564bca7932bcfe81
+          python3 deploy/make-bridge-installer.py
+          python3 - <<'PY'
+          import ast, hashlib, json, pathlib, shutil
+          root = pathlib.Path('deploy/artifacts')
+          meta_path = root / 'RELEASE.json'
+          meta = json.loads(meta_path.read_text())
+          records = {record['file']:record for record in meta['artifacts']}
+          for name in ('hollowdeep-native-update.py','hollowdeep-native-update-from-repair.py','hollowdeep-native-update-from-legacy.py','hollowdeep-browser-setup.py'):
+              path = root / name
+              shutil.copyfile(pathlib.Path('outputs') / name, path)
+              raw = path.read_bytes()
+              payloads = [ast.literal_eval(node.value) for node in ast.parse(raw).body if isinstance(node,ast.Assign) and isinstance(node.targets[0],ast.Name) and node.targets[0].id == 'PAYLOAD_SHA256']
+              if len(payloads) != 1:
+                  raise ValueError(f'Unexpected payload constants in {name}')
+              records[name].update(sha256=hashlib.sha256(raw).hexdigest(),payload_sha256=payloads[0])
+          kit = pathlib.Path('private/workshop-files/hollowdeep-server-kit.tar.gz')
+          index = kit.with_name('index.json')
+          meta['source_kit_sha256'] = hashlib.sha256(kit.read_bytes()).hexdigest()
+          meta['installer_publication'] = {'status':'release candidate; not published','release':'hunter-item-integration','published':False,'workshop_index_files':len(json.loads(index.read_text())['files']),'workshop_index_sha256':hashlib.sha256(index.read_bytes()).hexdigest()}
+          meta_path.write_text(json.dumps(meta,indent=2)+'\n')
+          PY
+          python3 deploy/make-simple-update.py
+          cp outputs/hollowdeep-update.py deploy/artifacts/hollowdeep-update.py
+          python3 - <<'PY'
+          import hashlib, json, pathlib
+          root = pathlib.Path('deploy/artifacts')
+          meta_path = root / 'RELEASE.json'
+          meta = json.loads(meta_path.read_text())
+          lines = []
+          for record in sorted(meta['artifacts'],key=lambda record:record['file']):
+              name = record['file']
+              record['sha256'] = hashlib.sha256((root/name).read_bytes()).hexdigest()
+              lines.append(record['sha256'] + '  ' + name)
+          meta_path.write_text(json.dumps(meta,indent=2)+'\n')
+          (root/'SHA256SUMS').write_text('\n'.join(lines)+'\n')
+          PY
+      - name: Verify generated candidate
+        shell: bash
+        run: |
+          python3 deploy/test_console_bootstrap.py
+          python3 deploy/test_enable_public.py
+          python3 -B deploy/test_native_update.py
+          python3 deploy/test_simple_update.py
+          python3 deploy/test_bridge_installer.py
+          (cd deploy/artifacts && sha256sum -c SHA256SUMS)
+          (cd private/workshop-files && sha256sum -c hollowdeep-server-kit.sha256)
+          git diff --check -- deploy/artifacts/RELEASE.json deploy/artifacts/SHA256SUMS deploy/install-ubuntu.sh deploy/enable-public.py deploy/console-bootstrap.py deploy/make-console-setup.py
+          git diff --binary HEAD -- deploy engine private/workshop-files > "$RUNNER_TEMP/hunter-item-integration.patch"
+      - name: Retain candidate for human review
+        uses: actions/upload-artifact@v4
+        with:
+          name: hunter-item-integration-candidate
+          retention-days: 7
+          if-no-files-found: error
+          path: ${{ runner.temp }}/hunter-item-integration.patch
