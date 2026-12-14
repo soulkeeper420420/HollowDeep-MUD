@@ -33,6 +33,8 @@ static int trial(creature *start, creature *foe, int seed)
     player.parent_rom = mob.parent_rom = &arena;
     player.fd = 3;
     Ply[3].ply = &player;
+    extra session = {0};
+    Ply[3].extr = &session;
     F_CLR(&player, PNOAAT);
     F_CLR(&player, PWIMPY);
     player.hpcur = player.hpmax;
@@ -47,6 +49,7 @@ static int trial(creature *start, creature *foe, int seed)
     if (!outcome) exit(13);
     del_enm_crt(player.name, &mob);
     Ply[3].ply = NULL;
+    Ply[3].extr = NULL;
     return outcome;
 }
 

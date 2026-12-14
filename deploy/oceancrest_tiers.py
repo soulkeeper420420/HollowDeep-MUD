@@ -50,7 +50,7 @@ def starter(root, folder, profession):
         client = runtime.connect(port,proc,[password],prompt_pattern=iso.PROMPT)
         trail.create_fighter(client,"Trailhero",password,iso,profession=profession)
         record = {}
-        for command in ("skills","spells","inv","eq",PROBE[profession]):
+        for command in ("skills","spells","inv","eq","look","get axe","wield axe","equipment",PROBE[profession]):
             answer = client.command(command,re.compile(r"\S"),paginate=True)
             record[command] = iso.PROMPT.sub("",answer).strip()
         client.quit()
@@ -62,7 +62,7 @@ def starter(root, folder, profession):
         iso.stop(proc)
 
 
-def run(engine, candidate, output):
+def run(engine, candidate, output, professions):
     if os.getuid() or os.getpid()!=1:
         raise RuntimeError("Use fresh PID, network and mount namespaces")
     subprocess.run(["mount","--make-rprivate","/"],check=True)
@@ -81,7 +81,7 @@ def run(engine, candidate, output):
     output.mkdir(mode=0o700)
     fixture=build(engine,output)
     results={}
-    for profession in CLASSES:
+    for profession in professions:
         folder=output/profession
         folder.mkdir(mode=0o700)
         root=home.prepare_rootfs(engine,fixture,folder,SimpleNamespace(BINARY=BINARY),[])
@@ -105,7 +105,7 @@ def run(engine, candidate, output):
             if line[:3]!=["result",str(i),str(mob["level"])] or not 0<=int(line[4])<=100:
                 raise RuntimeError("Unexpected tier result")
             scores.append(int(line[4]))
-        results[profession]=dict(starter=rows[0][2:],wins=scores,commands=record)
+        results[profession]=dict(hp=int(rows[0][2]),mp=int(rows[0][3]),saved_items_after_commands=int(rows[0][4]),wins=scores,commands=record)
         print(profession,*rows[0][2:],"|",*scores,flush=True)
     (output/"trials.json").write_text(json.dumps(results,indent=2)+"\n")
 
@@ -114,5 +114,6 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     for name in ("engine","candidate","output"):
         parser.add_argument(name,type=Path)
+    parser.add_argument("--classes", nargs="+", choices=CLASSES, default=CLASSES)
     args=parser.parse_args()
-    run(args.engine.resolve(strict=True),args.candidate.resolve(strict=True),args.output.resolve())
+    run(args.engine.resolve(strict=True),args.candidate.resolve(strict=True),args.output.resolve(), args.classes)
