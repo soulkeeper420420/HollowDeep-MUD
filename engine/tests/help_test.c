@@ -134,6 +134,8 @@ int main(int argc, char **argv)
         run(owner, "*flags info olucky", dmcommands); has(1,"O 45 OLUCKY");
         run(owner, "*oflags 4", dmcommands); has(1,"Page 4/5");
         run(owner, "*mflags 6", dmcommands); has(1,"Choose a page");
+        run(owner, "*flags info ELITE_FREQUENT", dmcommands); has(1,"M ext2 ELITE_FREQUENT");
+        run(owner, "*flags info NO_ELITE", dmcommands); has(1,"M ext1 NO_ELITE");
         run(owner, "*flags info soulbound", dmcommands); has(1,"O ext1 SOULBOUND");
         owner->parent_rom = &r; owner->first_obj = &ot; r.first_mon = &mt; r.first_ext = &xt;
         strcpy(obj.key[0],"sword"); strcpy(mob.key[0],"orc"); strcpy(ex.name,"east");
