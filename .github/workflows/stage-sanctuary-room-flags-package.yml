@@ -1,0 +1,97 @@
+name: Stage verified sanctuary room flag package
+
+on:
+  push:
+    branches: [feature/sanctuary-room-flags]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  stage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 34c6121ad36cbee3524eca9a561829b7a625aa0b
+          fetch-depth: 1
+      - uses: actions/download-artifact@v4
+        with:
+          name: sanctuary-room-flags-candidate
+          run-id: 49206777085
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/verified-package
+      - name: Transfer the reviewed thirteen files to the isolated candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=34c6121ad36cbee3524eca9a561829b7a625aa0b
+          target=refs/heads/feature/sanctuary-room-flags-candidate
+          test "$(git rev-parse HEAD)" = "$base"
+          test "$(git ls-remote origin "$target" | cut -f1)" = "$base"
+          test -z "$(git status --porcelain)"
+          patch="$RUNNER_TEMP/verified-package/sanctuary-room-flags.patch"
+          printf '%s  %s\n' 441c7a02c2aee499bdeec3cd75fafe5cd5dd5f40fe7d793f6d6639239d763d3f "$patch" | sha256sum -c -
+          git apply --check --index "$patch"
+          git apply --index "$patch"
+          python3 - <<'PY'
+          import hashlib, json, pathlib, subprocess
+          expected = {
+              'deploy/artifacts/RELEASE.json',
+              'deploy/artifacts/SHA256SUMS',
+              'deploy/artifacts/hollowdeep-native-update-from-legacy.py',
+              'deploy/artifacts/hollowdeep-native-update-from-repair.py',
+              'deploy/artifacts/hollowdeep-native-update.py',
+              'deploy/artifacts/hollowdeep-update.py',
+              'deploy/console-bootstrap.py',
+              'deploy/enable-public.py',
+              'deploy/install-ubuntu.sh',
+              'deploy/make-console-setup.py',
+              'private/workshop-files/hollowdeep-server-kit.sha256',
+              'private/workshop-files/hollowdeep-server-kit.tar.gz',
+              'private/workshop-files/index.json',
+          }
+          actual = set(subprocess.check_output(['git','diff','--cached','--name-only'], text=True).splitlines())
+          if actual != expected:
+              raise SystemExit(f'Unexpected package file inventory: {actual ^ expected}')
+          kit = pathlib.Path('private/workshop-files/hollowdeep-server-kit.tar.gz')
+          index = kit.with_name('index.json')
+          release = json.loads(pathlib.Path('deploy/artifacts/RELEASE.json').read_text())
+          if hashlib.sha256(kit.read_bytes()).hexdigest() != '7414ab81d12261303dd543961694e9ac6d588bd31e7db631401f05940df6ed49':
+              raise SystemExit('Unexpected source archive digest')
+          # The exact patch pins index bytes. Additionally compare every entry
+          # to the checked-out human source and the pinned source archive.
+          import tarfile
+          entries = json.loads(index.read_text())['files']
+          if len({row['path'] for row in entries}) != len(entries):
+              raise SystemExit('Duplicate source index entries')
+          with tarfile.open(kit, 'r:gz') as archive:
+              for row in entries:
+                  rel = pathlib.PurePosixPath(row['path'])
+                  if rel.is_absolute() or '..' in rel.parts or not rel.parts:
+                      raise SystemExit('Unsafe source index path')
+                  source = pathlib.Path('server', *rel.parts[1:]) if rel.parts[0] == 'bridge' else pathlib.Path('engine', *rel.parts)
+                  contents = source.read_bytes()
+                  member = archive.getmember('hollowdeep-server-kit/' + str(rel))
+                  if not member.isfile() or archive.extractfile(member).read() != contents or row['content'] != contents.decode('utf-8') or row['baseContent'] != row['content']:
+                      raise SystemExit('Source index mismatch: ' + str(rel))
+          print('Verified source index SHA-256:', hashlib.sha256(index.read_bytes()).hexdigest())
+          meta = release['installer_publication']
+          if meta['published'] is not False or meta['release'] != 'sanctuary-room-flags':
+              raise SystemExit('Candidate must not claim live publication')
+          if len(json.loads(index.read_text())['files']) != 105:
+              raise SystemExit('Unexpected workshop source inventory')
+          PY
+          (cd deploy/artifacts && sha256sum -c SHA256SUMS)
+          (cd private/workshop-files && sha256sum -c hollowdeep-server-kit.sha256)
+          git diff --cached --check
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Synchronize tested sanctuary room flag package"
+          test "$(git rev-parse HEAD^)" = "$base"
+          git push origin "HEAD:$target"
