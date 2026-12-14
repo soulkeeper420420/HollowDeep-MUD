@@ -30,3 +30,5 @@ Use the first keyword. The first matching entry is displayed.
 
 Native DMs: see help identify for *itemflag. Object ext1-ext10 are
 per-copy marks. Inspect the carried item with *oflags <keyword> or id.
+Player ext2 is MUTE_BOUNTY_PROGRESS. Players set their own preference
+with bounty alerts on or off. Completion and save warnings stay visible.
