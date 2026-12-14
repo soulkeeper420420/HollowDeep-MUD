@@ -57,6 +57,11 @@ Every eighth eligible wandering spawn of each daily target is an [Elite]
 with 25% more HP and 50% more base XP, rounded down. Use the usual target
 keyword. The kill counts once. Permanent bosses and contract payouts stay
 unchanged. A weekly trophy requires claiming that specific weekly hunt.
+DM-configured template flags may suppress promotion or change the interval
+from eight to four eligible wandering spawns. Boss classification also
+prevents elite promotion stacking. Contract eligibility and fixed rewards
+are unchanged; dossiers show the template policy. Existing monsters are not
+retroactively changed.
 
 GUILD DESK SERVICES
 Use bounty services anywhere for branch locations, dossier access and the
