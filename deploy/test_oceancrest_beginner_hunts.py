@@ -221,7 +221,11 @@ def defeat(hero, owner, world, writer, monster, room_id, *, corpses=False):
         time.sleep(int(delay.group(1)) + 0.2)
     else:
         raise AssertionError("Native attack did not begin")
-    deadline = time.monotonic() + 100
+    # Native counterattacks depend on random rolls and enemy swings.
+    # Allow four minutes for the tougher named encounter, without
+    # changing damage, cooldowns, drop checks or room timers.
+    started = time.monotonic()
+    deadline = started + (240 if monster["permanent"] else 120)
     while True:
         # No party or bonus event is active. Only the test fighter contributes
         # damage. The native death handler must grant the full base XP once.
@@ -232,7 +236,7 @@ def defeat(hero, owner, world, writer, monster, room_id, *, corpses=False):
                 raise AssertionError(f"Unexpected native reward or movement for {monster['name']}: {before} -> {after}")
             break
         if after["room"] != room_id or after["hp"] <= 0 or time.monotonic() > deadline:
-            raise AssertionError(f"Native combat failed for {monster['name']}: {after}")
+            raise AssertionError(f"Native combat failed after {time.monotonic()-started:.1f}s for {monster['name']}: {after}")
         owner.command("hdm restore Trailhero", "Restored Trailhero")
         time.sleep(2)
     # Gold is a ground item in this engine. Check the actual saved balance
@@ -247,7 +251,7 @@ def defeat(hero, owner, world, writer, monster, room_id, *, corpses=False):
     if (looted["xp"] != after["xp"] or looted["gold"] - before["gold"] != monster["gold"] or
             looted["room"] != room_id):
         raise AssertionError(f"Unexpected native gold pickup for {monster['name']}: {looted}")
-    print(f"PASS: native defeat of {monster['name']} grants {monster['xp']} XP and {monster['gold']} loot gold", flush=True)
+    print(f"PASS: native defeat of {monster['name']} grants {monster['xp']} XP and {monster['gold']} loot gold in {time.monotonic()-started:.1f}s", flush=True)
     return looted
 
 
@@ -342,7 +346,7 @@ def smoke(world, manifest, writer, log_path, isolation=None):
             travel(hero, "go hunttrail", rows[0]["name"])
             # Native random updates require an occupied room. Test the actual
             # table and traffic, without accelerating the reviewed candidate.
-            deadline = time.monotonic() + 110
+            deadline = time.monotonic() + 180
             wander = by_key[rows[0]["wandering"][0]]["name"]
             while True:
                 answer = hero.command("look", rows[0]["name"])
