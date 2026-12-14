@@ -1,0 +1,50 @@
+# Native flag suite integration
+
+The live release record for PR #42 reports the combined Hunter Services and
+Item Marks build was installed with 27 successful isolated native replay checks.
+Use its retained private candidate as the exact predecessor. Do not replace
+that build with the portable installer.
+
+This stage-only adapter reconciles the cumulative PR #43–#47 sources in one
+private successor: bounty alert preferences, elite policies, room and exit
+closures, Sanctuary's reviewed combat paths, NO_MOUNTS, and targeted five-hit
+Mirror Images. It retains the three subsequent live-release fixes already on
+main. The shared flag header replaces the older inlined staff flag bank; the
+per-copy Item Marks header stays intact. The mount probe adds one native
+symbol and never writes character state. Route checks must precede the
+existing native travel precommit.
+
+## Private staging
+
+Use a full-history checkout of the reviewed integration commit. Supply the
+retained private Item Marks stage directory, independently reviewed SHA-256
+pins for its manifest and Hunter/Item stage proof, and a reviewed private
+copy of the currently installed five-image spell help.
+
+```sh
+python3 -B deploy/stage-native-flag-suite.py "$ITEM_CANDIDATE" "$NEW_CANDIDATE" \
+  --predecessor-sha256 "$ITEM_MANIFEST_SHA" \
+  --stage-proof-sha256 "$ITEM_STAGE_PROOF_SHA" \
+  --spell-help "$REVIEWED_SPELL_HELP" --spell-help-sha256 "$SPELL_HELP_SHA"
+```
+
+The adapter checks the full old native source inventory and exact reviewed
+Hunter source and Item Marks catalogue. It rebuilds only in a fresh private
+directory, retains inherited help, and rejects unexpected source changes,
+binary symbols or travel checkpoint order. The original native records are
+not copied, changed, or used in this operation.
+
+## Remaining gates
+
+The source-boundary CI fixture uses pinned portable source and private-shaped
+ward/mount boundaries. It is not evidence of a successful private native
+build. Run the actual staged executable in the isolated realm and review
+the full cumulative replay suite, including existing Hunter and Item Marks
+behavior, the new flags, target casting, and mounted travel with independent
+Endurance and reconnect checks. Verify the exact active predecessor and
+review the candidate and receipt before implementing and authorizing guarded
+activation. Do not claim a live release from this stage-only tool.
+
+Sanctuary still covers only its documented native combat paths; separately
+installed custom damage spells, hazards, teleportation, recall and other
+unreviewed paths require additional integration and testing.
