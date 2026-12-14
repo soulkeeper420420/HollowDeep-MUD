@@ -36,9 +36,21 @@ From the Memorial Fountain (#1000), use `go hunttrail`. Oceancrest Wharfside Wal
 3. Use `get gold` and pick up any gear by name. For example, after defeating Rustclaw, try `get shellguard` and `wear shellguard`.
 4. Check `equipment` and `inv`. Use `wear` for armor and `wield` for weapons.
 
-Each eligible wandering kill rolls once for equipment. There is a 20% chance of regular gear, a 5% chance of a rare piece and a 75% chance of neither. Each of the five permanent monsters has its own guaranteed signature piece on an eligible kill. These are shared drops, one per kill at most, and can be earned again after respawn.
+Each eligible wandering kill rolls once for equipment. There is a 20% chance of regular gear, a 5% chance of a rare piece and a 75% chance of neither. Each of the five permanent monsters has its own guaranteed signature piece on an eligible kill. These are shared drops, one regular roll per eligible kill, and can be earned again after respawn.
 
 The finishing player must be alive, present and credited with damage. Staff, charmed creatures, merchants and DM followers do not trigger these rewards. Monsters must match their home encounter. The gear is separate from normal XP and gold. It has no base sale value.
+
+### Rare Oceancrest wanderers
+
+Each time one of these three wanderers spawns in its home room, it has a 5% chance to appear as its named variant if that variant is absent. Moving in and out does not itself roll an encounter. Only one of each name can appear in its room at a time.
+
+| Room | Usual encounter | Rare encounter | Move | Signature reward |
+|---|---|---|---|---|
+| #8922 | Shoreline crawler | Shalehide | Hardens its armor by 3 points | Shalehide greaves (legs) |
+| #8925 | Reef serpent | Foamcoil | Recovers one eighth of maximum HP, rounded down | Foamcoil loop (finger) |
+| #8928 | Stormfang wolf | Galehowl | Adds 1 damage to its strikes | Galehowl cloak (body) |
+
+The move can trigger once on a combat turn at half health or below. Use the name to target the rare creature, for example `kill shalehide`. An eligible kill adds one enchanted signature piece to the corpse alongside the usual equipment roll. Use `look`, then `loot corpse <number>`, `get greaves` and `id greaves` for Shalehide. These pieces are separate from the four armor sets.
 
 ### Oceancrest equipment sets
 
