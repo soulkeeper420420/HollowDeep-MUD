@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""Offline guard tests for staging item marks after Hunter Services."""
+import hashlib
+import importlib.util
+import json
+from pathlib import Path
+from types import SimpleNamespace
+import tempfile
+import unittest
+from unittest.mock import Mock, patch
+
+spec = importlib.util.spec_from_file_location("successor", Path(__file__).with_name("stage-hunter-item-marks.py"))
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+BINARY = "src_3.00/frp.new"
+BOUNTY = "src_3.00/hollowdeep_bounty.c"
+OBJECT = "src_3.00/object.c"
+HELP = "help/help.245"
+GUILD_HELP = "help/help.249"
+TARGETS = {BINARY, OBJECT, HELP}
+
+
+def digest(raw):
+    return hashlib.sha256(raw).hexdigest()
+
+
+def hash_at(path, name):
+    file = path / name
+    return digest(file.read_bytes()) if file.is_file() else None
+
+
+def write(path, name, raw):
+    file = path / name
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_bytes(raw)
+
+
+def snapshot(path):
+    return {"src_3.00/" + file.name: file.read_bytes()
+            for file in (path / "src_3.00").glob("*.c")}
+
+
+def hashes(data):
+    return {name: digest(raw) for name, raw in data.items()}
+
+
+class SuccessorTest(unittest.TestCase):
+    def setUp(self):
+        self.scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(self.scratch.cleanup)
+        root = Path(self.scratch.name)
+        self.live, self.hunter_dir, self.output = (root / name for name in ("live", "hunter", "output"))
+        for name, raw in ((BINARY, b"hunter"), (BOUNTY, b"guild"), (OBJECT, b"old object"),
+                          (HELP, b"old help"), (GUILD_HELP, b"guild help")):
+            write(self.live, name, raw)
+            write(self.hunter_dir, name, raw)
+        self.baseline = {"candidate": {BINARY: hash_at(self.live, BINARY),
+                                       BOUNTY: hash_at(self.live, BOUNTY),
+                                       GUILD_HELP: hash_at(self.live, GUILD_HELP)},
+                         "candidate_source_inputs": hashes(snapshot(self.live))}
+        raw = json.dumps(self.baseline).encode()
+        write(self.hunter_dir, "manifest.json", raw)
+        for name, value in (("HUNTER_MANIFEST", digest(raw)), ("HUNTER_BINARY", hash_at(self.live, BINARY))):
+            override = patch.object(module, name, value)
+            override.start()
+            self.addCleanup(override.stop)
+        support = SimpleNamespace(regular=lambda p: p.read_bytes(), digest=digest)
+        self.items = SimpleNamespace(BINARY=BINARY, TARGETS=TARGETS, HELP={HELP},
+                                     sources=SimpleNamespace(snapshot_source=snapshot, source_hashes=hashes),
+                                     party=SimpleNamespace(support=support, hash_at=hash_at),
+                                     fingerprint=lambda p: {name: hash_at(p, name) for name in TARGETS},
+                                     stage=Mock(side_effect=self.fake_stage))
+        verified = SimpleNamespace(bindings=lambda: {"candidate": {HELP: hash_at(self.hunter_dir, HELP),
+                                                                    **self.baseline["candidate"]}})
+        self.hunter = SimpleNamespace(BINARY=BINARY, party=self.items.party,
+                                      verify_candidate=Mock(return_value=verified),
+                                      previous=SimpleNamespace(previous=SimpleNamespace(verify_catalog=Mock())))
+
+    def fake_stage(self, live, output, baseline):
+        for name, raw in snapshot(live).items():
+            write(output, name, raw)
+        for name, raw in ((OBJECT, b"new object"), (HELP, b"new help"), (BINARY, b"new binary")):
+            write(output, name, raw)
+        manifest = {"item_marks": True, "rooms": {}, "baseline": self.items.fingerprint(live),
+                    "candidate": self.items.fingerprint(output), "candidate_source_inputs": hashes(snapshot(output))}
+        write(output, "manifest.json", json.dumps(manifest).encode())
+
+    def stage(self):
+        return module.stage(self.live, self.output, self.hunter_dir, hunter=self.hunter, items=self.items)
+
+    def test_exact_successor_keeps_hunter_source_and_emits_stage_proof(self):
+        proof = self.stage()
+        self.assertEqual(hash_at(self.output, BOUNTY), hash_at(self.live, BOUNTY))
+        self.assertEqual(proof["item_manifest"], hash_at(self.output, "manifest.json"))
+        self.assertIn("activation review required", proof["status"])
+        self.hunter.verify_candidate.assert_called_once()
+        self.hunter.previous.previous.verify_catalog.assert_called_once_with(self.live)
+
+    def test_modified_hunter_manifest_rejected_before_build(self):
+        write(self.hunter_dir, "manifest.json", b"{}")
+        with self.assertRaises(RuntimeError):
+            self.stage()
+        self.items.stage.assert_not_called()
+
+    def test_different_live_binary_rejected_before_build(self):
+        write(self.live, BINARY, b"flag atlas")
+        with self.assertRaises(RuntimeError):
+            self.stage()
+        self.items.stage.assert_not_called()
+
+    def test_drift_in_inherited_help_rejected(self):
+        write(self.live, GUILD_HELP, b"modified")
+        with self.assertRaises(RuntimeError):
+            self.stage()
+        self.items.stage.assert_not_called()
+
+    def test_changed_bounty_source_rejected_even_with_rehashed_manifest(self):
+        def changed(live, output, baseline):
+            self.fake_stage(live, output, baseline)
+            write(output, BOUNTY, b"wrong guild")
+            manifest = json.loads((output / "manifest.json").read_bytes())
+            manifest["candidate_source_inputs"] = hashes(snapshot(output))
+            write(output, "manifest.json", json.dumps(manifest).encode())
+        self.items.stage.side_effect = changed
+        with self.assertRaises(RuntimeError):
+            self.stage()
+        self.assertFalse((self.output / "hunter-item-stage.json").exists())
+
+    def test_live_source_drift_during_build_rejected(self):
+        def changed(live, output, baseline):
+            self.fake_stage(live, output, baseline)
+            write(live, BOUNTY, b"changed while building")
+        self.items.stage.side_effect = changed
+        with self.assertRaises(RuntimeError):
+            self.stage()
+        self.assertFalse((self.output / "hunter-item-stage.json").exists())
+
+    def test_output_inside_live_through_symlink_rejected(self):
+        link = self.output.parent / "linked"
+        link.symlink_to(self.live, target_is_directory=True)
+        self.output = link / "candidate"
+        with self.assertRaises(RuntimeError):
+            self.stage()
+        self.items.stage.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()
