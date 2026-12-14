@@ -8,6 +8,7 @@ bounty                         Read the regional boards
 bounty info <id>                Read a contract's target, area and reward
 bounty accept <id>              Accept at its board (one active contract)
 bounty active                  Check your own saved progress anywhere
+bounty alerts [on|off]          Toggle routine progress notifications
 bounty claim                   Collect a completed contract at its board
 bounty abandon                 Give up your active contract
 bounty history                 Your last five claims and lifetime total
@@ -30,7 +31,9 @@ Pets, charmed or possessed targets, staff and summoned copies do not count.
 Gold, XP, reputation and the claim are saved together. Contract rewards
 are fixed and are not multiplied by kill-XP or gold events. Hunter ranks
 are earned honors; Tracker unlocks Guild dossiers. Progress, rank and
-history survive reconnects and remort.
+history survive reconnects and remort. Progress alerts are on by default.
+Turn them off with bounty alerts off; completion and save warnings remain
+visible. The preference is personal and does not affect kill credit or rewards.
 
 REGIONAL OUTFITTERS
 Daily claims earn standing at the issuing board from this release onward.

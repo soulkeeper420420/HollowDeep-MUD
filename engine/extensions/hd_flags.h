@@ -15,6 +15,7 @@
 #endif
 #define HD_FLAG_ROOT HOLLOWDEEP_DATA_DIR "/flags-v1"
 #define HD_MUTE_BONUS 1
+#define HD_MUTE_BOUNTY_PROGRESS 2
 typedef struct { unsigned char bits[32]; } hd_bank;
 
 static inline int hd_bit(const hd_bank *b, unsigned n)

@@ -224,7 +224,8 @@ static const struct hd_flag_entry hd_catalog[] = {
     {'O', 71, "SALVAGEABLE", "Reclaim metal scrap with salvage"},
     {'O', 72, "UNIQUE_EQUIP", "Only one equipped per name"},
     {'O', 73, "KEPT_ON_DEATH", "Keep equipped item on death"},
-    {'P', 64, "MUTE_BONUS", "Mute XP and gold banners via hbonus alerts off"}
+    {'P', 64, "MUTE_BONUS", "Mute XP and gold banners via hbonus alerts off"},
+    {'P', 65, "MUTE_BOUNTY_PROGRESS", "Mute routine bounty progress via bounty alerts off; completion remains visible"}
 };
 
 #include "hd_flags.h"
@@ -304,7 +305,7 @@ static int hd_flags(creature *p, int count, char token[5][32])
                 const object *obj=(const object *)(bits - offsetof(object,flags));
                 active=hi_mask(obj)!=HI_INVALID && (hi_mask(obj)&(1u<<(n-64)));
             }
-            else if (category == 'P' && n == 64) active = hd_bit(&prefs, HD_MUTE_BONUS);
+            else if (category == 'P' && n >= 64) active = hd_bit(&prefs, n-63);
             else if (category == 'R' && n == RTRAIN) active = (bits[0] >> RTRAIN) & 15;
             else active = n < (category == 'X' ? 32u : 64u) && (bits[n/8] & (1u << (n%8)));
             if (!active) continue;

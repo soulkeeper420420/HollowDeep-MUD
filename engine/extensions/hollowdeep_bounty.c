@@ -3,6 +3,7 @@
 #include "hollowdeep_bounty.h"
 #include "hollowdeep_home.h"
 #include "hollowdeep_staff.h"
+#include "hd_flags.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -270,12 +271,38 @@ static const char *rank_name(uint32_t reputation)
     return "Novice";
 }
 
+static int bounty_progress_alerts(const creature *player)
+{
+    hd_bank preferences;
+    /* An unreadable preference never hides progress or a save failure. */
+    return !hd_bank_read(&preferences, 'P', player->name) ||
+           !hd_bit(&preferences, HD_MUTE_BOUNTY_PROGRESS);
+}
+
+static void bounty_alerts(creature *player, int words, const char *argument)
+{
+    hd_bank preferences;
+    if (words == 3 && strcmp(argument, "on") && strcmp(argument, "off")) {
+        print(player->fd, "Use bounty alerts [on|off].\n");
+        return;
+    }
+    if ((words == 3 && !hd_bank_update('P', player->name, HD_MUTE_BOUNTY_PROGRESS,
+                                      !strcmp(argument, "off"))) ||
+        !hd_bank_read(&preferences, 'P', player->name)) {
+        print(player->fd, "Bounty alert preferences unavailable. Progress and rewards are unchanged.\n");
+        return;
+    }
+    print(player->fd, "Bounty progress alerts %s. Completion and save warnings remain visible.\n",
+          hd_bit(&preferences, HD_MUTE_BOUNTY_PROGRESS) ? "off" : "on");
+}
+
 static void help(creature *player)
 {
     print(player->fd, "BOUNTY BOARDS / Regional contracts\nbounty guild | bounty elite | hquest journal\n");
     print(player->fd, "bounty | bounty board | bounty list\n");
     print(player->fd, "bounty info <id> | bounty accept <id>\n");
     print(player->fd, "bounty active | bounty claim | bounty abandon\n");
+    print(player->fd, "bounty alerts [on|off] - routine progress notifications\n");
     print(player->fd, "bounty history | bounty rank\nbounty merchant | bounty redeem <key>\n");
     print(player->fd, "bounty services | bounty dossier <id>\n");
     print(player->fd, "Tracker (10 reputation) unlocks verified dossiers at any regional Guild desk.\n");
@@ -579,6 +606,10 @@ int hd_bounty(creature *player, cmd *command)
     words = sscanf(command->fullstr, "%24s %24s %24s %c", verb, action, argument, &tail);
     if (words < 1 || words > 3 || (strcmp(verb, "bounty") && strcmp(verb, "bounties"))) goto usage;
     if ((words == 2 && !strcmp(action, "help"))) goto usage;
+    if (words >= 2 && !strcmp(action, "alerts")) {
+        bounty_alerts(player, words, argument);
+        return 0;
+    }
     if (!hd_bounty_read(player->name, &state)) {
         print(player->fd, "Your bounty record could not be read. Save your character and try again; ask staff if it persists.\n");
         return 0;
@@ -786,7 +817,7 @@ void hd_bounty_kill(creature *player, creature *monster)
         print(player->fd, "Bounty progress needs a reconnect to confirm its saved state.\n");
     } else if (result != HD_HOME_OK) {
         print(player->fd, "This bounty progress could not be saved. Your previous progress remains.\n");
-    } else {
+    } else if (next.progress == (unsigned)c->required || bounty_progress_alerts(player)) {
         print(player->fd, "Bounty: %s %u/%d%s\n", c->id, next.progress, c->required,
               next.progress == (unsigned)c->required ? " - READY TO CLAIM" : "");
     }

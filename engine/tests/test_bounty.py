@@ -61,7 +61,7 @@ def main():
                         str(validator),
                         "-o", str(executable)], check=True, timeout=60)
         command = (shlex.split(args.runner) if args.runner else []) + [str(executable)]
-        subprocess.run(command, check=True, timeout=30)
+        subprocess.run(command, check=True, timeout=30, cwd=temporary)
         # Compile against the actual store comparison and transition checks.
         guard = validator.read_text()
         for name in ("bounty_same", "bounty_transition"):
