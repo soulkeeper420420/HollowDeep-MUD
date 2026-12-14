@@ -64,6 +64,26 @@ static void item_checks(void)
         snprintf(c.fullstr,sizeof c.fullstr,"*itemflag ring %s off",marks[i]);
         hd_identify(&p,&c); assert(!memcmp(&before,&a,sizeof a));
     }
+    /* Exercise every representable flag mask against the native object type. */
+    for (i=0;i<=1023;i++) {
+        unsigned set=(i&HI_SET)?99:0;
+        const char *owner=(i&HI_BOUND)?p.name:"";
+        int conflicting=(i&(HI_BOUND|HI_BIND))==(HI_BOUND|HI_BIND);
+        a=before;
+        if (conflicting) {
+            assert(!hi_write(&a,i,set,owner));
+            assert(!memcmp(&a,&before,sizeof a));
+        } else {
+            assert(hi_write(&a,i,set,owner) && hi_mask(&a)==i);
+            assert(!strcmp(a.use_output,before.use_output));
+            assert(hi_write(&a,0,0,"") && !memcmp(&a,&before,sizeof a));
+        }
+    }
+    a=before;
+    a.use_output[60]=7;
+    other=a;
+    assert(!hi_write(&a,HI_DROP,0,"") && !memcmp(&a,&other,sizeof a));
+    a=before; other=before;
     assert(hi_write(&a,HI_BIND|HI_SET|HI_UNIQUE,4,""));
     assert(!hi_can_equip(&p,&a,1) && hi_mask(&a)&HI_BIND);
     assert(hi_equip(&p,&a) && !strcmp(a.use_output,"A cold glimmer."));
