@@ -117,6 +117,65 @@ def verify_records(world, output, manifest, writer):
     print("PASS: occupied template file/room, existing monster reference, builder reservation and changed entrance refused", flush=True)
 
 
+
+def verify_release(world, source, candidate, manifest, cc):
+    manifest_path = candidate / "manifest.json"
+    raw = manifest_path.read_bytes()
+    pin = stage.native.digest(raw)
+    assert stage.verify_candidate(world, source, candidate, pin, cc) == manifest
+
+    def refused(checksum, entrance=stage.FOUNTAIN_SHA):
+        try:
+            stage.verify_candidate(world, source, candidate, checksum, cc, entrance)
+        except ValueError:
+            return
+        raise AssertionError("Unreviewed candidate or world accepted")
+
+    refused("0" * 64)
+    table = candidate / stage.MONSTER_FILE
+    original_table = table.read_bytes()
+    changed = bytearray(original_table)
+    changed[1184] ^= 1
+    table.write_bytes(changed)
+    try:
+        refused(pin)
+        forged = json.loads(raw)
+        forged["candidate"][stage.MONSTER_FILE] = stage.native.digest(changed)
+        forged_raw = json.dumps(forged).encode()
+        manifest_path.write_bytes(forged_raw)
+        # Self-consistent rehashes cannot replace the reviewed content plan.
+        refused(stage.native.digest(forged_raw))
+    finally:
+        table.write_bytes(original_table)
+        manifest_path.write_bytes(raw)
+
+    entry = world / "rooms/r01000"
+    original = entry.read_bytes()
+    revised = bytearray(original)
+    # The native room visit counter is mutable. Change only a byte of the
+    # existing track text's unused padding instead of introducing an exit,
+    # entity, or unparseable trailer.
+    revised[180] ^= 1
+    entry.write_bytes(revised)
+    try:
+        refused(pin)
+        live_pin = stage.native.digest(revised)
+        # Even a separately reviewed entrance cannot authorize the old
+        # package: the new entrance bytes require a newly staged manifest.
+        refused(pin, live_pin)
+        with tempfile.TemporaryDirectory(prefix="oceancrest-reviewed-entrance-") as tmp:
+            fresh = Path(tmp) / "candidate"
+            live = stage.stage(world, source, fresh, cc, live_pin)
+            fresh_pin = stage.native.digest((fresh / "manifest.json").read_bytes())
+            assert live["baseline"]["rooms/r01000"] == live_pin
+            assert stage.verify_candidate(world, source, fresh, fresh_pin, cc, live_pin) == live
+            assert (fresh / "rooms/r01000").read_bytes()[:480] == revised[:480]
+    finally:
+        entry.write_bytes(original)
+    assert stage.verify_candidate(world, source, candidate, pin, cc) == manifest
+    print("PASS: exact candidate re-derivation, rehash tamper refusal and reviewed entrance reconciliation", flush=True)
+
+
 def travel(client, command, destination):
     """Retry only a real, bounded native movement cooldown."""
     response_pattern = re.compile(re.escape(destination) +
@@ -199,6 +258,7 @@ def main():
         stage.compile_writer(source, writer, args.cc)
         manifest = stage.stage(world, source, args.output, args.cc)
         verify_records(world, args.output, manifest, writer)
+        verify_release(world, source, args.output, manifest, args.cc)
         for name in stage.TARGETS:
             shutil.copyfile(args.output / name, world / name)
         subprocess.run([sys.executable, str(ROOT / "engine/manage.py"), "build", "--work", str(world), "--cc", args.cc],
