@@ -71,6 +71,8 @@ jobs:
         run: |
           python3 engine/tests/test_prepare.py --archive "$MORDOR_ARCHIVE"
           python3 engine/manage.py prepare --archive "$MORDOR_ARCHIVE" --destination "$RUNNER_TEMP/hollowdeep-world" --admin Realmkeeper
+          python3 -B deploy/test_fatal_hit.py
+          PYTHONPATH=deploy python3 -B -c 'import fatal_hit, pathlib, sys; fatal_hit.regression(pathlib.Path(sys.argv[1]).read_text(encoding="latin1"), flags=("-m32",))' "$RUNNER_TEMP/hollowdeep-world/src_3.00/combat.c"
           python3 engine/manage.py build --work "$RUNNER_TEMP/hollowdeep-world"
       - name: Exercise native behavior with 32-bit types
         run: |

@@ -276,7 +276,7 @@ def assert_absent(hero, room_name, monster):
         raise AssertionError("Defeated permanent returned before its native timer expired")
 
 
-def create_fighter(client, name, password, isolation):
+def create_fighter(client, name, password, isolation, *, profession='fighter'):
     if not isolation:
         return client.create(name, password)
     # The private realm asks for status colour after race selection.
@@ -286,7 +286,7 @@ def create_fighter(client, name, password, isolation):
         ('y', 'Hit return: '),
         ('', 'Male or Female: '),
         ('m', 'Choose one: '),
-        ('fighter', 'Use ## ## ## ## ##\n: '),
+        (profession, 'Use ## ## ## ## ##\n: '),
         ('14 10 12 10 8', 'Sharp, Thrusting, Blunt, Pole, Missile.\n: '),
         ('sharp', 'Chaotic or Lawful: '),
         ('lawful', 'Choose one: '),
