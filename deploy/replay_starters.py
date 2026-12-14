@@ -49,6 +49,9 @@ def create(root, folder, profession):
                 skill = "haste" if profession == "ranger" else "pray"
                 check(skill, "moving faster|hasten failed|extremely pious|not answered")
                 check(skill, "already|please wait", "repeat")
+            if phase == "return" and spell:
+                # In this disposable room the synthetic caster is the target.
+                check("cast " + spell, "vigor spell cast|spell did [0-9]+ damage", phase)
             client.quit()
             client.close()
             client = None
