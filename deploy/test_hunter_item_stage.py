@@ -66,7 +66,10 @@ class SuccessorTest(unittest.TestCase):
             override.start()
             self.addCleanup(override.stop)
         support = SimpleNamespace(regular=lambda p: p.read_bytes(), digest=digest)
-        self.items = SimpleNamespace(BINARY=BINARY, TARGETS=TARGETS, HELP={HELP},
+        write(root, "engine/extensions/help.245", b"new help")
+        self.items = SimpleNamespace(BINARY=BINARY, TARGETS=TARGETS, HELP={HELP}, ROOT=root,
+                                     transform=lambda data: {**data, OBJECT: b"new object"},
+                                     validate_binary=Mock(),
                                      sources=SimpleNamespace(snapshot_source=snapshot, source_hashes=hashes),
                                      party=SimpleNamespace(support=support, hash_at=hash_at),
                                      fingerprint=lambda p: {name: hash_at(p, name) for name in TARGETS},
@@ -147,6 +150,36 @@ class SuccessorTest(unittest.TestCase):
             self.stage()
         self.items.stage.assert_not_called()
 
+
+    def rehash_candidate(self, name, raw):
+        write(self.output, name, raw)
+        manifest = json.loads((self.output / "manifest.json").read_bytes())
+        manifest["candidate"][name] = hash_at(self.output, name)
+        manifest["candidate_source_inputs"] = hashes(snapshot(self.output))
+        write(self.output, "manifest.json", json.dumps(manifest).encode())
+        proof = json.loads((self.output / "hunter-item-stage.json").read_bytes())
+        proof["item_manifest"] = hash_at(self.output, "manifest.json")
+        if name in proof["replay_world"]:
+            proof["replay_world"][name] = manifest["candidate"][name]
+        write(self.output, "hunter-item-stage.json", json.dumps(proof).encode())
+
+    def test_rehashed_item_source_with_unreviewed_change_rejected(self):
+        self.stage()
+        self.rehash_candidate(OBJECT, b"different item implementation")
+        with self.assertRaisesRegex(RuntimeError, "reviewed item transformations"):
+            module.verify_replay_candidate(self.output, self.hunter_dir, hunter=self.hunter, items=self.items)
+
+    def test_rehashed_item_help_with_unreviewed_change_rejected(self):
+        self.stage()
+        self.rehash_candidate(HELP, b"wrong help")
+        with self.assertRaisesRegex(RuntimeError, "reviewed source"):
+            module.verify_replay_candidate(self.output, self.hunter_dir, hunter=self.hunter, items=self.items)
+
+    def test_replay_revalidates_binary_against_hunter(self):
+        self.stage()
+        self.items.validate_binary.reset_mock()
+        module.verify_replay_candidate(self.output, self.hunter_dir, hunter=self.hunter, items=self.items)
+        self.items.validate_binary.assert_called_once_with(self.output / BINARY, self.hunter_dir / BINARY)
 
     def test_replay_help_tampering_rejected(self):
         self.stage()
