@@ -5,6 +5,7 @@
 #include "hollowdeep_bounty.h"
 #include "hollowdeep_home.h"
 #include "hollowdeep_staff.h"
+#include "hd_flags.h"
 #include <assert.h>
 #include <limits.h>
 #include <stdarg.h>
@@ -843,6 +844,60 @@ static void test_validation_and_readonly(void)
 
 #include "bounty_guild_test.inc"
 
+static void test_progress_alert_preferences(void)
+{
+    hd_bank preferences;
+    char path[256];
+    FILE *record;
+    unsigned previous, n;
+    reset();
+    accept(&hero, 2, 1);
+    command(&hero, "bounty alerts");
+    CHECK(strstr(output, "Bounty progress alerts on."));
+    CHECK(hd_bank_update('P', hero.name, HD_MUTE_BONUS, 1));
+    previous = writes;
+    command(&hero, "bounty alerts off");
+    CHECK(strstr(output, "Bounty progress alerts off.") && writes == previous);
+    CHECK(hd_bank_read(&preferences, 'P', hero.name));
+    CHECK(hd_bit(&preferences, HD_MUTE_BONUS) && hd_bit(&preferences, HD_MUTE_BOUNTY_PROGRESS));
+    command(&ally, "bounty alerts");
+    CHECK(strstr(output, "Bounty progress alerts on."));
+    reconnect(&hero);
+    command(&hero, "bounties alerts");
+    CHECK(strstr(output, "Bounty progress alerts off."));
+    command(&hero, "bounty alerts invalid");
+    CHECK(strstr(output, "Use bounty alerts"));
+    for (n = 0; n < 5; n++) {
+        kill(&hero, 17, "giant rat", 200);
+        CHECK(disk[0].record.progress == n + 1 && !strstr(output, "Bounty:"));
+    }
+    kill(&hero, 17, "giant rat", 200);
+    CHECK(disk[0].record.progress == 6 && strstr(output, "READY TO CLAIM"));
+    command(&hero, "bounty active");
+    CHECK(strstr(output, "6/6"));
+    at(&hero, 2);
+    command(&hero, "bounty claim");
+    CHECK(strstr(output, "Bounty claimed:") && disk[0].record.completed == 1);
+    command(&hero, "bounty alerts on");
+    CHECK(strstr(output, "Bounty progress alerts on."));
+    CHECK(hd_bank_read(&preferences, 'P', hero.name));
+    CHECK(hd_bit(&preferences, HD_MUTE_BONUS) && !hd_bit(&preferences, HD_MUTE_BOUNTY_PROGRESS));
+
+    /* Corrupt preference records must not be overwritten or hide messages. */
+    CHECK(hd_flag_path(path, 'P', hero.name));
+    record = fopen(path, "wb");
+    CHECK(record != NULL && fputs("broken", record) >= 0 && !fclose(record));
+    command(&hero, "bounty alerts off");
+    CHECK(strstr(output, "preferences unavailable"));
+    CHECK(!hd_bank_read(&preferences, 'P', hero.name));
+    reset();
+    accept(&hero, 2, 1);
+    kill(&hero, 17, "giant rat", 200);
+    CHECK(disk[0].record.progress == 1 && strstr(output, "Bounty:"));
+    CHECK(unlink(path) == 0);
+    puts("PASS: personal bounty preferences preserve progress, completion, rewards and independent bonus flags");
+}
+
 int main(void)
 {
     test_catalog_and_claims();
@@ -859,6 +914,7 @@ int main(void)
     test_guild_dossier_access_and_facts();
     test_guild_template_failures();
     test_guild_read_boundaries();
+    test_progress_alert_preferences();
     printf("Bounty runtime: %u checks passed.\n", checks);
     return 0;
 }
