@@ -72,6 +72,20 @@ static void item_checks(void)
     p.ready[0]=&a; assert(!hi_equip(&p,&other)); p.ready[0]=NULL;
     memcpy(&other,&a,sizeof a); assert(hi_can_equip(&p,&other,1) && !hi_can_equip(&q,&other,0));
     other.use_output[79]^=1; assert(hi_mask(&other)==HI_INVALID && !hi_equip(&p,&other));
+    assert(!hi_write(&a,HI_BOUND|HI_BIND,0,p.name));
+    /* Recomputed checksums must not admit impossible metadata. */
+    other=a;
+    ((unsigned char *)other.use_output)[54]=100;
+    ((unsigned char *)other.use_output)[79]=hi_check(hi_record(&other));
+    assert(hi_mask(&other)==HI_INVALID);
+    other=a;
+    ((unsigned char *)other.use_output)[52]|=HI_BIND;
+    ((unsigned char *)other.use_output)[79]=hi_check(hi_record(&other));
+    assert(hi_mask(&other)==HI_INVALID);
+    other=a;
+    ((unsigned char *)other.use_output)[75]=1;
+    ((unsigned char *)other.use_output)[79]=hi_check(hi_record(&other));
+    assert(hi_mask(&other)==HI_INVALID);
     for(i=0;i<4;i++){
         memset(&parts[i],0,sizeof a); snprintf(parts[i].name,80,"part%u",i);
         assert(hi_write(&parts[i],HI_SET,2,"")); p.ready[i]=&parts[i];
