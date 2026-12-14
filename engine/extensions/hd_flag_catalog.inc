@@ -224,6 +224,9 @@ static const struct hd_flag_entry hd_catalog[] = {
     {'O', 71, "SALVAGEABLE", "Reclaim metal scrap with salvage"},
     {'O', 72, "UNIQUE_EQUIP", "Only one equipped per name"},
     {'O', 73, "KEPT_ON_DEATH", "Keep equipped item on death"},
+    {'M', 64, "NO_ELITE", "Disable natural elite promotion for a verified bounty template"},
+    {'M', 65, "ELITE_FREQUENT", "Eligible wandering bounty spawns promote every fourth instead of eighth"},
+    {'M', 66, "BOSS", "Template boss classification; prevents elite promotion stacking"},
     {'P', 64, "MUTE_BONUS", "Mute XP and gold banners via hbonus alerts off"},
     {'P', 65, "MUTE_BOUNTY_PROGRESS", "Mute routine bounty progress via bounty alerts off; completion remains visible"}
 };

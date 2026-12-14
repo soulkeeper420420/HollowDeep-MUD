@@ -74,6 +74,39 @@ void hd_bounty_monster_forget(creature *monster)
         if (origins[i].monster == monster) memset(&origins[i], 0, sizeof(origins[i]));
 }
 
+static int monster_policy(hd_bank *bank, int template_id)
+{
+    char key[16];
+    snprintf(key, sizeof key, "%d", template_id);
+    return hd_bank_read(bank, 'M', key);
+}
+
+static unsigned elite_interval(const hd_bank *bank)
+{
+    if (hd_bit(bank, HD_MONSTER_NO_ELITE) || hd_bit(bank, HD_MONSTER_BOSS)) return 0;
+    return hd_bit(bank, HD_MONSTER_ELITE_FREQUENT) ? 4U : 8U;
+}
+
+static void show_monster_policy(creature *player, int index)
+{
+    hd_bank bank;
+    unsigned interval;
+    if (!monster_policy(&bank, contracts[index].monster)) {
+        print(player->fd, "Monster flags unavailable; elite promotion disabled until reviewed.\n");
+        return;
+    }
+    print(player->fd, "Monster flags:%s%s%s%s\n",
+          hd_bit(&bank, HD_MONSTER_NO_ELITE) ? " NO_ELITE" : "",
+          hd_bit(&bank, HD_MONSTER_ELITE_FREQUENT) ? " ELITE_FREQUENT" : "",
+          hd_bit(&bank, HD_MONSTER_BOSS) ? " BOSS" : "",
+          !hd_bit(&bank, HD_MONSTER_NO_ELITE) && !hd_bit(&bank, HD_MONSTER_ELITE_FREQUENT) &&
+              !hd_bit(&bank, HD_MONSTER_BOSS) ? " none configured" : "");
+    interval = elite_interval(&bank);
+    if (index >= 6) print(player->fd, "Weekly permanent target; wandering elite promotion does not apply.\n");
+    else if (!interval) print(player->fd, "Elite promotion: disabled.\n");
+    else print(player->fd, "Elite promotion: every %u eligible wandering spawns.\n", interval);
+}
+
 /* Only fresh, wandering daily targets can roll an elite. Permanent creatures
  * may be reloaded, so they never receive this in-memory adjustment. */
 static void promote_elite(creature *m, int template_id)
@@ -88,7 +121,10 @@ static void promote_elite(creature *m, int template_id)
         const struct bounty_contract *c = &contracts[i];
         if (c->monster != template_id || strcmp(m->name, c->target) ||
             m->parent_rom->rom_num < c->room_first || m->parent_rom->rom_num > c->room_last) continue;
-        if (++spawns[i] % 8U) return;
+        hd_bank bank;
+        unsigned interval;
+        if (!monster_policy(&bank, template_id) || !(interval = elite_interval(&bank))) return;
+        if (++spawns[i] % interval) return;
         m->hpmax += m->hpmax / 4;
         m->hpcur = m->hpmax;
         m->experience += m->experience / 2;
@@ -243,6 +279,50 @@ static int contract_index(const char *id)
     return -1;
 }
 
+static void monster_flags(creature *player, int words, const char *id,
+                          const char *flag, const char *value)
+{
+    static const char *const names[] = {"NO_ELITE", "ELITE_FREQUENT", "BOSS"};
+    creature *base = NULL;
+    int index, i;
+    char key[16];
+    const struct bounty_contract *c;
+    if (player->class < DM || F_ISSET(player, PALIAS)) {
+        print(player->fd, "Native DM required for monster template flags.\n");
+        return;
+    }
+    if (words != 3 && words != 5) goto usage;
+    index = contract_index(id);
+    if (index < 0) {
+        print(player->fd, "Unknown bounty template. Use a verified contract ID.\n");
+        return;
+    }
+    c = &contracts[index];
+    if (words == 5) {
+        for (i = 0; i < 3 && strcasecmp(names[i], flag); i++) {}
+        if (i == 3 || (strcmp(value, "on") && strcmp(value, "off"))) goto usage;
+        if (load_crt(c->monster, &base) < 0 || !base || base->type != MONSTER ||
+            base->hpmax <= 0 || strnlen(base->name, sizeof base->name) == sizeof base->name ||
+            strcmp(base->name, c->target)) {
+            if (base) free_crt(base);
+            print(player->fd, "Monster template could not be verified. No flags changed.\n");
+            return;
+        }
+        free_crt(base);
+        snprintf(key, sizeof key, "%d", c->monster);
+        if (!hd_bank_update('M', key, (unsigned)i+1, !strcmp(value, "on"))) {
+            print(player->fd, "Monster flags unavailable. No changes saved.\n");
+            return;
+        }
+        print(player->fd, "Updated %s on template %d (%s).\n", names[i], c->monster, c->target);
+    }
+    print(player->fd, "Template %d / %s\n", c->monster, c->target);
+    show_monster_policy(player, index);
+    return;
+usage:
+    print(player->fd, "bounty monsterflags <contract-id> [NO_ELITE|ELITE_FREQUENT|BOSS on|off]\n");
+}
+
 static uint32_t contract_cycle(int index, uint32_t day)
 {
     return index < 6 ? day + 1 : (day + 3) / 7 + 1;
@@ -386,6 +466,7 @@ static void elite_hunts(creature *player, const struct hd_bounty_record *state, 
     if (state->active_id > 6) show_active(player, state);
     print(player->fd, "Claim weekly hunts at any board. A refresh keeps your accepted hunt.\n");
     print(player->fd, "Wandering [Elite] daily targets have 25%% more HP and 50%% more base XP.\n");
+    print(player->fd, "Template flags may change the usual elite spawn frequency. See Guild dossiers.\n");
     print(player->fd, "They count once for the matching daily hunt, never for a weekly trophy.\n");
 }
 
@@ -557,6 +638,7 @@ static void show_guild_dossier(creature *player, const struct hd_bounty_record *
     if (!shown) print(player->fd, "no listed combat flags are set");
     print(player->fd, ".\n");
     free_crt(base);
+    show_monster_policy(player, index);
     print(player->fd, "Guild records describe the base creature. Conditions during an encounter may differ.\n");
     print(player->fd, "Use bounty info %s for contract requirements and rewards.\n", c->id);
 }
@@ -594,7 +676,7 @@ static int save_change(creature *player, const struct hd_bounty_record *old,
 int hd_bounty(creature *player, cmd *command)
 {
     struct hd_bounty_record state, next;
-    char verb[25], action[25] = "board", argument[25] = "", tail;
+    char verb[25], action[25] = "board", argument[25] = "", flag[25] = "", value[25] = "", tail;
     int words, index, here, result;
     unsigned i;
     unsigned long now;
@@ -603,8 +685,13 @@ int hd_bounty(creature *player, cmd *command)
     if (!session(player) || !command) return 0;
     if (hd_home_pending_reload(player)) return hd_bounty_reload(player);
     if (strnlen(command->fullstr, sizeof command->fullstr) == sizeof command->fullstr) goto usage;
-    words = sscanf(command->fullstr, "%24s %24s %24s %c", verb, action, argument, &tail);
-    if (words < 1 || words > 3 || (strcmp(verb, "bounty") && strcmp(verb, "bounties"))) goto usage;
+    words = sscanf(command->fullstr, "%24s %24s %24s %24s %24s %c", verb, action, argument, flag, value, &tail);
+    if (words < 1 || words > 5 || (strcmp(verb, "bounty") && strcmp(verb, "bounties"))) goto usage;
+    if (words >= 2 && !strcmp(action, "monsterflags")) {
+        monster_flags(player, words, argument, flag, value);
+        return 0;
+    }
+    if (words > 3) goto usage;
     if ((words == 2 && !strcmp(action, "help"))) goto usage;
     if (words >= 2 && !strcmp(action, "alerts")) {
         bounty_alerts(player, words, argument);

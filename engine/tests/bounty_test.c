@@ -898,6 +898,84 @@ static void test_progress_alert_preferences(void)
     puts("PASS: personal bounty preferences preserve progress, completion, rewards and independent bonus flags");
 }
 
+static void test_monster_template_policies(void)
+{
+    hd_bank bank;
+    char path[256];
+    FILE *record;
+    unsigned i, elites;
+    reset();
+    guild_template(0);
+    command(&hero, "bounty monsterflags mansion-rats NO_ELITE on");
+    CHECK(strstr(output, "Native DM required") && !template_loads);
+    CHECK(hd_bank_read(&bank, 'M', "17") && !hd_bit(&bank, HD_MONSTER_NO_ELITE));
+    hero.class = DM;
+    F_SET(&hero, PALIAS);
+    command(&hero, "bounty monsterflags mansion-rats NO_ELITE on");
+    CHECK(strstr(output, "Native DM required"));
+    F_CLR(&hero, PALIAS);
+    command(&hero, "bounty monsterflags mansion-rats");
+    CHECK(strstr(output, "every 8 eligible") && !template_loads);
+    command(&hero, "bounty monsterflags mansion-rats NO_ELITE");
+    CHECK(strstr(output, "bounty monsterflags <contract-id>") && !template_loads);
+    command(&hero, "bounty monsterflags ../bad NO_ELITE on");
+    CHECK(strstr(output, "Unknown bounty template") && !template_loads);
+    template_read_failure = 1;
+    command(&hero, "bounty monsterflags mansion-rats NO_ELITE on");
+    CHECK(strstr(output, "No flags changed"));
+    template_read_failure = 0;
+    command(&hero, "bounty monsterflags mansion-rats NO_ELITE on");
+    CHECK(strstr(output, "Updated NO_ELITE") && strstr(output, "promotion: disabled"));
+    command(&hero, "bounty monsterflags mansion-rats ELITE_FREQUENT on");
+    CHECK(strstr(output, "Updated ELITE_FREQUENT") && strstr(output, "promotion: disabled"));
+    for (i = 0; i < 16; i++) {
+        monster(17, "giant rat", 200);
+        CHECK(beast.hpmax == 100 && beast.experience == 100 && !strstr(beast.name, "[Elite]"));
+    }
+    command(&hero, "bounty monsterflags mansion-rats NO_ELITE off");
+    CHECK(strstr(output, "every 4 eligible"));
+    elites = 0;
+    for (i = 0; i < 16; i++) {
+        monster(17, "giant rat", 200);
+        if (strstr(beast.name, "[Elite]")) {
+            elites++;
+            CHECK(beast.hpmax == 125 && beast.experience == 150);
+        } else CHECK(beast.hpmax == 100 && beast.experience == 100);
+    }
+    CHECK(elites == 4);
+    command(&hero, "bounty monsterflags mansion-rats BOSS on");
+    CHECK(strstr(output, "Updated BOSS") && strstr(output, "promotion: disabled"));
+    for (i = 0; i < 16; i++) {
+        monster(17, "giant rat", 200);
+        CHECK(beast.hpmax == 100 && beast.experience == 100);
+        monster(154, "the crypt keeper", 1392);
+        CHECK(beast.hpmax == 100 && beast.experience == 100);
+    }
+    CHECK(hd_bank_read(&bank, 'M', "17") && hd_bit(&bank, HD_MONSTER_BOSS));
+    CHECK(hd_bank_read(&bank, 'M', "40") && !hd_bit(&bank, HD_MONSTER_BOSS));
+    hero.class = FIGHTER;
+    guild_record(10);
+    at(&hero, 2);
+    command(&hero, "bounty dossier mansion-rats");
+    CHECK(strstr(output, "Monster flags: ELITE_FREQUENT BOSS") && strstr(output, "promotion: disabled"));
+    CHECK(!writes);
+    hero.class = DM;
+    command(&hero, "bounty monsterflags mansion-rats BOSS off");
+    command(&hero, "bounty monsterflags mansion-rats ELITE_FREQUENT off");
+    CHECK(strstr(output, "every 8 eligible"));
+    CHECK(hd_flag_path(path, 'M', "17"));
+    record = fopen(path, "wb");
+    CHECK(record != NULL && fputs("broken", record) >= 0 && !fclose(record));
+    command(&hero, "bounty monsterflags mansion-rats ELITE_FREQUENT on");
+    CHECK(strstr(output, "No changes saved") && !hd_bank_read(&bank, 'M', "17"));
+    for (i = 0; i < 16; i++) {
+        monster(17, "giant rat", 200);
+        CHECK(beast.hpmax == 100 && beast.experience == 100);
+    }
+    CHECK(unlink(path) == 0);
+    puts("PASS: monster template flags, DM permissions, elite intervals, boss precedence and corrupt bank refusal");
+}
+
 int main(void)
 {
     test_catalog_and_claims();
@@ -915,6 +993,7 @@ int main(void)
     test_guild_template_failures();
     test_guild_read_boundaries();
     test_progress_alert_preferences();
+    test_monster_template_policies();
     printf("Bounty runtime: %u checks passed.\n", checks);
     return 0;
 }

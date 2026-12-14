@@ -16,6 +16,10 @@
 #define HD_FLAG_ROOT HOLLOWDEEP_DATA_DIR "/flags-v1"
 #define HD_MUTE_BONUS 1
 #define HD_MUTE_BOUNTY_PROGRESS 2
+/* Independent monster-template bank (M), not a native creature flag. */
+#define HD_MONSTER_NO_ELITE 1
+#define HD_MONSTER_ELITE_FREQUENT 2
+#define HD_MONSTER_BOSS 3
 typedef struct { unsigned char bits[32]; } hd_bank;
 
 static inline int hd_bit(const hd_bank *b, unsigned n)
