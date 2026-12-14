@@ -8,6 +8,7 @@ under the existing maintenance lock and separate native replay.
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import struct
@@ -88,8 +89,8 @@ def load_plan():
     return rooms, monsters
 
 
-def patch_fountain(data):
-    if native.digest(data) != FOUNTAIN_SHA:
+def patch_fountain(data, entrance_sha=FOUNTAIN_SHA):
+    if not re.fullmatch(r"[a-f0-9]{64}", entrance_sha) or native.digest(data) != entrance_sha:
         raise ValueError("Memorial Fountain changed; review the actual native room first")
     exits, end = native._exits(ENTRY, data)
     if native._name(data[2:82]) != "Oceancrest Memorial Fountain":
@@ -149,7 +150,7 @@ def scan_monster_references(world, sizes):
             raise ValueError("Existing room already references the reserved monster file")
 
 
-def plan(world, writer):
+def plan(world, writer, entrance_sha=FOUNTAIN_SHA):
     world = Path(world)
     sizes = layout(writer)
     rooms, monsters = load_plan()
@@ -162,7 +163,8 @@ def plan(world, writer):
     scan_monster_references(world, sizes)
     by_room = {row["id"]: row for row in rooms}
     updates, before = native.plan_reserved_rooms(world, ENTRY, FIRST, END,
-                                                patch_fountain, lambda n: fresh_room(writer, by_room[n], ids))
+                                                lambda data: patch_fountain(data, entrance_sha),
+                                                lambda n: fresh_room(writer, by_room[n], ids))
     records = bytearray(sizes["monster_bytes"] * sizes["file_slots"])
     for m in monsters:
         record = emit(writer, "monster", m["name"], m["keyword"], m["description"], m["level"],
@@ -179,7 +181,61 @@ def plan(world, writer):
     return updates, before, ids, sizes
 
 
-def stage(world, source, output, cc="gcc"):
+def manifest_for(updates, baseline, ids, sizes):
+    return {"baseline": baseline, "candidate": {name: native.digest(data) for name, data in updates.items()},
+            "monster_ids": ids, "native_layout": sizes, "plan_sha256": hashlib.sha256(PLAN.read_bytes()).hexdigest(),
+            "status": "staged world-only candidate; private replay and guarded activation required"}
+
+
+def read_candidate_file(directory, relative, maximum):
+    """Bound reads and refuse linked files or intermediate directories."""
+    relative = Path(relative)
+    if relative.is_absolute() or ".." in relative.parts or not relative.parts:
+        raise ValueError("Invalid candidate path")
+    parent = directory.joinpath(*relative.parts[:-1])
+    if any(p.is_symlink() for p in (directory, parent)) or not parent.is_dir():
+        raise ValueError("Expected a regular candidate directory")
+    fd = os.open(parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        return native._read(fd, relative.name, maximum)
+    finally:
+        os.close(fd)
+
+
+def verify_candidate(world, source, output, candidate_sha, cc="gcc", entrance_sha=FOUNTAIN_SHA):
+    """Verify only: rebuild the reviewed plan and compare every candidate byte.
+
+    An independently reviewed current fountain fingerprint may replace the
+    stock fingerprint. Identity, four original exits, old entity bytes and
+    all reservation checks remain mandatory. Never install or restart.
+    """
+    if not re.fullmatch(r"[a-f0-9]{64}", candidate_sha):
+        raise ValueError("Supply the independently reviewed manifest SHA-256")
+    if output.is_symlink() or not output.is_dir():
+        raise ValueError("Expected an existing unlinked candidate directory")
+    raw = read_candidate_file(output, "manifest.json", 65536)
+    if native.digest(raw) != candidate_sha:
+        raise ValueError("Candidate manifest differs from reviewed checksum")
+    manifest = json.loads(raw)
+    with tempfile.TemporaryDirectory(prefix="oceancrest-verify-") as tmp:
+        writer = Path(tmp) / "writer"
+        compile_writer(source, writer, cc)
+        updates, baseline, ids, sizes = plan(world, writer, entrance_sha)
+        if manifest != manifest_for(updates, baseline, ids, sizes):
+            raise ValueError("Candidate differs from the exact reviewed world plan")
+        for name, data in updates.items():
+            if read_candidate_file(output, name, native.MAX_ROOM_BYTES) != data:
+                raise ValueError("Candidate bytes differ: " + name)
+        if plan(world, writer, entrance_sha) != (updates, baseline, ids, sizes):
+            raise ValueError("World changed during candidate verification")
+        if read_candidate_file(output, "manifest.json", 65536) != raw or any(
+                read_candidate_file(output, name, native.MAX_ROOM_BYTES) != data
+                for name, data in updates.items()):
+            raise ValueError("Candidate changed during verification")
+    return manifest
+
+
+def stage(world, source, output, cc="gcc", entrance_sha=FOUNTAIN_SHA):
     world, source = world.resolve(strict=True), source.resolve(strict=True)
     if output.is_symlink():
         raise ValueError("Output must not be linked")
@@ -192,17 +248,15 @@ def stage(world, source, output, cc="gcc"):
     with tempfile.TemporaryDirectory(prefix="oceancrest-record-writer-") as tmp:
         writer = Path(tmp) / "writer"
         compile_writer(source, writer, cc)
-        updates, baseline, ids, sizes = plan(world, writer)
-        if plan(world, writer) != (updates, baseline, ids, sizes):
+        updates, baseline, ids, sizes = plan(world, writer, entrance_sha)
+        if plan(world, writer, entrance_sha) != (updates, baseline, ids, sizes):
             raise ValueError("World changed while staging")
     output.mkdir(mode=0o700)
     for name, data in updates.items():
         path = output / name
         path.parent.mkdir(mode=0o700, exist_ok=True)
         path.write_bytes(data)
-    manifest = {"baseline": baseline, "candidate": {name: native.digest(data) for name, data in updates.items()},
-                "monster_ids": ids, "native_layout": sizes, "plan_sha256": hashlib.sha256(PLAN.read_bytes()).hexdigest(),
-                "status": "staged world-only candidate; private replay and guarded activation required"}
+    manifest = manifest_for(updates, baseline, ids, sizes)
     raw = (json.dumps(manifest, sort_keys=True, indent=2) + "\n").encode()
     (output / "manifest.json").write_bytes(raw)
     print("OCEANCREST BEGINNER CANDIDATE SHA256", native.digest(raw), flush=True)
@@ -215,5 +269,12 @@ if __name__ == "__main__":
     parser.add_argument("source", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--cc", default="gcc")
+    parser.add_argument("--entrance-sha256", default=FOUNTAIN_SHA,
+                        help="Independently reviewed current fountain record SHA-256; defaults to stock")
+    parser.add_argument("--verify-sha256", help="Verify an existing candidate instead of staging; reviewed manifest SHA-256")
     args = parser.parse_args()
-    stage(args.world, args.source, args.output, args.cc)
+    if args.verify_sha256:
+        verify_candidate(args.world, args.source, args.output, args.verify_sha256, args.cc, args.entrance_sha256)
+        print("OCEANCREST BEGINNER CANDIDATE VERIFIED; no installation performed", flush=True)
+    else:
+        stage(args.world, args.source, args.output, args.cc, args.entrance_sha256)
