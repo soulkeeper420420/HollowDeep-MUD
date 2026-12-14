@@ -155,7 +155,7 @@ class Client:
         return self.read_until(expected, prompt=True, paginate=paginate,
                                empty_page_eof=empty_page_eof, label=line)
 
-    def create(self, name, password):
+    def create(self, name, password, *, native_status=False):
         greeting = self.read_until('Please enter name: ', label='new connection')
         if 'Gates of the Realm' not in greeting or 'New here?' not in greeting:
             raise SmokeFailure('native HollowDeep welcome screen is missing')
@@ -173,6 +173,9 @@ class Client:
             ('lawful', 'Choose one: '),
             ('human', 'Choose a password (up to 14 chars): '),
         ]
+        if native_status:
+            steps[4] = ('fighter', 'Use ## ## ## ## ##\n: ')
+            steps[-1:] = [('human', 'colored status? (yes/no): '), ('no', steps[-1][1])]
         for number, (line, expected) in enumerate(steps, 1):
             self.send(line)
             self.read_until(expected, label=f'create {name}, step {number}')

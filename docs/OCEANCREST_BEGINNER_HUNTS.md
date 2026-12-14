@@ -87,9 +87,19 @@ actual respawn intervals remain unchanged. This checks the normal timer
 condition without waiting the full interval; it is not a full balance
 benchmark for every player class or all fifteen monsters.
 
-Before any live installation, review the candidate and perform private
-native monster/room load, spawn, defeat, respawn and restart tests with
-disposable characters. Recheck the real room and monster inventory under
-the existing empty-realm maintenance gate and retain a rollback backup.
-The candidate has no activation command and must not be copied over
-production before independent release review.
+## Private native verification
+
+Run deploy/replay-oceancrest-beginners.py in fresh mount, network and
+PID namespaces with the reviewed manifest and executable SHA-256 values.
+Only starter templates, two existing rooms, the reviewed world changes
+and the pinned binary enter the disposable game. The synthetic fighter
+selects plain status, saves at the fountain after teleport, and uses
+the displayed corpse ID to release the loot before picking up gold.
+The portable test uses the stock direct ground drop.
+
+The separate activate-oceancrest-beginners.py verifier checks the receipt,
+manifest, running installation on disk and re-derived world records.
+Its default mode performs no activation. Explicit --apply delegates to
+the existing empty-realm installer with rollback backups. It passes the
+identical binary on both sides and repeats the collision checks under
+the update lock. Never copy the world package directly over the realm.

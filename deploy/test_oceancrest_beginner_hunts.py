@@ -200,7 +200,7 @@ def saved_hero(hero, world, writer):
     return json.loads(stage.emit(writer, "inspect-trailhero", world / "player/Trailhero"))
 
 
-def defeat(hero, owner, world, writer, monster, room_id):
+def defeat(hero, owner, world, writer, monster, room_id, *, corpses=False):
     """Use the real level-one fighter and native melee, with test-only healing.
 
     The founder restores the test character's HP/MP but never attacks, edits
@@ -237,6 +237,11 @@ def defeat(hero, owner, world, writer, monster, room_id):
         time.sleep(2)
     # Gold is a ground item in this engine. Check the actual saved balance
     # after the native loot command instead of assuming death auto-credits it.
+    if corpses:
+        corpse = re.compile(r"corpse of (?:an? |the )?" + re.escape(monster["name"]) + r" lies here\. \[corpse (\d+)\]", re.I)
+        view = hero.command("look", corpse)
+        corpse_id, = corpse.findall(view)
+        hero.command("loot corpse " + corpse_id, "loot falls to the ground.")
     hero.command("get gold", re.compile(r"\bgold\b", re.I))
     looted = saved_hero(hero, world, writer)
     if (looted["xp"] != after["xp"] or looted["gold"] - before["gold"] != monster["gold"] or
@@ -274,6 +279,8 @@ def smoke(world, manifest, writer, log_path, isolation=None):
     clients = []
     rows, monsters = stage.load_plan()
     by_key = {m["key"]: m for m in monsters}
+    owner_prompt = (re.compile(r"HP -?\d+/\d+ \| MP -?\d+/\d+ \| Breath --: ")
+                    if isolation else runtime.PLAIN_PROMPT)
     port = runtime.available_port(None)
     with log_path.open("wb") as log:
         try:
@@ -294,14 +301,16 @@ def smoke(world, manifest, writer, log_path, isolation=None):
             process = launch()
             hero = connect()
             clients.append(hero)
-            hero.create("Trailhero", password)
+            hero.create("Trailhero", password, native_status=isolation is not None)
             hero.command("clear noauto", "Auto attack mode enabled.")
-            owner = runtime.connect(port, process, [password], prompt_pattern=runtime.PLAIN_PROMPT)
+            owner = runtime.connect(port, process, [password], prompt_pattern=owner_prompt)
             clients.append(owner)
-            owner.create("Realmkeeper", password)
+            owner.create("Realmkeeper", password, native_status=isolation is not None)
             owner.command("hdm goto 1000", "Teleported Realmkeeper to room 1000")
             owner.command("hdm bring Trailhero", "Teleported Trailhero to room 1000")
             hero.command("look", "Oceancrest Memorial Fountain")
+            if isolation:
+                hero.command("save", "Player saved.")
             travel(hero, "go hunttrail", rows[0]["name"])
             # Native random updates require an occupied room. Test the actual
             # table and traffic, without accelerating the reviewed candidate.
@@ -315,7 +324,7 @@ def smoke(world, manifest, writer, log_path, isolation=None):
                     raise AssertionError("Native wandering monster did not spawn")
                 time.sleep(2)
             print("PASS: native wandering Wharf rat appears on the occupied starter trail", flush=True)
-            defeat(hero, owner, world, writer, by_key["wander-1"], rows[0]["id"])
+            defeat(hero, owner, world, writer, by_key["wander-1"], rows[0]["id"], corpses=isolation is not None)
             for row in rows[1:]:
                 travel(hero, "east", row["name"])
                 if row["permanent"]:
@@ -332,7 +341,7 @@ def smoke(world, manifest, writer, log_path, isolation=None):
             travel(hero, "go hunttrail", rows[0]["name"])
             travel(hero, "east", boss_room["name"])
             owner.command("hdm goto 8921", "Teleported Realmkeeper to room 8921")
-            reward = defeat(hero, owner, world, writer, boss, boss_room["id"])
+            reward = defeat(hero, owner, world, writer, boss, boss_room["id"], corpses=isolation is not None)
             assert_absent(hero, boss_room["name"], boss["name"])
             # The native builder saves PERMONLY via the ordinary room writer.
             # Keep the identical name and test the real death timestamp.
@@ -355,7 +364,7 @@ def smoke(world, manifest, writer, log_path, isolation=None):
                 hero = connect()
                 clients.append(hero)
                 hero.login("Trailhero", password, welcome="Trailhero the " if isolation else "Hollowdeep: original Mordor 3.00")
-                owner = runtime.connect(port, process, [password], prompt_pattern=runtime.PLAIN_PROMPT)
+                owner = runtime.connect(port, process, [password], prompt_pattern=owner_prompt)
                 clients.append(owner)
                 owner.login("Realmkeeper", password, welcome="Realmkeeper the ")
 
