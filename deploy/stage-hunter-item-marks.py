@@ -77,6 +77,16 @@ def verify_replay_candidate(output, hunter_directory, *, hunter, items):
             before[name] != known[name] for name in items.TARGETS & known.keys()):
         raise RuntimeError("The item candidate is not based on the verified Hunter Services release")
     verify_successor(items, output, baseline, before)
+    # A self-consistent manifest is not enough: derive the exact reviewed
+    # source transformations from the independently pinned Hunter predecessor.
+    expected = items.transform(items.sources.snapshot_source(hunter_directory))
+    if items.sources.source_hashes(expected) != manifest["candidate_source_inputs"]:
+        raise RuntimeError("Native source differs from the reviewed item transformations")
+    for name in items.HELP:
+        expected_help = items.party.support.regular(items.ROOT / "engine/extensions" / Path(name).name)
+        if items.party.hash_at(output, name) != items.party.support.digest(expected_help):
+            raise RuntimeError("Item help differs from the reviewed source")
+    items.validate_binary(output / items.BINARY, hunter_directory / items.BINARY)
     world = replay_help(items, hunter, baseline, manifest)
     if any(items.party.hash_at(output, name) != sha for name, sha in world.items()):
         raise RuntimeError("Combined replay help differs from the reviewed source")
