@@ -33,14 +33,15 @@ def create(root, folder, profession):
             client = runtime.connect(port, proc, [password], prompt_pattern=iso.PROMPT)
             if phase == "first":
                 trail.create_fighter(client, "Trailhero", password, iso, profession=profession)
-                check("inv", name)
-                check(("wield " if die else "wear ") + key, name)
             else:
                 client.read_until("Please enter name: ")
                 client.send("Trailhero")
                 client.read_until("Please enter password: ")
                 client.send(password)
                 client.read_until(iso.PROMPT)
+            if die:
+                check("inv", name, phase + " before")
+                check("wield " + key, name, phase)
             check("equipment", name, phase)
             check("inv", "You have: nothing", phase)
             check("spells", "Spells known: 0" if not spell else r"\b"+spell+r"\b", phase)

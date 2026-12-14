@@ -34,7 +34,7 @@ def grant():
         if cls == "MAGE":
             condition += " && Ply[fd].extr->tempstr[1][0] == " + (f"'{role}'" if role else "0")
         learn = {"burn": "S_SET(hero, SBURNS);", "vigor": "S_SET(hero, SVIGOR);", None: ""}[spell]
-        action = "wield" if die else "wear"
+        action = f"Type wield {key} after login." if die else "Check equipment. Keep your hands free."
         hint = f" Your first spell is {spell}. Type spells." if spell else ""
         cases.append(f'''if ({condition}) {{
             strcpy(kit->name, "{name}");
@@ -45,7 +45,7 @@ def grant():
             kit->ndice = kit->pdice = {1 if die else 0};
             kit->sdice = {die};
             {learn}
-            starter_hint = "Oceancrest supplies: {name}. Type {action} {key}.{hint}\\n";
+            starter_hint = "Oceancrest supplies: {name}. {action}{hint}\\n";
         }}''')
     return '''
         const char *starter_hint = NULL;
