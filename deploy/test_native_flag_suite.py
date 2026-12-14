@@ -116,9 +116,14 @@ class NativeSuiteTest(unittest.TestCase):
 
     def test_precommit_before_policy_rejected(self):
         anchor = b"\tif(F_ISSET(ext_ptr, XLOCKD)) {\n"
-        self.assertEqual(self.old["command6.c"].count(anchor), 1)
-        self.old["command6.c"] = self.old["command6.c"].replace(
-            anchor, b"    if (hd79_breath_precommit(ply_ptr,rom_ptr)<0) return 0;\n" + anchor)
+        source = self.old["command6.c"]
+        matches = list(re.finditer(rb"(?ms)^int go\(.*?^\}", source))
+        self.assertEqual(len(matches), 1)
+        match = matches[0]
+        body = match.group()
+        self.assertEqual(body.count(anchor), 1)
+        body = body.replace(anchor, b"    if (hd79_breath_precommit(ply_ptr,rom_ptr)<0) return 0;\n" + anchor, 1)
+        self.old["command6.c"] = source[:match.start()] + body + source[match.end():]
         with self.assertRaisesRegex(RuntimeError, "checkpoint order"):
             suite.transform(self.old)
 
