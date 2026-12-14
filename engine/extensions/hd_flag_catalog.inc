@@ -227,6 +227,8 @@ static const struct hd_flag_entry hd_catalog[] = {
     {'M', 64, "NO_ELITE", "Disable natural elite promotion for a verified bounty template"},
     {'M', 65, "ELITE_FREQUENT", "Eligible wandering bounty spawns promote every fourth instead of eighth"},
     {'M', 66, "BOSS", "Template boss classification; prevents elite promotion stacking"},
+    {'R', 64, "NO_ENTRY", "Block ordinary movement into this room; not a teleport or login restriction"},
+    {'X', 64, "NO_PASSAGE", "Block ordinary movement through this named exit in this room"},
     {'P', 64, "MUTE_BONUS", "Mute XP and gold banners via hbonus alerts off"},
     {'P', 65, "MUTE_BOUNTY_PROGRESS", "Mute routine bounty progress via bounty alerts off; completion remains visible"}
 };
@@ -265,6 +267,47 @@ static const char *flag_target(creature *p, char category, const char *key)
     return NULL;
 }
 
+/* Exact local room and single-word exit identities, never a remote edit.
+ * Ambiguous exit names cannot be assigned a policy. */
+static int flag_world_key(creature *p, char category, const char *target, char key[80])
+{
+    room *r = p->parent_rom;
+    xtag *x;
+    exit_ *found = NULL;
+    if (!r || r->rom_num <= 0 || r->rom_num >= RMAX) return 0;
+    if (category == 'R' && !strcmp(target, "here")) return hd_room_key(key, r->rom_num);
+    if (category != 'X') return 0;
+    for (x = r->first_ext; x; x = x->next_tag) {
+        if (!x->ext || !memchr(x->ext->name, 0, sizeof x->ext->name) ||
+            strcasecmp(target, x->ext->name)) continue;
+        if (found) return 0;
+        found = x->ext;
+    }
+    return found && hd_exit_key(key, r->rom_num, found->name, sizeof found->name);
+}
+
+static int flag_world_edit(creature *p, char category, char token[5][32])
+{
+    char key[80];
+    const char *symbol = category == 'R' ? "no_entry" : "no_passage";
+    if (p->class < DM || F_ISSET(p, PALIAS)) {
+        print(p->fd, "Native DM required for world policy editing.\n");
+        return 0;
+    }
+    if (strcmp(token[2], symbol) || (strcmp(token[3], "on") && strcmp(token[3], "off")) ||
+        !flag_world_key(p, category, token[1], key)) {
+        print(p->fd, "Use *rflags here NO_ENTRY on|off or *xflags <exact-exit> NO_PASSAGE on|off.\n");
+        return 0;
+    }
+    if (!hd_bank_update(category, key, 1, !strcmp(token[3], "on"))) {
+        print(p->fd, "World policy unavailable. No change saved.\n");
+        return 0;
+    }
+    print(p->fd, "Updated %s %s on %c-%s.\n",
+          category == 'R' ? "NO_ENTRY" : "NO_PASSAGE", token[3], category, key);
+    return 0;
+}
+
 static int hd_flags(creature *p, int count, char token[5][32])
 {
     char category = 0;
@@ -272,6 +315,7 @@ static int hd_flags(creature *p, int count, char token[5][32])
     const char *term = NULL, *bits = NULL;
     size_t i;
     hd_bank prefs = {{0}};
+    char policy_key[80];
     if (!hd_native_command_allowed(p, 95)) return 0;
     color = F_ISSET(p, PANSIC);
     if (!strcmp(token[0], "*flags")) {
@@ -282,7 +326,9 @@ static int hd_flags(creature *p, int count, char token[5][32])
         if (count == 4) page = page_number(token[3]);
     } else {
         category = toupper((unsigned char)token[0][1]);
-        if (!strchr("OMPRX", category) || strcmp(token[0]+2,"flags") || count > 3) goto usage;
+        if (!strchr("OMPRX", category) || strcmp(token[0]+2,"flags")) goto usage;
+        if (count == 4 && (category == 'R' || category == 'X')) return flag_world_edit(p, category, token);
+        if (count > 3) goto usage;
         if (count == 2 && isdigit((unsigned char)token[1][0])) page = page_number(token[1]);
         else if (count > 1) {
             if (p->class < DM && category != 'P') {
@@ -292,6 +338,10 @@ static int hd_flags(creature *p, int count, char token[5][32])
             if (!bits) { print(p->fd, "No local match. Use the first keyword, here or self.\n"); return 0; }
             if (category == 'P' && !hd_bank_read(&prefs, 'P', p->name)) {
                 print(p->fd, "Player preferences unavailable.\n"); return 0;
+            }
+            if ((category == 'R' || category == 'X') && flag_world_key(p, category, token[1], policy_key) &&
+                !hd_bank_read(&prefs, category, policy_key)) {
+                print(p->fd, "World policy unavailable.\n"); return 0;
             }
             if (count == 3) page = page_number(token[2]);
         }
@@ -308,7 +358,7 @@ static int hd_flags(creature *p, int count, char token[5][32])
                 const object *obj=(const object *)(bits - offsetof(object,flags));
                 active=hi_mask(obj)!=HI_INVALID && (hi_mask(obj)&(1u<<(n-64)));
             }
-            else if (category == 'P' && n >= 64) active = hd_bit(&prefs, n-63);
+            else if ((category == 'P' || category == 'R' || category == 'X') && n >= 64) active = hd_bit(&prefs, n-63);
             else if (category == 'R' && n == RTRAIN) active = (bits[0] >> RTRAIN) & 15;
             else active = n < (category == 'X' ? 32u : 64u) && (bits[n/8] & (1u << (n%8)));
             if (!active) continue;
