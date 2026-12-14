@@ -20,6 +20,21 @@ GUILD_HELP = "help/help.249"
 TARGETS = {BINARY, OBJECT, HELP}
 
 
+class MovementHeaders(unittest.TestCase):
+    def test_only_reviewed_native_and_stock_headers_are_accepted(self):
+        items = module.load("item_stage", "stage-item-marks.py")
+        body = "\nif(ply_ptr->ready[WIELD-1] &&\n\t   !F_ISSET\ngold = obj_ptr->value / 3;\n"
+        for name in ("mstruct.h", "hd_player_store.h"):
+            head = f'#include "{name}"'
+            result = items.native_hooks("command7.c", head + body)
+            self.assertTrue(result.startswith(head + '\n#include "hd_item_flags.h"'))
+            self.assertIn("HI_FLOOR", result)
+            self.assertIn("HI_SELL", result)
+        for head in ("", '#include "hd_player_store.h"\n' * 2):
+            with self.assertRaises(RuntimeError):
+                items.native_hooks("command7.c", head + body)
+
+
 def digest(raw):
     return hashlib.sha256(raw).hexdigest()
 
