@@ -68,6 +68,25 @@ The verifier independently regenerates every target byte and manifest
 field; merely changing a candidate and its checksums is not sufficient.
 No file is installed and no server is restarted by this command.
 
+## Combat and permanent respawn regression
+
+The disposable native replay now uses the original level-one fighter to
+defeat the naturally spawned Wharf rat and the level-two Rustclaw. The
+founder can restore the synthetic character's health and mana, but does
+not damage the monsters, change the character's level or grant rewards.
+The native saved player record is read to verify exact base XP and gold;
+gold is collected through the game's normal loot command.
+
+After Rustclaw dies, the native room writer saves its permanent death
+timestamp. The replay restarts the disposable server and checks that the
+monster remains absent and player XP/gold persist. After stopping the
+test server, only that synthetic room's last-death timestamp is aged to
+make the existing respawn interval eligible. A second restart must
+restore exactly one Rustclaw. The reviewed world package and all five
+actual respawn intervals remain unchanged. This checks the normal timer
+condition without waiting the full interval; it is not a full balance
+benchmark for every player class or all fifteen monsters.
+
 Before any live installation, review the candidate and perform private
 native monster/room load, spawn, defeat, respawn and restart tests with
 disposable characters. Recheck the real room and monster inventory under
