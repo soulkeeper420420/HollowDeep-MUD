@@ -32,13 +32,9 @@ def verify_world(world, baseline):
     return snapshot
 
 
-def stage(world, output, baseline):
-    if output.exists() or world in output.parents:
-        raise RuntimeError("Use a fresh candidate directory outside the live world.")
-    snapshot = verify_world(world, baseline)
-    before = fingerprint(world)
-    if any(value is None for value in before.values()):
-        raise RuntimeError("A native item update target is missing.")
+def transform(snapshot):
+    """Apply the same reviewed native edits during staging and verification."""
+    snapshot = dict(snapshot)
     extensions = ROOT / "engine/extensions"
     header = (extensions / "hd_item_flags.h").read_text()
     def apply(name, transform):
@@ -68,6 +64,26 @@ def stage(world, output, baseline):
         catalog = party.replace(catalog, '#include "hd_item_flags.h"', header)
         return text[:start] + catalog + "\n" + text[stop:]
     apply("hollowdeep_help.c", help_index)
+    return snapshot
+
+
+def validate_binary(candidate, baseline):
+    binary = party.support.regular(candidate)
+    if (not binary.startswith(b"\x7fELF\x01\x01\x01") or binary[18:20] != b"\x03\x00" or
+            any(marker in binary for marker in expeditions.identify.homes.reader.FORBIDDEN_MARKERS) or
+            party.symbols(candidate) != party.symbols(baseline)):
+        raise RuntimeError("Unexpected executable format or symbols in the item update.")
+
+
+def stage(world, output, baseline):
+    if output.exists() or world in output.parents:
+        raise RuntimeError("Use a fresh candidate directory outside the live world.")
+    snapshot = verify_world(world, baseline)
+    before = fingerprint(world)
+    if any(value is None for value in before.values()):
+        raise RuntimeError("A native item update target is missing.")
+    snapshot = transform(snapshot)
+    extensions = ROOT / "engine/extensions"
     output.mkdir(mode=0o700)
     source = output / "src_3.00"
     for directory in (source, output / "help"):
@@ -80,11 +96,7 @@ def stage(world, output, baseline):
         subprocess.run(["make", "-s", "-j2", "-C", str(source),
                         *(flag + "=1" for flag in party.FLAGS), "frp.new"],
                        check=True, timeout=180, stdout=log, stderr=subprocess.STDOUT)
-    binary = party.support.regular(output / BINARY)
-    if (not binary.startswith(b"\x7fELF\x01\x01\x01") or binary[18:20] != b"\x03\x00" or
-            any(marker in binary for marker in expeditions.identify.homes.reader.FORBIDDEN_MARKERS) or
-            party.symbols(output / BINARY) != party.symbols(world / BINARY)):
-        raise RuntimeError("Unexpected executable format or symbols in the item update.")
+    validate_binary(output / BINARY, world / BINARY)
     verify_world(world, baseline)
     if before != fingerprint(world):
         raise RuntimeError("Live inputs changed during staging.")
