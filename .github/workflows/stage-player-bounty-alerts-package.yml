@@ -1,0 +1,82 @@
+name: Stage verified player bounty alerts package
+
+on:
+  push:
+    branches: [feature/player-bounty-alerts]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  stage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 0b2e164207caa3bfe508d757c1c47906c079509b
+          fetch-depth: 1
+      - uses: actions/download-artifact@v4
+        with:
+          name: player-bounty-alerts-candidate
+          run-id: 49198750016
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/verified-package
+      - name: Transfer the reviewed thirteen files to the isolated candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=0b2e164207caa3bfe508d757c1c47906c079509b
+          target=refs/heads/feature/player-bounty-alerts-candidate
+          test "$(git rev-parse HEAD)" = "$base"
+          test "$(git ls-remote origin "$target" | cut -f1)" = "$base"
+          test -z "$(git status --porcelain)"
+          patch="$RUNNER_TEMP/verified-package/player-bounty-alerts.patch"
+          printf '%s  %s\n' f6ed1630b5c466f8f3a6ef9c2260cc5adade83122fecb10dbac6698b7c643b29 "$patch" | sha256sum -c -
+          git apply --check --index "$patch"
+          git apply --index "$patch"
+          python3 - <<'PY'
+          import hashlib, json, pathlib, subprocess
+          expected = {
+              'deploy/artifacts/RELEASE.json',
+              'deploy/artifacts/SHA256SUMS',
+              'deploy/artifacts/hollowdeep-native-update-from-legacy.py',
+              'deploy/artifacts/hollowdeep-native-update-from-repair.py',
+              'deploy/artifacts/hollowdeep-native-update.py',
+              'deploy/artifacts/hollowdeep-update.py',
+              'deploy/console-bootstrap.py',
+              'deploy/enable-public.py',
+              'deploy/install-ubuntu.sh',
+              'deploy/make-console-setup.py',
+              'private/workshop-files/hollowdeep-server-kit.sha256',
+              'private/workshop-files/hollowdeep-server-kit.tar.gz',
+              'private/workshop-files/index.json',
+          }
+          actual = set(subprocess.check_output(['git','diff','--cached','--name-only'], text=True).splitlines())
+          if actual != expected:
+              raise SystemExit(f'Unexpected package file inventory: {actual ^ expected}')
+          kit = pathlib.Path('private/workshop-files/hollowdeep-server-kit.tar.gz')
+          index = kit.with_name('index.json')
+          release = json.loads(pathlib.Path('deploy/artifacts/RELEASE.json').read_text())
+          if hashlib.sha256(kit.read_bytes()).hexdigest() != '61687f4190b743c7ebceb583144615b9f2d4aa03b260d40a2950f17d06869fb1':
+              raise SystemExit('Unexpected source archive digest')
+          if hashlib.sha256(index.read_bytes()).hexdigest() != 'c03a021b85ebdf997ac02dd25c15bfd3dc186e59040ef4033666be47a4923508':
+              raise SystemExit('Unexpected source index digest')
+          meta = release['installer_publication']
+          if meta['published'] is not False or meta['release'] != 'player-bounty-alerts':
+              raise SystemExit('Candidate must not claim live publication')
+          if len(json.loads(index.read_text())['files']) != 103:
+              raise SystemExit('Unexpected workshop source inventory')
+          PY
+          (cd deploy/artifacts && sha256sum -c SHA256SUMS)
+          (cd private/workshop-files && sha256sum -c hollowdeep-server-kit.sha256)
+          git diff --cached --check
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Synchronize tested player bounty alerts package"
+          test "$(git rev-parse HEAD^)" = "$base"
+          git push origin "HEAD:$target"
