@@ -150,9 +150,30 @@ its own exact replay against the current Flag predecessor.
 The three-manifest adapter passes 28 local guards, including original-byte
 mutation, missing predecessor proofs, source keyset changes, unexpected
 source deltas, help/binary linkage, fabricated inherited feature flags, and
-candidate files rehashed against forged bindings. The matching Guild + Flag
-Atlas kit and installer refresh is pending. Current tracked package artifacts
-retain the already-published Flag Atlas set until the new package is ready.
+candidate files rehashed against forged bindings. Independent peer review
+reran those guards and found no correctness blocker.
+
+The current source checkpoint is `993c11e4b219126b396f0681790e42a9181b1e35`.
+Its matching Guild + Flag Atlas kit includes 148 maintained source and test
+files, and its Workshop index exposes 100 editable files. Independent runs
+under umasks 022 and 077 produced identical hashes:
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Server kit | `d1227c80b7f69737ea6b9680cfa84e0bf6ba1ae56093274b173ba77b7f19e5e3` |
+| Workshop index | `6e7e9139790fb2750818ad8b64492f85fb6d60079edbe2c81130649ce458d69d` |
+
+Every archived file was compared with the maintained public source or the
+pinned original distribution. No additional files were present. All three
+historical native installer variants embed the same maintained engine, with
+matching Journal, Bonus and Flag source and help updates. The exact installer
+file and payload hashes are recorded in
+[`RELEASE.json`](../deploy/artifacts/RELEASE.json) and
+[`SHA256SUMS`](../deploy/artifacts/SHA256SUMS).
+
+Local verification passed 88 client tests, 30 bridge tests, 84 installer tests,
+TypeScript checking, and the production browser build. Exact current-candidate
+native replay and guarded activation are separate remaining gates.
 Historical native installers must not be run over the current realm.
 
 ## 4. Elite Monsters

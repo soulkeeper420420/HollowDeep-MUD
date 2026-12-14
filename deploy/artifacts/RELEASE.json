@@ -38,7 +38,7 @@
     "github_release_url": "https://github.com/soulkeeper420420/HollowDeep-MUD/releases/tag/kista-player-homes",
     "discord_workflow_run": 48694779460
   },
-  "artifact_use": "Quest Journal artifacts match the maintained portable source; the live realm was activated through the guarded native adapter. The generic standalone installers contain the matching maintained portable source and target the named historical predecessors below. Native remort and player homes require the reviewed native atomic store. Portable home commands report that homes are unavailable and do not create properties or change a character. The current realm uses guarded native adapters; these generic installers must not be run over it. Portable journal views include Chronicle and Kista progress. Native bounty integration is provided by the guarded Quest Journal adapter.",
+  "artifact_use": "Hunter Services candidate artifacts contain the matching maintained engine source and tests, including Quest Journal, Bonus Banners and Flag Atlas. The generic native installers target only the named historical predecessors below. The current realm uses guarded native adapters; these generic installers must not be run over it. Portable journal views include Chronicle and Kista progress. The current realm's bounty integration and Hunter Services are activated through the guarded native adapters. Native remort and player homes require the reviewed native atomic store; portable home commands report that homes are unavailable and do not create properties or change a character.",
   "native_predecessors": {
     "hollowdeep-native-update.py": "6b7331917578a7963453245ee2b64d5e3ab929cddbe64635aa5008fb46f734ee",
     "hollowdeep-native-update-from-repair.py": "5017286c11aeaba8b539a8c9be841c815db56f63561bf4ff976838657da7dccb",
@@ -47,18 +47,18 @@
   "artifacts": [
     {
       "file": "hollowdeep-native-update.py",
-      "sha256": "7b039239b61bef274728f311ada634d3eb25cad1a36ed06bb62cc9df6e39abc4",
-      "payload_sha256": "5e390aeb3c54ad030d854158545c9b3bdb15865c598996a10ade4f485c948ffe"
+      "sha256": "b70e3a0c54b73dd48d4505855f5d3a81334af1e7365a823efe08cc8aeccbaa6b",
+      "payload_sha256": "676c23fc2d7e27111620042ef008832a863dff6e4f91d617b3ed18c337e188a6"
     },
     {
       "file": "hollowdeep-native-update-from-repair.py",
-      "sha256": "1c23009e1c4d82066a58a6a003381b4c74fad902a580cfb4aa80dc8f210acadf",
-      "payload_sha256": "0c603646175a1a1503a17d9c0ec26c4ad32a81c000f89d7aaa5ffb0ac4b477fa"
+      "sha256": "105835a62bfcea5ba9bf03edd81bf58cee82b64e352f60e21b4f096b736efcf8",
+      "payload_sha256": "f1938024c7680b88272931dba8d3cdb8a25bee9384d5019639e43143c6be7d28"
     },
     {
       "file": "hollowdeep-native-update-from-legacy.py",
-      "sha256": "8dd0a64aeb2578dcc5335bd0cd9d2a02404d186f8597b1faa643848d660990a9",
-      "payload_sha256": "fb6b3f83793096d02550d60e107f80990b5d37eea203f8bec65b9f7a5f8a2c27"
+      "sha256": "49a32c6c9948fd5b3bda0e68cbe02e186972debf2ee2be7dddc99d5b2a362bfd",
+      "payload_sha256": "458957fe43b33897c02eef075f9172ddad1621e27671ed565c23dafee46016d1"
     },
     {
       "file": "hollowdeep-browser-setup.py",
@@ -67,18 +67,18 @@
     },
     {
       "file": "hollowdeep-update.py",
-      "sha256": "44fb71d3439577dada1fca7c6ccf22e49e453c87615e3aeee9a3e9affadc81e9",
+      "sha256": "20a34715b7c20542d88b6d711592e22acfa5b1e912222b9d40a10baf204656a0",
       "kind": "automatic selector with all three reviewed native installers"
     }
   ],
   "installer_publication": {
-    "status": "verified; release publication in progress",
-    "release": "flag-atlas",
+    "status": "candidate; local source, package and browser checks passed; current native replay and release publication pending",
+    "release": "hunter-services",
     "published": false,
-    "workshop_index_files": 98,
-    "workshop_index_sha256": "8e94c9b751ef8daa6408c8bbd0f88c8c90aa7fe1986ec7825011628640c073bc"
+    "workshop_index_files": 100,
+    "workshop_index_sha256": "6e7e9139790fb2750818ad8b64492f85fb6d60079edbe2c81130649ce458d69d"
   },
-  "source_kit_sha256": "51439cad88e6ccfac5c5ac323466385fb5a052aa72578570deabe397579d262b",
+  "source_kit_sha256": "d1227c80b7f69737ea6b9680cfa84e0bf6ba1ae56093274b173ba77b7f19e5e3",
   "oceancrest_guild_halls": {
     "reviewed_source_commit": "3cc3426b73925c32703275c92c0058c4c064d06f",
     "native_replay": {
@@ -177,6 +177,45 @@
         }
       ],
       "artifact_use": "The generic standalone installers contain the matching maintained portable source and target the named historical predecessors below. Native remort and player homes require the reviewed native atomic store. Portable home commands report that homes are unavailable and do not create properties or change a character. The current realm uses guarded native adapters; these generic installers must not be run over it."
+    },
+    {
+      "source_kit_sha256": "51439cad88e6ccfac5c5ac323466385fb5a052aa72578570deabe397579d262b",
+      "installer_publication": {
+        "status": "verified; release publication in progress",
+        "release": "flag-atlas",
+        "published": false,
+        "workshop_index_files": 98,
+        "workshop_index_sha256": "8e94c9b751ef8daa6408c8bbd0f88c8c90aa7fe1986ec7825011628640c073bc"
+      },
+      "artifacts": [
+        {
+          "file": "hollowdeep-native-update.py",
+          "sha256": "7b039239b61bef274728f311ada634d3eb25cad1a36ed06bb62cc9df6e39abc4",
+          "payload_sha256": "5e390aeb3c54ad030d854158545c9b3bdb15865c598996a10ade4f485c948ffe"
+        },
+        {
+          "file": "hollowdeep-native-update-from-repair.py",
+          "sha256": "1c23009e1c4d82066a58a6a003381b4c74fad902a580cfb4aa80dc8f210acadf",
+          "payload_sha256": "0c603646175a1a1503a17d9c0ec26c4ad32a81c000f89d7aaa5ffb0ac4b477fa"
+        },
+        {
+          "file": "hollowdeep-native-update-from-legacy.py",
+          "sha256": "8dd0a64aeb2578dcc5335bd0cd9d2a02404d186f8597b1faa643848d660990a9",
+          "payload_sha256": "fb6b3f83793096d02550d60e107f80990b5d37eea203f8bec65b9f7a5f8a2c27"
+        },
+        {
+          "file": "hollowdeep-browser-setup.py",
+          "sha256": "376ab8780a5c903263eabf19267f765c89179c0f9f7e9de242af98d8535409c8",
+          "payload_sha256": "4c514b4e99a2b58f51fb8fd086c95827717768d620656f8cbb2ea053700436ed"
+        },
+        {
+          "file": "hollowdeep-update.py",
+          "sha256": "44fb71d3439577dada1fca7c6ccf22e49e453c87615e3aeee9a3e9affadc81e9",
+          "kind": "automatic selector with all three reviewed native installers"
+        }
+      ],
+      "artifact_use": "Quest Journal artifacts match the maintained portable source; the live realm was activated through the guarded native adapter. The generic standalone installers contain the matching maintained portable source and target the named historical predecessors below. Native remort and player homes require the reviewed native atomic store. Portable home commands report that homes are unavailable and do not create properties or change a character. The current realm uses guarded native adapters; these generic installers must not be run over it. Portable journal views include Chronicle and Kista progress. Native bounty integration is provided by the guarded Quest Journal adapter.",
+      "label": "Previous Flag Atlas installer artifacts"
     }
   ],
   "quest_journal": {
@@ -231,7 +270,7 @@
   "hunter_services": {
     "status": "candidate",
     "live": false,
-    "reviewed_source_commit": "f15fc39825366265dcb0916ced7b1d2c959cc4cc",
+    "reviewed_source_commit": "993c11e4b219126b396f0681790e42a9181b1e35",
     "activation_adapter": "deploy/stage-hunter-services.py",
     "replay_runner": "deploy/replay-hunter-services.py",
     "required_predecessor_manifest_sha256": "c49f41d1543894dbb9b1f876fd386565c365013efbdbfe241cbaf3ce2b10de2c",
@@ -274,7 +313,18 @@
       }
     ],
     "required_bonus_manifest_sha256": "680aa83bb5d7b642cfe6443364934a04406841c9b183f009b191804b3104aee9",
-    "package_status": "Matching Guild + Flag Atlas source kit and installer refresh pending; top-level artifacts currently retain the published Flag Atlas set."
+    "package_status": "Matching Guild + Flag Atlas package verified locally; publication pending.",
+    "source_tree_sha": "ddf1f4bbbc0a68fb4fe1d61042d7e3df894ac905",
+    "source_kit_sha256": "d1227c80b7f69737ea6b9680cfa84e0bf6ba1ae56093274b173ba77b7f19e5e3",
+    "workshop_index_sha256": "6e7e9139790fb2750818ad8b64492f85fb6d60079edbe2c81130649ce458d69d",
+    "packaged_source_files": 148,
+    "workshop_index_files": 100,
+    "reproducible_packaging": "Two independent runs with umasks 022 and 077 produced identical kit and index hashes.",
+    "local_client_tests_passed": 88,
+    "local_bridge_tests_passed": 30,
+    "local_installer_tests_passed": 84,
+    "production_browser_build": "passed",
+    "package_inventory_verification": "All 148 maintained source/test files and pinned original distribution match the kit byte for byte; 100 editable files match the Workshop index. All three native variants embed the same maintained engine and exact Journal/Bonus/Flag sources and help. No additional kit files."
   },
   "flag_atlas": {
     "status": "live",
