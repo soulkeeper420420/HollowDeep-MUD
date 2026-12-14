@@ -1,5 +1,7 @@
 # Oceancrest starter and melee audit
 
+See the [paired axe comparison](OCEANCREST_PAIRED_TRIALS.md) for all twelve classes and the updated runner.
+
 The first permanent encounter is a sharp increase in difficulty for unarmed characters. At level two, the Fighter won 99 of 100 Sand crab trials and 51 of 100 against Rustclaw. The Cleric went from 87 wins to 7. Test the starting axe and access to spells before changing monster health or damage.
 
 ## Unarmed results

@@ -100,13 +100,16 @@ def run(engine, candidate, output, professions):
         if len(rows)!=16 or rows[0][:2]!=["starter",str(TYPES[profession])]:
             raise RuntimeError("Unexpected class or incomplete results: "+profession)
         scores=[]
+        armed=[]
         for i,mob in enumerate(trail.stage.load_plan()[1],1):
             line=rows[i]
-            if line[:3]!=["result",str(i),str(mob["level"])] or not 0<=int(line[4])<=100:
+            if line[:3]!=["result",str(i),str(mob["level"])] or len(line)!=6 or not all(0<=int(v)<=100 for v in line[4:]):
                 raise RuntimeError("Unexpected tier result")
             scores.append(int(line[4]))
-        results[profession]=dict(hp=int(rows[0][2]),mp=int(rows[0][3]),saved_items_after_commands=int(rows[0][4]),wins=scores,commands=record)
+            armed.append(int(line[5]))
+        results[profession]=dict(hp=int(rows[0][2]),mp=int(rows[0][3]),saved_items_after_commands=int(rows[0][4]),wins=scores,axe_wins=armed,commands=record)
         print(profession,*rows[0][2:],"|",*scores,flush=True)
+        print(profession,"axe",*armed,flush=True)
     (output/"trials.json").write_text(json.dumps(results,indent=2)+"\n")
 
 

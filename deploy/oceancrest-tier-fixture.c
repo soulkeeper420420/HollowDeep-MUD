@@ -20,7 +20,7 @@ void __wrap_die(creature *victim, creature *killer)
     outcome = victim->type == PLAYER ? -1 : 1;
 }
 
-static int trial(creature *start, creature *foe, int seed)
+static int trial(creature *start, creature *foe, int seed, const object *axe)
 {
     creature player = *start, mob = *foe;
     room arena = {0};
@@ -38,6 +38,13 @@ static int trial(creature *start, creature *foe, int seed)
     F_CLR(&player, PNOAAT);
     F_CLR(&player, PWIMPY);
     player.hpcur = player.hpmax;
+    if (axe) {
+        object *item = malloc(sizeof *item);
+        if (!item) exit(14);
+        *item = *axe;
+        player.ready[WIELD-1] = item;
+        compute_thaco(&player);
+    }
     outcome = 0;
     player.lasttime[LT_ATTCK].ltime = 0;
     attack_crt(&player, &mob);
@@ -48,6 +55,12 @@ static int trial(creature *start, creature *foe, int seed)
     }
     if (!outcome) exit(13);
     del_enm_crt(player.name, &mob);
+    if (player.ready[WIELD-1]) free_obj(player.ready[WIELD-1]);
+    while (player.first_obj) {
+        object *item = player.first_obj->obj;
+        del_obj_crt(item, &player);
+        free_obj(item);
+    }
     Ply[3].ply = NULL;
     Ply[3].extr = NULL;
     return outcome;
@@ -66,6 +79,9 @@ int main(void)
         strcmp(p->name,"Trailhero") || p->level!=1 || p->type!=PLAYER) return 3;
     for (tag=p->first_obj; tag; tag=tag->next_tag) if (++count>64) return 4;
     printf("starter %d %d %d %d\n", p->class, p->hpmax, p->mpmax, count);
+    if (count != 1 || !p->first_obj->obj) return 8;
+    object *axe = p->first_obj->obj;
+    if (axe->first_obj || !strstr(axe->name,"axe") || axe->shotscur < 1) return 9;
     p->first_obj=NULL;
     p->fd = -1;
     memset(p->ready,0,sizeof p->ready);
@@ -81,9 +97,13 @@ int main(void)
         }
         compute_ac(p);
         compute_thaco(p);
+        int armed=0;
         wins=0;
-        for (i=0;i<100;i++) wins += trial(p,&mob,slot*1000+i)==1;
-        printf("result %d %d %d %d\n",slot,p->level,p->hpmax,wins);
+        for (i=0;i<100;i++) {
+            wins += trial(p,&mob,slot*1000+i,NULL)==1;
+            armed += trial(p,&mob,slot*1000+i,axe)==1;
+        }
+        printf("result %d %d %d %d %d\n",slot,p->level,p->hpmax,wins,armed);
     }
     return fclose(table)!=0;
 }
