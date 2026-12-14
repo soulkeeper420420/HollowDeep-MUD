@@ -30,3 +30,6 @@ Events survive restarts and expire automatically using the saved end time.
 Starting and stopping are announced and audited. Corrupt event storage uses
 normal rewards and refuses management until repaired; it never boosts them.
 Use ordinary save/quit to retain earned rewards. Training rules still apply.
+
+Everyone: hbonus alerts [on|off] controls bonus banners only.
+Use clear nobroad to hear broadcasts. Reward rates are unaffected.

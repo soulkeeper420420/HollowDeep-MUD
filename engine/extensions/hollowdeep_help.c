@@ -179,10 +179,13 @@ usage:
     return 0;
 }
 
+#include "hd_flag_catalog.inc"
+
 int dmcommands(creature *player, cmd *command)
 {
     char token[5][32];
     int count = words(command, token), rank = hd_staff_rank(hd_staff_role(player)), build = hd_build_access(player, -1), page = 1;
+    if (count > 0 && token[0][0] == '*' && strstr(token[0], "flags")) return hd_flags(player, count, token);
     if (count == 1 && !strcmp(token[0], "*dmcommands")) { catalog(player, 2, NULL, 0); return 0; }
     if (count >= 2 && !strcmp(token[1], "native")) {
         page = 0;

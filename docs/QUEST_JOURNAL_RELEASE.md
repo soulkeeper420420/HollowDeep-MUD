@@ -61,18 +61,28 @@ artifact payloads against the maintained engine tree.
 The generic installers target their named historical predecessors. The live
 realm uses the reviewed native adapter and its existing atomic character store.
 
-## Approved native successor
+## Approved native successors
 
 Bonus Banners was subsequently activated by the release operator. Its exact
 manifest is `680aa83bb5d7b642cfe6443364934a04406841c9b183f009b191804b3104aee9`,
-and its verified live executable is
+and its verified executable at activation was
 `83e81c67dfe72090f15e74268b337c9a53fad53d704f7750badbad65f96af79d`.
 That release follows the Journal manifest above and changes five source files:
 `hollowdeep_bonus.c`, `hollowdeep_bonus.h`, `update.c`, `hollowdeep_help.c`, and
 `global.c`. All of its candidate targets matched the live installation.
-The original Journal activation hashes remain historical evidence; they do
-not identify the later running executable. Subsequent Guild staging requires
-both original manifests and validates their complete source relationship.
+
+Flag Atlas subsequently followed Bonus Banners with manifest
+`c49f41d1543894dbb9b1f876fd386565c365013efbdbfe241cbaf3ce2b10de2c` and
+verified running executable
+`0226c97e1f76c74c5909fcbde7c9fb72910067c190bd6214b9f4f11d1882ccdf`.
+It changed exactly `command7.c`, `global.c`, `hollowdeep_bonus.c`, and
+`hollowdeep_help.c`, plus help 94 and 95. Its full source inventory, all
+candidate targets, running process and both services were verified.
+
+The original Journal and Bonus activation hashes remain historical evidence;
+they do not identify the later running executable. Subsequent Guild staging
+requires all three original manifests and validates both complete source
+transitions before deriving their preserved feature and help bindings.
 
 ## Publication
 

@@ -100,32 +100,60 @@ guidance in [`help.249`](../engine/extensions/help.249).
 
 ### Verified native predecessor chain
 
-The desk-services candidate now extends the separately approved Bonus Banners
-release, which followed the live Quest Journal. Both original manifests are
-required; a narrow successor manifest does not acquire inherited feature flags
-by assumption.
+The desk-services candidate extends the approved Flag Atlas release, which
+followed Bonus Banners and the live Quest Journal. All three original
+manifests are required. Each successor has a narrow manifest and does not
+claim every feature or help file inherited from its predecessor.
 
 | Release | Exact manifest SHA-256 | Verified executable SHA-256 |
 | --- | --- | --- |
 | Quest Journal | `74402875707ae0b121d2178581201a31c9845ae5d4896602bab1c7d978530e95` | `d2a615ac94a95bd6070e53a8753174009864b8a0648ca49c516f0310a3dcef53` |
 | Bonus Banners | `680aa83bb5d7b642cfe6443364934a04406841c9b183f009b191804b3104aee9` | `83e81c67dfe72090f15e74268b337c9a53fad53d704f7750badbad65f96af79d` |
+| Flag Atlas | `c49f41d1543894dbb9b1f876fd386565c365013efbdbfe241cbaf3ce2b10de2c` | `0226c97e1f76c74c5909fcbde7c9fb72910067c190bd6214b9f4f11d1882ccdf` |
 
-`deploy/stage-hunter-services.py` takes the Bonus manifest as its third
-positional argument and the original Journal manifest through
-`--journal-manifest`. The same pair is required for guarded activation.
-Staging verifies the exact original bytes, both executable bindings, and the
-five approved source changes: `hollowdeep_bonus.c`, `hollowdeep_bonus.h`,
-`update.c`, `hollowdeep_help.c`, and `global.c`. Full source inventories must
-have identical paths, with every other source hash preserved. Bonus help 94
-and 95 comes from that release's own reviewed target bindings.
+Supply the Flag manifest as the positional predecessor and the two earlier
+original manifests explicitly:
 
-The candidate retains both original manifests in its private `predecessors/`
-directory. Replay and activation revalidate those proofs, the complete source
-inventory, and all inherited Journal and Bonus help. Guild activation still
-replaces only the executable, `hollowdeep_bounty.c`, and help 249; it retains
-the empty-server check and exact live-file comparisons. Its rollback binary
-must match the Bonus Banners successor. Earlier Journal-based Guild candidates
-and replay receipts cannot authorize this new release.
+```sh
+python3 deploy/stage-hunter-services.py WORLD OUTPUT FLAG_MANIFEST \
+  --journal-manifest JOURNAL_MANIFEST --bonus-manifest BONUS_MANIFEST
+```
+
+Guarded activation requires the same three manifests. Staging checks their
+exact original bytes, executable bindings, and both full source transitions.
+Bonus Banners changed exactly `hollowdeep_bonus.c`, `hollowdeep_bonus.h`,
+`update.c`, `hollowdeep_help.c`, and `global.c`. Flag Atlas then changed exactly
+`command7.c`, `global.c`, `hollowdeep_bonus.c`, and `hollowdeep_help.c`.
+The source path set stays identical across all three releases. Every other
+source hash remains bound to the preceding proof. Help 94 and 95 follows the
+separate Bonus and Flag target bindings in order.
+
+The candidate retains all three original manifests in its private
+`predecessors/` directory. Replay and activation revalidate those raw proofs,
+the complete source inventory, and all 17 inherited help files. Guild
+activation replaces only the executable, `hollowdeep_bounty.c`, and help 249;
+it retains the empty-server check and exact live-file comparisons. Its
+rollback binary must match Flag Atlas. Earlier Journal-based and Bonus-based
+Guild candidates cannot authorize this release.
+
+### Candidate verification status
+
+The Bonus-based source checkpoint
+`f15fc39825366265dcb0916ced7b1d2c959cc4cc` passed all 24 exact native replay
+scenarios with candidate manifest
+`16bbb15c942fa3f4ce46f776bfe59d2715ed25737440f223888be6fb53fd72ba` and binary
+`1cad9f6596dd5fca47f5b94520969bc8dbd199189e9290789efd357c379d194b`.
+Flag Atlas became live before that candidate was activated. This earlier
+replay is retained as historical verification; the new candidate requires
+its own exact replay against the current Flag predecessor.
+
+The three-manifest adapter passes 28 local guards, including original-byte
+mutation, missing predecessor proofs, source keyset changes, unexpected
+source deltas, help/binary linkage, fabricated inherited feature flags, and
+candidate files rehashed against forged bindings. The matching Guild + Flag
+Atlas kit and installer refresh is pending. Current tracked package artifacts
+retain the already-published Flag Atlas set until the new package is ready.
+Historical native installers must not be run over the current realm.
 
 ## 4. Elite Monsters
 

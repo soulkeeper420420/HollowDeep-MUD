@@ -47,18 +47,18 @@
   "artifacts": [
     {
       "file": "hollowdeep-native-update.py",
-      "sha256": "74ff3ec8f7b7809ba19aaf3730f059d6744c04f9d2f25927680d7137bd4e5994",
-      "payload_sha256": "e3ad3fee9eac99fbcd6cab254407dbd496cb304b677b31f510036b36b45d4479"
+      "sha256": "7b039239b61bef274728f311ada634d3eb25cad1a36ed06bb62cc9df6e39abc4",
+      "payload_sha256": "5e390aeb3c54ad030d854158545c9b3bdb15865c598996a10ade4f485c948ffe"
     },
     {
       "file": "hollowdeep-native-update-from-repair.py",
-      "sha256": "1aec6a86a883ba23283bcb56cd681e078bd16c5774a5559b56a1bd44d1d98775",
-      "payload_sha256": "e301ecaf856d1c003165e298a9d636a8f13fb06c16d70566ce1e36a782a07bd0"
+      "sha256": "1c23009e1c4d82066a58a6a003381b4c74fad902a580cfb4aa80dc8f210acadf",
+      "payload_sha256": "0c603646175a1a1503a17d9c0ec26c4ad32a81c000f89d7aaa5ffb0ac4b477fa"
     },
     {
       "file": "hollowdeep-native-update-from-legacy.py",
-      "sha256": "3f21ca396e404004f9a2cf9280dfa05861406d47ffb95e2a8df2ce70699ba826",
-      "payload_sha256": "dc9db00ac9d53f32c1534154a1c24d7e8027307a9d23d4de8a71e92d6aba2b59"
+      "sha256": "8dd0a64aeb2578dcc5335bd0cd9d2a02404d186f8597b1faa643848d660990a9",
+      "payload_sha256": "fb6b3f83793096d02550d60e107f80990b5d37eea203f8bec65b9f7a5f8a2c27"
     },
     {
       "file": "hollowdeep-browser-setup.py",
@@ -67,18 +67,18 @@
     },
     {
       "file": "hollowdeep-update.py",
-      "sha256": "7cc39c2075c4efd9c1709b9a78c1a627ad162017730e142aa8fe03bf0e7f7252",
+      "sha256": "44fb71d3439577dada1fca7c6ccf22e49e453c87615e3aeee9a3e9affadc81e9",
       "kind": "automatic selector with all three reviewed native installers"
     }
   ],
   "installer_publication": {
     "status": "verified; release publication in progress",
-    "release": "bonus-banners",
+    "release": "flag-atlas",
     "published": false,
     "workshop_index_files": 98,
-    "workshop_index_sha256": "6caefed4c83e8030a548b90607e723856b8cf0101e7c616c0e45e5e16f61577b"
+    "workshop_index_sha256": "8e94c9b751ef8daa6408c8bbd0f88c8c90aa7fe1986ec7825011628640c073bc"
   },
-  "source_kit_sha256": "ee93acf1f2b28950056f08ca7c59144e64c1144b58c1e28b62d0af5fe8c405ab",
+  "source_kit_sha256": "51439cad88e6ccfac5c5ac323466385fb5a052aa72578570deabe397579d262b",
   "oceancrest_guild_halls": {
     "reviewed_source_commit": "3cc3426b73925c32703275c92c0058c4c064d06f",
     "native_replay": {
@@ -208,33 +208,7 @@
     "github_release_url": "https://github.com/soulkeeper420420/HollowDeep-MUD/releases/tag/quest-journal",
     "discord_workflow_run": 49180849375,
     "discord_workflow_job": 151293070526,
-    "native_successor": "bonus-banners; the original Journal executable hash records its activation proof, not the later running binary."
-  },
-  "hunter_services": {
-    "status": "candidate",
-    "live": false,
-    "reviewed_source_commit": "75f248abd1b2186559fb5dd49466cc0c13391a8e",
-    "activation_adapter": "deploy/stage-hunter-services.py",
-    "replay_runner": "deploy/replay-hunter-services.py",
-    "required_predecessor_manifest_sha256": "680aa83bb5d7b642cfe6443364934a04406841c9b183f009b191804b3104aee9",
-    "native_activation": "Retargeted to the verified Journal -> Bonus Banners chain; awaiting new exact-candidate native replay and guarded activation.",
-    "local_bounty_harness_checks_passed": 4301,
-    "local_bounty_harness_architecture": "64-bit",
-    "local_adapter_tests_passed": 24,
-    "local_targeted_client_tests_passed": 31,
-    "typescript_check": "passed",
-    "reproducible_packaging": "Two independent runs with umasks 022 and 077 produced identical kit and index hashes.",
-    "local_client_tests_passed": 88,
-    "local_installer_tests_passed": 84,
-    "production_browser_build": "passed",
-    "required_journal_manifest_sha256": "74402875707ae0b121d2178581201a31c9845ae5d4896602bab1c7d978530e95",
-    "required_predecessor_binary_sha256": "83e81c67dfe72090f15e74268b337c9a53fad53d704f7750badbad65f96af79d",
-    "predecessor_chain": {
-      "quest_journal": "74402875707ae0b121d2178581201a31c9845ae5d4896602bab1c7d978530e95",
-      "bonus_banners": "680aa83bb5d7b642cfe6443364934a04406841c9b183f009b191804b3104aee9"
-    },
-    "prior_candidate_source_kit_sha256": "132af95f6ebc246e8c1c035d18dba3ba4173e19c93c17c31a964f385221c89f7",
-    "prior_candidate_workshop_index_sha256": "93332547712dd88490115e6d3e03df8996c0d64eecf4cca3b40c483747f3a600"
+    "native_successor": "bonus-banners, followed by flag-atlas; the original Journal executable hash records its activation proof, not the later running binary."
   },
   "bonus_banners": {
     "status": "live",
@@ -251,6 +225,76 @@
       "src_3.00/hollowdeep_bonus.h",
       "src_3.00/hollowdeep_help.c",
       "src_3.00/update.c"
+    ],
+    "native_successor": "flag-atlas; the Bonus executable hash records its activation proof, not the later running binary."
+  },
+  "hunter_services": {
+    "status": "candidate",
+    "live": false,
+    "reviewed_source_commit": "f15fc39825366265dcb0916ced7b1d2c959cc4cc",
+    "activation_adapter": "deploy/stage-hunter-services.py",
+    "replay_runner": "deploy/replay-hunter-services.py",
+    "required_predecessor_manifest_sha256": "c49f41d1543894dbb9b1f876fd386565c365013efbdbfe241cbaf3ce2b10de2c",
+    "native_activation": "Retargeted to the verified Journal -> Bonus Banners -> Flag Atlas chain; awaiting exact current-candidate native replay and guarded activation.",
+    "local_bounty_harness_checks_passed": 4301,
+    "local_bounty_harness_architecture": "64-bit",
+    "local_adapter_tests_passed": 28,
+    "local_targeted_client_tests_passed": 31,
+    "typescript_check": "passed",
+    "required_journal_manifest_sha256": "74402875707ae0b121d2178581201a31c9845ae5d4896602bab1c7d978530e95",
+    "required_predecessor_binary_sha256": "0226c97e1f76c74c5909fcbde7c9fb72910067c190bd6214b9f4f11d1882ccdf",
+    "predecessor_chain": {
+      "quest_journal": "74402875707ae0b121d2178581201a31c9845ae5d4896602bab1c7d978530e95",
+      "bonus_banners": "680aa83bb5d7b642cfe6443364934a04406841c9b183f009b191804b3104aee9",
+      "flag_atlas": "c49f41d1543894dbb9b1f876fd386565c365013efbdbfe241cbaf3ce2b10de2c"
+    },
+    "prior_candidate_source_kit_sha256": "132af95f6ebc246e8c1c035d18dba3ba4173e19c93c17c31a964f385221c89f7",
+    "prior_candidate_workshop_index_sha256": "93332547712dd88490115e6d3e03df8996c0d64eecf4cca3b40c483747f3a600",
+    "prior_verified_candidates": [
+      {
+        "reviewed_source_commit": "f15fc39825366265dcb0916ced7b1d2c959cc4cc",
+        "source_tree_sha": "5195de37663699314462410d7f23a6b45f770e3e",
+        "source_kit_sha256": "dd3d09ea3bd892b6330aee41899b800a3e9bec60c2ec6acdb5484c0c0582204a",
+        "workshop_index_sha256": "e5647fafc3c37de9b56bda6e9aef54de83561083a0ecbfd044e53a33bd71ba7c",
+        "local_bounty_harness_checks_passed": 4301,
+        "local_bounty_harness_architecture": "64-bit",
+        "local_adapter_tests_passed": 24,
+        "local_client_tests_passed": 88,
+        "local_bridge_tests_passed": 30,
+        "local_installer_tests_passed": 84,
+        "production_browser_build": "passed",
+        "typescript_check": "passed",
+        "reproducible_packaging": "Two independent runs with umasks 022 and 077 produced identical kit and index hashes.",
+        "package_inventory_verification": "All 146 maintained source/test files and the pinned original distribution match the kit byte for byte; 98 editable files match the Workshop index; all three native variants embed the same maintained engine. No additional kit files.",
+        "tested_manifest_sha256": "16bbb15c942fa3f4ce46f776bfe59d2715ed25737440f223888be6fb53fd72ba",
+        "tested_binary_sha256": "1cad9f6596dd5fca47f5b94520969bc8dbd199189e9290789efd357c379d194b",
+        "isolated_replay_checks_passed": 24,
+        "status": "passed isolated replay but superseded by live Flag Atlas before activation; not current activation authority",
+        "live": false
+      }
+    ],
+    "required_bonus_manifest_sha256": "680aa83bb5d7b642cfe6443364934a04406841c9b183f009b191804b3104aee9",
+    "package_status": "Matching Guild + Flag Atlas source kit and installer refresh pending; top-level artifacts currently retain the published Flag Atlas set."
+  },
+  "flag_atlas": {
+    "status": "live",
+    "live": true,
+    "reviewed_source_commit": "a65ed7124749cce75285f5364c75127ca66b1db0",
+    "public_main_commit": "ca96a6d324e5c54b488b345d5d528e93225f8848",
+    "activation_adapter": "deploy/stage-flag-atlas.py",
+    "required_predecessor_manifest_sha256": "680aa83bb5d7b642cfe6443364934a04406841c9b183f009b191804b3104aee9",
+    "tested_manifest_sha256": "c49f41d1543894dbb9b1f876fd386565c365013efbdbfe241cbaf3ce2b10de2c",
+    "running_binary_sha256": "0226c97e1f76c74c5909fcbde7c9fb72910067c190bd6214b9f4f11d1882ccdf",
+    "native_activation": "Approved successor activated; full source inventory, all candidate targets, running executable and both services verified.",
+    "source_delta": [
+      "src_3.00/command7.c",
+      "src_3.00/global.c",
+      "src_3.00/hollowdeep_bonus.c",
+      "src_3.00/hollowdeep_help.c"
+    ],
+    "help_delta": [
+      "help/help.94",
+      "help/help.95"
     ]
   }
 }

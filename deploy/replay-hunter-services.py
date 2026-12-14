@@ -210,9 +210,10 @@ def worker(config_path):
         raise RuntimeError("Hunter-services replay requires fresh mount, network and PID namespaces")
     if (config.get("hunters") is not True or config.get("quest_journal") is not True or
             config.get("hunter_services") is not True or config.get("bonus_banners") is not True or
-            config.get("staff_events") is not True or config.get("predecessor_manifest") != stage.BASELINE or
+            config.get("staff_events") is not True or config.get("flag_atlas") is not True or
+            config.get("predecessor_manifest") != stage.BASELINE or
             config.get("predecessor_chain") != stage.chain_identity()):
-        raise RuntimeError("Hunter-services replay requires the verified Journal -> Bonus Banners chain")
+        raise RuntimeError("Hunter-services replay requires the verified Journal -> Bonus Banners -> Flag Atlas chain")
     subprocess.run(["mount", "--make-rprivate", "/"], check=True, timeout=5)
     isolation.loopback()
     if {name for _, name in socket.if_nameindex()} != {"lo"}:
@@ -228,7 +229,7 @@ def worker(config_path):
         replay.run_hunter_gate_denials()
         old = config_path.parent / "rollback-engine"
         if home.digest(home.regular(old)) != config["previous"]:
-            raise RuntimeError("Wrong Bonus Banners rollback binary")
+            raise RuntimeError("Wrong Flag Atlas rollback binary")
         replay.run_outfitter(binary, old)
         replay.check("native bounty store failures and corruption", True)
         replay.check("regional bounty command and rotation boundaries", True)
@@ -260,7 +261,7 @@ def prepare_rollback(output, manifest, rollback_binary=None):
     predecessor_binary = rollback_binary or Path("/srv/hollowdeep/world") / stage.BINARY
     data = home.regular(predecessor_binary).read_bytes()
     if stage.party.support.digest(data) != manifest["baseline"][stage.BINARY]:
-        raise RuntimeError("The rollback binary differs from the approved Bonus Banners predecessor")
+        raise RuntimeError("The rollback binary differs from the approved Flag Atlas predecessor")
     old = output / "rollback-engine"
     if old.exists() or old.is_symlink():
         raise RuntimeError("The private rollback copy must not already exist")
@@ -288,7 +289,8 @@ def run(candidate, output, rollback_binary=None):
     prepare_rollback(output, manifest, rollback_binary)
     config = output / "replay-config.json"
     config.write_text(json.dumps({
-        **{flag: manifest[flag] for flag in (*stage.JOURNAL_FEATURES, *stage.BONUS_FEATURES, "hunter_services")},
+        **{flag: manifest[flag] for flag in (*stage.JOURNAL_FEATURES, *stage.BONUS_FEATURES,
+                                           *stage.FLAG_FEATURES, "hunter_services")},
         "predecessor_manifest": manifest["predecessor_manifest"],
         "predecessor_chain": manifest["predecessor_chain"], "previous": manifest["baseline"][stage.BINARY],
         "host_namespaces": home.namespaces(), "binary": manifest["candidate"][stage.BINARY],
@@ -314,7 +316,7 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path, nargs="?")
     parser.add_argument("--worker", type=Path)
     parser.add_argument("--rollback-binary", type=Path,
-                        help="Reviewed Bonus Banners predecessor binary; must match the candidate baseline hash")
+                        help="Reviewed Flag Atlas predecessor binary; must match the candidate baseline hash")
     args = parser.parse_args()
     if args.worker:
         worker(args.worker)

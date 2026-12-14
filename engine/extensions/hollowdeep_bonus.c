@@ -8,6 +8,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <time.h>
+#include "hd_flags.h"
 
 extern void print(int fd, const char *format, ...);
 
@@ -121,6 +122,9 @@ static void announce(int xp, enum notice type, int factor, int minutes)
         creature *who = Ply[i].ply;
         int ansi;
         if (!who || who->fd != i || F_ISSET(who, PNOBRD)) continue;
+        hd_bank preferences;
+        if (who->type == PLAYER && hd_bank_read(&preferences, 'P', who->name) &&
+            hd_bit(&preferences, HD_MUTE_BONUS)) continue;
         ansi = F_ISSET(who, PANSIC);
         print(i, "\n%s%s%s\n", ansi ? (xp ? "\033[1;31m" : "\033[1;33m") : "",
               message, ansi ? "\033[0m" : "");
@@ -182,6 +186,19 @@ int hbonus(creature *player, cmd *command)
     xp = !strcmp(verb, "*expbonus");
     gold = !strcmp(verb, "*goldbonus");
     quick = xp || gold;
+    if (!quick && words >= 2 && !strcmp(action, "alerts") && player->type == PLAYER) {
+        hd_bank b;
+        if (words > 3 || (words == 3 && strcmp(kind, "on") && strcmp(kind, "off"))) {
+            print(player->fd, "Use hbonus alerts [on|off].\n"); return 0;
+        }
+        if ((words == 3 && !hd_bank_update('P', player->name, HD_MUTE_BONUS, !strcmp(kind, "off"))) ||
+            !hd_bank_read(&b, 'P', player->name)) {
+            print(player->fd, "Bonus preferences unavailable.\n"); return 0;
+        }
+        print(player->fd, "Bonus alerts %s.%s\n", hd_bit(&b, HD_MUTE_BONUS) ? "off" : "on",
+              F_ISSET(player, PNOBRD) ? " All broadcasts muted. Use clear nobroad to resume." : "");
+        return 0;
+    }
     if (!now || !load_bonus(&state)) {
         print(player->fd, "Bonus event data is unavailable. Normal rewards remain in effect.\n"); return 0;
     }
