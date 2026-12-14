@@ -11,7 +11,7 @@ import textwrap
 
 ROOT = Path(__file__).resolve().parents[1]
 kit = ROOT / 'private/workshop-files/hollowdeep-server-kit.tar.gz'
-if hashlib.sha256(kit.read_bytes()).hexdigest() != 'd1227c80b7f69737ea6b9680cfa84e0bf6ba1ae56093274b173ba77b7f19e5e3':
+if hashlib.sha256(kit.read_bytes()).hexdigest() != '01a7c6518c4f8798000b6ec140dd1eaeb8d2b07b1e6f9694e49803012090dd40':
     raise SystemExit('The corrected source kit has changed; review it before generating an installer.')
 files = {}
 with tarfile.open(kit, 'r:gz') as archive:

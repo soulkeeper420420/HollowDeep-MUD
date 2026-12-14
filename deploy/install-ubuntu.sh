@@ -16,7 +16,7 @@ trap 'printf "Installation stopped during %s (line %s). Any newly created instal
 kit_input=$1
 admin_name=${2:-Realmkeeper}
 game_port=${3:-4040}
-kit_sha256=d1227c80b7f69737ea6b9680cfa84e0bf6ba1ae56093274b173ba77b7f19e5e3
+kit_sha256=01a7c6518c4f8798000b6ec140dd1eaeb8d2b07b1e6f9694e49803012090dd40
 base=/srv/hollowdeep
 [[ $admin_name =~ ^[A-Z][a-z]{2,13}$ ]] || die 'AdminName must be 3–14 letters: an initial capital, then lowercase.'
 [[ $game_port =~ ^[0-9]{4,5}$ ]] || die 'Choose a TCP port from 1024 to 65535.'

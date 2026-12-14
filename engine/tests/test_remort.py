@@ -41,7 +41,8 @@ functions.append(extract(r'^int is_enm_crt\(.*?^\}', creature_c, 'enemy lookup')
 for name, kind in (('up_level', 'void'), ('compute_ac', 'void'), ('compute_thaco', 'void'),
                    ('mod_profic', 'int'), ('profic', 'int')):
     functions.append(extract(r'^' + kind + ' ' + name + r'\(.*?^\}', player_c, name))
-native_source = ('#include "mstruct.h"\n#include <ctype.h>\n#include <stdio.h>\n'
+item_header = '#include "hd_item_flags.h"\n' if 'hi_armor(' in '\n'.join(functions) else ''
+native_source = ('#include "mstruct.h"\n' + item_header + '#include <ctype.h>\n#include <stdio.h>\n'
                  '#include <stdlib.h>\n#include <string.h>\n'
                  'int profic(creature *, int);\nint mod_profic(creature *);\n' +
                  '\n'.join(tables + functions) + '\n')

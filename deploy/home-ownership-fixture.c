@@ -11,6 +11,9 @@
 #include "hd_remort_store.h"
 #include "hd74_xp.h"
 #include "mextern.h"
+#ifdef HD_ITEM_REPLAY
+#include "../engine/extensions/hd_item_flags.h"
+#endif
 #ifdef HD_GUILD_AMENITIES_REPLAY
 #include "hd_breath_record.h"
 #endif
@@ -435,6 +438,18 @@ static void seed_player(const char *name, const char *password)
         F_SET(&player, PSILNC);
         player.lasttime[LT_SILNC].ltime = time(NULL);
         player.lasttime[LT_SILNC].interval = 300;
+    }
+#endif
+#ifdef HD_ITEM_REPLAY
+    if (!strcmp(name, GUEST)) {
+        entry = item(98010, "moonring", ARMOR);
+        entry->wearflag = FINGER;
+        entry->shotscur = entry->shotsmax = 10;
+        if (!hi_write(entry, HI_BIND|HI_UNIQUE|HI_SET, 3, "")) fail("ring mark");
+        carry(&player, entry);
+        entry = item(98011, "rustplate", MISC);
+        if (!hi_write(entry, HI_SALVAGE, 0, "")) fail("salvage mark");
+        carry(&player, entry);
     }
 #endif
     if (hd_store_create_player(name, &player) != HD_STORE_OK ||
