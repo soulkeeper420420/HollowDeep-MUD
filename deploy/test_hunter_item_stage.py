@@ -255,5 +255,89 @@ class ReceiptTest(unittest.TestCase):
             self.combine()
 
 
+activation = module.load("combined_activation_test", "activate-hunter-item-marks.py")
+
+
+class ActivationTest(unittest.TestCase):
+    fake_stage = SuccessorTest.fake_stage
+    stage = SuccessorTest.stage
+
+    def setUp(self):
+        SuccessorTest.setUp(self)
+        self.stage()
+        self.replay_dir = self.output.parent / "replay"
+        self.helpers = self.output.parent / "helpers"
+        self.manifest_sha = hash_at(self.output, "manifest.json")
+        self.binary = hash_at(self.output, BINARY)
+        self.hunter.CHECKS = {"hunter discovery", "hunter persistence"}
+        self.items.party.support.protected_dir = Mock()
+        self.items.party.activate = Mock(side_effect=self.fake_activate)
+        self.write_receipts()
+
+    def fake_activate(self, candidate, checksum, helpers, **kwargs):
+        kwargs["verify_world"](self.live)
+
+    def write_receipts(self):
+        for name, checks in (("items", replay.ITEM_CHECKS), ("hunter", self.hunter.CHECKS)):
+            write(self.replay_dir, name + "/replay.json",
+                  json.dumps({"status": "passed", "manifest": self.manifest_sha,
+                              "binary": self.binary, "checks": sorted(checks)}).encode())
+        item = json.loads((self.replay_dir / "items/replay.json").read_bytes())
+        hunter = json.loads((self.replay_dir / "hunter/replay.json").read_bytes())
+        record = replay.combined_receipt(item, hunter, self.manifest_sha, self.binary, self.hunter.CHECKS)
+        write(self.replay_dir, "combined-replay.json", json.dumps(record).encode())
+        self.receipt_sha = hash_at(self.replay_dir, "combined-replay.json")
+
+    def apply(self):
+        activation.activate(self.output, self.hunter_dir, self.replay_dir, self.helpers,
+                            self.manifest_sha, self.receipt_sha,
+                            staging=module, replay=replay, hunter=self.hunter, items=self.items)
+
+    def test_verified_successor_delegates_to_existing_guarded_installer(self):
+        self.apply()
+        args, kwargs = self.items.party.activate.call_args
+        self.assertEqual(args, (self.output, self.manifest_sha, self.helpers))
+        self.assertEqual(kwargs["targets"], TARGETS)
+        self.assertEqual(kwargs["baseline_binary"], module.HUNTER_BINARY)
+        self.assertEqual(kwargs["journal"], "hunter-item-marks")
+        self.assertTrue(kwargs["allow_existing_clans"])
+        self.assertEqual(hash_at(self.live, BINARY), module.HUNTER_BINARY)
+
+    def test_wrong_reviewed_manifest_pin_prevents_install(self):
+        self.manifest_sha = "0" * 64
+        with self.assertRaises(RuntimeError):
+            self.apply()
+        self.items.party.activate.assert_not_called()
+
+    def test_wrong_reviewed_receipt_pin_prevents_install(self):
+        self.receipt_sha = "0" * 64
+        with self.assertRaises(RuntimeError):
+            self.apply()
+        self.items.party.activate.assert_not_called()
+
+    def test_one_replay_receipt_cannot_authorize_both(self):
+        write(self.replay_dir, "hunter/replay.json",
+              (self.replay_dir / "items/replay.json").read_bytes())
+        with self.assertRaises(RuntimeError):
+            self.apply()
+        self.items.party.activate.assert_not_called()
+
+    def test_rehashed_combined_receipt_still_requires_exact_checks(self):
+        path = self.replay_dir / "combined-replay.json"
+        record = json.loads(path.read_bytes())
+        record["checks"].pop()
+        path.write_bytes(json.dumps(record).encode())
+        self.receipt_sha = hash_at(self.replay_dir, "combined-replay.json")
+        with self.assertRaises(RuntimeError):
+            self.apply()
+        self.items.party.activate.assert_not_called()
+
+    def test_locked_guard_rejects_live_drift(self):
+        write(self.live, GUILD_HELP, b"modified live help")
+        with self.assertRaises(RuntimeError):
+            self.apply()
+        self.items.party.activate.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()
