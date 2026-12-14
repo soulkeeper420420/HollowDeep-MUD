@@ -51,6 +51,41 @@ def verify_successor(items, output, baseline, before):
     return manifest
 
 
+def replay_help(items, hunter, baseline, manifest):
+    inherited = baseline["replay_world"]
+    if set(inherited) != hunter.HELP:
+        raise RuntimeError("Unexpected Hunter Services replay help inventory")
+    return {**inherited, **{name: manifest["candidate"][name] for name in items.HELP}}
+
+
+def stage_proof(items, output, manifest, world):
+    return {
+        "hunter_manifest": HUNTER_MANIFEST, "hunter_binary": HUNTER_BINARY,
+        "item_manifest": items.party.support.digest(items.party.support.regular(output / "manifest.json")),
+        "candidate_binary": manifest["candidate"][items.BINARY], "replay_world": world,
+        "status": "staged; combined replay and activation review required",
+    }
+
+
+def verify_replay_candidate(output, hunter_directory, *, hunter, items):
+    baseline, targets = predecessor(hunter, hunter_directory)
+    raw = items.party.support.regular(output / "manifest.json")
+    manifest = json.loads(raw)
+    before = manifest["baseline"]
+    known = {**targets, **baseline["candidate_source_inputs"]}
+    if before.get(items.BINARY) != HUNTER_BINARY or any(
+            before[name] != known[name] for name in items.TARGETS & known.keys()):
+        raise RuntimeError("The item candidate is not based on the verified Hunter Services release")
+    verify_successor(items, output, baseline, before)
+    world = replay_help(items, hunter, baseline, manifest)
+    if any(items.party.hash_at(output, name) != sha for name, sha in world.items()):
+        raise RuntimeError("Combined replay help differs from the reviewed source")
+    proof = json.loads(items.party.support.regular(output / "hunter-item-stage.json"))
+    if proof != stage_proof(items, output, manifest, world):
+        raise RuntimeError("Combined staging proof differs from the candidate")
+    return manifest, baseline, world
+
+
 def stage(world, output, hunter_directory, *, hunter, items):
     if output.is_symlink():
         raise RuntimeError("Refusing a linked output directory")
@@ -69,16 +104,24 @@ def stage(world, output, hunter_directory, *, hunter, items):
     if set(before) != items.TARGETS or any(value is None for value in before.values()):
         raise RuntimeError("A required item marks target is missing")
     items.stage(world, output, baseline)
-    verify_successor(items, output, baseline, before)
+    manifest = verify_successor(items, output, baseline, before)
+    replay_world = replay_help(items, hunter, baseline, manifest)
+    for name in hunter.HELP - items.HELP:
+        raw = hunter.party.support.regular(hunter_directory / name)
+        if hunter.party.support.digest(raw) != replay_world[name]:
+            raise RuntimeError("Inherited Hunter help changed during staging")
+        with (output / name).open("xb") as handle:
+            handle.write(raw)
+    if any(items.party.hash_at(output, name) != sha for name, sha in replay_world.items()):
+        raise RuntimeError("Combined replay help differs from the staged candidate")
     verify_live(items, world, baseline, targets)
     if items.fingerprint(world) != before:
         raise RuntimeError("Live item targets changed during staging")
-    proof = {"hunter_manifest": HUNTER_MANIFEST, "hunter_binary": HUNTER_BINARY,
-             "item_manifest": items.party.support.digest(items.party.support.regular(output / "manifest.json")),
-             "status": "staged; combined replay and activation review required"}
+    proof = stage_proof(items, output, manifest, replay_world)
     with (output / "hunter-item-stage.json").open("x") as handle:
         json.dump(proof, handle, indent=2, sort_keys=True)
         handle.write("\n")
+    verify_replay_candidate(output, hunter_directory, hunter=hunter, items=items)
     return proof
 
 
