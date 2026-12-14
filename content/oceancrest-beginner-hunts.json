@@ -1,0 +1,370 @@
+{
+  "schema": 1,
+  "entry_room": 1000,
+  "entry_exit": "hunttrail",
+  "rooms": [
+    {
+      "id": 8920,
+      "name": "Oceancrest Wharfside Walk",
+      "level": 1,
+      "description": "A marked section of Oceancrest's coastal hunting trail. Recommended level 1. Follow the trail east to harder encounters or west to easier ones. Use out to return to the Memorial Fountain.",
+      "wandering": [
+        "wander-1"
+      ],
+      "permanent": [],
+      "permanent_respawn_seconds": 0
+    },
+    {
+      "id": 8921,
+      "name": "Oceancrest Sandy Cove",
+      "level": 2,
+      "description": "A marked section of Oceancrest's coastal hunting trail. Recommended level 2. Follow the trail east to harder encounters or west to easier ones. Use out to return to the Memorial Fountain.",
+      "wandering": [
+        "wander-2"
+      ],
+      "permanent": [
+        "permanent-2"
+      ],
+      "permanent_respawn_seconds": 660
+    },
+    {
+      "id": 8922,
+      "name": "Oceancrest Tidepool Crossing",
+      "level": 3,
+      "description": "A marked section of Oceancrest's coastal hunting trail. Recommended level 3. Follow the trail east to harder encounters or west to easier ones. Use out to return to the Memorial Fountain.",
+      "wandering": [
+        "wander-3"
+      ],
+      "permanent": [],
+      "permanent_respawn_seconds": 0
+    },
+    {
+      "id": 8923,
+      "name": "Oceancrest Brine Pools",
+      "level": 4,
+      "description": "A marked section of Oceancrest's coastal hunting trail. Recommended level 4. Follow the trail east to harder encounters or west to easier ones. Use out to return to the Memorial Fountain.",
+      "wandering": [
+        "wander-4"
+      ],
+      "permanent": [
+        "permanent-4"
+      ],
+      "permanent_respawn_seconds": 720
+    },
+    {
+      "id": 8924,
+      "name": "Oceancrest Clifftop Path",
+      "level": 5,
+      "description": "A marked section of Oceancrest's coastal hunting trail. Recommended level 5. Follow the trail east to harder encounters or west to easier ones. Use out to return to the Memorial Fountain.",
+      "wandering": [
+        "wander-5"
+      ],
+      "permanent": [],
+      "permanent_respawn_seconds": 0
+    },
+    {
+      "id": 8925,
+      "name": "Oceancrest Reef Approach",
+      "level": 6,
+      "description": "A marked section of Oceancrest's coastal hunting trail. Recommended level 6. Follow the trail east to harder encounters or west to easier ones. Use out to return to the Memorial Fountain.",
+      "wandering": [
+        "wander-6"
+      ],
+      "permanent": [
+        "permanent-6"
+      ],
+      "permanent_respawn_seconds": 780
+    },
+    {
+      "id": 8926,
+      "name": "Oceancrest Smuggler's Landing",
+      "level": 7,
+      "description": "A marked section of Oceancrest's coastal hunting trail. Recommended level 7. Follow the trail east to harder encounters or west to easier ones. Use out to return to the Memorial Fountain.",
+      "wandering": [
+        "wander-7"
+      ],
+      "permanent": [],
+      "permanent_respawn_seconds": 0
+    },
+    {
+      "id": 8927,
+      "name": "Oceancrest Wreckage Strand",
+      "level": 8,
+      "description": "A marked section of Oceancrest's coastal hunting trail. Recommended level 8. Follow the trail east to harder encounters or west to easier ones. Use out to return to the Memorial Fountain.",
+      "wandering": [
+        "wander-8"
+      ],
+      "permanent": [
+        "permanent-8"
+      ],
+      "permanent_respawn_seconds": 840
+    },
+    {
+      "id": 8928,
+      "name": "Oceancrest Stormfang Ridge",
+      "level": 9,
+      "description": "A marked section of Oceancrest's coastal hunting trail. Recommended level 9. Follow the trail east to harder encounters or west to easier ones. Use out to return to the Memorial Fountain.",
+      "wandering": [
+        "wander-9"
+      ],
+      "permanent": [],
+      "permanent_respawn_seconds": 0
+    },
+    {
+      "id": 8929,
+      "name": "Oceancrest Saltwatch Point",
+      "level": 10,
+      "description": "A marked section of Oceancrest's coastal hunting trail. Recommended level 10. Follow the trail east to harder encounters or west to easier ones. Use out to return to the Memorial Fountain.",
+      "wandering": [
+        "wander-10"
+      ],
+      "permanent": [
+        "permanent-10"
+      ],
+      "permanent_respawn_seconds": 900
+    }
+  ],
+  "monsters": [
+    {
+      "key": "wander-1",
+      "name": "Wharf rat",
+      "keyword": "rat",
+      "description": "A salt-stained rat darts between old pilings.",
+      "level": 1,
+      "hp": 12,
+      "xp": 9,
+      "gold": 2,
+      "dice": 1,
+      "sides": 2,
+      "armor": 100,
+      "thaco": 20,
+      "permanent": false,
+      "aggressive": false
+    },
+    {
+      "key": "wander-2",
+      "name": "Sand crab",
+      "keyword": "crab",
+      "description": "A small crab raises its pincers from the wet sand.",
+      "level": 2,
+      "hp": 18,
+      "xp": 15,
+      "gold": 3,
+      "dice": 1,
+      "sides": 3,
+      "armor": 98,
+      "thaco": 20,
+      "permanent": false,
+      "aggressive": false
+    },
+    {
+      "key": "permanent-2",
+      "name": "Rustclaw",
+      "keyword": "rustclaw",
+      "description": "An old red crab with a cracked, rust-coloured shell.",
+      "level": 2,
+      "hp": 32,
+      "xp": 30,
+      "gold": 6,
+      "dice": 1,
+      "sides": 4,
+      "armor": 94,
+      "thaco": 19,
+      "permanent": true,
+      "aggressive": false
+    },
+    {
+      "key": "wander-3",
+      "name": "Shoreline crawler",
+      "keyword": "crawler",
+      "description": "A many-legged scavenger skitters over the shore.",
+      "level": 3,
+      "hp": 25,
+      "xp": 23,
+      "gold": 4,
+      "dice": 1,
+      "sides": 4,
+      "armor": 96,
+      "thaco": 19,
+      "permanent": false,
+      "aggressive": false
+    },
+    {
+      "key": "wander-4",
+      "name": "Saltwater slime",
+      "keyword": "slime",
+      "description": "A pale mass of briny gel creeps across the stones.",
+      "level": 4,
+      "hp": 34,
+      "xp": 34,
+      "gold": 6,
+      "dice": 1,
+      "sides": 5,
+      "armor": 94,
+      "thaco": 19,
+      "permanent": false,
+      "aggressive": false
+    },
+    {
+      "key": "permanent-4",
+      "name": "Brinebelly",
+      "keyword": "brinebelly",
+      "description": "A swollen slime fills a hollow in the tide pools.",
+      "level": 4,
+      "hp": 56,
+      "xp": 62,
+      "gold": 12,
+      "dice": 1,
+      "sides": 6,
+      "armor": 89,
+      "thaco": 18,
+      "permanent": true,
+      "aggressive": false
+    },
+    {
+      "key": "wander-5",
+      "name": "Coastal bandit",
+      "keyword": "bandit",
+      "description": "A weathered outlaw watches the coastal path.",
+      "level": 5,
+      "hp": 44,
+      "xp": 48,
+      "gold": 8,
+      "dice": 1,
+      "sides": 6,
+      "armor": 92,
+      "thaco": 18,
+      "permanent": false,
+      "aggressive": false
+    },
+    {
+      "key": "wander-6",
+      "name": "Reef serpent",
+      "keyword": "serpent",
+      "description": "A narrow serpent coils among the tide pools.",
+      "level": 6,
+      "hp": 55,
+      "xp": 64,
+      "gold": 10,
+      "dice": 1,
+      "sides": 7,
+      "armor": 90,
+      "thaco": 18,
+      "permanent": false,
+      "aggressive": false
+    },
+    {
+      "key": "permanent-6",
+      "name": "Fangscale",
+      "keyword": "fangscale",
+      "description": "A scarred reef serpent coils around a barnacled rock.",
+      "level": 6,
+      "hp": 85,
+      "xp": 110,
+      "gold": 20,
+      "dice": 2,
+      "sides": 4,
+      "armor": 85,
+      "thaco": 17,
+      "permanent": true,
+      "aggressive": false
+    },
+    {
+      "key": "wander-7",
+      "name": "Smuggler scout",
+      "keyword": "scout",
+      "description": "A lookout carries a worn blade and a salt-stained cloak.",
+      "level": 7,
+      "hp": 67,
+      "xp": 83,
+      "gold": 12,
+      "dice": 2,
+      "sides": 4,
+      "armor": 88,
+      "thaco": 17,
+      "permanent": false,
+      "aggressive": false
+    },
+    {
+      "key": "wander-8",
+      "name": "Drowned marauder",
+      "keyword": "marauder",
+      "description": "A sodden raider drags a rusted cutlass over the rocks.",
+      "level": 8,
+      "hp": 80,
+      "xp": 105,
+      "gold": 15,
+      "dice": 2,
+      "sides": 5,
+      "armor": 86,
+      "thaco": 17,
+      "permanent": false,
+      "aggressive": false
+    },
+    {
+      "key": "permanent-8",
+      "name": "Captain Blacktide",
+      "keyword": "blacktide",
+      "description": "The stranded captain grips a battered cutlass.",
+      "level": 8,
+      "hp": 120,
+      "xp": 175,
+      "gold": 32,
+      "dice": 2,
+      "sides": 6,
+      "armor": 81,
+      "thaco": 16,
+      "permanent": true,
+      "aggressive": false
+    },
+    {
+      "key": "wander-9",
+      "name": "Stormfang wolf",
+      "keyword": "wolf",
+      "description": "A grey wolf prowls the windswept ridge.",
+      "level": 9,
+      "hp": 94,
+      "xp": 130,
+      "gold": 18,
+      "dice": 2,
+      "sides": 6,
+      "armor": 84,
+      "thaco": 16,
+      "permanent": false,
+      "aggressive": false
+    },
+    {
+      "key": "wander-10",
+      "name": "Tideborn raider",
+      "keyword": "raider",
+      "description": "A seasoned raider guards the far end of the trail.",
+      "level": 10,
+      "hp": 110,
+      "xp": 160,
+      "gold": 22,
+      "dice": 2,
+      "sides": 7,
+      "armor": 82,
+      "thaco": 16,
+      "permanent": false,
+      "aggressive": false
+    },
+    {
+      "key": "permanent-10",
+      "name": "The Saltwater Warden",
+      "keyword": "warden",
+      "description": "An imposing coastal champion stands guard at the point.",
+      "level": 10,
+      "hp": 165,
+      "xp": 260,
+      "gold": 48,
+      "dice": 2,
+      "sides": 8,
+      "armor": 76,
+      "thaco": 15,
+      "permanent": true,
+      "aggressive": false
+    }
+  ],
+  "notes": "Proposed beginner tuning; exact native template IDs assigned only after pinned world inventory verifies empty slots. All enemies nonaggressive; no poison, drain, spellcasting, loot special or assist flags. Permanent = fixed-room native respawn, not immortal."
+}
