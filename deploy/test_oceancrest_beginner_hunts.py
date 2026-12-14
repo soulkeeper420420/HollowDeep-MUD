@@ -272,6 +272,33 @@ def assert_absent(hero, room_name, monster):
         raise AssertionError("Defeated permanent returned before its native timer expired")
 
 
+def create_fighter(client, name, password, isolation):
+    if not isolation:
+        return client.create(name, password)
+    # The private realm asks for status colour after race selection.
+    client.read_until("Please enter name: ", label="private character creation")
+    steps = [
+        (name, 'Did I get that right? '),
+        ('y', 'Hit return: '),
+        ('', 'Male or Female: '),
+        ('m', 'Choose one: '),
+        ('fighter', 'Use ## ## ## ## ##\n: '),
+        ('14 10 12 10 8', 'Sharp, Thrusting, Blunt, Pole, Missile.\n: '),
+        ('sharp', 'Chaotic or Lawful: '),
+        ('lawful', 'Choose one: '),
+        ('human', 'colored status? (yes/no): '),
+        ('no', 'Choose a password (up to 14 chars): '),
+    ]
+    for number, (line, expected) in enumerate(steps, 1):
+        client.send(line)
+        client.read_until(expected, label=f'create {name}, step {number}')
+    if client.echo:
+        raise runtime.SmokeFailure('new character password prompt did not disable client echo')
+    client.send(password)
+    client.read_until("Type 'welcome'", prompt=True, label=f'finish creating {name}')
+    if not client.echo:
+        raise runtime.SmokeFailure('client echo was not restored after character creation')
+
 def smoke(world, manifest, writer, log_path, isolation=None):
     exe = world / "src_3.00/frp.new"
     password = secrets.token_hex(6)
@@ -301,11 +328,11 @@ def smoke(world, manifest, writer, log_path, isolation=None):
             process = launch()
             hero = connect()
             clients.append(hero)
-            hero.create("Trailhero", password, native_status=isolation is not None)
+            create_fighter(hero, "Trailhero", password, isolation)
             hero.command("clear noauto", "Auto attack mode enabled.")
             owner = runtime.connect(port, process, [password], prompt_pattern=owner_prompt)
             clients.append(owner)
-            owner.create("Realmkeeper", password, native_status=isolation is not None)
+            create_fighter(owner, "Realmkeeper", password, isolation)
             owner.command("hdm goto 1000", "Teleported Realmkeeper to room 1000")
             owner.command("hdm bring Trailhero", "Teleported Trailhero to room 1000")
             hero.command("look", "Oceancrest Memorial Fountain")
@@ -381,7 +408,7 @@ def smoke(world, manifest, writer, log_path, isolation=None):
 
             # Age ONLY the stopped disposable room's last-death timestamp.
             # This exercises the true production respawn interval/check
-            # without waiting 11 minutes or changing the candidate itself.
+            # without waiting 11 minutes or changing the candidate itclient.
             path = world / f"rooms/r{boss_room['id']:05d}"
             raw = bytearray(path.read_bytes())
             offset = manifest["native_layout"]["perm"] + manifest["native_layout"]["ltime"]
