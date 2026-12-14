@@ -1,0 +1,59 @@
+# Oceancrest Beginner Hunting Grounds
+
+World-only expansion for characters progressing from levels 1 to 10. From
+Oceancrest Memorial Fountain, use `go hunttrail`. Move east toward higher
+tiers, west toward earlier tiers, or `out` to the fountain from every
+hunting room. All encounters are nonaggressive. Player killing is disabled
+on the trail; ordinary combat and beneficial/offensive magic retain their
+native rules. No old monsters, bounties, shops or trainer rooms are changed.
+
+| Tier | Area | Wandering | Permanent |
+|---|---|---|---|
+| 1 | Wharfside Walk | Wharf rat | — |
+| 2 | Sandy Cove | Sand crab | Rustclaw |
+| 3 | Tidepool Crossing | Shoreline crawler | — |
+| 4 | Brine Pools | Saltwater slime | Brinebelly |
+| 5 | Clifftop Path | Coastal bandit | — |
+| 6 | Reef Approach | Reef serpent | Fangscale |
+| 7 | Smuggler's Landing | Smuggler scout | — |
+| 8 | Wreckage Strand | Drowned marauder | Captain Blacktide |
+| 9 | Stormfang Ridge | Stormfang wolf | — |
+| 10 | Saltwatch Point | Tideborn raider | The Saltwater Warden |
+
+The data file `content/oceancrest-beginner-hunts.json` defines the initial
+level, HP, base XP/gold, damage dice, armor and accuracy for every template.
+Wanderers use the native random population table (35% traffic, one creature
+per eligible spawn event). Permanent means a fixed-room respawning enemy,
+not an invulnerable creature. Named permanent timers range from 660 to 900
+seconds and have higher HP and rewards than same-tier ordinary monsters.
+The initial roster has no poison, drain, special spellcasting or exit blocks;
+fine-tune rewards and difficulty after actual beginner gameplay.
+
+## Stage and verify
+
+The original-world audit confirmed that the stock fountain has four exits
+and the proposed room IDs 8920–8929 are vacant. The stage-only writer also
+reserves an entire unused monster table `objmon/m08` with templates 801–815.
+Actual current-world reservations may differ. Stop if the native limits,
+source layout, existing fountain, room IDs, template file, existing spawn
+references or builder ranges conflict; do not overwrite existing records.
+
+```sh
+python3 -B deploy/stage-oceancrest-beginner-hunts.py "$REVIEWED_WORLD" \
+    "$REVIEWED_NATIVE_SOURCE" "$NEW_CANDIDATE"
+```
+
+This compiles a standalone 32-bit record serializer, reads the world without
+changing it, and writes only 12 files plus their hash manifest to a fresh
+candidate directory. The entrance edit preserves all original room header,
+entity and exit bytes; only the new named exit is appended. The native
+test workflow checks exact templates, spawn tables, permanent timers,
+collisions and disposable realm traversal. CI on the original engine does
+not certify the private live native executable.
+
+Before any live installation, review the candidate and perform private
+native monster/room load, spawn, defeat, respawn and restart tests with
+disposable characters. Recheck the real room and monster inventory under
+the existing empty-realm maintenance gate and retain a rollback backup.
+The candidate has no activation command and must not be copied over
+production before independent release review.
