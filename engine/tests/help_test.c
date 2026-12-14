@@ -132,9 +132,9 @@ int main(int argc, char **argv)
         run(mod, "*flags search fire", dmcommands); has(3,"RFIRER");
         run(mod, "*rflags here", dmcommands); has(3,"Native DM required");
         run(owner, "*flags info olucky", dmcommands); has(1,"O 45 OLUCKY");
-        run(owner, "*oflags 4", dmcommands); has(1,"Page 4/4");
+        run(owner, "*oflags 4", dmcommands); has(1,"Page 4/5");
         run(owner, "*mflags 6", dmcommands); has(1,"Choose a page");
-        run(owner, "*flags info soulbound", dmcommands); has(1,"No matching");
+        run(owner, "*flags info soulbound", dmcommands); has(1,"O ext1 SOULBOUND");
         owner->parent_rom = &r; owner->first_obj = &ot; r.first_mon = &mt; r.first_ext = &xt;
         strcpy(obj.key[0],"sword"); strcpy(mob.key[0],"orc"); strcpy(ex.name,"east");
         F_SET(&r,RTRAIN+2); F_SET(&obj,OLUCKY); F_SET(&mob,MROBOT); F_SET(&ex,XPMONK);

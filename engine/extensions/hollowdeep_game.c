@@ -89,6 +89,10 @@ static void identify_flags(creature *player, const object *item, const char *slo
     print(player->fd, "%s\n", reset);
 }
 
+#include <stdlib.h>
+#include "hd_item_flags.h"
+#include "hd_item_commands.inc"
+
 int hd_identify(creature *player, cmd *command)
 {
     static const char *const types[] = {
@@ -102,6 +106,8 @@ int hd_identify(creature *player, cmd *command)
     const char *name_color = color ? "\033[36m" : "", *tag_color = color ? "\033[32m" : "";
     const char *reset = color ? "\033[0m" : "";
     char name[sizeof(item->name) + 1];
+    if (!strcasecmp(command->str[0], "salvage") || !strcasecmp(command->str[0], "*itemflag"))
+        return hi_command(player,command);
     if (command->num != 2 || !command->str[1][0] || command->val[1] < 1) {
         print(player->fd, "Use identify <item keyword> [number] (or id <keyword> [number]).\n");
         return 0;
@@ -131,6 +137,7 @@ int hd_identify(creature *player, cmd *command)
         print(player->fd, "  %d/%d uses", item->shotscur, item->shotsmax);
     print(player->fd, "  %ld gold  %d lb%s\n", item->value, item->weight, item->weight == 1 ? "" : "s");
     identify_flags(player, item, slot, color);
+    hi_describe(player,item);
     return 0;
 }
 
