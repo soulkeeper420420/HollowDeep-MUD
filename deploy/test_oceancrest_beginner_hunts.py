@@ -299,6 +299,7 @@ def create_fighter(client, name, password, isolation):
     if not client.echo:
         raise runtime.SmokeFailure('client echo was not restored after character creation')
 
+
 def smoke(world, manifest, writer, log_path, isolation=None):
     exe = world / "src_3.00/frp.new"
     password = secrets.token_hex(6)
@@ -408,7 +409,7 @@ def smoke(world, manifest, writer, log_path, isolation=None):
 
             # Age ONLY the stopped disposable room's last-death timestamp.
             # This exercises the true production respawn interval/check
-            # without waiting 11 minutes or changing the candidate itclient.
+            # without waiting 11 minutes or changing the candidate itself.
             path = world / f"rooms/r{boss_room['id']:05d}"
             raw = bytearray(path.read_bytes())
             offset = manifest["native_layout"]["perm"] + manifest["native_layout"]["ltime"]

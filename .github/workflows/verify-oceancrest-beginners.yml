@@ -35,6 +35,7 @@ jobs:
           echo "MORDOR_ARCHIVE=$RUNNER_TEMP/hollowdeep-server-kit/Mordor_3.00.tar.gz" >> "$GITHUB_ENV"
       - name: Build and test reviewed beginner world candidate
         run: |
+          python3 -B deploy/test_oceancrest_receipt.py
           python3 -B deploy/test_oceancrest_beginner_hunts.py --archive "$MORDOR_ARCHIVE" --output "$RUNNER_TEMP/oceancrest-beginner-candidate"
       - uses: actions/upload-artifact@v4
         with:
