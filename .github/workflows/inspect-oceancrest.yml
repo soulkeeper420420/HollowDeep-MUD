@@ -49,4 +49,16 @@ jobs:
                   exits=[(b[484+44*i:504+44*i].split(b'\0')[0].decode('latin-1'),struct.unpack_from('<h',b,504+44*i)[0]) for i in range(count)]
                   print(n,b[2:82].split(b'\0')[0].decode('latin-1'),exits, 'sha256='+hashlib.sha256(b).hexdigest() if n==1000 else '')
               print('----- Monster template files', sorted(n for n in names if re.fullmatch(r'objmon/m[0-9]+',n)))
+              print('----- Combat and save handlers')
+              for name in ('command1.c','command4.c','command5.c','command6.c','creature.c','combat.c','update.c','main.c','dm1.c','dm2.c','dm3.c','dm4.c','dm5.c','dm6.c','files1.c','files2.c','player.c'):
+                  path='src_3.00/'+name
+                  if path not in names: continue
+                  lines=t.extractfile(path).read().decode('latin-1').splitlines()
+                  functions=('attack_crt','die','death_crt','die_crt','update_combat','update_random','dm_save','dm_shutdown','dm_kill','save_rom','save','score','write_crt','dm_resave','dm_reset')
+                  for i,line in enumerate(lines):
+                      if re.match(r'^(?:int|void|long|short)\s+(?:'+'|'.join(functions)+r')\s*\(',line):
+                          end=next((j for j in range(i+1,min(i+350,len(lines))) if lines[j]=='}'),min(i+100,len(lines)-1))
+                          print('-----',name,i+1); print('\n'.join(f'{j+1}: {lines[j]}' for j in range(i,end+1)))
+                      elif name=='command1.c' and re.search(r'"(?:attack|kill|save|\*save|\*shutdown|\*kill|\*reset|\*reload)"',line):
+                          print(name,i+1,line)
           PY
