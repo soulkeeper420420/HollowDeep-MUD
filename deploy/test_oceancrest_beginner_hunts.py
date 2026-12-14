@@ -267,7 +267,7 @@ def assert_absent(hero, room_name, monster):
         raise AssertionError("Defeated permanent returned before its native timer expired")
 
 
-def smoke(world, manifest, writer, log_path):
+def smoke(world, manifest, writer, log_path, isolation=None):
     exe = world / "src_3.00/frp.new"
     password = secrets.token_hex(6)
     process = None
@@ -278,12 +278,21 @@ def smoke(world, manifest, writer, log_path):
     with log_path.open("wb") as log:
         try:
             env = dict(os.environ, HOLLOWDEEP_BIND="127.0.0.1")
+            def connect():
+                if isolation:
+                    return runtime.connect(port, process, [password], prompt_pattern=isolation.PROMPT)
+                return runtime.connect(port, process, [password])
+
             def launch():
+                if isolation:
+                    return subprocess.Popen(["/bin/hollowdeep", str(port), "-r"], cwd=world,
+                                            stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                                            preexec_fn=isolation.jail(world), env=isolation.child_environment())
                 return subprocess.Popen([str(exe), str(port), "-r"], cwd=world, env=env,
                                         stdin=subprocess.DEVNULL, stdout=log, stderr=log)
 
             process = launch()
-            hero = runtime.connect(port, process, [password])
+            hero = connect()
             clients.append(hero)
             hero.create("Trailhero", password)
             hero.command("clear noauto", "Auto attack mode enabled.")
@@ -343,9 +352,9 @@ def smoke(world, manifest, writer, log_path):
             def reconnect():
                 nonlocal process, hero, owner
                 process = launch()
-                hero = runtime.connect(port, process, [password])
+                hero = connect()
                 clients.append(hero)
-                hero.login("Trailhero", password)
+                hero.login("Trailhero", password, welcome="Trailhero the " if isolation else "Hollowdeep: original Mordor 3.00")
                 owner = runtime.connect(port, process, [password], prompt_pattern=runtime.PLAIN_PROMPT)
                 clients.append(owner)
                 owner.login("Realmkeeper", password, welcome="Realmkeeper the ")
