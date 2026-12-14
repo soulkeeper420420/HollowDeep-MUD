@@ -1,0 +1,77 @@
+#ifndef HD_FLAGS_H
+#define HD_FLAGS_H
+/* Separate versioned banks. Never append fields to the native disk structs.
+ * O/M keys are template IDs, P character names, R room IDs, X room-direction.
+ * No per-instance ownership or transient combat state belongs here. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <errno.h>
+#include <sys/stat.h>
+#include <fcntl.h>
+#include <unistd.h>
+#ifndef HOLLOWDEEP_DATA_DIR
+#define HOLLOWDEEP_DATA_DIR "hollowdeep-data"
+#endif
+#define HD_FLAG_ROOT HOLLOWDEEP_DATA_DIR "/flags-v1"
+#define HD_MUTE_BONUS 1
+typedef struct { unsigned char bits[32]; } hd_bank;
+
+static inline int hd_bit(const hd_bank *b, unsigned n)
+{
+    return n && n <= 256 && (b->bits[(n-1)/8] & (1u << ((n-1)%8)));
+}
+static inline int hd_flag_path(char path[256], char type, const char *key)
+{
+    size_t n = strnlen(key, 80);
+    if (!type || !strchr("OMPRX", type) || !n || n == 80 ||
+        strspn(key, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") != n) return 0;
+    return snprintf(path, 256, HD_FLAG_ROOT "/%c-%s", type, key) < 256;
+}
+static inline int hd_directory(const char *path, int create)
+{
+    struct stat st;
+    if (create && mkdir(path, 0700) && errno != EEXIST) return -1;
+    if (lstat(path, &st)) return errno == ENOENT ? 0 : -1;
+    return S_ISDIR(st.st_mode) ? 1 : -1;
+}
+static inline int hd_bank_read(hd_bank *b, char type, const char *key)
+{
+    char path[256];
+    unsigned char raw[38];
+    struct stat st;
+    int fd, dir;
+    ssize_t n;
+    memset(b, 0, sizeof *b);
+    if (!hd_flag_path(path, type, key)) return 0;
+    dir = hd_directory(HOLLOWDEEP_DATA_DIR, 0);
+    if (dir == 1) dir = hd_directory(HD_FLAG_ROOT, 0);
+    if (dir != 1) return dir == 0;
+    fd = open(path, O_RDONLY|O_NOFOLLOW|O_NONBLOCK);
+    if (fd < 0) return errno == ENOENT;
+    n = !fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_size == 37 ? read(fd, raw, sizeof raw) : -1;
+    if (close(fd) || n != 37 || memcmp(raw, "HDF1", 4) || raw[4] != (unsigned char)type) return 0;
+    memcpy(b->bits, raw+5, sizeof b->bits);
+    return 1;
+}
+/* The game loop is the single writer. Never replace an unreadable record. */
+static inline int hd_bank_update(char type, const char *key, unsigned n, int value)
+{
+    hd_bank b;
+    char path[256], temp[] = HD_FLAG_ROOT "/.new-XXXXXX";
+    unsigned char raw[37] = "HDF1";
+    int fd, ok;
+    if (!n || n > 256 || !hd_flag_path(path, type, key) ||
+        !hd_bank_read(&b, type, key) || hd_directory(HOLLOWDEEP_DATA_DIR, 1) != 1 ||
+        hd_directory(HD_FLAG_ROOT, 1) != 1) return 0;
+    if (value) b.bits[(n-1)/8] |= 1u << ((n-1)%8);
+    else b.bits[(n-1)/8] &= ~(1u << ((n-1)%8));
+    raw[4] = type;
+    memcpy(raw+5, b.bits, sizeof b.bits);
+    fd = mkstemp(temp);
+    if (fd < 0) return 0;
+    ok = write(fd, raw, sizeof raw) == sizeof raw && !fsync(fd);
+    if (close(fd) || !ok || rename(temp, path)) { unlink(temp); return 0; }
+    return 1;
+}
+#endif

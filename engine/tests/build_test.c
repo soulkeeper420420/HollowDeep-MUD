@@ -284,6 +284,12 @@ int main(int argc, char **argv)
     call(&admin, "hbonus stop");
     Tablesize = visitor.fd + 1;
     Ply[visitor.fd].ply = &visitor;
+    call(&visitor,"hbonus alerts off"); contains("Bonus alerts off");
+    call(&moderator,"*goldbonus 2 2"); check(!strstr(output,"###"));
+    check(hd_bonus_gold(100)==200);
+    call(&moderator,"*goldbonus stop");
+    call(&visitor,"hbonus alerts"); contains("Bonus alerts off");
+    call(&visitor,"hbonus alerts on"); contains("Bonus alerts on");
     F_SET(&visitor, PANSIC);
     call(&visitor, "*goldbonus 2 2"); contains("permission required");
     call(&moderator, "*goldbonus 2 2"); contains("\033[1;33m"); contains("### 2x goldbonus next 2 minutes! ###");

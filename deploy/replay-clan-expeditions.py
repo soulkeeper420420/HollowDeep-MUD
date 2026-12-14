@@ -37,7 +37,7 @@ wards = load("ward_stage", "stage-wards.py")
 
 
 def replay_help(config):
-    if config.get("bonus_banners"):
+    if config.get("bonus_banners") or config.get("flag_atlas"):
         return {"help/help.94", "help/help.95"}
     if config.get("sheet"):
         return defense.HELP | {"help/spell.63", "help/help.248"}
@@ -395,6 +395,11 @@ class Replay(ocean.Replay):
         self.command(mod, "hbonus stop", "event creator's rank or higher")
         self.command(admin, f"hstaff audit {admin}", f"eventtry {admin} preset:payday")
         self.check("event presets enforce rank and stacking rules", True)
+        if getattr(self, "flag_atlas", False):
+            self.command(mod, "*flags info olucky", "O 45 OLUCKY")
+            self.command(mod, "*oflags 4", "Page 4/4")
+            self.command(mod, "*flags search fire", "RFIRER")
+            self.command(mod, "hbonus alerts off", "Bonus alerts off")
         self.drop()
         self.stop(abrupt=True)
         self.start()
@@ -404,6 +409,11 @@ class Replay(ocean.Replay):
         self.command(mod, "hbonus status", "monster XP x1; monster gold x2")
         self.check("active mute and preset rewards survive restart", True)
         self.command(admin, "hbonus stop", "event stopped")
+        if getattr(self, "flag_atlas", False):
+            self.command(mod, "hbonus alerts", "Bonus alerts off")
+            self.command(mod, "*pflags self", "MUTE_BONUS")
+            self.command(mod, "hbonus alerts on", "Bonus alerts on")
+            self.check("flag lookup and alert preference survive restart", True)
         if getattr(self, "bonus_banners", False):
             for name in (admin, mod):
                 self.command(name, "clear nobroad", "Broadcast messages enabled")
@@ -617,8 +627,11 @@ def worker(config_path):
             checks = elemental.CHECKS
         elif cfg.get("staff_events"):
             replay.bonus_banners = cfg.get("bonus_banners", False)
+            replay.flag_atlas = cfg.get("flag_atlas", False)
             replay.run_staff_events()
             checks = stage.STAFF_EVENT_CHECKS
+            if replay.flag_atlas:
+                checks = checks | {"flag lookup and alert preference survive restart"}
             if replay.bonus_banners:
                 checks = checks | {"DM grid and simultaneous bonus banners", "last minute and expiration"}
         elif cfg.get("artifact_night"):
@@ -687,6 +700,7 @@ def run(candidate, output):
                                   "world": world, "manifest": home.digest(raw),
                                   "wardens": manifest.get("wardens", False),
                                   "amenities": manifest.get("amenities", False),
+                                  "flag_atlas": manifest.get("flag_atlas", False),
                                   "bonus_banners": manifest.get("bonus_banners", False),
                                   "staff_events": manifest.get("staff_events", False),
                                   "sheet": manifest.get("sheet", False),
