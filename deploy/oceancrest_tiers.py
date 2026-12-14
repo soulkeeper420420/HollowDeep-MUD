@@ -62,7 +62,7 @@ def starter(root, folder, profession):
         iso.stop(proc)
 
 
-def run(engine, candidate, output, professions):
+def run(engine, candidate, output, professions, *, binary=ENGINE, create=starter):
     if os.getuid() or os.getpid()!=1:
         raise RuntimeError("Use fresh PID, network and mount namespaces")
     subprocess.run(["mount","--make-rprivate","/"],check=True)
@@ -70,7 +70,7 @@ def run(engine, candidate, output, professions):
     if {name for _,name in socket.if_nameindex()}!={"lo"}:
         raise RuntimeError("Expected loopback only")
     iso.safe_output(output,candidate)
-    if engine in output.parents or iso.digest(iso.regular(engine/BINARY))!=ENGINE:
+    if engine in output.parents or iso.digest(iso.regular(engine/BINARY))!=binary:
         raise RuntimeError("Unexpected engine or output path")
     manifest = iso.regular(candidate/"manifest.json")
     if iso.digest(manifest)!=MANIFEST:
@@ -90,9 +90,9 @@ def run(engine, candidate, output, professions):
             dest=root/name
             dest.write_bytes(iso.regular(source/name).read_bytes())
             os.chown(dest,65534,65534)
-        if iso.digest(root/"objmon/m08")!=meta["candidate"]["objmon/m08"] or iso.digest(root/"bin/hollowdeep")!=ENGINE:
+        if iso.digest(root/"objmon/m08")!=meta["candidate"]["objmon/m08"] or iso.digest(root/"bin/hollowdeep")!=binary:
             raise RuntimeError("Jail copy mismatch")
-        record=starter(root,folder,profession)
+        record=create(root,folder,profession)
         (folder/"commands.json").write_text(json.dumps(record,indent=2))
         raw=subprocess.check_output(["/bin/ownership-fixture"],cwd=root,timeout=60,
             env=iso.child_environment(),preexec_fn=iso.jail(root),text=True)
@@ -107,9 +107,9 @@ def run(engine, candidate, output, professions):
                 raise RuntimeError("Unexpected tier result")
             scores.append(int(line[4]))
             armed.append(int(line[5]))
-        results[profession]=dict(hp=int(rows[0][2]),mp=int(rows[0][3]),saved_items_after_commands=int(rows[0][4]),wins=scores,axe_wins=armed,commands=record)
+        results[profession]=dict(hp=int(rows[0][2]),mp=int(rows[0][3]),saved_items_after_commands=int(rows[0][4]),wins=scores,commands=record, **{("axe_wins" if create is starter else "kit_wins"): armed})
         print(profession,*rows[0][2:],"|",*scores,flush=True)
-        print(profession,"axe",*armed,flush=True)
+        print(profession,"axe" if create is starter else "kit",*armed,flush=True)
     (output/"trials.json").write_text(json.dumps(results,indent=2)+"\n")
 
 

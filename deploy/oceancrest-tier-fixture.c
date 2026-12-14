@@ -42,7 +42,8 @@ static int trial(creature *start, creature *foe, int seed, const object *axe)
         object *item = malloc(sizeof *item);
         if (!item) exit(14);
         *item = *axe;
-        player.ready[WIELD-1] = item;
+        player.ready[item->wearflag-1] = item;
+        compute_ac(&player);
         compute_thaco(&player);
     }
     outcome = 0;
@@ -56,6 +57,7 @@ static int trial(creature *start, creature *foe, int seed, const object *axe)
     if (!outcome) exit(13);
     del_enm_crt(player.name, &mob);
     if (player.ready[WIELD-1]) free_obj(player.ready[WIELD-1]);
+    if (player.ready[FEET-1]) free_obj(player.ready[FEET-1]);
     while (player.first_obj) {
         object *item = player.first_obj->obj;
         del_obj_crt(item, &player);
@@ -81,7 +83,7 @@ int main(void)
     printf("starter %d %d %d %d\n", p->class, p->hpmax, p->mpmax, count);
     if (count != 1 || !p->first_obj->obj) return 8;
     object *axe = p->first_obj->obj;
-    if (axe->first_obj || !strstr(axe->name,"axe") || axe->shotscur < 1) return 9;
+    if (axe->first_obj || (axe->wearflag != WIELD && axe->wearflag != FEET) || axe->shotscur < 1) return 9;
     p->first_obj=NULL;
     p->fd = -1;
     memset(p->ready,0,sizeof p->ready);

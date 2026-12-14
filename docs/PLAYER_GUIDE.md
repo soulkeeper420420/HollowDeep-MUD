@@ -4,6 +4,29 @@ Hollowdeep runs the original Mordor 3.00 world with additional commands for expl
 
 The native connection below has been confirmed by the host. Class progression, trainer lookup, scroll learning, remort, Bard training and player homes are live. See the [progression release notes](CLASS_PROGRESSION_RELEASE.md), [remort guide](REMORT_RELEASE.md), and [home guide](HOME_OWNERSHIP_RELEASE.md) for the deployment checks. Browser play connects through its separate bridge.
 
+## Oceancrest starter kits
+
+New characters on the official realm receive one piece of practice gear. Check `inv` when you sign in. Wield your weapon again after reconnecting. Monks can check `equipment` for their boots and keep their hands free.
+
+| Class | Starting gear | Command | Spell |
+|---|---|---|---|
+| Assassin | Quayside knife | `wield knife` | — |
+| Barbarian | Breakwater hatchet | `wield hatchet` | — |
+| Bard | Minstrel foil | `wield foil` | Vigor |
+| Cleric | Chapel mace | `wield mace` | Vigor |
+| Fighter | Watch sword | `wield sword` | — |
+| Mage | Tidewood staff | `wield staff` | Burn |
+| Monk | Pilgrim boots | `equipment` | — |
+| Necromancer | Gravewood rod | `wield rod` | Burn |
+| Paladin | Oathkeeper blade | `wield blade` | Vigor |
+| Ranger | Shorewarden spear | `wield spear` | — |
+| Thief | Dockside dirk | `wield dirk` | — |
+| Warlock | Cinder wand | `wield wand` | Burn |
+
+Use `spells` to check your spellbook and mana. Try `cast vigor` to heal yourself. **Always name an enemy when casting Burn**, for example `cast burn rat`. Omitting the target can damage your character.
+
+New Rangers can attempt `haste` immediately. New Clerics and Paladins can attempt `pray` immediately. Normal success chances and cooldowns apply. Existing characters keep their current equipment, spells and timers.
+
 ## Connect from a phone or MUD client
 
 | Setting | Value |
