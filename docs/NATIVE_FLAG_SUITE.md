@@ -52,11 +52,21 @@ python3 -B deploy/replay-native-flag-suite.py "$NEW_CANDIDATE" "$ITEM_CANDIDATE"
 This supplemental replay covers five policy scenarios (private alert
 preferences, unauthorized monster editing, persistent directional closure,
 room closure, sanctuary melee denial and ordinary walking on mount-restricted
-routes) plus the four existing targeted Mirror Images scenarios. World policy
-records are seeded only in a stopped synthetic realm. The actual native
-DM editing, elite promotion behavior, the inherited 27 Hunter/Item checks
-and mounted Endurance/reconnect paths still require the full release replay.
-The supplemental receipt alone never authorizes activation.
+routes), four targeted Mirror Images scenarios, and four real mounted-route
+scenarios in a separate synthetic Kista stable and lane. The mount replay
+purchases, retrieves and rides a Horse through the native commands. It checks
+both denied movement commands, exact saved mount receipts before/after denial,
+room and Endurance persistence through reconnect and restart, successful
+unrestricted mounted movement, and dismounted travel with ownership intact.
+World policy records are seeded only in stopped synthetic realms. Reconnect
+may legitimately advance placement revisions; room, gold and Endurance must
+remain stable, and a subsequent restricted movement must prove restored riding
+state. Six offline tests exercise the replay assertions and record format.
+Actual native DM editing, elite promotion behavior and the inherited 27
+Hunter/Item checks still require the full release replay. The mounted replay
+must run on the private host; the fixture and status parser have not yet been
+verified against its native output. The supplemental receipt alone never
+authorizes activation.
 
 ## Remaining gates
 
