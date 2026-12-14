@@ -32,3 +32,7 @@ Native DMs: see help identify for *itemflag. Object ext1-ext10 are
 per-copy marks. Inspect the carried item with *oflags <keyword> or id.
 Player ext2 is MUTE_BOUNTY_PROGRESS. Players set their own preference
 with bounty alerts on or off. Completion and save warnings stay visible.
+Monster ext1-ext3 are separate template policy flags, not live creature bits.
+Native DMs: bounty monsterflags <contract-id> [NO_ELITE|ELITE_FREQUENT|BOSS on|off].
+Use the command without a flag to inspect the template policy. *mflags here
+still inspects native flags by local monster keyword, not template policy.
