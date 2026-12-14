@@ -304,7 +304,7 @@ def create_fighter(client, name, password, isolation, *, profession='fighter'):
         raise runtime.SmokeFailure('client echo was not restored after character creation')
 
 
-def smoke(world, manifest, writer, log_path, isolation=None):
+def smoke(world, manifest, writer, log_path, isolation=None, *, loot=False):
     exe = world / "src_3.00/frp.new"
     password = secrets.token_hex(6)
     process = None
@@ -374,6 +374,11 @@ def smoke(world, manifest, writer, log_path, isolation=None):
             travel(hero, "east", boss_room["name"])
             owner.command("hdm goto 8921", "Teleported Realmkeeper to room 8921")
             reward = defeat(hero, owner, world, writer, boss, boss_room["id"], corpses=isolation is not None)
+            if loot:
+                hero.command("get shellguard", re.compile("you get .*Rustclaw shellguard", re.I))
+                hero.command("wear shellguard", re.compile("you wear .*Rustclaw shellguard", re.I))
+                hero.command("equipment", re.compile("Rustclaw shellguard", re.I))
+                print("PASS: looted and equipped Rustclaw shellguard", flush=True)
             assert_absent(hero, boss_room["name"], boss["name"])
             # The native builder saves PERMONLY via the ordinary room writer.
             # Keep the identical name and test the real death timestamp.
@@ -403,6 +408,12 @@ def smoke(world, manifest, writer, log_path, isolation=None):
             disconnect()
             reconnect()
             assert_absent(hero, boss_room["name"], boss["name"])
+            if loot:
+                equipped = hero.command("equipment", re.compile("Rustclaw shellguard", re.I))
+                if equipped.lower().count("rustclaw shellguard") != 1:
+                    raise AssertionError("Unexpected equipped shellguard count")
+                hero.command("inv", re.compile("watch sword", re.I))
+                print("PASS: signature armor remained equipped after restart", flush=True)
             saved = saved_hero(hero, world, writer)
             if (saved["xp"], saved["gold"], saved["room"]) != (reward["xp"], reward["gold"], boss_room["id"]):
                 raise AssertionError("Native restart changed earned rewards or saved room")
