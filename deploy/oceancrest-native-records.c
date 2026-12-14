@@ -38,6 +38,24 @@ int main(int argc, char **argv)
                (unsigned)sizeof(struct lasttime), (unsigned)offsetof(room, flags));
         return 0;
     }
+    /* Read-only synthetic player snapshot. No password, inventory or other
+     * private record fields are printed. This does not alter the serializer's
+     * manifest layout or any emitted world record. */
+    if (argc == 3 && !strcmp(argv[1], "inspect-trailhero")) {
+        creature p;
+        FILE *file = fopen(argv[2], "rb");
+        if (!file) return 4;
+        if (fread(&p, sizeof p, 1, file) != 1) {
+            fclose(file); return 4;
+        }
+        if (fclose(file) || p.type != PLAYER ||
+            !memchr(p.name, 0, sizeof p.name) || strcmp(p.name, "Trailhero"))
+            return 4;
+        printf("{\"level\":%d,\"hp\":%d,\"maxhp\":%d,\"room\":%d,"
+               "\"xp\":%ld,\"gold\":%ld}\n",
+               p.level, p.hpcur, p.hpmax, p.rom_num, p.experience, p.gold);
+        return 0;
+    }
     if (argc == 14 && !strcmp(argv[1], "monster")) {
         creature m;
         memset(&m, 0, sizeof m);
