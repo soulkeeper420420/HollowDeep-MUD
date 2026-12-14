@@ -33,12 +33,12 @@ def replace(path, data):
         Path(tmp.name).unlink(missing_ok=True)
 
 
-def publish(backup, binary):
+def publish(backup, binary, edits=EDITS):
     if backup.exists() or SITE in backup.parents:
         raise ValueError("Use a new private backup folder")
     backup.mkdir(mode=0o700)
     updates = {}
-    for name, (sha, anchor, new) in EDITS.items():
+    for name, (sha, anchor, new) in edits.items():
         data = support.regular(SITE/name)
         if support.digest(data) != sha or data.count(anchor.encode()) != 1:
             raise ValueError("Website changed")

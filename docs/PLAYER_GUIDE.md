@@ -27,6 +27,19 @@ Use `spells` to check your spellbook and mana. Try `cast vigor` to heal yourself
 
 New Rangers can attempt `haste` immediately. New Clerics and Paladins can attempt `pray` immediately. Normal success chances and cooldowns apply. Existing characters keep their current equipment, spells and timers.
 
+## Oceancrest hunting loot
+
+From the Memorial Fountain, use `go hunttrail`. Travel east toward tougher encounters, west toward easier ones or `out` to return. The trail covers levels 1–10.
+
+1. After a kill, use `look` and find the number beside the corpse.
+2. Use `loot corpse <number>` with that number. The contents fall to the ground.
+3. Use `get gold` and pick up any gear by name. For example, after defeating Rustclaw, try `get shellguard` and `wear shellguard`.
+4. Check `equipment` and `inv`. Use `wear` for armor and `wield` for weapons.
+
+Each eligible wandering kill rolls once for equipment. There is a 20% chance of regular gear, a 5% chance of a rare piece and a 75% chance of neither. Each of the five permanent monsters has its own guaranteed signature piece on an eligible kill. These are shared drops, one per kill at most, and can be earned again after respawn.
+
+The finishing player must be alive, present and credited with damage. Staff, charmed creatures, merchants and DM followers do not trigger these rewards. Monsters must match their home encounter. The gear is separate from normal XP and gold. It has no base sale value.
+
 ## Connect from a phone or MUD client
 
 | Setting | Value |
