@@ -54,3 +54,13 @@ and other beneficial magic retain their existing rules. This initial policy
 is not blanket immunity to hazards, existing conditions, unique specials
 or separately installed custom damage spells. No combat rules are changed
 in rooms with no policy; unreadable policy records deny reviewed combat.
+
+  *rflags here NO_MOUNTS on|off
+  *xflags <exact-exit> NO_MOUNTS on|off
+In the mount-aware native engine, these require dismounting before ordinary
+move/go into the flagged room or through that exit. Walking is allowed;
+mount ownership, unmounted living mounts and pet companions are unaffected.
+Reverse exits are independent. Existing NO_ENTRY/NO_PASSAGE take precedence.
+A pending or unreadable native mount record denies only the flagged route.
+Portable worlds have no native riding subsystem. Private integration must
+be verified before this policy is advertised as active on the live realm.
