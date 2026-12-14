@@ -83,6 +83,7 @@ def main():
     p.add_argument("binary")
     p.add_argument("profession", choices=CLASSES)
     p.add_argument("foe", choices=FOES)
+    p.add_argument("--engine", type=Path, default=Path("/srv/hollowdeep/world"))
     args = p.parse_args()
     if os.getuid() or os.getpid() != 1:
         raise RuntimeError("Use a fresh unshare mount, network and PID namespace")
@@ -94,7 +95,7 @@ def main():
     output = args.output.resolve()
     candidate = args.candidate.resolve(strict=True)
     iso.safe_output(output, candidate)
-    if iso.digest(iso.regular(world / BINARY)) != args.binary:
+    if iso.digest(iso.regular(args.engine / BINARY)) != args.binary:
         raise RuntimeError("Unexpected native executable")
     raw = trail.stage.read_candidate_file(candidate, "manifest.json", 65536)
     if trail.stage.native.digest(raw) != args.manifest:
@@ -103,13 +104,15 @@ def main():
     if set(manifest["candidate"]) != trail.stage.TARGETS or manifest["plan_sha256"] != iso.digest(trail.stage.PLAN):
         raise RuntimeError("World inventory mismatch")
     output.mkdir(mode=0o700, exist_ok=False)
-    source = world / "src_3.00"
+    source = args.engine / "src_3.00"
     reader = output / "reader"
     subprocess.run(["gcc", "-m32", "-std=gnu99", "-DTRAIL_REPLAY", "-I", str(source),
                     str(trail.HERE / "oceancrest-native-records.c"), str(source / "compress.o"),
                     "-o", str(reader)], check=True)
-    root = home.prepare_rootfs(world, reader, output, SimpleNamespace(BINARY=BINARY),
-                               ["rooms/r00001", "rooms/r00757", "objmon/m00", "objmon/o00"])
+    root = home.prepare_rootfs(args.engine, reader, output, SimpleNamespace(BINARY=BINARY), [])
+    for path in ["rooms/r00001", "rooms/r00757", "objmon/m00", "objmon/o00"]:
+        (root / path).write_bytes(iso.regular(world / path).read_bytes())
+        os.chown(root / path, 65534, 65534)
     for path, sha in manifest["candidate"].items():
         dest = root / path
         dest.write_bytes(trail.stage.read_candidate_file(candidate, path, trail.stage.native.MAX_ROOM_BYTES))
