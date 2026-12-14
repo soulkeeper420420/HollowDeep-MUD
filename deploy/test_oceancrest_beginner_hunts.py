@@ -117,6 +117,24 @@ def verify_records(world, output, manifest, writer):
     print("PASS: occupied template file/room, existing monster reference, builder reservation and changed entrance refused", flush=True)
 
 
+def travel(client, command, destination):
+    """Retry only a real, bounded native movement cooldown."""
+    response_pattern = re.compile(re.escape(destination) +
+                                  r"|Please wait ([1-9][0-9]*) more seconds?\.")
+    deadline = time.monotonic() + 15
+    while True:
+        result = client.command(command, response_pattern)
+        cooldown = re.search(r"Please wait ([1-9][0-9]*) more seconds?\.", result)
+        if cooldown is None:
+            if destination not in result:
+                raise AssertionError("Expected the exact destination")
+            return result
+        delay = int(cooldown.group(1)) + 0.1
+        if time.monotonic() + delay > deadline:
+            raise AssertionError("Native movement cooldown exceeded retry bound")
+        time.sleep(delay)
+
+
 def smoke(world, manifest, log_path):
     exe = world / "src_3.00/frp.new"
     password = secrets.token_hex(6)
@@ -139,7 +157,7 @@ def smoke(world, manifest, log_path):
             owner.command("hdm goto 1000", "Teleported Realmkeeper to room 1000")
             owner.command("hdm bring Trailhero", "Teleported Trailhero to room 1000")
             hero.command("look", "Oceancrest Memorial Fountain")
-            hero.command("go hunttrail", rows[0]["name"])
+            travel(hero, "go hunttrail", rows[0]["name"])
             # Native random updates require an occupied room. Test the actual
             # table and traffic, without accelerating the reviewed candidate.
             deadline = time.monotonic() + 110
@@ -153,13 +171,13 @@ def smoke(world, manifest, log_path):
                 time.sleep(2)
             print("PASS: native wandering Wharf rat appears on the occupied starter trail", flush=True)
             for row in rows[1:]:
-                hero.command("east", row["name"])
+                travel(hero, "east", row["name"])
                 if row["permanent"]:
                     name = by_key[row["permanent"][0]]["name"]
                     hero.command("look", re.compile(re.escape(name), re.I))
-            hero.command("out", "Oceancrest Memorial Fountain")
-            hero.command("go hunttrail", rows[0]["name"])
-            hero.command("out", "Oceancrest Memorial Fountain")
+            travel(hero, "out", "Oceancrest Memorial Fountain")
+            travel(hero, "go hunttrail", rows[0]["name"])
+            travel(hero, "out", "Oceancrest Memorial Fountain")
             print("PASS: actual native traversal through all ten levels, all five permanent encounters and safe return", flush=True)
         finally:
             for client in clients:
