@@ -32,6 +32,16 @@ def verify_world(world, baseline):
     return snapshot
 
 
+def native_hooks(module, text):
+    """The official flee handler gets its object types via the player store."""
+    store = '#include "hd_player_store.h"'
+    stock = '#include "mstruct.h"'
+    if module != "command7.c" or stock in text:
+        return hooks.patch(module, text)
+    normalized = party.replace(text, store, stock)
+    return party.replace(hooks.patch(module, normalized), stock, store)
+
+
 def transform(snapshot):
     """Apply the same reviewed native edits during staging and verification."""
     snapshot = dict(snapshot)
@@ -40,7 +50,7 @@ def transform(snapshot):
     def apply(name, transform):
         snapshot[name] = transform(snapshot[name].decode("latin-1")).encode("latin-1")
     for module in hooks.MODULES:
-        apply(module, lambda text: party.replace(hooks.patch(module, text), '#include "hd_item_flags.h"', header))
+        apply(module, lambda text: party.replace(native_hooks(module, text), '#include "hd_item_flags.h"', header))
     def table(text):
         anchor = '{ "id", 245, hd_identify },'
         return party.replace(text, anchor, anchor + '\n    { "salvage", 245, hd_identify },\n    { "*itemflag", 245, hd_identify },')
