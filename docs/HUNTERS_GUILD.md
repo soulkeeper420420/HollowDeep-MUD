@@ -172,9 +172,21 @@ file and payload hashes are recorded in
 [`SHA256SUMS`](../deploy/artifacts/SHA256SUMS).
 
 Local verification passed 88 client tests, 30 bridge tests, 84 installer tests,
-TypeScript checking, and the production browser build. Exact current-candidate
-native replay and guarded activation are separate remaining gates.
-Historical native installers must not be run over the current realm.
+TypeScript checking, and the production browser build. The complete matching
+package tree was published in commit
+`353bc8adda36542b536f227ff64734c7c3ff5b4b`.
+
+The current Flag Atlas based Guild candidate passed all **24 isolated native
+replay scenarios** against its exact staged executable:
+
+| Candidate proof | SHA-256 |
+| --- | --- |
+| Manifest | `6bf751c08ba889ae22602c4e52d5afc2d7f66437e9979fad18455730de72e800` |
+| Executable | `cac84895260424651407ae219a760316aae985085f199c6d27f21bb84e72a7ca` |
+
+These are the current candidate proofs. Guarded activation remains pending,
+and Guild services retain their candidate status. Historical native
+installers must not be run over the current realm.
 
 ## 4. Elite Monsters
 
