@@ -304,7 +304,7 @@ def create_fighter(client, name, password, isolation, *, profession='fighter'):
         raise runtime.SmokeFailure('client echo was not restored after character creation')
 
 
-def smoke(world, manifest, writer, log_path, isolation=None, *, loot=False, rarity=False, sets=False):
+def smoke(world, manifest, writer, log_path, isolation=None, *, loot=False, rarity=False, sets=False, bestiary=False):
     exe = world / "src_3.00/frp.new"
     password = secrets.token_hex(6)
     process = None
@@ -335,6 +335,8 @@ def smoke(world, manifest, writer, log_path, isolation=None, *, loot=False, rari
             clients.append(hero)
             create_fighter(hero, "Trailhero", password, isolation)
             hero.command("clear noauto", "Auto attack mode enabled.")
+            if bestiary:
+                hero.command("bestiary", "0/18 discovered")
             owner = runtime.connect(port, process, [password], prompt_pattern=owner_prompt)
             clients.append(owner)
             create_fighter(owner, "Realmkeeper", password, isolation)
@@ -357,6 +359,8 @@ def smoke(world, manifest, writer, log_path, isolation=None, *, loot=False, rari
                 time.sleep(2)
             print("PASS: native wandering Wharf rat appears on the occupied starter trail", flush=True)
             defeat(hero, owner, world, writer, by_key["wander-1"], rows[0]["id"], corpses=isolation is not None)
+            if bestiary:
+                hero.command("bestiary rat", "Wharf rat | Kills: 1")
             for row in rows[1:]:
                 travel(hero, "east", row["name"])
                 if row["permanent"]:
@@ -431,6 +435,13 @@ def smoke(world, manifest, writer, log_path, isolation=None, *, loot=False, rari
                 if sets:
                     hero.command("id shellguard", re.compile(r"Wharfguard .1/3 worn"))
                     print("PASS: worn set count survived restart", flush=True)
+                if bestiary:
+                    hero.command("bestiary", "2/18 discovered")
+                    hero.command("bestiary rustclaw", "Signature: Rustclaw shellguard")
+                    hero.command("bestiary drops", "Rustclaw | Kills: 1")
+                    hero.command("bestiary rare", "Rare 0/3")
+                    owner.command("bestiary", "0/18 discovered")
+                    print("PASS: personal bestiary and observed loot survived restart", flush=True)
                 print("PASS: signature armor remained equipped after restart", flush=True)
             saved = saved_hero(hero, world, writer)
             if (saved["xp"], saved["gold"], saved["room"]) != (reward["xp"], reward["gold"], boss_room["id"]):

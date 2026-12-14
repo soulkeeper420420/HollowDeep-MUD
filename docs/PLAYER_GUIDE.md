@@ -40,6 +40,22 @@ Each eligible wandering kill rolls once for equipment. There is a 20% chance of 
 
 The finishing player must be alive, present and credited with damage. Staff, charmed creatures, merchants and DM followers do not trigger these rewards. Monsters must match their home encounter. The gear is separate from normal XP and gold. It has no base sale value.
 
+### Oceancrest Bestiary
+
+Type `bestiary` to open your field notes. From the Memorial Fountain, use `go hunttrail` to enter room #8920. Defeat a Wharf rat, then try `bestiary rat`. The first eligible kill reveals the entry. Later kills raise its count and can uncover more equipment.
+
+| Command | What it shows |
+|---|---|
+| `bestiary` | Discovered monsters, room numbers, levels, kill counts and keywords |
+| `bestiary rare` | Progress on the three rare wanderers |
+| `bestiary drops` | Equipment generated for your eligible kills, even if someone else picked it up |
+| `bestiary rustclaw` | One monster's entry and known drops. Substitute any listed keyword. |
+| `bestiary rewards` | Title milestones and unlocked scouting notes |
+
+Discover 5 different monsters for **Trail Scout**, 10 for **Reef Tracker**, 15 for **Coastkeeper** and all 18 for **Oceancrest Naturalist**. These titles appear in your Bestiary. Each milestone also unlocks a field note automatically.
+
+Progress starts at launch and follows your character name. Only the eligible finishing player gets a record. The Bestiary tracks base equipment names, so two different magical rolls on the same piece count as one discovery. It does not change loot odds, XP or gold.
+
 ### Rare Oceancrest wanderers
 
 Each time one of these three wanderers spawns in its home room, it has a 5% chance to appear as its named variant if that variant is absent. Moving in and out does not itself roll an encounter. Only one of each name can appear in its room at a time.
