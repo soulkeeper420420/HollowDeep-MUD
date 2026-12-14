@@ -44,6 +44,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -79,6 +81,9 @@ jobs:
           CC="$RUNNER_TEMP/gcc32" python3 engine/tests/test_bounty.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
           python3 -B deploy/test-mirror-target.py --cc "$RUNNER_TEMP/gcc32"
           python3 -B deploy/test_mirror_target_release.py
+          python3 -B deploy/test-mount-route.py --cc "$RUNNER_TEMP/gcc32"
+          python3 -B deploy/test_native_flag_suite.py --archive "$MORDOR_ARCHIVE"
+          python3 -B deploy/test_native_mount_replay.py
           CC="$RUNNER_TEMP/gcc32" python3 engine/tests/test_journal.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
           CC="$RUNNER_TEMP/gcc32" python3 engine/tests/test_extensions.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
           CC="$RUNNER_TEMP/gcc32" python3 engine/tests/test_learning.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"

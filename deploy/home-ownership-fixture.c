@@ -173,7 +173,11 @@ static void make_room(int number, int trainer, const char *name,
     char path[80];
     unsigned i;
     int fd;
-    if ((number != 1 && number != 2 && number != 128) || count > 3)
+    if ((number != 1 && number != 2 && number != 128
+#ifdef HD_MOUNT_ROUTE_REPLAY
+         && number != 2002 && number != 8910
+#endif
+         ) || count > 3)
         fail("unreviewed synthetic room");
     memset(&location, 0, sizeof(location)); memset(exits, 0, sizeof(exits)); memset(tags, 0, sizeof(tags));
     location.rom_num = number;
@@ -373,6 +377,10 @@ static void seed_player(const char *name, const char *password)
     snprintf(player.password, sizeof(player.password), "%s", password);
     player.type = PLAYER; player.class = MAGE; player.race = HUMAN;
     player.level = !strcmp(name, "Homelow") ? 4 : 5; player.fd = -1; player.rom_num = 1;
+#ifdef HD_MOUNT_ROUTE_REPLAY
+    /* Fixed test-only stable identity; no live room or player copied. */
+    if (!strcmp(name, GUEST) || !strcmp(name, STRANGER)) player.rom_num = 2002;
+#endif
     player.strength = player.dexterity = player.constitution = player.intelligence = player.piety = 13;
     player.hpcur = player.hpmax = 600; player.mpcur = player.mpmax = 400;
     player.armor = 100; player.thaco = 20; player.ndice = 1; player.sdice = 3;
@@ -479,6 +487,15 @@ static void seed(void)
     make_room(1, 0, "Housing Replay Arrival", arrival_directions, arrival_targets, 3);
     make_room(2, 0, "Housing Replay Recovery", NULL, NULL, 0);
     make_room(128, MAGE, "Housing Mage Trainer", trainer_directions, trainer_targets, 1);
+#ifdef HD_MOUNT_ROUTE_REPLAY
+    {
+        static const char *const north[] = {"north"};
+        static const char *const south[] = {"south"};
+        static const int lane[] = {8910}, stable[] = {2002};
+        make_room(2002, 0, "Kista Stables and Exercise Yard", north, lane, 1);
+        make_room(8910, 0, "Kista Stable Lane", south, stable, 1);
+    }
+#endif
     for (i = 0; i < sizeof(names) / sizeof(names[0]); ++i) seed_player(names[i], password);
     read_snapshot(OWNER, raw, &length, &native, &receipts);
     memset(&roster, 0, sizeof(roster)); memset(roster.epoch, 0x31, sizeof(roster.epoch));
