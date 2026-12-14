@@ -34,6 +34,30 @@ directory, retains inherited help, and rejects unexpected source changes,
 binary symbols or travel checkpoint order. The original native records are
 not copied, changed, or used in this operation.
 
+## Supplemental native replay
+
+After staging, independently review the new candidate manifest and its hash.
+The following driver re-derives the source changes, verifies all inherited
+help, and runs separate disposable policy and targeted Mirror Images realms
+against the same exact staged executable.
+
+```sh
+python3 -B deploy/replay-native-flag-suite.py "$NEW_CANDIDATE" "$ITEM_CANDIDATE" "$REPLAY" \
+  --candidate-sha256 "$NEW_MANIFEST_SHA" \
+  --predecessor-sha256 "$ITEM_MANIFEST_SHA" \
+  --stage-proof-sha256 "$ITEM_STAGE_PROOF_SHA" \
+  --spell-help "$REVIEWED_SPELL_HELP" --spell-help-sha256 "$SPELL_HELP_SHA"
+```
+
+This supplemental replay covers five policy scenarios (private alert
+preferences, unauthorized monster editing, persistent directional closure,
+room closure, sanctuary melee denial and ordinary walking on mount-restricted
+routes) plus the four existing targeted Mirror Images scenarios. World policy
+records are seeded only in a stopped synthetic realm. The actual native
+DM editing, elite promotion behavior, the inherited 27 Hunter/Item checks
+and mounted Endurance/reconnect paths still require the full release replay.
+The supplemental receipt alone never authorizes activation.
+
 ## Remaining gates
 
 The source-boundary CI fixture uses pinned portable source and private-shaped
