@@ -304,7 +304,7 @@ def create_fighter(client, name, password, isolation, *, profession='fighter'):
         raise runtime.SmokeFailure('client echo was not restored after character creation')
 
 
-def smoke(world, manifest, writer, log_path, isolation=None, *, loot=False):
+def smoke(world, manifest, writer, log_path, isolation=None, *, loot=False, rarity=False):
     exe = world / "src_3.00/frp.new"
     password = secrets.token_hex(6)
     process = None
@@ -376,6 +376,14 @@ def smoke(world, manifest, writer, log_path, isolation=None, *, loot=False):
             reward = defeat(hero, owner, world, writer, boss, boss_room["id"], corpses=isolation is not None)
             if loot:
                 hero.command("get shellguard", re.compile("you get .*Rustclaw shellguard", re.I))
+                if rarity:
+                    hero.command("inv", re.compile(r"(Guarded|Tempered) Rustclaw shellguard", re.I))
+                    roll = re.compile(r"Rarity:\s+Signature\s+Affix:\s+(?:Guarded \(\+1 AC\)|Tempered \(\+60 durability\))")
+                    detail = hero.command("identify shellguard", roll)
+                    original = roll.search(detail).group(0)
+                    expected = "5 AC" if "Guarded" in original else "160/160"
+                    if expected not in detail:
+                        raise AssertionError("Rolled bonus missing from the native totals")
                 hero.command("wear shellguard", re.compile("you wear .*Rustclaw shellguard", re.I))
                 hero.command("equipment", re.compile("Rustclaw shellguard", re.I))
                 print("PASS: looted and equipped Rustclaw shellguard", flush=True)
@@ -413,6 +421,9 @@ def smoke(world, manifest, writer, log_path, isolation=None, *, loot=False):
                 if equipped.lower().count("rustclaw shellguard") != 1:
                     raise AssertionError("Unexpected equipped shellguard count")
                 hero.command("inv", re.compile("watch sword", re.I))
+                if rarity:
+                    hero.command("id shellguard", original)
+                    print("PASS: affix and rarity survived equip and restart", flush=True)
                 print("PASS: signature armor remained equipped after restart", flush=True)
             saved = saved_hero(hero, world, writer)
             if (saved["xp"], saved["gold"], saved["room"]) != (reward["xp"], reward["gold"], boss_room["id"]):

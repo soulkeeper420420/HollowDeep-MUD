@@ -29,7 +29,7 @@ New Rangers can attempt `haste` immediately. New Clerics and Paladins can attemp
 
 ## Oceancrest hunting loot
 
-From the Memorial Fountain, use `go hunttrail`. Travel east toward tougher encounters, west toward easier ones or `out` to return. The trail covers levels 1–10.
+From the Memorial Fountain (#1000), use `go hunttrail`. Oceancrest Wharfside Walk (#8920) starts the trail, which ends at #8929. Travel east toward tougher encounters, west toward easier ones or `out` to return. The trail covers levels 1–10.
 
 1. After a kill, use `look` and find the number beside the corpse.
 2. Use `loot corpse <number>` with that number. The contents fall to the ground.
@@ -39,6 +39,24 @@ From the Memorial Fountain, use `go hunttrail`. Travel east toward tougher encou
 Each eligible wandering kill rolls once for equipment. There is a 20% chance of regular gear, a 5% chance of a rare piece and a 75% chance of neither. Each of the five permanent monsters has its own guaranteed signature piece on an eligible kill. These are shared drops, one per kill at most, and can be earned again after respawn.
 
 The finishing player must be alive, present and credited with damage. Staff, charmed creatures, merchants and DM followers do not trigger these rewards. Monsters must match their home encounter. The gear is separate from normal XP and gold. It has no base sale value.
+
+### Equipment rarity
+
+Use `identify shellguard` or `id shellguard` on carried or equipped gear. If you have several, use `id shellguard 2` for the second match. The displayed stats already include the bonus.
+
+| Oceancrest gear | ANSI color | Chance of one bonus on a new drop |
+|---|---|---:|
+| Trail | Green | 25% |
+| Rare | Cyan | 100% |
+| Signature | Bright yellow | 100% |
+
+These chances apply after the item drops. The original drop rates stay the same. Inventory and equipment show colored names when ANSI is enabled. Identify spells out the rarity and bonus in either mode.
+
+- **Keen** adds 1 damage and **Fierce** adds 2.
+- **Guarded** adds 1 armor point and **Fortified** adds 2. Light armor stays within its original class restrictions.
+- **Enduring** adds 40 durability and **Tempered** adds 60.
+
+The game rolls once when the item drops. Equipping, identifying or reconnecting preserves that roll. Earlier Oceancrest pieces show their rarity and keep their original stats.
 
 ## Connect from a phone or MUD client
 
