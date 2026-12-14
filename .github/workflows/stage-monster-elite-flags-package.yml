@@ -1,0 +1,82 @@
+name: Stage verified monster elite flags package
+
+on:
+  push:
+    branches: [feature/monster-elite-flags]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  stage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: d909cc81824901dcfab9618184d4a191f69d5d6d
+          fetch-depth: 1
+      - uses: actions/download-artifact@v4
+        with:
+          name: monster-elite-flags-candidate
+          run-id: 49200491474
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/verified-package
+      - name: Transfer the reviewed thirteen files to the isolated candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=d909cc81824901dcfab9618184d4a191f69d5d6d
+          target=refs/heads/feature/monster-elite-flags-candidate
+          test "$(git rev-parse HEAD)" = "$base"
+          test "$(git ls-remote origin "$target" | cut -f1)" = "$base"
+          test -z "$(git status --porcelain)"
+          patch="$RUNNER_TEMP/verified-package/monster-elite-flags.patch"
+          printf '%s  %s\n' 13e5f68d9269504d4e6688027d681f5a7bf9d739d45cb3fe7c5badf75e2753cf "$patch" | sha256sum -c -
+          git apply --check --index "$patch"
+          git apply --index "$patch"
+          python3 - <<'PY'
+          import hashlib, json, pathlib, subprocess
+          expected = {
+              'deploy/artifacts/RELEASE.json',
+              'deploy/artifacts/SHA256SUMS',
+              'deploy/artifacts/hollowdeep-native-update-from-legacy.py',
+              'deploy/artifacts/hollowdeep-native-update-from-repair.py',
+              'deploy/artifacts/hollowdeep-native-update.py',
+              'deploy/artifacts/hollowdeep-update.py',
+              'deploy/console-bootstrap.py',
+              'deploy/enable-public.py',
+              'deploy/install-ubuntu.sh',
+              'deploy/make-console-setup.py',
+              'private/workshop-files/hollowdeep-server-kit.sha256',
+              'private/workshop-files/hollowdeep-server-kit.tar.gz',
+              'private/workshop-files/index.json',
+          }
+          actual = set(subprocess.check_output(['git','diff','--cached','--name-only'], text=True).splitlines())
+          if actual != expected:
+              raise SystemExit(f'Unexpected package file inventory: {actual ^ expected}')
+          kit = pathlib.Path('private/workshop-files/hollowdeep-server-kit.tar.gz')
+          index = kit.with_name('index.json')
+          release = json.loads(pathlib.Path('deploy/artifacts/RELEASE.json').read_text())
+          if hashlib.sha256(kit.read_bytes()).hexdigest() != '35a1b62ace536b5e37a148fecb776e2d497bd06567a8a62536f4c17aeb11a460':
+              raise SystemExit('Unexpected source archive digest')
+          if hashlib.sha256(index.read_bytes()).hexdigest() != '60035727801bea2f41bcb54633a60a96e463608c57c42e223dcca4610f4a8901':
+              raise SystemExit('Unexpected source index digest')
+          meta = release['installer_publication']
+          if meta['published'] is not False or meta['release'] != 'monster-elite-flags':
+              raise SystemExit('Candidate must not claim live publication')
+          if len(json.loads(index.read_text())['files']) != 103:
+              raise SystemExit('Unexpected workshop source inventory')
+          PY
+          (cd deploy/artifacts && sha256sum -c SHA256SUMS)
+          (cd private/workshop-files && sha256sum -c hollowdeep-server-kit.sha256)
+          git diff --cached --check
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Synchronize tested monster elite flags package"
+          test "$(git rev-parse HEAD^)" = "$base"
+          git push origin "HEAD:$target"
