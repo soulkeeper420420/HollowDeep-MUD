@@ -81,10 +81,12 @@ def main():
     p.add_argument("output", type=Path)
     p.add_argument("manifest")
     p.add_argument("binary")
-    p.add_argument("profession", choices=CLASSES)
-    p.add_argument("foe", choices=FOES)
+    p.add_argument("profession", choices=CLASSES + ["replay"])
+    p.add_argument("foe", choices=FOES, nargs="?")
     p.add_argument("--engine", type=Path, default=Path("/srv/hollowdeep/world"))
     args = p.parse_args()
+    if (args.profession == "replay") != (args.foe is None):
+        p.error("Use a class and target, or replay alone")
     if os.getuid() or os.getpid() != 1:
         raise RuntimeError("Use a fresh unshare mount, network and PID namespace")
     subprocess.run(["mount", "--make-rprivate", "/"], check=True)
@@ -121,7 +123,13 @@ def main():
             raise RuntimeError("Trial copy differs")
     if iso.digest(root / "bin/hollowdeep") != args.binary:
         raise RuntimeError("Trial engine differs")
-    data = fight(root, reader, output, args.profession, args.foe)
+    if args.profession == "replay":
+        trail.smoke(root, manifest, reader, output / "engine.log", isolation=iso)
+        data = {"status": "passed", "test": "oceancrest-restart"}
+    else:
+        data = fight(root, reader, output, args.profession, args.foe)
+    if iso.digest(root / "bin/hollowdeep") != args.binary:
+        raise RuntimeError("Trial engine changed during replay")
     data.update(manifest=args.manifest, binary=args.binary)
     (output / "result.json").write_text(json.dumps(data, sort_keys=True) + "\n")
 
