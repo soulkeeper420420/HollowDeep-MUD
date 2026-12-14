@@ -143,7 +143,9 @@ int main(int argc, char **argv)
         run(owner,"*mflags orc",dmcommands); has(1,"MROBOT");
         run(owner,"*xflags east",dmcommands); has(1,"XPMONK");
         check(hd_bank_update('P',owner->name,HD_MUTE_BONUS,1));
-        run(owner,"*pflags self",dmcommands); has(1,"MUTE_BONUS");
+        check(hd_bank_update('P',owner->name,HD_MUTE_BOUNTY_PROGRESS,1));
+        run(owner,"*pflags self",dmcommands); has(1,"MUTE_BONUS"); has(1,"MUTE_BOUNTY_PROGRESS");
+        run(owner,"*flags info MUTE_BOUNTY_PROGRESS",dmcommands); has(1,"P ext2 MUTE_BOUNTY_PROGRESS");
         owner->parent_rom = NULL; owner->first_obj = NULL;
     }
     run(visitor, "help log", help); check(!viewed[0]);
