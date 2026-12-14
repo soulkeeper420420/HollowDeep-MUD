@@ -194,7 +194,80 @@ def travel(client, command, destination):
         time.sleep(delay)
 
 
-def smoke(world, manifest, log_path):
+
+def saved_hero(hero, world, writer):
+    hero.command("save", "Player saved.")
+    return json.loads(stage.emit(writer, "inspect-trailhero", world / "player/Trailhero"))
+
+
+def defeat(hero, owner, world, writer, monster, room_id):
+    """Use the real level-one fighter and native melee, with test-only healing.
+
+    The founder restores the test character's HP/MP but never attacks, edits
+    the enemy, grants XP/gold, or changes either character's level.
+    """
+    before = saved_hero(hero, world, writer)
+    if before["level"] != 1 or before["room"] != room_id:
+        raise AssertionError("Expected the original level-one test character")
+    pattern = re.compile(r"You (?:attack|hit|missed|killed)|Please wait ([1-9][0-9]*) more seconds?\.")
+    time.sleep(3.2)
+    for _ in range(4):
+        response = hero.command("kill " + monster["keyword"], pattern)
+        delay = re.search(r"Please wait ([1-9][0-9]*) more seconds?\.", response)
+        if not delay:
+            break
+        if int(delay.group(1)) > 10:
+            raise AssertionError("Unexpected native attack cooldown")
+        time.sleep(int(delay.group(1)) + 0.2)
+    else:
+        raise AssertionError("Native attack did not begin")
+    deadline = time.monotonic() + 100
+    while True:
+        # No party or bonus event is active. Only the test fighter contributes
+        # damage. The native death handler must grant the full base XP once.
+        after = saved_hero(hero, world, writer)
+        if after["xp"] != before["xp"]:
+            if (after["xp"] - before["xp"] != monster["xp"] or
+                    after["gold"] != before["gold"] or after["room"] != room_id):
+                raise AssertionError(f"Unexpected native reward or movement for {monster['name']}: {before} -> {after}")
+            break
+        if after["room"] != room_id or after["hp"] <= 0 or time.monotonic() > deadline:
+            raise AssertionError(f"Native combat failed for {monster['name']}: {after}")
+        owner.command("hdm restore Trailhero", "Restored Trailhero")
+        time.sleep(2)
+    # Gold is a ground item in this engine. Check the actual saved balance
+    # after the native loot command instead of assuming death auto-credits it.
+    hero.command("get gold", re.compile(r"\bgold\b", re.I))
+    looted = saved_hero(hero, world, writer)
+    if (looted["xp"] != after["xp"] or looted["gold"] - before["gold"] != monster["gold"] or
+            looted["room"] != room_id):
+        raise AssertionError(f"Unexpected native gold pickup for {monster['name']}: {looted}")
+    print(f"PASS: native defeat of {monster['name']} grants {monster['xp']} XP and {monster['gold']} loot gold", flush=True)
+    return looted
+
+
+def permanent_state(world, manifest, room_id):
+    sizes = manifest["native_layout"]
+    raw = (world / f"rooms/r{room_id:05d}").read_bytes()
+    _, end = stage.native._exits(room_id, raw)
+    base = sizes["perm"]
+    count = struct.unpack_from("<i", raw, end)[0]
+    if not 0 <= count <= 1:
+        raise AssertionError("Unexpected permanent creature count in saved test room")
+    name = raw[end+4:end+84].split(b"\0", 1)[0].decode("ascii") if count else None
+    return (struct.unpack_from("<h", raw, base + sizes["misc"])[0],
+            struct.unpack_from("<i", raw, base + sizes["interval"])[0],
+            struct.unpack_from("<i", raw, base + sizes["ltime"])[0], count, name)
+
+
+def assert_absent(hero, room_name, monster):
+    answer = hero.command("look", room_name)
+    visible = answer.rsplit(room_name, 1)[-1]
+    if monster.casefold() in visible.casefold():
+        raise AssertionError("Defeated permanent returned before its native timer expired")
+
+
+def smoke(world, manifest, writer, log_path):
     exe = world / "src_3.00/frp.new"
     password = secrets.token_hex(6)
     process = None
@@ -205,8 +278,11 @@ def smoke(world, manifest, log_path):
     with log_path.open("wb") as log:
         try:
             env = dict(os.environ, HOLLOWDEEP_BIND="127.0.0.1")
-            process = subprocess.Popen([str(exe), str(port), "-r"], cwd=world, env=env,
-                                       stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
+            def launch():
+                return subprocess.Popen([str(exe), str(port), "-r"], cwd=world, env=env,
+                                        stdin=subprocess.DEVNULL, stdout=log, stderr=log)
+
+            process = launch()
             hero = runtime.connect(port, process, [password])
             clients.append(hero)
             hero.create("Trailhero", password)
@@ -229,6 +305,7 @@ def smoke(world, manifest, log_path):
                     raise AssertionError("Native wandering monster did not spawn")
                 time.sleep(2)
             print("PASS: native wandering Wharf rat appears on the occupied starter trail", flush=True)
+            defeat(hero, owner, world, writer, by_key["wander-1"], rows[0]["id"])
             for row in rows[1:]:
                 travel(hero, "east", row["name"])
                 if row["permanent"]:
@@ -238,6 +315,69 @@ def smoke(world, manifest, log_path):
             travel(hero, "go hunttrail", rows[0]["name"])
             travel(hero, "out", "Oceancrest Memorial Fountain")
             print("PASS: actual native traversal through all ten levels, all five permanent encounters and safe return", flush=True)
+
+            # Test one actual named death and its fixed-room respawn logic.
+            boss_room = rows[1]
+            boss = by_key["permanent-2"]
+            travel(hero, "go hunttrail", rows[0]["name"])
+            travel(hero, "east", boss_room["name"])
+            owner.command("hdm goto 8921", "Teleported Realmkeeper to room 8921")
+            reward = defeat(hero, owner, world, writer, boss, boss_room["id"])
+            assert_absent(hero, boss_room["name"], boss["name"])
+            # The native builder saves PERMONLY via the ordinary room writer.
+            # Keep the identical name and test the real death timestamp.
+            owner.command("hbuild name " + boss_room["name"], "Room 8921 name saved.")
+            timer = permanent_state(world, manifest, boss_room["id"])
+            if (timer[:2] != (manifest["monster_ids"]["permanent-2"], boss_room["permanent_respawn_seconds"]) or
+                    timer[3:] != (0, None) or not 0 <= time.time() - timer[2] < 60):
+                raise AssertionError(f"Native permanent death timer not saved: {timer}")
+
+            def disconnect():
+                hero.quit()
+                owner.quit()
+                runtime.wait_for_completed_quit(port, process, [password])
+                clients.clear()
+                runtime.stop(process)
+
+            def reconnect():
+                nonlocal process, hero, owner
+                process = launch()
+                hero = runtime.connect(port, process, [password])
+                clients.append(hero)
+                hero.login("Trailhero", password)
+                owner = runtime.connect(port, process, [password], prompt_pattern=runtime.PLAIN_PROMPT)
+                clients.append(owner)
+                owner.login("Realmkeeper", password, welcome="Realmkeeper the ")
+
+            disconnect()
+            reconnect()
+            assert_absent(hero, boss_room["name"], boss["name"])
+            saved = saved_hero(hero, world, writer)
+            if (saved["xp"], saved["gold"], saved["room"]) != (reward["xp"], reward["gold"], boss_room["id"]):
+                raise AssertionError("Native restart changed earned rewards or saved room")
+            if permanent_state(world, manifest, boss_room["id"]) != timer:
+                raise AssertionError("Permanent death timer changed across restart")
+            print("PASS: defeated permanent remains absent after restart; player rewards persist", flush=True)
+            disconnect()
+
+            # Age ONLY the stopped disposable room's last-death timestamp.
+            # This exercises the true production respawn interval/check
+            # without waiting 11 minutes or changing the candidate itself.
+            path = world / f"rooms/r{boss_room['id']:05d}"
+            raw = bytearray(path.read_bytes())
+            offset = manifest["native_layout"]["perm"] + manifest["native_layout"]["ltime"]
+            struct.pack_into("<i", raw, offset, int(time.time()) - timer[1] - 2)
+            path.write_bytes(raw)
+            reconnect()
+            hero.command("look", re.compile(re.escape(boss["name"]), re.I))
+            for _ in range(3):
+                hero.command("look", boss_room["name"])
+            owner.command("hbuild name " + boss_room["name"], "Room 8921 name saved.")
+            state = permanent_state(world, manifest, boss_room["id"])
+            if state[:2] != timer[:2] or state[3:] != (1, boss["name"]):
+                raise AssertionError(f"Native respawn missing or duplicated: {state}")
+            print("PASS: expired native permanent timer restores exactly one Rustclaw", flush=True)
+            disconnect()
         finally:
             for client in clients:
                 client.close()
@@ -263,7 +403,7 @@ def main():
             shutil.copyfile(args.output / name, world / name)
         subprocess.run([sys.executable, str(ROOT / "engine/manage.py"), "build", "--work", str(world), "--cc", args.cc],
                        check=True, timeout=240)
-        smoke(world, manifest, folder / "engine.log")
+        smoke(world, manifest, writer, folder / "engine.log")
         assert all(stage.native.digest((args.output / name).read_bytes()) == manifest["candidate"][name]
                    for name in stage.TARGETS)
         print("PASS: reviewed candidate unchanged after disposable native test", flush=True)
