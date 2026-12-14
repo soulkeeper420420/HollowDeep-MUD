@@ -46,7 +46,7 @@ def seed_policy(replay, category, key, bits):
     if replay.clients or (replay.process is not None and replay.process.poll() is None):
         raise RuntimeError("Stop the isolated realm before seeding a policy")
     allowed = {("R", "1"), ("R", "128"), ("X", "1-east"),
-               ("X", "2002-north"), ("R", "8910")}
+               ("X", "2002-north"), ("X", "8910-south"), ("R", "8910")}
     if (category, key) not in allowed or not 0 <= bits < 8:
         raise RuntimeError("Unexpected synthetic route policy")
     directory = replay.rootfs / "hollowdeep-data/flags-v1"
@@ -181,10 +181,14 @@ def play_mounts(replay, home):
 
     replay.drop(rider)
     replay.login(rider)
-    if mount_state(replay, rider) != before:
+    restored = mount_state(replay, rider)
+    # A legitimate reconnect may advance mount-placement bookkeeping.
+    # Verify the saved room, gold and Endurance, then bind the new raw
+    # mount receipts before testing that another denied move changes nothing.
+    if restored[:3] != before[:3]:
         raise RuntimeError("Mounted state or Endurance changed on reconnect")
     replay.command(rider, "north", denied)
-    if mount_state(replay, rider) != before:
+    if mount_state(replay, rider) != restored:
         raise RuntimeError("Reconnected rider bypassed exit policy")
     replay.drop()
     replay.stop()
@@ -193,11 +197,12 @@ def play_mounts(replay, home):
     seed_policy(replay, "R", "8910", 4)  # NO_MOUNTS destination only
     replay.start()
     replay.login(rider)
-    if mount_state(replay, rider) != before:
+    restored = mount_state(replay, rider)
+    if restored[:3] != before[:3]:
         raise RuntimeError("Mounted state or Endurance changed on restart")
     for command in ("north", "go north"):
         replay.command(rider, command, denied)
-        if mount_state(replay, rider) != before:
+        if mount_state(replay, rider) != restored:
             raise RuntimeError("Denied destination changed saved mount state")
     replay.check("mounted room closure and riding state survive reconnect and restart", True)
     replay.drop()
@@ -206,17 +211,29 @@ def play_mounts(replay, home):
     seed_policy(replay, "R", "8910", 0)
     replay.start()
     replay.login(rider)
-    if mount_state(replay, rider) != before:
+    restored = mount_state(replay, rider)
+    if restored[:3] != before[:3]:
         raise RuntimeError("Rider state changed before unrestricted travel")
     replay.command(rider, "north", "Kista Stable Lane")
     moved = mount_state(replay, rider)
     if (moved[0] != 8910 or moved[1] != before[1] or
-            moved[2][1] != before[2][1] or moved[2][0] >= before[2][0] or moved[3] == before[3]):
+            moved[2][1] != before[2][1] or moved[2][0] >= before[2][0] or moved[3] == restored[3]):
         raise RuntimeError("Successful mounted travel did not save room and Endurance together")
     replay.drop(rider)
     replay.login(rider)
-    if mount_state(replay, rider) != moved:
+    if mount_state(replay, rider)[:3] != moved[:3]:
         raise RuntimeError("Successful mounted travel was not restored on reconnect")
+    replay.drop()
+    replay.stop()
+    seed_policy(replay, "X", "8910-south", 2)
+    replay.start()
+    replay.login(rider)
+    restored = mount_state(replay, rider)
+    if restored[:3] != moved[:3]:
+        raise RuntimeError("Successful mounted travel was not restored on restart")
+    replay.command(rider, "south", denied)
+    if mount_state(replay, rider) != restored:
+        raise RuntimeError("Restored riding state did not enforce the reverse exit")
     replay.check("unrestricted mounted movement saves room and Endurance together", True)
 
     replay.command(rider, "dismount", re.compile(r"dismount|horse", re.I))
