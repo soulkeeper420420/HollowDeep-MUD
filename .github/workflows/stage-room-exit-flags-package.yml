@@ -1,0 +1,82 @@
+name: Stage verified room and exit flags package
+
+on:
+  push:
+    branches: [feature/room-exit-flags]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  stage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 973dabdf22742b861532878fff67f4d64c899361
+          fetch-depth: 1
+      - uses: actions/download-artifact@v4
+        with:
+          name: room-exit-flags-candidate
+          run-id: 49204704849
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/verified-package
+      - name: Transfer the reviewed thirteen files to the isolated candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=973dabdf22742b861532878fff67f4d64c899361
+          target=refs/heads/feature/room-exit-flags-candidate
+          test "$(git rev-parse HEAD)" = "$base"
+          test "$(git ls-remote origin "$target" | cut -f1)" = "$base"
+          test -z "$(git status --porcelain)"
+          patch="$RUNNER_TEMP/verified-package/room-exit-flags.patch"
+          printf '%s  %s\n' 67fc25dc37a861b2f8c36572ccf4cff59eb1064838e9160c79ef2a4a5618a5e2 "$patch" | sha256sum -c -
+          git apply --check --index "$patch"
+          git apply --index "$patch"
+          python3 - <<'PY'
+          import hashlib, json, pathlib, subprocess
+          expected = {
+              'deploy/artifacts/RELEASE.json',
+              'deploy/artifacts/SHA256SUMS',
+              'deploy/artifacts/hollowdeep-native-update-from-legacy.py',
+              'deploy/artifacts/hollowdeep-native-update-from-repair.py',
+              'deploy/artifacts/hollowdeep-native-update.py',
+              'deploy/artifacts/hollowdeep-update.py',
+              'deploy/console-bootstrap.py',
+              'deploy/enable-public.py',
+              'deploy/install-ubuntu.sh',
+              'deploy/make-console-setup.py',
+              'private/workshop-files/hollowdeep-server-kit.sha256',
+              'private/workshop-files/hollowdeep-server-kit.tar.gz',
+              'private/workshop-files/index.json',
+          }
+          actual = set(subprocess.check_output(['git','diff','--cached','--name-only'], text=True).splitlines())
+          if actual != expected:
+              raise SystemExit(f'Unexpected package file inventory: {actual ^ expected}')
+          kit = pathlib.Path('private/workshop-files/hollowdeep-server-kit.tar.gz')
+          index = kit.with_name('index.json')
+          release = json.loads(pathlib.Path('deploy/artifacts/RELEASE.json').read_text())
+          if hashlib.sha256(kit.read_bytes()).hexdigest() != '003b1c2338946fba95b2384538b07e1928a1fc1eaacd989e1d0110456c8aa951':
+              raise SystemExit('Unexpected source archive digest')
+          if hashlib.sha256(index.read_bytes()).hexdigest() != 'd027f9c46034f4f895e1c56482c7a3c90a5f61804bd2d22d18d4175a6b9237f6':
+              raise SystemExit('Unexpected source index digest')
+          meta = release['installer_publication']
+          if meta['published'] is not False or meta['release'] != 'room-exit-flags':
+              raise SystemExit('Candidate must not claim live publication')
+          if len(json.loads(index.read_text())['files']) != 104:
+              raise SystemExit('Unexpected workshop source inventory')
+          PY
+          (cd deploy/artifacts && sha256sum -c SHA256SUMS)
+          (cd private/workshop-files && sha256sum -c hollowdeep-server-kit.sha256)
+          git diff --cached --check
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Synchronize tested room and exit flags package"
+          test "$(git rev-parse HEAD^)" = "$base"
+          git push origin "HEAD:$target"
