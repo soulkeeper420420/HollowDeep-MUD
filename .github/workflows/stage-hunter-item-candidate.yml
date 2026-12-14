@@ -1,0 +1,118 @@
+name: Stage reviewed combined candidate
+
+on:
+  push:
+    branches: [feature/hunter-item-integration]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  stage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: e2efb4d36684e9d59a079f9b039d8f9ffcc5461e
+          fetch-depth: 1
+      - uses: actions/download-artifact@v4
+        with:
+          name: hunter-item-integration-candidate
+          run-id: 49190248778
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/verified-package
+      - name: Stage exact package on the combined candidate branch only
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=e2efb4d36684e9d59a079f9b039d8f9ffcc5461e
+          item=b676903d4ac06ec44c03ddb8f675fdda2d965317
+          target=refs/heads/feature/hunter-item-candidate
+          test "$(git rev-parse HEAD)" = "$base"
+          test "$(git ls-remote origin "$target" | cut -f1)" = "$base"
+          test -z "$(git status --porcelain)"
+          patch="$RUNNER_TEMP/verified-package/hunter-item-integration.patch"
+          printf '%s  %s\n' 3ee43e51dc13d62c2bb1a0a5eab49861453674ce0e5c85289385f973a4a507f1 "$patch" | sha256sum -c -
+          git apply --check --index "$patch"
+          git apply --index "$patch"
+          git fetch --no-tags --depth=1 origin "$item"
+          files=(
+            deploy/admin-atlas/test_export.py
+            deploy/home-ownership-fixture.c
+            deploy/replay-clan-expeditions.py
+            deploy/stage-item-marks.py
+            engine/extensions/hd_flag_catalog.inc
+            engine/extensions/hd_item_commands.inc
+            engine/extensions/hd_item_flags.h
+            engine/extensions/help.245
+            engine/extensions/help.95
+            engine/extensions/hollowdeep_game.c
+            engine/extensions/hollowdeep_help.c
+            engine/item_hooks.py
+            engine/manage.py
+            engine/tests/game_commands_test.c
+            engine/tests/help_test.c
+            engine/tests/test_remort.py
+          )
+          git diff --cached --quiet "$item" -- "${files[@]}"
+          python3 - <<'PY'
+          import hashlib, json, pathlib, subprocess
+          expected = {
+              'deploy/admin-atlas/test_export.py',
+              'deploy/home-ownership-fixture.c',
+              'deploy/replay-clan-expeditions.py',
+              'deploy/stage-item-marks.py',
+              'engine/extensions/hd_flag_catalog.inc',
+              'engine/extensions/hd_item_commands.inc',
+              'engine/extensions/hd_item_flags.h',
+              'engine/extensions/help.245',
+              'engine/extensions/help.95',
+              'engine/extensions/hollowdeep_game.c',
+              'engine/extensions/hollowdeep_help.c',
+              'engine/item_hooks.py',
+              'engine/manage.py',
+              'engine/tests/game_commands_test.c',
+              'engine/tests/help_test.c',
+              'engine/tests/test_remort.py',
+              'deploy/artifacts/RELEASE.json',
+              'deploy/artifacts/SHA256SUMS',
+              'deploy/artifacts/hollowdeep-native-update-from-legacy.py',
+              'deploy/artifacts/hollowdeep-native-update-from-repair.py',
+              'deploy/artifacts/hollowdeep-native-update.py',
+              'deploy/artifacts/hollowdeep-update.py',
+              'deploy/console-bootstrap.py',
+              'deploy/enable-public.py',
+              'deploy/install-ubuntu.sh',
+              'deploy/make-console-setup.py',
+              'private/workshop-files/hollowdeep-server-kit.sha256',
+              'private/workshop-files/hollowdeep-server-kit.tar.gz',
+              'private/workshop-files/index.json',
+          }
+          actual = set(subprocess.check_output(['git','diff','--cached','--name-only'], text=True).splitlines())
+          if actual != expected:
+              raise SystemExit(f'Unexpected package file inventory: {actual ^ expected}')
+          kit = pathlib.Path('private/workshop-files/hollowdeep-server-kit.tar.gz')
+          index = kit.with_name('index.json')
+          metadata = json.loads(pathlib.Path('deploy/artifacts/RELEASE.json').read_text())
+          if hashlib.sha256(kit.read_bytes()).hexdigest() != '01a7c6518c4f8798000b6ec140dd1eaeb8d2b07b1e6f9694e49803012090dd40':
+              raise SystemExit('Unexpected archive digest')
+          if hashlib.sha256(index.read_bytes()).hexdigest() != '5f7e95c154a075d53bd9595601b01b0340a66ba91f9204c4aca3364303c813bd':
+              raise SystemExit('Unexpected source index digest')
+          if metadata['installer_publication']['published'] is not False or metadata['installer_publication']['release'] != 'hunter-item-integration':
+              raise SystemExit('Candidate must not claim live publication')
+          if len(json.loads(index.read_text())['files']) != 103:
+              raise SystemExit('Unexpected workshop source inventory')
+          PY
+          (cd deploy/artifacts && sha256sum -c SHA256SUMS)
+          (cd private/workshop-files && sha256sum -c hollowdeep-server-kit.sha256)
+          git diff --cached --check
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Combine tested Hunter Services and Item Flags sources and package"
+          test "$(git rev-parse HEAD^)" = "$base"
+          git push origin "HEAD:$target"
