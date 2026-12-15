@@ -214,6 +214,8 @@ static void inspect_monster(creature *p,const creature *m)
     print(p->fd,"HP %d/%d | MP %d/%d | AC %d | THAC0 %d\n",m->hpcur,m->hpmax,m->mpcur,m->mpmax,m->armor,m->thaco);
     print(p->fd,"Damage %dd%d | XP %ld | Gold %ld | Pack %d\n",
           m->ndice,m->sdice,(long)m->experience,(long)m->gold,(int)m->numwander);
+    print(p->fd,"STR %d | DEX %d | CON %d | INT %d | PIE %d\n",
+          m->strength,m->dexterity,m->constitution,m->intelligence,m->piety);
 }
 
 static void inspect_object(creature *p,const object *o,const char *where)
