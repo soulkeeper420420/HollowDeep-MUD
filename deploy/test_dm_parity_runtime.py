@@ -17,7 +17,7 @@ from test_runtime import (PLAIN_PROMPT, SmokeFailure, available_port, connect,
 
 DENIED = 'Native caretaker/DM permission required'
 INSPECT = ('*rcheck', '*mcheck', '*ocheck', '*activec', '*activeo', '*rspawns', '*mtemplate')
-BUILD = ('*rbuild', '*rset', '*rdescribe', '*link', '*blist', '*rname', '*runlink', '*rtraffic', '*rspawn')
+BUILD = ('*rbuild', '*rset', '*rdescribe', '*link', '*blist', '*rname', '*runlink', '*rtraffic', '*rspawn', '*rperm', '*rrespawn')
 MOD = ('*boot', '*mute', '*unmute')
 
 
@@ -81,7 +81,7 @@ def replay(args):
                                 '*rdescribe No', '*link north 2', '*blist',
                                 '*boot Smokefriend', '*mute Smokefriend 1', '*unmute Smokefriend',
                                 '*rcheck', '*mcheck nobody', '*ocheck nothing', '*activec', '*activeo',
-                                '*rname No', '*runlink north', '*rtraffic 100', '*rspawns', '*mtemplate 901', '*rspawn 1 901'):
+                                '*rname No', '*runlink north', '*rtraffic 100', '*rspawns', '*mtemplate 901', '*rspawn 1 901', '*rperm 1 901 3600', '*rrespawn 1 3600'):
                     admin.command(command, DENIED)
                 admin.command('save', 'Player saved.')
                 mod.command('save', 'Player saved.')
@@ -143,6 +143,17 @@ def replay(args):
                 owner.command('*ocheck nosuchobject', 'No matching local keyword/selection')
                 owner.command('*rcheck 8999', 'Use *rcheck')
                 owner.command('look', ('Hall of DM Parity', 'A quiet hall for testing command aliases.'))
+                owner.command('hdm goto 8999', 'Teleported Realmkeeper to room 8999')
+                owner.command('*rperm 1 901 3600', 'slot 1 template 901 saved')
+                owner.command('*rperm 2 901 3600', 'conflicts by name')
+                owner.command('*rspawn 1 901', 'conflicts by name')
+                owner.command('*rperm 1 clear', 'slot 1 cleared and saved')
+                owner.command('*rperm 1 901 3600', 'slot 1 template 901 saved')
+                initial = owner.command('*rperm', 'slot 1: template 901 | interval 3600 seconds')
+                timer = re.search(r'slot 1: template 901 \| interval 3600 seconds \| last timer (\d+)', initial).group(1)
+                owner.command('*rrespawn 1 7200', 'last timer preserved')
+                owner.command('*rperm', f'slot 1: template 901 | interval 7200 seconds | last timer {timer}')
+                owner.command('hdm goto 8998', 'Teleported Realmkeeper to room 8998')
                 print('PASS: actual room aliases, assigned ranges and read-only native inspection', flush=True)
 
                 mod.command('save', 'Player saved.')
@@ -175,6 +186,8 @@ def replay(args):
                 owner.command('*rspawns', ('SPAWN CHECK #8998', 'Traffic 0%', 'Random monster slots: 901'))
                 owner.command('*rspawn', 'slot 10: 901')
                 owner.command('look', 'A quiet hall for testing command aliases.')
+                owner.command('hdm goto 8999', 'Teleported Realmkeeper to room 8999')
+                owner.command('*rperm', f'slot 1: template 901 | interval 7200 seconds | last timer {timer}')
                 owner.command('hstaff list', 'Smokefriend: mod')
                 admin = join(0, 'Smokehero', existing=True)
                 admin.command('*rbuild info', DENIED)
