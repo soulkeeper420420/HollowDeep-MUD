@@ -1,0 +1,30 @@
+TEMPLATE EDITORS - Native DM and owner role required
+
+  *mset                         List editable monster fields and limits.
+  *oset                         List editable object fields and limits.
+  *mset <id> <field> <value>     Preview a monster template stat edit.
+  *oset <id> <field> <value>     Preview an object template stat edit.
+  Append apply to save the exact numeric change.
+
+Examples:
+  *mset 901 hp 80
+  *mset 901 hp 80 apply
+  *mset 901 experience 150 apply
+  *oset 901 value 250 apply
+
+Monster fields: hp, mp, level, experience, gold, armor, thaco,
+ndice, sdice, pdice and numwander (pack size).
+Object fields: value, weight, armor, ndice, sdice, pdice, adjustment.
+The command's field list shows the conservative supported ranges.
+
+HP/MP update both saved maximum and current template values.
+The edit applies to subsequent template loads, including the cache;
+existing spawned monsters and already-created objects are unchanged.
+This is a global template edit, not a room-specific edit.
+The save is audited and replaces a validated template table atomically.
+A malformed table, changed source, cache conflict or failed save
+refuses the edit. Names, flags, scripts, quest fields, loot tables,
+template IDs, pointers and all unrelated records are not changed.
+Creation, cloning and deletion are separate future tools.
+
+See *mtemplate <id> or *otemplate <id> to verify the saved record.
