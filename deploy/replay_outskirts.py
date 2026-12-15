@@ -15,7 +15,10 @@ from oceancrest_balance import trail, runtime, iso, home
 import outskirts as coast
 
 
-def play(world, manifest, reader, log, *, isolation=iso, combat=True):
+def play(world, manifest, reader, log, *, isolation=iso, combat=True, observe=None):
+    def checkpoint(label, hero, owner):
+        if observe is not None:
+            observe(label, hero, owner)
     port=runtime.available_port(None)
     password=secrets.token_hex(6)
     clients=[]
@@ -72,6 +75,7 @@ def play(world, manifest, reader, log, *, isolation=iso, combat=True):
 
     try:
         hero,owner=launch(True)
+        checkpoint("before",hero,owner)
         owner.command("hdm goto 1000","Teleported Realmkeeper to room 1000")
         owner.command("hdm bring Trailhero","Teleported Trailhero to room 1000")
         hero.command("save","Player saved.")
@@ -103,11 +107,13 @@ def play(world, manifest, reader, log, *, isolation=iso, combat=True):
             return
         owner.command("hdm goto 8950","Teleported Realmkeeper to room 8950")
         trail.defeat(hero,owner,world,reader,rows[0]["wander"],8950,corpses=isolation is not None)
+        checkpoint("wander",hero,owner)
         row=rows[1]
         boss=row["boss"]
         move("go deeper",row["name"],row["number"])
         owner.command("hdm goto 8951","Teleported Realmkeeper to room 8951")
         reward=trail.defeat(hero,owner,world,reader,boss,8951,corpses=isolation is not None)
+        checkpoint("guardian",hero,owner)
         trail.assert_absent(hero,row["name"],boss["name"])
         save="hbuild name "+row["name"]
         owner.command(save,"Room 8951 name saved.")
@@ -123,6 +129,7 @@ def play(world, manifest, reader, log, *, isolation=iso, combat=True):
         saved=trail.saved_hero(hero,world,reader)
         if (saved["xp"],saved["gold"],saved["room"])!=(reward["xp"],reward["gold"],8951):
             raise AssertionError("Earned rewards or saved room changed on restart")
+        checkpoint("restart",hero,owner)
         stop()
         # Age only the stopped jail's room. Do not alter the actual interval.
         path=world/coast.path(8951)
@@ -137,6 +144,7 @@ def play(world, manifest, reader, log, *, isolation=iso, combat=True):
         state=trail.permanent_state(world,manifest,8951)
         if state[:2]!=timer[:2] or state[3:]!=(1,boss["name"]):
             raise AssertionError("Incorrect respawn count")
+        checkpoint("respawn",hero,owner)
         stop()
         print("PASS: restart, death timer and single respawn",flush=True)
     finally:
