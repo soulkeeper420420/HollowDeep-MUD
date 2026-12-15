@@ -16,8 +16,8 @@ from test_runtime import (PLAIN_PROMPT, SmokeFailure, available_port, connect,
                           help_pattern, stop, wait_for_completed_quit)
 
 DENIED = 'Native caretaker/DM permission required'
-INSPECT = ('*rcheck', '*mcheck', '*ocheck', '*activec', '*activeo')
-BUILD = ('*rbuild', '*rset', '*rdescribe', '*link', '*blist')
+INSPECT = ('*rcheck', '*mcheck', '*ocheck', '*activec', '*activeo', '*rspawns')
+BUILD = ('*rbuild', '*rset', '*rdescribe', '*link', '*blist', '*rname', '*runlink', '*rtraffic')
 MOD = ('*boot', '*mute', '*unmute')
 
 
@@ -68,7 +68,8 @@ def replay(args):
                 for command in ('*dm', '*cflags player', '*rbuild info', '*rset name No',
                                 '*rdescribe No', '*link north 2', '*blist',
                                 '*boot Smokefriend', '*mute Smokefriend 1', '*unmute Smokefriend',
-                                '*rcheck', '*mcheck nobody', '*ocheck nothing', '*activec', '*activeo'):
+                                '*rcheck', '*mcheck nobody', '*ocheck nothing', '*activec', '*activeo',
+                                '*rname No', '*runlink north', '*rtraffic 100', '*rspawns'):
                     admin.command(command, DENIED)
                 admin.command('save', 'Player saved.')
                 mod.command('save', 'Player saved.')
@@ -94,14 +95,26 @@ def replay(args):
                 admin.command('*rbuild create 8998', 'already exists')
                 admin.command('hdm goto 8998', 'Teleported Smokehero to room 8998')
                 admin.command('*rset name Hall of DM Parity', 'name saved')
+                admin.command('*rname Hall of DM Parity', 'name saved')
+                admin.command('*rtraffic 100', 'traffic 100% saved')
+                admin.command('*rtraffic 0', 'traffic 0% saved')
+                admin.command('*rtraffic 65', 'traffic 65% saved')
+                admin.command('*rtraffic 101', 'whole percentage')
+                admin.command('*rtraffic -1', 'whole percentage')
+                admin.command('*rtraffic', 'traffic 65%')
+                mod.command('*rtraffic 15', DENIED)
                 admin.command('*rdescribe A quiet hall for testing command aliases.', 'describe saved')
                 admin.command('*link north 8999', 'one-way')
                 admin.command('*link north 8999', 'already exists')
+                admin.command('*runlink north', 'removed and saved')
+                admin.command('*link north 8999', 'one-way')
                 admin.command('*link south 2', 'destination must also')
                 mod.command('*rset name Unauthorized', DENIED)
                 admin.command('*rcheck', DENIED)
                 owner.command('hdm goto 8998', 'Teleported Realmkeeper to room 8998')
-                owner.command('*rcheck here', ('ROOM CHECK #8998: Hall of DM Parity', 'Exit north -> 8999'))
+                owner.command('*rcheck here', ('ROOM CHECK #8998: Hall of DM Parity', 'Exit north -> 8999', 'Traffic 65%'))
+                owner.command('*rspawns here', ('SPAWN CHECK #8998', 'Traffic 65%', 'Random monster slots:', 'Permanent templates:'))
+                admin.command('*rspawns', DENIED)
                 owner.command('*activec', 'No local entries.')
                 owner.command('*activeo', re.compile(r'No local entries\.|GROUND AND OWN OBJECTS'))
                 owner.command('*mcheck nosuchmonster', 'No matching local keyword/selection')
@@ -136,7 +149,8 @@ def replay(args):
                 process = launch()
                 owner = join(2, 'Realmkeeper', owner=True, existing=True)
                 owner.command('hdm goto 8998', 'Teleported Realmkeeper to room 8998')
-                owner.command('*rcheck', ('Hall of DM Parity', 'Exit north -> 8999'))
+                owner.command('*rcheck', ('Hall of DM Parity', 'Exit north -> 8999', 'Traffic 65%'))
+                owner.command('*rspawns', ('SPAWN CHECK #8998', 'Traffic 65%'))
                 owner.command('look', 'A quiet hall for testing command aliases.')
                 owner.command('hstaff list', 'Smokefriend: mod')
                 admin = join(0, 'Smokehero', existing=True)
