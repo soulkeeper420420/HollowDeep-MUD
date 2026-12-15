@@ -22,7 +22,7 @@ def play(world, manifest, reader, log):
     process=None
     rows=manifest["rows"]
     fountain="Oceancrest Memorial Fountain"
-    approach=fountain+" Path"
+    access=manifest["access"]
     owner_prompt=re.compile(r"HP -?\d+/\d+ \| MP -?\d+/\d+ \| Breath --: ")
 
     def launch(new=False):
@@ -48,6 +48,13 @@ def play(world, manifest, reader, log):
         clients.clear()
         runtime.stop(process)
 
+    def street_walk(route, returning=False):
+        for step in (reversed(access[route]) if returning else access[route]):
+            if returning:
+                trail.travel(hero,"go "+step["return_direction"],step["return_name"])
+            else:
+                trail.travel(hero,"go "+step["direction"],step["name"])
+
     try:
         hero,owner=launch(True)
         owner.command("hdm goto 1000","Teleported Realmkeeper to room 1000")
@@ -55,16 +62,17 @@ def play(world, manifest, reader, log):
         hero.command("save","Player saved.")
         for row in rows:
             if not row["back"]:
-                trail.travel(hero,row["direction"],approach)
+                street_walk(row["exit"])
             trail.travel(hero,"go "+(row["exit"] if not row["back"] else "deeper"),row["name"])
             if row.get("boss"):
                 hero.command("look",re.compile(re.escape(row["boss"]["name"]),re.I))
             if not row["onward"]:
                 trail.travel(hero,"go back",rows[row["number"]-coast.FIRST-1]["name"])
-                trail.travel(hero,"out",approach)
-                trail.travel(hero,"go fountain",fountain)
+                trail.travel(hero,"out",row["entry_name"])
+                street_walk(row["exit"],returning=True)
+                hero.command("look",fountain)
                 print("PASS: route",row["exit"],"and return",flush=True)
-        trail.travel(hero,"north",approach)
+        street_walk("dunes")
         trail.travel(hero,"go dunes",rows[0]["name"])
         start=time.monotonic()
         while True:
@@ -138,6 +146,15 @@ def main():
     for path in ["rooms/r00001","rooms/r00757","rooms/r01000","objmon/m00","objmon/o00"]:
         (root/path).write_bytes(iso.regular(coast.WORLD/path).read_bytes())
         os.chown(root/path,65534,65534)
+    # Copy only the exact street records whose graph and hashes were reviewed
+    # during staging. The four modified entrance records are overlaid below.
+    for path,sha in manifest["street_hashes"].items():
+        raw=coast.stage.read_candidate_file(coast.WORLD,path,coast.native.MAX_ROOM_BYTES)
+        if coast.native.digest(raw)!=sha:
+            raise RuntimeError("Reviewed city street changed")
+        dest=root/path
+        dest.write_bytes(raw)
+        os.chown(dest,65534,65534)
     for path,sha in manifest["candidate"].items():
         dest=root/path
         dest.write_bytes(coast.stage.read_candidate_file(candidate,path,coast.native.MAX_ROOM_BYTES))
@@ -150,8 +167,12 @@ def main():
         play(root,manifest,reader,log)
     if iso.digest(root/"bin/hollowdeep")!=coast.ENGINE:
         raise RuntimeError("Trial executable changed")
+    if coast.verify(coast.WORLD,candidate,digest)!=manifest:
+        raise RuntimeError("Reviewed world or candidate changed during replay")
     (output/"result.json").write_text(json.dumps(dict(status="passed",manifest=digest,binary=coast.ENGINE,
-        test="outskirts"),sort_keys=True)+"\n")
+        test="outskirts",routes=sorted(access for access in manifest["access"]),
+        rooms=len(manifest["rows"]),checks=["natural-pack","melee-rewards","permanent-death-timer","single-respawn"]),
+        sort_keys=True)+"\n")
 
 
 if __name__=="__main__":
