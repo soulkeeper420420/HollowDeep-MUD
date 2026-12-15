@@ -72,6 +72,10 @@ python3 -B deploy/stage_outskirts_bestiary.py "$BESTIARY_PARENT_MANIFEST" "$NEW_
 This produces a private successor with only global.c, creature.c and the
 native executable changed. It does not install the world or executable.
 
+## City population
+
+For the combined street release, stage the world with `--city` in addition to the reviewed entrance pins. The world inventory then has 41 files, including 15 additional original street records. The combined installer checks 44 targets. Slots 930–948 supply separate city wildlife. See the [player guide](PLAYER_GUIDE.md#hunting-around-oceancrest). The street release requires the combined replay and installer. The original district-only verification below remains available for comparison.
+
 ## Combined release handoff
 
 Full website and native CI, including all 2,900 equipment-roll cases and

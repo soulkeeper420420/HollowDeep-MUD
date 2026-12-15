@@ -151,6 +151,36 @@ def verify(world, folder, cc):
         assert coast.native.digest((world/relative).read_bytes())==sha
     print("PASS: 26 exact targets; 21 random rooms, 8 fixed guardians, 12 pack rooms; all 29 native monster records",flush=True)
     print("PASS: original street and entity bytes unchanged; bad pins, existing slots and spawn references refused",flush=True)
+    import copy
+    from oceancrest_streets import add_streets
+    city,extended=files.copy(),copy.deepcopy(manifest)
+    add_streets(world,writer,city,extended)
+    assert len(city)==41 and len(extended["streets"])==15
+    assert sum("boss" in row for row in extended["streets"].values())==4
+    assert sum(row["wander"]["pack"]==2 for row in extended["streets"].values())==8
+    assert city[coast.TABLE][:30*1184]==files[coast.TABLE][:30*1184]
+    table.write_bytes(city[coast.TABLE])
+    records={int(parts[0]):parts[1:] for parts in (line.split("\t") for line in
+        subprocess.check_output([str(reader),str(table)],text=True,timeout=5).splitlines())}
+    assert set(records)==set(range(1,49))
+    for number,street in extended["streets"].items():
+        rel=coast.path(int(number))
+        old=coast.read_room(world,int(number))
+        data=city[rel]
+        assert old[:sizes["random"]]==data[:sizes["random"]]
+        assert old[sizes["perm"]+12:]==data[sizes["perm"]+12:]
+        assert data[sizes["traffic"]]==street["traffic"] in (42,48)
+        assert struct.unpack_from("<10h",data,sizes["random"])==(street["wander"]["id"],)*10
+        assert struct.unpack_from("<h",data,sizes["perm"]+sizes["misc"])[0]==street.get("boss",{}).get("id",0)
+        assert struct.unpack_from("<i",data,sizes["perm"]+sizes["interval"])[0]==street["interval"]
+        for k in ("wander","boss"):
+            if k not in street: continue
+            m=street[k]
+            name,key,*stats=records[m["id"]%100]
+            assert (name,key)==(m["name"],m["keyword"])
+            assert list(map(int,stats[:5]))==[1,m["level"],m["hp"],m["xp"],m["gold"]]
+            assert list(map(int,stats[-4:]))==[m["pack"],1,0,0]
+    print("PASS: 15 street populations, four guardians, all 48 native templates and preserved exits")
     return files,manifest
 
 
