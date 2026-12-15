@@ -38,7 +38,7 @@
     "github_release_url": "https://github.com/soulkeeper420420/HollowDeep-MUD/releases/tag/kista-player-homes",
     "discord_workflow_run": 48694779460
   },
-  "artifact_use": "Hunter Services candidate artifacts contain the matching maintained engine source and tests, including Quest Journal, Bonus Banners and Flag Atlas. The generic native installers target only the named historical predecessors below. The current realm uses guarded native adapters; these generic installers must not be run over it. Portable journal views include Chronicle and Kista progress. The current realm's bounty integration and Hunter Services are activated through the guarded native adapters. Native remort and player homes require the reviewed native atomic store; portable home commands report that homes are unavailable and do not create properties or change a character.",
+  "artifact_use": "DM command candidate artifacts contain the matching maintained engine source and tests, including Quest Journal, Bonus Banners, Flag Atlas, Hunter Services and DM commands. The generic native installers target only the named historical predecessors below. The current realm uses guarded native adapters; these generic installers must not be run over it. Portable journal views include Chronicle and Kista progress. The current realm's bounty integration and Hunter Services are activated through the guarded native adapters. Native remort and player homes require the reviewed native atomic store; portable home commands report that homes are unavailable and do not create properties or change a character.",
   "native_predecessors": {
     "hollowdeep-native-update.py": "6b7331917578a7963453245ee2b64d5e3ab929cddbe64635aa5008fb46f734ee",
     "hollowdeep-native-update-from-repair.py": "5017286c11aeaba8b539a8c9be841c815db56f63561bf4ff976838657da7dccb",
@@ -47,18 +47,18 @@
   "artifacts": [
     {
       "file": "hollowdeep-native-update.py",
-      "sha256": "5639219721f9ae58399e7264b41acb56bc5cd98197d117dac22c4366a2d2fb43",
-      "payload_sha256": "e1ae849a49281c04ab472cfaf65af643e0126a167a1aad2524528b4b5d0b2cb0"
+      "sha256": "c51640dd6991877ef8d293146f1fef67c5da62bdfea987958dad5a4555e2d594",
+      "payload_sha256": "e54f82c8256870c45051a7fe6ea6b7a94ce74536bc90d141a38206af8c31128f"
     },
     {
       "file": "hollowdeep-native-update-from-repair.py",
-      "sha256": "10988cf2d19382b55aa65ab0265081273192ab865a1710cd42ec02ee5652afa5",
-      "payload_sha256": "230c6b57e274bc8484fef84d254a28d3ec1947dd5608081c6dacddb95e6f87e0"
+      "sha256": "207dff49a1418717486d91c6bfa28101452cdbb3edf94e5ee0771db0713eac4d",
+      "payload_sha256": "ee80f62671bd7c07119f530cfc530e7b5f1a9680145a87be30c593c0273af027"
     },
     {
       "file": "hollowdeep-native-update-from-legacy.py",
-      "sha256": "c5f0689c7a91b53016f6b8a221d61e093b9156cb922b8c18a42bd060fa2f1ad2",
-      "payload_sha256": "89599a98d88384c675408298a39d5cc7296ffec4b928711bdcd837b020146d82"
+      "sha256": "5fae53872bb59503af2d301a5c861811a570f90dc97efca0bb1af850420d2d94",
+      "payload_sha256": "dcc3641f669b3fed91e0776c73669d281bb31df0fa9c3046a0a6a2eb79358c41"
     },
     {
       "file": "hollowdeep-browser-setup.py",
@@ -67,18 +67,18 @@
     },
     {
       "file": "hollowdeep-update.py",
-      "sha256": "8f07854b6b7809dca6c714b8fc03c3d47def636f47ec48caa2f0966738efb4a4",
+      "sha256": "f0e3deca666d0a3c8bd871443a9f019fbbf9c544b24876cafae387dc7c0de939",
       "kind": "automatic selector with all three reviewed native installers"
     }
   ],
   "installer_publication": {
     "status": "release candidate; not published",
-    "release": "hunter-item-integration",
+    "release": "dm-command-parity",
     "published": false,
-    "workshop_index_files": 103,
-    "workshop_index_sha256": "5f7e95c154a075d53bd9595601b01b0340a66ba91f9204c4aca3364303c813bd"
+    "workshop_index_files": 104,
+    "workshop_index_sha256": "6d608cd89b92bece5092c05846c42261d752f123792f01745ec902fe4c9e7ec4"
   },
-  "source_kit_sha256": "01a7c6518c4f8798000b6ec140dd1eaeb8d2b07b1e6f9694e49803012090dd40",
+  "source_kit_sha256": "43a9637550615557c968450021489bc81cd1154a824ec9a4522fd662d45fb935",
   "oceancrest_guild_halls": {
     "reviewed_source_commit": "3cc3426b73925c32703275c92c0058c4c064d06f",
     "native_replay": {
