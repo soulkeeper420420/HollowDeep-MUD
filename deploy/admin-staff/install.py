@@ -16,6 +16,9 @@ REPO = HERE.parents[1]
 ADMIN = Path("/var/www/hollowdeep/public/admin")
 PRIVATE = Path("/var/www/hollowdeep/app/hollowdeep-admin-staff")
 DASHBOARD = ADMIN / "dashboard.php"
+HOME = Path("/var/www/hollowdeep/public/hollowdeep-site/index.php")
+HOME_ANCHOR = '<a href="/browser-play/">Play in your browser with your HollowDeep character.</a>'
+HOME_LINK = '<a href="/admin/dashboard.php">Admin Panel</a>'
 PAGE = ADMIN / "staff-tools.php"
 LINK = '<p><a href="/admin/staff-tools.php">Staff Operations</a></p>'
 
@@ -38,6 +41,13 @@ def dashboard_update(text):
     return replace_once(text, "page_end();", f"echo '{LINK}';\npage_end();")
 
 
+def home_update(text):
+    # Link to the existing authenticated dashboard, not an unauthenticated tool.
+    if HOME_LINK in text:
+        return text
+    return replace_once(text, HOME_ANCHOR, HOME_ANCHOR + " · " + HOME_LINK)
+
+
 def same_snapshot(path, previous):
     current = existing(path)
     if (current is None) != (previous is None):
@@ -51,6 +61,15 @@ def same_snapshot(path, previous):
 
 def smoke():
     for host in ("hollowdeepmud.com", "www.hollowdeepmud.com"):
+        public = capture("curl", "-fsS", "--max-time", "8", "--resolve",
+                         f"{host}:443:127.0.0.1", f"https://{host}/")
+        if HOME_LINK not in public:
+            raise RuntimeError("Public Admin Panel link was not found.")
+        status = capture("curl", "-sS", "--max-time", "8", "--resolve",
+                         f"{host}:443:127.0.0.1", "-o", "/dev/null", "-w", "%{http_code}",
+                         f"https://{host}/admin/dashboard.php")
+        if status != "303":
+            raise RuntimeError("Existing admin dashboard must still require sign-in.")
         for query in ("", "?asset=css", "?asset=js"):
             status = capture("curl", "-sS", "--max-time", "8", "--resolve",
                              f"{host}:443:127.0.0.1", "-o", "/dev/null", "-w", "%{http_code}",
@@ -64,7 +83,7 @@ def install(commit):
         raise RuntimeError("Run on the authorized HollowDeep website host as root.")
     if capture("git", "-C", REPO, "rev-parse", "HEAD") != commit or capture("git", "-C", REPO, "status", "--porcelain"):
         raise RuntimeError("Use a clean checkout of the reviewed commit.")
-    for path in (ADMIN, PRIVATE.parent):
+    for path in (ADMIN, PRIVATE.parent, HOME.parent):
         attrs = path.lstat()
         if not stat.S_ISDIR(attrs.st_mode) or attrs.st_uid != 0 or attrs.st_mode & 0o022:
             raise RuntimeError(f"Unexpected directory owner or permissions: {path}")
@@ -78,13 +97,16 @@ def install(commit):
         raise RuntimeError("Unexpected private staff assets directory.")
     assets = {PRIVATE / name: (HERE / name).read_text() for name in ("staff-tools.mjs", "staff-tools.css")}
     files = {**assets, PAGE: (HERE / PAGE.name).read_text()}
-    before = {path: existing(path) for path in (*files, DASHBOARD)}
+    before = {path: existing(path) for path in (*files, DASHBOARD, HOME)}
     if before[DASHBOARD] is None:
         raise RuntimeError("Existing administrator dashboard not found.")
     files[DASHBOARD] = dashboard_update(before[DASHBOARD][0])
+    if before[HOME] is None:
+        raise RuntimeError("Existing public homepage not found.")
+    files[HOME] = home_update(before[HOME][0])
     # Validate both proposed PHP pages before touching the website.
     with tempfile.TemporaryDirectory(prefix="hollowdeep-staff-lint-") as temp:
-        for path in (PAGE, DASHBOARD):
+        for path in (PAGE, DASHBOARD, HOME):
             staged = Path(temp) / path.name
             staged.write_text(files[path])
             run("php", "-l", staged)
@@ -107,6 +129,7 @@ def install(commit):
             changed.append(path)
         run("php", "-l", PAGE)
         run("php", "-l", DASHBOARD)
+        run("php", "-l", HOME)
         smoke()
         if pid != capture("systemctl", "show", "-p", "MainPID", "--value", "hollowdeep.service"):
             raise RuntimeError("Native game process changed during website publication.")
