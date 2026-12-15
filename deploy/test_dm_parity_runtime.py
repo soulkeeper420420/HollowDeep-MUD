@@ -195,6 +195,8 @@ def replay(args):
                 owner.command('*cflags monster', 'Matching flags:')
                 owner.command('*cflags player', re.compile(r'Active flags:|No matching flags\.'))
                 mod.command('*cflags monster nobody', 'Native DM required')
+                admin.command('*mrefs 901 8950', DENIED)
+                mod.command('*orefs 912 carry 900', DENIED)
                 print('PASS: registered socket commands and role-filtered DM help', flush=True)
 
                 owner.command('hbuild assign Smokehero 8950', '8950-8999')
@@ -323,8 +325,6 @@ def replay(args):
                 owner.command('*orefs 912 rooms 8950', 'Room 8999: wandering=0; permanent=1')
                 owner.command('*orefs 912 carry 900', 'Monster 910: carry slots 2-10=1; slot 1 raw match=0')
                 owner.command('*mrefs 901 0', 'Use *mrefs')
-                admin.command('*mrefs 901 8950', DENIED)
-                mod.command('*orefs 912 carry 900', DENIED)
                 owner.command('look', 'A quiet hall for testing command aliases.')
                 owner.command('hdm goto 8999', 'Teleported Realmkeeper to room 8999')
                 owner.command('*rperm', f'slot 1: template 901 | interval 7200 seconds | last timer {timer}')
