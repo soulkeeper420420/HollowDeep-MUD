@@ -137,6 +137,8 @@ static int build_alias(creature *player, cmd *original, cmd *alias)
     else if (!strcmp(verb,"*rorespawn")) action="objrespawn";
     else if (!strcmp(verb,"*rlevels")) action="levels";
     else if (!strcmp(verb,"*rflagset")) action="flagset";
+    else if (!strcmp(verb,"*xdoor")) action="door";
+    else if (!strcmp(verb,"*xflagset")) action="exitflag";
     else if (!strcmp(verb,"*blist")) {
         if (!*rest) action=hd_staff_role(player)==HD_ROLE_OWNER?"ranges":"mine";
         else if (!strcmp(rest,"mine")) action="mine";
@@ -356,6 +358,110 @@ usage:
     print(player->fd,"Use *rpermobj [slot 1-10 <ordinary item id> <300-86400 seconds>|slot clear] or *rorespawn <slot> <300-86400 seconds>.\n"); return 0;
 }
 
+/* Only ordinary one-way exits are editable here. Native locked, keyed,
+ * guarded, special and otherwise restricted exits retain their semantics. */
+static int ordinary_exit(const exit_ *e)
+{
+    exit_ allowed={0};
+    size_t i;
+    F_SET(&allowed,XCLOSS); F_SET(&allowed,XCLOSD); F_SET(&allowed,XSECRT);
+    if (e->key || e->ltime.misc) return 0;
+    for (i=0;i<sizeof e->flags;i++)
+        if ((unsigned char)e->flags[i] & ~(unsigned char)allowed.flags[i]) return 0;
+    if (!F_ISSET(e,XCLOSS))
+        return !F_ISSET(e,XCLOSD) && !e->ltime.interval && !e->ltime.ltime;
+    return e->ltime.interval>=30 && e->ltime.interval<=3600 &&
+        e->ltime.ltime>=0 && e->ltime.ltime<=LONG_MAX-e->ltime.interval;
+}
+
+static int exit_edit(creature *player,room *current,const char *action,char *rest)
+{
+    xtag *tag,*selected=NULL;
+    exit_ *original,candidate;
+    char *mode,*value=NULL,audit[32];
+    unsigned seconds=0;
+    int secret=!strcmp(action,"exitflag"),enable;
+    time_t now;
+    mode=strchr(rest,' ');
+    if (mode) {
+        *mode++=0; while (*mode==' ') mode++;
+        value=strchr(mode,' ');
+        if (value) { *value++=0; while (*value==' ') value++; }
+    }
+    if (!direction(rest)) goto usage;
+    for (tag=current->first_ext;tag;tag=tag->next_tag)
+        if (tag->ext && !strncmp(tag->ext->name,rest,sizeof tag->ext->name)) {
+            if (selected) {
+                print(player->fd,"Multiple matching exits; edit refused.\n"); return 0;
+            }
+            selected=tag;
+        }
+    if (!selected) { print(player->fd,"That exit does not exist.\n"); return 0; }
+    original=selected->ext;
+    if (hd_build_access(player,original->room)!=1) {
+        print(player->fd,"The destination must also be in your assigned range.\n"); return 0;
+    }
+    if (!ordinary_exit(original)) {
+        print(player->fd,"Keyed, restricted or unverified exit is protected.\n"); return 0;
+    }
+    if (!mode || !*mode) {
+        print(player->fd,"Exit %s -> %d | %s | secret %s\n",rest,original->room,
+              F_ISSET(original,XCLOSS)?"closable door":"plain passage",
+              F_ISSET(original,XSECRT)?"on":"off");
+        if (F_ISSET(original,XCLOSS))
+            print(player->fd,"Door %s | auto-close %ld seconds\n",
+                F_ISSET(original,XCLOSD)?"closed":"open",original->ltime.interval);
+        return 0;
+    }
+    candidate=*original;
+    if (secret) {
+        if (strcmp(mode,"secret") || !value || (strcmp(value,"on") && strcmp(value,"off"))) goto usage;
+        enable=!strcmp(value,"on");
+        if (enable) F_SET(&candidate,XSECRT); else F_CLR(&candidate,XSECRT);
+        snprintf(audit,sizeof audit,"xs:%d:%s:%d",current->rom_num,rest,enable);
+    } else if (!strcmp(mode,"plain") && !value) {
+        F_CLR(&candidate,XCLOSS); F_CLR(&candidate,XCLOSD);
+        memset(&candidate.ltime,0,sizeof candidate.ltime);
+        snprintf(audit,sizeof audit,"xd:%d:%s:0",current->rom_num,rest);
+    } else if (!strcmp(mode,"closable") && value && hd_dm_number(value,3600,&seconds) && seconds>=30) {
+        if (!F_ISSET(original,XCLOSS)) {
+            now=time(NULL);
+            if (now<=0 || now>LONG_MAX-(long)seconds) {
+                print(player->fd,"Server clock cannot represent the door timer.\n"); return 0;
+            }
+            F_SET(&candidate,XCLOSS); F_SET(&candidate,XCLOSD);
+            candidate.ltime.ltime=(long)now;
+        } else if (original->ltime.ltime>LONG_MAX-(long)seconds) {
+            print(player->fd,"Existing door timer cannot represent the new interval.\n"); return 0;
+        }
+        candidate.ltime.interval=(long)seconds;
+        snprintf(audit,sizeof audit,"xd:%d:%s:%u",current->rom_num,rest,seconds);
+    } else goto usage;
+    if (!memcmp(&candidate,original,sizeof candidate)) {
+        print(player->fd,"Exit setting already set; unchanged.\n"); return 0;
+    }
+    if (!quiet_room(player,current)) {
+        print(player->fd,"Exit edits require a quiet room: only you, no monsters or combat.\n"); return 0;
+    }
+    if (!hd_staff_authorize_action(player,HD_ROLE_ADMIN,"buildtry",player->name,audit)) return 0;
+    /* Serialize the candidate with the existing list, restoring the live
+     * pointer before returning even when persistence is refused. */
+    selected->ext=&candidate;
+    enable=save_room(current,0);
+    selected->ext=original;
+    if (!enable) {
+        print(player->fd,"Exit setting could not be saved; room unchanged.\n"); return 0;
+    }
+    *original=candidate;
+    if (secret) print(player->fd,"Exit %s secret %s saved.\n",rest,value);
+    else if (seconds) print(player->fd,"Exit %s closable door %u seconds saved.\n",rest,seconds);
+    else print(player->fd,"Exit %s plain passage saved.\n",rest);
+    return 0;
+usage:
+    print(player->fd,"Use *xdoor <direction> [plain|closable <30-3600 seconds>] or *xflagset <direction> [secret on|off].\n");
+    return 0;
+}
+
 int hbuild(creature *player, cmd *command)
 {
     char storage[256], *action, *rest, *split, *description;
@@ -371,7 +477,7 @@ int hbuild(creature *player, cmd *command)
         print(player->fd, "Use printable text; see help hbuild.\n"); return 0;
     }
     if (!*action || !strcmp(action, "help")) {
-        print(player->fd, "HBUILD: mine | info | create <room> | name <text> | describe <text> | link <direction> <room> | unlink <direction> | traffic [0-100] | spawn [slot template] | perm | respawn | permobj | objrespawn | levels | flagset\nBuild only in assigned ranges; owners manage assign/unassign/ranges. Default assignment: 50 rooms.\nChanges save immediately; links are one-way. See help hbuild.\n");
+        print(player->fd, "HBUILD: mine | info | create <room> | name <text> | describe <text> | link <direction> <room> | unlink <direction> | traffic [0-100] | spawn [slot template] | perm | respawn | permobj | objrespawn | levels | flagset | door | exitflag\nBuild only in assigned ranges; owners manage assign/unassign/ranges. Default assignment: 50 rooms.\nChanges save immediately; links are one-way. See help hbuild.\n");
         return 0;
     }
     if (hd_build_ranges(player, action, rest)) return 0;
@@ -401,6 +507,7 @@ int hbuild(creature *player, cmd *command)
     }
     if (!strcmp(action,"perm") || !strcmp(action,"respawn")) return permanent_edit(player,current,action,rest);
     if (!strcmp(action,"permobj") || !strcmp(action,"objrespawn")) return permanent_object_edit(player,current,action,rest);
+    if (!strcmp(action,"door") || !strcmp(action,"exitflag")) return exit_edit(player,current,action,rest);
     candidate = *current;
     if (!strcmp(action,"levels")) {
         unsigned low,high;
