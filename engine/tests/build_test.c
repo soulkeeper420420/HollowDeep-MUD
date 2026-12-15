@@ -56,6 +56,9 @@ int write_rom(int fd, room *location, int permanent_only)
     assert(write(fd, location->random, sizeof(location->random)) == sizeof(location->random));
     assert(write(fd, location->perm_mon, sizeof(location->perm_mon)) == sizeof(location->perm_mon));
     assert(write(fd, location->perm_obj, sizeof(location->perm_obj)) == sizeof(location->perm_obj));
+    assert(write(fd, &location->lolevel, sizeof(location->lolevel)) == sizeof(location->lolevel));
+    assert(write(fd, &location->hilevel, sizeof(location->hilevel)) == sizeof(location->hilevel));
+    assert(write(fd, location->flags, sizeof(location->flags)) == sizeof(location->flags));
     return 0;
 }
 void del_ply_rom(creature *player, room *location) { assert(player->parent_rom == location); player->parent_rom = NULL; }
@@ -76,7 +79,7 @@ static void call(creature *player, const char *line)
     if (!strncmp(line, "hbuild", 6) || !strncmp(line,"*rbuild",7) ||
         !strncmp(line,"*rset",5) || !strncmp(line,"*rdescribe",10) ||
         !strncmp(line,"*link",5) || !strncmp(line,"*blist",6) ||
-        !strncmp(line,"*rname",6) || !strncmp(line,"*runlink",8) || !strncmp(line,"*rtraffic",9) || !strncmp(line,"*rspawn",7) || !strncmp(line,"*rperm",6) || !strncmp(line,"*rrespawn",9) || !strncmp(line,"*rorespawn",10)) hbuild(player,&command);
+        !strncmp(line,"*rname",6) || !strncmp(line,"*runlink",8) || !strncmp(line,"*rtraffic",9) || !strncmp(line,"*rspawn",7) || !strncmp(line,"*rperm",6) || !strncmp(line,"*rrespawn",9) || !strncmp(line,"*rorespawn",10) || !strncmp(line,"*rlevels",8) || !strncmp(line,"*rflagset",9)) hbuild(player,&command);
     else if (!strncmp(line,"*boot",5) || !strncmp(line,"*mute",5) ||
              !strncmp(line,"*unmute",7)) hmoderate(player,&command);
     else if (line[0] == '*' || !strncmp(line, "hbonus", 6)) hbonus(player, &command);
@@ -344,6 +347,59 @@ int main(int argc, char **argv)
         check(!first.perm_obj[0].misc && !first.perm_obj[0].ltime && !first.perm_obj[0].interval);
         check(!memcmp(old_monsters,first.perm_mon,sizeof old_monsters));
         check(first.random[0]==9 && first.traffic==65);
+    }
+    {
+        ctag occupied={0};
+        char before_flags[sizeof first.flags];
+        F_SET(&first,RNOKIL);
+        memcpy(before_flags,first.flags,sizeof before_flags);
+        call(&admin,"*rlevels"); contains("entry levels 0-0");
+        previous_writes=writes;
+        call(&admin,"*rlevels 8 3"); contains("Use *rlevels");
+        call(&admin,"*rlevels 0 26"); contains("Use *rlevels");
+        call(&admin,"*rlevels -1 10"); contains("Use *rlevels");
+        call(&admin,"*rlevels 1 5 extra"); contains("Use *rlevels");
+        call(&moderator,"*rlevels 3 10"); contains("Admin permission");
+        call(&moderator,"*rflagset indoors on"); contains("Admin permission");
+        occupied.crt=&visitor; first.first_ply=&occupied;
+        call(&admin,"*rlevels 3 10"); contains("quiet room");
+        call(&admin,"*rflagset indoors on"); contains("quiet room");
+        first.first_ply=NULL;
+        check(writes==previous_writes && !first.lolevel && !first.hilevel);
+        fail_write=1;
+        call(&admin,"*rlevels 3 10"); contains("not applied");
+        check(!first.lolevel && !first.hilevel);
+        fail_write=0;
+        call(&admin,"*rlevels 3 10"); contains("entry levels 3-10 saved");
+        check(first.lolevel==3 && first.hilevel==10);
+        call(&admin,"*rlevels 5 0"); contains("entry levels 5-0 saved");
+        check(first.lolevel==5 && !first.hilevel);
+        call(&admin,"*rlevels 0 0"); contains("entry levels 0-0 saved");
+        call(&admin,"*rflagset"); contains("indoors off");
+        call(&admin,"*rflagset RNOKIL off"); contains("Use *rflagset");
+        check(!memcmp(before_flags,first.flags,sizeof before_flags));
+        fail_write=1;
+        call(&admin,"*rflagset indoors on"); contains("not applied");
+        check(!F_ISSET(&first,RNDOOR));
+        fail_write=0;
+        call(&admin,"*rflagset indoors on"); contains("indoors on saved");
+        call(&admin,"*rflagset dark-night on"); contains("dark-night on saved");
+        call(&admin,"*rflagset dark-always on"); contains("other darkness flag");
+        check(F_ISSET(&first,RDARKN) && !F_ISSET(&first,RDARKR));
+        call(&admin,"*rflagset dark-night off"); contains("dark-night off saved");
+        call(&admin,"*rflagset dark-always on"); contains("dark-always on saved");
+        call(&admin,"*rlevels 3 10"); contains("entry levels 3-10 saved");
+        file=fopen(ROOMPATH "/r00010","rb"); assert(file);
+        assert(!fseek(file,sizeof first.name+sizeof first.traffic+sizeof first.random+
+            sizeof first.perm_mon+sizeof first.perm_obj,SEEK_SET));
+        check(fgetc(file)==3 && fgetc(file)==10);
+        { char flags[sizeof first.flags]; assert(fread(flags,sizeof flags,1,file)==1);
+          check(!memcmp(flags,first.flags,sizeof flags)); }
+        fclose(file);
+        call(&admin,"*rflagset dark-always off"); contains("dark-always off saved");
+        call(&admin,"*rflagset indoors off"); contains("indoors off saved");
+        call(&admin,"*rlevels 0 0"); contains("entry levels 0-0 saved");
+        check(!memcmp(first.flags,before_flags,sizeof before_flags));
     }
     call(&visitor,"*rdescribe Forbidden edit"); contains("Admin permission");
     fail_write = 1;
