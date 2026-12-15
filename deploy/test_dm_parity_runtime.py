@@ -17,7 +17,7 @@ from test_runtime import (PLAIN_PROMPT, SmokeFailure, available_port, connect,
 
 DENIED = 'Native caretaker/DM permission required'
 INSPECT = ('*rcheck', '*mcheck', '*ocheck', '*activec', '*activeo', '*rspawns', '*mtemplate', '*otemplate')
-BUILD = ('*rbuild', '*rset', '*rdescribe', '*link', '*blist', '*rname', '*runlink', '*rtraffic', '*rspawn', '*rperm', '*rrespawn', '*rpermobj', '*rorespawn', '*rlevels', '*rflagset')
+BUILD = ('*rbuild', '*rset', '*rdescribe', '*link', '*blist', '*rname', '*runlink', '*rtraffic', '*rspawn', '*rperm', '*rrespawn', '*rpermobj', '*rorespawn', '*rlevels', '*rflagset', '*xdoor', '*xflagset')
 MOD = ('*boot', '*mute', '*unmute')
 EDIT = ('*mset', '*oset', '*mcreate', '*ocreate', '*mcopy', '*ocopy', '*mloot', '*mdescribe', '*odescribe')
 
@@ -103,7 +103,7 @@ def replay(args):
                                 '*rdescribe No', '*link north 2', '*blist',
                                 '*boot Smokefriend', '*mute Smokefriend 1', '*unmute Smokefriend',
                                 '*rcheck', '*mcheck nobody', '*ocheck nothing', '*activec', '*activeo',
-                                '*rname No', '*runlink north', '*rtraffic 100', '*rspawns', '*mtemplate 901', '*rspawn 1 901', '*rperm 1 901 3600', '*rrespawn 1 3600', '*rpermobj 1 912 3600', '*rorespawn 1 3600', '*rlevels 3 10', '*rflagset indoors on'):
+                                '*rname No', '*runlink north', '*rtraffic 100', '*rspawns', '*mtemplate 901', '*rspawn 1 901', '*rperm 1 901 3600', '*rrespawn 1 3600', '*rpermobj 1 912 3600', '*rorespawn 1 3600', '*rlevels 3 10', '*rflagset indoors on', '*xdoor north closable 60', '*xflagset north secret on'):
                     admin.command(command, DENIED)
                 admin.command('save', 'Player saved.')
                 mod.command('save', 'Player saved.')
@@ -198,6 +198,19 @@ def replay(args):
                 admin.command('*rdescribe A quiet hall for testing command aliases.', 'describe saved')
                 admin.command('*link north 8999', 'one-way')
                 admin.command('*link north 8999', 'already exists')
+                admin.command('*xdoor north', 'plain passage')
+                admin.command('*xdoor north closable 29', 'Use *xdoor')
+                mod.command('*xdoor north closable 60', DENIED)
+                admin.command('*xdoor north closable 120', 'closable door 120 seconds saved')
+                admin.command('*xdoor north', ('closable door', 'Door closed', 'auto-close 120 seconds'))
+                admin.command('open north', 'You open the north.')
+                admin.command('*xdoor north', 'Door open')
+                admin.command('close north', 'You close the north.')
+                admin.command('*xdoor north', 'Door closed')
+                admin.command('*xflagset north secret on', 'secret on saved')
+                admin.command('*xflagset north', 'secret on')
+                admin.command('*xflagset north secret off', 'secret off saved')
+                admin.command('*xdoor north plain', 'plain passage saved')
                 admin.command('*runlink north', 'removed and saved')
                 admin.command('*link north 8999', 'one-way')
                 admin.command('*link south 2', 'destination must also')
@@ -253,6 +266,9 @@ def replay(args):
                 owner.command('*rorespawn 1 7200', re.compile(r'last timer\s+preserved'))
                 owner.command('*rpermobj', f'slot 1: template 912 | interval 7200 seconds | last timer {obj_timer}')
                 owner.command('*rspawns', ('Permanent object templates:', 'object slot 1: template 912'))
+                owner.command('*link south 8998', 'one-way')
+                owner.command('*xdoor south closable 900', 'closable door 900 seconds saved')
+                owner.command('*xflagset south secret on', 'secret on saved')
                 owner.command('hdm goto 8998', 'Teleported Realmkeeper to room 8998')
                 print('PASS: actual room aliases, assigned ranges and read-only native inspection', flush=True)
 
@@ -292,6 +308,7 @@ def replay(args):
                 owner.command('*rspawns', ('Permanent object templates:', 'object slot 1: template 912'))
                 owner.command('*mtemplate 901', ('HP 80/80', 'XP 150 | Gold 8'))
                 owner.command('*otemplate 901', 'Value 250 gold')
+                owner.command('*xdoor south', ('closable door', 'secret on', 'Door closed', 'auto-close 900 seconds'))
                 owner.command('*rlevels', 'entry levels 3-10')
                 owner.command('*rflagset', ('indoors on', 'dark-night off'))
                 owner.command('*mtemplate 910', ('harbor crab', 'HP 12/12', 'STR 14'))
