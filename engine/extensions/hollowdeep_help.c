@@ -349,6 +349,22 @@ int dmcommands(creature *player, cmd *command)
         inspect_monster(player,&record);
         return 0;
     }
+    if (count > 0 && !strcmp(token[0],"*otemplate")) {
+        unsigned id;
+        object record;
+        if (!hd_native_command_allowed(player,261)) {
+            print(player->fd,"Native DM required for template inspection.\n"); return 0;
+        }
+        if (count!=2 || !hd_dm_number(token[1],OMAX-1,&id) || !id) {
+            print(player->fd,"Use *otemplate <object template id>.\n"); return 0;
+        }
+        if (!hd_dm_object_template(id,&record)) {
+            print(player->fd,"Object template unavailable or invalid.\n"); return 0;
+        }
+        print(player->fd,"OBJECT TEMPLATE #%u (saved base record; no live object)\n",id);
+        inspect_object(player,&record,"template");
+        return 0;
+    }
     if (count > 0 && is_inspection(token[0])) return inspect_world(player,count,token);
     if (count>0 && (!strcmp(token[0],"*dm") || !strcmp(token[0],"*dmhelp") || !strcmp(token[0],"*dmcommands"))) {
         if (!hd_native_command_allowed(player,95)) return 0;
@@ -385,7 +401,7 @@ int dmcommands(creature *player, cmd *command)
     if (rank == 3) print(player->fd, "hbuild assign <name> <start> [count] | unassign <name> | ranges\nhdm bring <name> | restore <name>\n");
     if (build == 1) print(player->fd, "BUILDING: hbuild mine | info | create | name | describe | link | unlink\nAliases: *rbuild | *rset | *rdescribe | *link | *blist | *rname | *runlink | *rtraffic | *rspawn | *rperm | *rrespawn\nOwners have full-world editing access\n");
     else if (build < 0) print(player->fd, "Builder assignments could not be verified. No editing powers are listed.\n");
-    if (player->class >= DM) print(player->fd,"LOCAL WORLD INSPECTION: *rcheck | *mcheck | *ocheck | *activec | *activeo | *rspawns | *mtemplate\n");
+    if (player->class >= DM) print(player->fd,"LOCAL WORLD INSPECTION: *rcheck | *mcheck | *ocheck | *activec | *activeo | *rspawns | *mtemplate | *otemplate\n");
     if (player->class >= CARETAKER) print(player->fd, "NATIVE CLASS POWERS: dmcommands native [page]; help *<command>.\nLegacy target and named-operator restrictions still apply.\n");
     else print(player->fd, "Native * commands require the original caretaker/DM class. A staff role does not grant that class.\n");
     if (player->class >= CARETAKER || rank >= 1) catalog(player, 2, NULL, 0);
