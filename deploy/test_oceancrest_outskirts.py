@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Verify all four separated districts on the pinned original world and ABI.
 
-This is a disposable world-layout/record test, not a private native replay.
-No live directory or live executable is accessed.
+This is a disposable world-layout/record test with optional native socket
+replay. Neither mode accesses live records or issues a private receipt.
 """
 import argparse
 from pathlib import Path
 import struct
 import subprocess
+import sys
 import tempfile
 
 import outskirts as coast
@@ -150,14 +151,35 @@ def verify(world, folder, cc):
         assert coast.native.digest((world/relative).read_bytes())==sha
     print("PASS: 26 exact targets; 21 random rooms, 8 fixed guardians, 12 pack rooms; all 29 native monster records",flush=True)
     print("PASS: original street and entity bytes unchanged; bad pins, existing slots and spawn references refused",flush=True)
+    return files,manifest
 
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive",required=True,type=Path)
     parser.add_argument("--cc",default="gcc")
+    parser.add_argument("--replay",action="store_true",help="Exercise all actual native routes and a natural pack in a fresh portable realm")
     args=parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="oceancrest-outskirts-test-") as temp:
         folder=Path(temp)
         world=manage.prepare_archive(args.archive.resolve(strict=True),folder/"world","Realmkeeper")
-        verify(world,folder,args.cc)
+        files,manifest=verify(world,folder,args.cc)
+        if args.replay:
+            from replay_outskirts import play
+            for name,data in files.items():
+                (world/name).write_bytes(data)
+            source=world/"src_3.00"
+            subprocess.run([sys.executable,str(coast.HERE.parent/"engine/manage.py"),
+                            "build","--work",str(world),"--cc",args.cc],
+                           check=True,timeout=240)
+            reader=folder/"trail-reader"
+            subprocess.run([args.cc,"-m32","-std=gnu99","-DTRAIL_REPLAY","-I",str(source),
+                            str(coast.HERE/"oceancrest-native-records.c"),str(source/"compress.o"),
+                            "-o",str(reader)],check=True,timeout=30)
+            try:
+                with (folder/"engine.log").open("wb") as log:
+                    play(world,manifest,reader,log,isolation=None,combat=False)
+            except Exception:
+                print((folder/"engine.log").read_text(errors="replace")[-4000:],flush=True)
+                raise
+            print("PASS: portable ELF32 socket traversal and natural pack; no private release receipt",flush=True)
