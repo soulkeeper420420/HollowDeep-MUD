@@ -484,15 +484,21 @@ int hbuild(creature *player, cmd *command)
     xtag *exit_tag, **link_at;
     int id, ok, compat;
     cmd alias;
-    if (!permission(player, HD_ROLE_ADMIN)) return 0;
+    if (hd_staff_role(player)!=HD_ROLE_IMPLEMENTOR && !permission(player, HD_ROLE_ADMIN)) return 0;
     compat=build_alias(player,command,&alias);
     if (compat<0) { print(player->fd, "Use *rdescribe <text> | *link <direction> <room> | *runlink <direction> | *rname <text> | *rtraffic [0-100] | *blist [mine|all].\n"); return 0; }
     if (compat) command=&alias;
     if (!arguments(command, storage, &action, &rest)) {
         print(player->fd, "Use printable text; see help hbuild.\n"); return 0;
     }
+    /* Implementors may maintain assignment records, not edit rooms. */
+    if (hd_staff_role(player)==HD_ROLE_IMPLEMENTOR) {
+        if (hd_build_ranges(player,action,rest)) return 0;
+        print(player->fd,"Admin permission required for room editing. Implementor range tools: hbuild assign | unassign | ranges | mine.\n");
+        return 0;
+    }
     if (!*action || !strcmp(action, "help")) {
-        print(player->fd, "HBUILD: mine | info | create <room> | name <text> | describe <text> | link <direction> <room> | unlink <direction> | traffic [0-100] | spawn [slot template] | perm | respawn | permobj | objrespawn | levels | flagset | door | exitflag\nBuild only in assigned ranges; owners manage assign/unassign/ranges. Default assignment: 50 rooms.\nChanges save immediately; links are one-way. See help hbuild.\n");
+        print(player->fd, "HBUILD: mine | info | create <room> | name <text> | describe <text> | link <direction> <room> | unlink <direction> | traffic [0-100] | spawn [slot template] | perm | respawn | permobj | objrespawn | levels | flagset | door | exitflag\nAdmins and owners can edit all rooms; Implementors can manage assign/unassign/ranges. Default assignment: 50 rooms.\nChanges save immediately; links are one-way. See help hbuild.\n");
         return 0;
     }
     if (hd_build_ranges(player, action, rest)) return 0;
@@ -788,10 +794,9 @@ int hdm(creature *player, cmd *command)
     if (!permission(player, HD_ROLE_ADMIN)) return 0;
     if (!arguments(command, storage, &action, &rest)) { print(player->fd, "Use help hdm for syntax.\n"); return 0; }
     if (!*action || !strcmp(action, "help")) {
-        print(player->fd, "HDM: goto <room> (admin+ anywhere), restore (admin+); bring <character>, restore <character> (owner).\nOther targets must be online and below your role. See help hdm.\n"); return 0;
+        print(player->fd, "HDM: goto <room> (admin+ anywhere), restore (admin+); bring <character>, restore <character> (admin+).\nOther targets must be online and below your role. See help hdm.\n"); return 0;
     }
-    required = (!strcmp(action, "bring") || (!strcmp(action, "restore") && *rest)) ? HD_ROLE_OWNER : HD_ROLE_ADMIN;
-    if (required == HD_ROLE_OWNER && !permission(player, required)) return 0;
+    required = HD_ROLE_ADMIN;
     if (!strcmp(action, "goto")) {
         id = number(rest);
         if (id < 0 || load_rom(id, &destination) < 0) { print(player->fd, "Use hdm goto <existing room 2-8999>.\n"); return 0; }
