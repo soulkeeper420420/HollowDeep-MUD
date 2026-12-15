@@ -85,4 +85,33 @@ static inline int hd_dm_object_template(unsigned id, object *out)
            hd_dm_template_text(out->name,sizeof out->name) &&
            hd_dm_template_text(out->key[0],sizeof out->key[0]);
 }
+static inline int hd_dm_zero_bytes(const void *data,size_t n)
+{
+    const unsigned char *p=data;
+    size_t i;
+    for (i=0;i<n;i++) if (p[i]) return 0;
+    return 1;
+}
+
+/* Keep scripted, marked, rare/set and high-value equipment out of this
+ * ordinary-gear editor. This is a conservative eligibility filter, not a
+ * rarity classifier; the separate native rarity hooks are not changed. */
+static inline int hd_dm_ordinary_gear(unsigned id,object *o)
+{
+    if (!hd_dm_object_template(id,o) || o->special || o->questnum ||
+        o->magicpower || o->magicrealm || o->first_obj || o->parent_obj ||
+        o->parent_rom || o->parent_crt || o->value<0 || o->value>100 ||
+        o->weight<0 || o->weight>100 || o->adjustment<0 || o->adjustment>1 ||
+        o->armor<0 || o->armor>5 || o->ndice<0 || o->ndice>2 ||
+        o->sdice<0 || o->sdice>6 || o->pdice<0 || o->pdice>1 ||
+        (o->ndice && !o->sdice) || o->shotsmax<1 || o->shotsmax>30000 ||
+        !hd_dm_zero_bytes(o->key[1],sizeof o->key[1]) ||
+        !hd_dm_zero_bytes(o->key[2],sizeof o->key[2]) ||
+        !hd_dm_zero_bytes(o->flags,sizeof o->flags) ||
+        !hd_dm_zero_bytes(o->use_output,sizeof o->use_output)) return 0;
+    if (o->type==SHARP) return o->wearflag==WIELD && o->ndice>0 && o->sdice>0;
+    return o->type==ARMOR && o->wearflag>0 && o->wearflag<=MAXWEAR &&
+           o->wearflag!=WIELD && o->wearflag!=HELD;
+}
+
 #endif
