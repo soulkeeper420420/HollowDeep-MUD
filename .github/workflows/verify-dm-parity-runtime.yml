@@ -1,7 +1,7 @@
 name: Verify DM parity through native game connections
 on:
   push:
-    branches: [feature/dm-command-parity-replay]
+    branches: [feature/dm-command-parity-replay, feature/dm-command-parity-phase2]
 permissions:
   contents: read
 jobs:
@@ -30,6 +30,11 @@ jobs:
           (cd private/workshop-files && sha256sum -c hollowdeep-server-kit.sha256)
           tar -xzf private/workshop-files/hollowdeep-server-kit.tar.gz -C "$RUNNER_TEMP" hollowdeep-server-kit/Mordor_3.00.tar.gz
           printf '%s  %s\n' 05fa24e9d475636bb77020e00a3c2b77a21516af63eef7baf6779ffc1f75e0c0 "$RUNNER_TEMP/hollowdeep-server-kit/Mordor_3.00.tar.gz" | sha256sum -c -
+      - name: Verify builder rollback and native permission tables
+        run: |
+          python3 -B engine/manage.py prepare --archive "$RUNNER_TEMP/hollowdeep-server-kit/Mordor_3.00.tar.gz" --destination "$RUNNER_TEMP/dm-test-source" --admin Realmkeeper
+          python3 -B engine/tests/test_build.py --source "$RUNNER_TEMP/dm-test-source/src_3.00" --cc "$RUNNER_TEMP/gcc32"
+          python3 -B engine/tests/test_help.py --source "$RUNNER_TEMP/dm-test-source/src_3.00" --cc "$RUNNER_TEMP/gcc32"
       - name: Verify all new aliases in disposable localhost realm
         run: |
           python3 -B deploy/test_dm_parity_runtime.py --archive "$RUNNER_TEMP/hollowdeep-server-kit/Mordor_3.00.tar.gz" --cc "$RUNNER_TEMP/gcc32"
