@@ -15,6 +15,8 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <sys/stat.h>
+#include <time.h>
+#include <limits.h>
 
 extern void print(int fd, const char *format, ...);
 extern int load_rom(int number, room **result);
@@ -128,6 +130,8 @@ static int build_alias(creature *player, cmd *original, cmd *alias)
     else if (!strcmp(verb,"*runlink")) action="unlink";
     else if (!strcmp(verb,"*rtraffic")) action="traffic";
     else if (!strcmp(verb,"*rspawn")) action="spawn";
+    else if (!strcmp(verb,"*rperm")) action="perm";
+    else if (!strcmp(verb,"*rrespawn")) action="respawn";
     else if (!strcmp(verb,"*blist")) {
         if (!*rest) action=hd_staff_role(player)==HD_ROLE_OWNER?"ranges":"mine";
         else if (!strcmp(rest,"mine")) action="mine";
@@ -139,6 +143,114 @@ static int build_alias(creature *player, cmd *original, cmd *alias)
     written=snprintf(alias->fullstr,sizeof alias->fullstr,"hbuild %s%s%s",
                      action,*rest?" ":"",rest);
     return written>=0 && (size_t)written<sizeof alias->fullstr?1:-1;
+}
+
+/* Native respawn and death accounting compare monster names, not just IDs.
+ * Never introduce an overlapping permanent identity or edit occupied rooms. */
+static int template_conflict(const creature *record, const room *where, int check_random)
+{
+    creature other;
+    int i;
+    for (i=0;i<10;i++) {
+        int id=where->perm_mon[i].misc;
+        if (id && (id<0 || !hd_dm_monster_template((unsigned)id,&other) ||
+                   !strcasecmp(record->name,other.name))) return 1;
+        id=where->random[i];
+        if (check_random && id && (id<0 || !hd_dm_monster_template((unsigned)id,&other) ||
+                                   !strcasecmp(record->name,other.name))) return 1;
+    }
+    return 0;
+}
+
+static int quiet_room(creature *player, const room *where)
+{
+    ctag *tag;
+    int seen=0;
+    if (where->first_mon || player->first_enm || F_ISSET(player,PALIAS)) return 0;
+    for (tag=where->first_ply;tag;tag=tag->next_tag)
+        if (tag->crt!=player || ++seen>1) return 0;
+    return 1;
+}
+
+static int permanent_edit(creature *player, room *current, const char *action, char *rest)
+{
+    room candidate=*current;
+    unsigned slot,id=0,seconds=0;
+    int i,clear=0,interval_only=!strcmp(action,"respawn");
+    char *second,*third, audit[32];
+    creature record;
+    time_t now;
+    if (!*rest && !interval_only) {
+        print(player->fd,"Room %d permanent monster slots (0 = empty):\n",current->rom_num);
+        for (i=0;i<10;i++) print(player->fd,"  slot %d: template %d | interval %ld seconds | last timer %ld\n",
+            i+1,current->perm_mon[i].misc,(long)current->perm_mon[i].interval,(long)current->perm_mon[i].ltime);
+        return 0;
+    }
+    second=strchr(rest,' ');
+    if (!second) goto usage;
+    *second++=0; while (*second==' ') second++;
+    if (!hd_dm_number(rest,10,&slot) || !slot) goto usage;
+    i=(int)slot-1;
+    if (interval_only) {
+        if (!hd_dm_number(second,86400,&seconds) || seconds<60) goto usage;
+        if (!current->perm_mon[i].misc) {
+            print(player->fd,"That permanent slot is empty. Use *rperm to configure it.\n"); return 0;
+        }
+        if (current->perm_mon[i].misc<0 || current->perm_mon[i].ltime<0 ||
+            current->perm_mon[i].ltime>LONG_MAX-(long)seconds) {
+            print(player->fd,"Existing timer is invalid; room unchanged.\n"); return 0;
+        }
+        if (current->perm_mon[i].interval==(long)seconds) {
+            print(player->fd,"Respawn interval already set; unchanged.\n"); return 0;
+        }
+        candidate.perm_mon[i].interval=(long)seconds;
+        snprintf(audit,sizeof audit,"t%u:%u:%d",slot,seconds,current->rom_num);
+    } else if (!strcmp(second,"clear")) {
+        clear=1;
+        if (!current->perm_mon[i].misc) {
+            print(player->fd,"Permanent slot already empty; unchanged.\n"); return 0;
+        }
+        memset(&candidate.perm_mon[i],0,sizeof candidate.perm_mon[i]);
+        snprintf(audit,sizeof audit,"p%u:0:%d",slot,current->rom_num);
+    } else {
+        third=strchr(second,' ');
+        if (!third) goto usage;
+        *third++=0; while (*third==' ') third++;
+        if (!hd_dm_number(second,CMAX-1,&id) || !id || id>32767u ||
+            !hd_dm_number(third,86400,&seconds) || seconds<60) goto usage;
+        if (current->perm_mon[i].misc || current->perm_mon[i].ltime || current->perm_mon[i].interval) {
+            print(player->fd,"Permanent slot is not empty; explicitly clear an occupied slot first.\n"); return 0;
+        }
+        if (!hd_dm_monster_template(id,&record) || F_ISSET(&record,MPERMT)) {
+            print(player->fd,"Choose an existing valid non-permanent monster template. Room unchanged.\n"); return 0;
+        }
+        if (template_conflict(&record,current,1)) {
+            print(player->fd,"A configured template conflicts by name or cannot be verified; room unchanged.\n"); return 0;
+        }
+        now=time(NULL);
+        if (now<=0 || now>LONG_MAX-(long)seconds) {
+            print(player->fd,"Server clock cannot represent the new timer; room unchanged.\n"); return 0;
+        }
+        candidate.perm_mon[i].misc=(short)id;
+        candidate.perm_mon[i].interval=(long)seconds;
+        candidate.perm_mon[i].ltime=(long)now;
+        snprintf(audit,sizeof audit,"p%u:%u:%d",slot,id,current->rom_num);
+    }
+    if (!quiet_room(player,current)) {
+        print(player->fd,"Permanent edits require a quiet room: only you, no monsters or combat.\n"); return 0;
+    }
+    if (!hd_staff_authorize_action(player,HD_ROLE_ADMIN,"buildtry",player->name,audit)) return 0;
+    if (!save_room(&candidate,0)) {
+        print(player->fd,"Permanent slot could not be saved; the edit was not applied.\n"); return 0;
+    }
+    current->perm_mon[i]=candidate.perm_mon[i];
+    if (interval_only) print(player->fd,"Room %d permanent slot %u respawn interval %u seconds saved; last timer preserved.\n",current->rom_num,slot,seconds);
+    else if (clear) print(player->fd,"Room %d permanent slot %u cleared and saved.\n",current->rom_num,slot);
+    else print(player->fd,"Room %d permanent slot %u template %u saved; first eligibility after %u seconds.\n",current->rom_num,slot,id,seconds);
+    return 0;
+usage:
+    print(player->fd,"Use *rperm [slot 1-10 <template> <60-86400 seconds>|slot clear] or *rrespawn <slot> <60-86400 seconds>.\n");
+    return 0;
 }
 
 int hbuild(creature *player, cmd *command)
@@ -156,7 +268,7 @@ int hbuild(creature *player, cmd *command)
         print(player->fd, "Use printable text; see help hbuild.\n"); return 0;
     }
     if (!*action || !strcmp(action, "help")) {
-        print(player->fd, "HBUILD: mine | info | create <room> | name <text> | describe <text> | link <direction> <room> | unlink <direction> | traffic [0-100] | spawn [slot template]\nBuild only in assigned ranges; owners manage assign/unassign/ranges. Default assignment: 50 rooms.\nChanges save immediately; links are one-way. See help hbuild.\n");
+        print(player->fd, "HBUILD: mine | info | create <room> | name <text> | describe <text> | link <direction> <room> | unlink <direction> | traffic [0-100] | spawn [slot template] | perm | respawn\nBuild only in assigned ranges; owners manage assign/unassign/ranges. Default assignment: 50 rooms.\nChanges save immediately; links are one-way. See help hbuild.\n");
         return 0;
     }
     if (hd_build_ranges(player, action, rest)) return 0;
@@ -184,6 +296,7 @@ int hbuild(creature *player, cmd *command)
         else print(player->fd, "Room already exists or could not be saved; no existing room was replaced.\n");
         return 0;
     }
+    if (!strcmp(action,"perm") || !strcmp(action,"respawn")) return permanent_edit(player,current,action,rest);
     candidate = *current;
     if (!strcmp(action, "spawn")) {
         unsigned slot, template_id;
@@ -205,6 +318,9 @@ int hbuild(creature *player, cmd *command)
                             F_ISSET(&template_record,MPERMT))) {
             print(player->fd,"Choose an existing valid non-permanent monster template. Room unchanged.\n");
             return 0;
+        }
+        if (template_id && template_conflict(&template_record,current,0)) {
+            print(player->fd,"A permanent template conflicts by name or cannot be verified; room unchanged.\n"); return 0;
         }
         if (current->random[slot-1]==(int)template_id) {
             print(player->fd,"Wandering slot already set; unchanged.\n");
