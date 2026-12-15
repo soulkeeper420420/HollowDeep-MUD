@@ -1,0 +1,20 @@
+DM WORLD INSPECTION - Read-only, native DM class required
+
+  *rcheck [here]                  Current room number, exit targets, traffic,
+                                  occupancy, random monster slots and
+                                  permanent template/respawn timers.
+  *activec [page]                 Local monsters (not other players).
+  *mcheck <keyword> [number]      HP/MP, level, AC, THAC0, damage, XP, gold,
+                                  pack size and permanent status.
+  *activeo [page]                 Ground, your carried and worn objects.
+  *ocheck <keyword> [number]      Type, wear slot, damage, AC, weight, value,
+                                  durability/uses and adjustment.
+
+Use the displayed first keyword; numbers select matching instances.
+If multiple copies match, specify which instance. Lists are paged (12 rows)
+and limited to 240 entries; no global cache or offline character scan occurs.
+These commands do not change flags, stats, spawn timers, items or rooms.
+Use *rflags here, *mflags <keyword>, *oflags <keyword> and *xflags <exit>
+for the existing flag reference, subject to the usual permissions.
+
+Use *dm all to see registered DM commands with help.
