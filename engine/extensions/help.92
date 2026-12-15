@@ -32,3 +32,10 @@ unassign to remove range access; hstaff revoke removes the role separately.
 Unassigning retains completed rooms. Corrupt data denies building access.
 The audit records authorized buildtry/rangetry attempts before effects;
 read the command response to confirm success. Class and level stay intact.
+
+DM-style builder aliases (same assigned ranges and atomic room saves):
+  *rbuild <action>     Same actions as hbuild.
+  *rset <action>       Same validated builder actions as hbuild.
+  *rdescribe <text>   Replace current room description.
+  *link <direction> <room>  One-way link; both endpoints must be assigned.
+  *blist [mine|all]   Your assignments, or all (owner only).
