@@ -93,8 +93,8 @@ if ($method === 'HEAD') exit;
 <div class="table-wrap"><table>
 <thead><tr><th scope="col">Role</th><th scope="col">Tools</th><th scope="col">Limits</th></tr></thead>
 <tbody>
-<tr><th scope="row">Moderator</th><td>Roster, announcements, review, mute, unmute, kick, reward events.</td><td>Lower roles only; x1–5 events, 1–60 min.</td></tr>
-<tr><th scope="row">Implementor</th><td>Same starting authority as Moderator; staff clan.</td><td>Peers cannot moderate one another. Native DM class is separate.</td></tr>
+<tr><th scope="row">Moderator</th><td>Roster, announcements, review, mute, unmute, kick, game log, reward events.</td><td>Lower roles only; x1–5 events, 1–60 min.</td></tr>
+<tr><th scope="row">Implementor</th><td>Same starting authority as Moderator; staff clan.</td><td>Peers cannot moderate one another. Game log is not granted to Implementors; native DM class is separate.</td></tr>
 <tr><th scope="row">Admin</th><td>Moderator tools, role assignments below Admin, staff audit, assigned building, teleport, self-restore.</td><td>Mod/Implementor appointments only; x1–10 events, 1–1440 min.</td></tr>
 <tr><th scope="row">Owner</th><td>Admin tools, protected hierarchy management, builder range assignments, world access, targeted DM actions.</td><td>Founder/self protections; x1–20 events, 1–1440 min.</td></tr>
 <tr><th scope="row">Native DM</th><td>Native world inspection and class-gated commands.</td><td>A staff role alone does not grant native class powers. Template edits additionally require Owner.</td></tr>
