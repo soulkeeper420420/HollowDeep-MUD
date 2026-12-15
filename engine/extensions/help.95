@@ -13,8 +13,10 @@ builder assignments. The native index includes original * commands allowed by
 your native caretaker/DM class. Command-specific target and room rules remain.
 The guide does not grant powers, change class or perform any listed action.
 
-Mod and Implementor are separate roles with equal authority. Admins and
-Owners have additional tools. Builder assignments are independent of roles.
+Mod and Implementor are peers for moderation. Implementors additionally
+review game logs and staff audit and manage builder range assignments.
+Admins have the full operational staff toolbox, including world editing.
+Owner-role appointments and existing peer/higher-role changes remain protected. Builder assignments are independent of roles.
 An Owner with an ordinary playable class does not acquire native * commands.
 The named-operator-only *flushrooms command stays unavailable while its
 configured operator name is empty. See help hstaff, help hbuild and help hdm.
@@ -38,20 +40,26 @@ Atlas-style command reference:
   *cflags player [page]       Your active player flags.
   *cflags monster [keyword|page] [page]  Monster flag reference/inspection.
 Native DM-only local inspection: *rcheck, *mcheck, *ocheck, *activec, *activeo, *rspawns.
-Range-limited Admin/Owner aliases: *rname, *runlink, *rtraffic.
+Admin/Owner aliases: *rname, *runlink, *rtraffic.
 The new builder/moderation aliases use role-based permissions; original
 native powers still require the native class and legacy restrictions.
 
 Phase 3: *mtemplate <id> (native DM only) and *rspawn [slot template]
-(Admin/Owner, assigned room only). See help *mtemplate and help *rspawn.
+(Admin/Owner, current room only). See help *mtemplate and help *rspawn.
 
 Phase 4: *rperm and *rrespawn configure permanent slots and preserve timers
-(Admin/Owner, assigned quiet room). See help *rperm.
+(Admin/Owner, quiet room). See help *rperm.
 
 Native DMs can also use *otemplate <id> to inspect saved object templates.
 
-Native DM owners: *mset and *oset list editable numeric template stats.
+Native DM Admins and Owners: *mset and *oset list editable numeric template stats.
 Preview with template ID, field and value; append apply to save. See help *mset.
 
-Native DM owners can create basic templates and copy approved base stats:
+Native DM Admins and Owners can create basic templates and copy approved base stats:
 *mcreate | *ocreate | *mcopy | *ocopy. See help *mcreate.
+
+Additional template detail help: *mloot | *mdescribe | *odescribe (help.262).
+Behavior and wear slots: *mbehavior | *owearslot (help.263).
+Saved template references: *mrefs | *orefs (help.264).
+Room and exit controls: *rpermobj | *rorespawn | *rlevels | *rflagset |
+*xdoor | *xflagset (help.92). Use *dmhelp <command> for exact syntax.
