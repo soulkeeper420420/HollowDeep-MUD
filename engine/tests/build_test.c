@@ -59,6 +59,8 @@ int write_rom(int fd, room *location, int permanent_only)
     assert(write(fd, &location->lolevel, sizeof(location->lolevel)) == sizeof(location->lolevel));
     assert(write(fd, &location->hilevel, sizeof(location->hilevel)) == sizeof(location->hilevel));
     assert(write(fd, location->flags, sizeof(location->flags)) == sizeof(location->flags));
+    { xtag *tag; for (tag=location->first_ext;tag;tag=tag->next_tag)
+        assert(write(fd,tag->ext,sizeof *tag->ext)==sizeof *tag->ext); }
     return 0;
 }
 void del_ply_rom(creature *player, room *location) { assert(player->parent_rom == location); player->parent_rom = NULL; }
@@ -79,7 +81,7 @@ static void call(creature *player, const char *line)
     if (!strncmp(line, "hbuild", 6) || !strncmp(line,"*rbuild",7) ||
         !strncmp(line,"*rset",5) || !strncmp(line,"*rdescribe",10) ||
         !strncmp(line,"*link",5) || !strncmp(line,"*blist",6) ||
-        !strncmp(line,"*rname",6) || !strncmp(line,"*runlink",8) || !strncmp(line,"*rtraffic",9) || !strncmp(line,"*rspawn",7) || !strncmp(line,"*rperm",6) || !strncmp(line,"*rrespawn",9) || !strncmp(line,"*rorespawn",10) || !strncmp(line,"*rlevels",8) || !strncmp(line,"*rflagset",9)) hbuild(player,&command);
+        !strncmp(line,"*rname",6) || !strncmp(line,"*runlink",8) || !strncmp(line,"*rtraffic",9) || !strncmp(line,"*rspawn",7) || !strncmp(line,"*rperm",6) || !strncmp(line,"*rrespawn",9) || !strncmp(line,"*rorespawn",10) || !strncmp(line,"*rlevels",8) || !strncmp(line,"*rflagset",9) || !strncmp(line,"*xdoor",6) || !strncmp(line,"*xflagset",9)) hbuild(player,&command);
     else if (!strncmp(line,"*boot",5) || !strncmp(line,"*mute",5) ||
              !strncmp(line,"*unmute",7)) hmoderate(player,&command);
     else if (line[0] == '*' || !strncmp(line, "hbonus", 6)) hbonus(player, &command);
@@ -421,6 +423,52 @@ int main(int argc, char **argv)
     call(&admin, "hbuild name Bad\033[31m"); contains("printable"); check(writes == previous_writes);
     call(&admin, "*link north 20"); contains("one-way");
     check(first.first_ext && first.first_ext->ext->room == 20 && !second.first_ext);
+    {
+        exit_ *e=first.first_ext->ext,before=*e,saved;
+        ctag occupied={0};
+        long initial_timer;
+        call(&admin,"*xdoor north"); contains("plain passage");
+        previous_writes=writes;
+        call(&admin,"*xdoor east closable 60"); contains("does not exist");
+        call(&admin,"*xdoor north closable 29"); contains("Use *xdoor");
+        call(&admin,"*xdoor north closable 3601"); contains("Use *xdoor");
+        call(&admin,"*xdoor north plain extra"); contains("Use *xdoor");
+        call(&admin,"*xflagset north locked on"); contains("Use *xdoor");
+        call(&moderator,"*xdoor north closable 60"); contains("Admin permission");
+        occupied.crt=&visitor; first.first_ply=&occupied;
+        call(&admin,"*xdoor north closable 60"); contains("quiet room");
+        first.first_ply=NULL;
+        e->key=7;
+        call(&admin,"*xdoor north closable 60"); contains("protected");
+        e->key=0;
+        F_SET(e,XLOCKS);
+        call(&admin,"*xflagset north secret on"); contains("protected");
+        F_CLR(e,XLOCKS);
+        e->room=8998;
+        call(&admin,"*xdoor north closable 60"); contains("destination must also");
+        e->room=20;
+        check(writes==previous_writes && !memcmp(e,&before,sizeof before));
+        fail_write=1;
+        call(&admin,"*xdoor north closable 60"); contains("unchanged");
+        check(first.first_ext->ext==e && !memcmp(e,&before,sizeof before));
+        fail_write=0;
+        call(&admin,"*xdoor north closable 60"); contains("closable door 60 seconds saved");
+        check(F_ISSET(e,XCLOSS) && F_ISSET(e,XCLOSD) && e->ltime.interval==60 && e->ltime.ltime>0);
+        initial_timer=e->ltime.ltime;
+        call(&admin,"*xdoor north closable 120"); contains("closable door 120 seconds saved");
+        check(e->ltime.ltime==initial_timer && e->ltime.interval==120);
+        call(&admin,"*xflagset north secret on"); contains("secret on saved");
+        check(F_ISSET(e,XSECRT) && e->ltime.ltime==initial_timer);
+        file=fopen(ROOMPATH "/r00010","rb"); assert(file);
+        assert(!fseek(file,-(long)sizeof saved,SEEK_END));
+        assert(fread(&saved,sizeof saved,1,file)==1); fclose(file);
+        check(!memcmp(&saved,e,sizeof saved));
+        call(&admin,"*xdoor north plain"); contains("plain passage saved");
+        check(!F_ISSET(e,XCLOSS) && !F_ISSET(e,XCLOSD) && F_ISSET(e,XSECRT));
+        check(!e->ltime.interval && !e->ltime.ltime && !e->ltime.misc);
+        call(&admin,"*xflagset north secret off"); contains("secret off saved");
+        check(!memcmp(e,&before,sizeof before) && !second.first_ext);
+    }
     call(&admin, "hbuild link north 10"); contains("already exists"); check(first.first_ext->ext->room == 20);
     fail_write = 1;
     call(&admin, "hbuild unlink north"); contains("unchanged"); check(first.first_ext != NULL);
