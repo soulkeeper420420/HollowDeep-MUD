@@ -74,7 +74,7 @@ int main(int argc, char **argv)
         copy(m.key[0], sizeof m.key[0], argv[3]);
         copy(m.description, sizeof m.description, argv[4]);
         m.type = MONSTER; m.fd = -1;
-        m.level = integer(argv[5], 1, 10);
+        m.level = integer(argv[5], 1, argc == 15 ? 15 : 10);
         m.hpmax = m.hpcur = integer(argv[6], 1, 200);
         m.experience = integer(argv[7], 1, 500);
         m.gold = integer(argv[8], 0, 100);

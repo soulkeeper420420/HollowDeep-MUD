@@ -24,7 +24,7 @@ PINS = [
 # Room, level, wandering monster, keyword, maximum per arrival, permanent, scene
 ROUTES = [
     ("north", "dunes", [
-        ("Gullseed Strand",1,"Beach mouse","mouse",3,"","Tiny tracks wind through the oat grass below the dunes."),
+        ("Gullseed Strand",1,"Sand hopper","hopper",3,"","Tiny tracks wind through the oat grass below the dunes."),
         ("Beacon Hollow",2,"Dune beetle","beetle",1,"Brassback","Sunlight flashes off broken signal mirrors half buried in sand."),
         ("Drift Fence",3,"Shore jackal","jackal",2,"","A weathered fence rattles under the weight of old fishing nets."),
         ("Whitecap Bluff",4,"Cliff gull","gull",3,"","Waves burst far below a ledge strewn with empty nests."),
@@ -34,16 +34,16 @@ ROUTES = [
         ("Swaying Jetty",3,"Jetty skulk","skulk",1,"","Loose boards tip as the tide lifts a sunken skiff."),
         ("Barnacle Slip",4,"Pier crab","crab",3,"Keelpinch","Barnacles crust the runners of a disused boat ramp."),
         ("Pitch Yard",5,"Tar runner","runner",2,"","A trail of black footprints circles the pitch kettles."),
-        ("Broken Customs Pier",6,"Harbor thief","thief",1,"Lockjaw","Salt has fused the hinges of a customs chest to the pier.")]),
+        ("Broken Customs Pier",6,"Harbor rogue","rogue",1,"Lockjaw","Salt has fused the hinges of a customs chest to the pier.")]),
     ("south", "marsh", [
         ("Sedge Landing",5,"Reed viper","viper",2,"","A line of bubbles traces a path through the reeds."),
-        ("Mudlark Ford",6,"Mire leech","leech",3,"","The creek parts around a row of mossy stepping stones."),
+        ("Mudlark Ford",6,"Mire tick","tick",3,"","The creek parts around a row of mossy stepping stones."),
         ("Sunken Tollhouse",7,"Bog cutpurse","cutpurse",1,"Fenwick","A toll bell clinks inside a cabin sunk to its windows."),
         ("Ghostlight Pools",8,"Marsh wisp","wisp",2,"","Pale lights tremble in pools of still black water."),
         ("Willow Weir",9,"Flood stalker","stalker",1,"Rootmaw","Willow roots grip the rotten stakes of a flooded weir.")]),
     ("west", "ruins", [
         ("Old Breakwater",10,"Ruin scavenger","scavenger",2,"","Chisel marks lead up a stair cut through the sea wall."),
-        ("Chain Court",11,"Chain sentry","sentry",1,"","A rusted chain hangs between two empty guard posts."),
+        ("Chain Court",11,"Chain guard","guard",1,"","A rusted chain hangs between two empty guard posts."),
         ("Cinder Stairs",12,"Ash hound","hound",2,"Coalheart","Warm ash spills from a flue beneath the stone steps."),
         ("Vault of Bells",13,"Bell specter","specter",1,"","A muffled peal travels through the floor of the vault."),
         ("Shattered Rampart",14,"Rampart shade","shade",2,"","Moon-white lichen outlines the missing stones in the wall."),
@@ -138,7 +138,7 @@ def plan(world):
         records=bytearray(118400)
         for m in mobs:
             desc=(m["name"]+" guards this stretch of the trail." if m["permanent"] else
-                  "A "+m["name"].lower()+" watches you warily.")
+                  ("An " if m["name"][0] in "AEIOU" else "A ")+m["name"].lower()+" watches you warily.")
             raw=stage.emit(writer,"monster",m["name"],m["keyword"],desc,m["level"],m["hp"],
                            m["xp"],m["gold"],m["dice"],m["sides"],m["armor"],m["thaco"],
                            int(m["permanent"]),m["pack"])
