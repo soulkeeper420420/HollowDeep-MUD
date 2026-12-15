@@ -52,6 +52,7 @@ int write_rom(int fd, room *location, int permanent_only)
     if (fail_write) { assert(write(fd, "partial", 7) == 7); return -1; }
     assert(write(fd, location->name, sizeof(location->name)) == sizeof(location->name));
     assert(write(fd, &location->traffic, sizeof(location->traffic)) == sizeof(location->traffic));
+    assert(write(fd, location->random, sizeof(location->random)) == sizeof(location->random));
     return 0;
 }
 void del_ply_rom(creature *player, room *location) { assert(player->parent_rom == location); player->parent_rom = NULL; }
@@ -72,7 +73,7 @@ static void call(creature *player, const char *line)
     if (!strncmp(line, "hbuild", 6) || !strncmp(line,"*rbuild",7) ||
         !strncmp(line,"*rset",5) || !strncmp(line,"*rdescribe",10) ||
         !strncmp(line,"*link",5) || !strncmp(line,"*blist",6) ||
-        !strncmp(line,"*rname",6) || !strncmp(line,"*runlink",8) || !strncmp(line,"*rtraffic",9)) hbuild(player,&command);
+        !strncmp(line,"*rname",6) || !strncmp(line,"*runlink",8) || !strncmp(line,"*rtraffic",9) || !strncmp(line,"*rspawn",7)) hbuild(player,&command);
     else if (!strncmp(line,"*boot",5) || !strncmp(line,"*mute",5) ||
              !strncmp(line,"*unmute",7)) hmoderate(player,&command);
     else if (line[0] == '*' || !strncmp(line, "hbonus", 6)) hbonus(player, &command);
@@ -111,6 +112,22 @@ int main(int argc, char **argv)
     (void)argc;
     assert(chdir(argv[1]) == 0);
     assert(mkdir(ROOMPATH, 0700) == 0); assert(mkdir(PLAYERPATH, 0700) == 0);
+    assert(mkdir(MONPATH, 0700) == 0);
+    {
+        creature fixture={0};
+        fixture.type=MONSTER; fixture.level=3; fixture.hpmax=fixture.hpcur=24;
+        strcpy(fixture.name,"Test shore crab"); strcpy(fixture.key[0],"crab");
+        file=fopen(MONPATH "/m09","wb"); assert(file);
+        assert(fseek(file,sizeof fixture,SEEK_SET)==0);
+        assert(fwrite(&fixture,sizeof fixture,1,file)==1);
+        F_SET(&fixture,MPERMT);
+        assert(fwrite(&fixture,sizeof fixture,1,file)==1);
+        memset(&fixture,0,sizeof fixture);
+        assert(fwrite(&fixture,sizeof fixture,1,file)==1);
+        assert(fwrite(&fixture,1,20,file)==20);
+        assert(!fclose(file));
+        assert(!symlink("m09",MONPATH "/m08"));
+    }
     first.rom_num = 10; strcpy(first.name, "Original room"); second.rom_num = 20;
     file = fopen(ROOMPATH "/r00010", "w"); assert(file); fputs(first.name, file); fclose(file);
     character(&founder, DMNAME, 1, DM); character(&owner, "Ownerhero", 2, FIGHTER);
@@ -193,6 +210,31 @@ int main(int argc, char **argv)
     file = fopen(ROOMPATH "/r00010", "rb"); assert(file);
     assert(fseek(file, sizeof(first.name), SEEK_SET) == 0);
     check(fgetc(file) == 65); fclose(file);
+    call(&admin,"*rspawn"); contains("slot 1: 9");
+    call(&admin,"*rspawn 2 901"); contains("slot 2 template 901 saved");
+    check(first.random[0]==9 && first.random[1]==901 && first.traffic==65 && first.perm_mon[0].misc==12);
+    previous_writes=writes;
+    call(&admin,"*rspawn 2 901"); contains("unchanged");
+    call(&admin,"*rspawn 0 901"); contains("Use *rspawn");
+    call(&admin,"*rspawn 11 901"); contains("Use *rspawn");
+    call(&admin,"*rspawn 2 -1"); contains("Use *rspawn");
+    call(&admin,"*rspawn 2 901 extra"); contains("Use *rspawn");
+    call(&admin,"*rspawn 2 902"); contains("valid non-permanent");
+    call(&admin,"*rspawn 2 903"); contains("valid non-permanent");
+    call(&admin,"*rspawn 2 904"); contains("valid non-permanent");
+    call(&admin,"*rspawn 2 899"); contains("valid non-permanent");
+    call(&moderator,"*rspawn 2 0"); contains("Admin permission");
+    check(first.random[1]==901 && writes==previous_writes);
+    fail_write=1;
+    call(&admin,"*rspawn 2 0"); contains("not applied");
+    check(first.random[1]==901);
+    fail_write=0;
+    file=fopen(ROOMPATH "/r00010","rb"); assert(file);
+    assert(fseek(file,sizeof first.name+sizeof first.traffic,SEEK_SET)==0);
+    { short slots[10]; assert(fread(slots,sizeof slots,1,file)==1); check(slots[1]==901); }
+    fclose(file);
+    call(&admin,"*rspawn 2 0"); contains("slot 2 template 0 saved");
+    check(first.random[1]==0 && first.random[0]==9 && first.perm_mon[0].misc==12);
     call(&visitor,"*rdescribe Forbidden edit"); contains("Admin permission");
     fail_write = 1;
     call(&admin, "hbuild name Broken save"); contains("not applied");
@@ -259,6 +301,7 @@ int main(int argc, char **argv)
     previous_writes = writes;
     call(&admin, "hbuild name No longer allowed"); contains("Admin permission"); check(writes == previous_writes);
     call(&admin, "*rtraffic 5"); contains("Admin permission"); check(first.traffic == 65 && writes == previous_writes);
+    call(&admin,"*rspawn 1 0"); contains("Admin permission"); check(first.random[0]==9 && writes==previous_writes);
     call(&admin, "hdm restore"); contains("Admin permission"); check(admin.class == MAGE);
     call(&founder, "hstaff grant Adminhero admin");
     call(&founder, "hbuild assign Adminhero 10 11");
