@@ -40,6 +40,18 @@ static const struct hd_dm_field hd_object_fields[]={
     HD_DM_FIELD(object,pdice,"d",0,100),
     HD_DM_FIELD(object,adjustment,"j",0,10)
 };
+/* Additional editor fields are intentionally separate from the Phase 6
+ * basic-copy field set; old template copies retain their original semantics. */
+static const struct hd_dm_field hd_monster_attributes[]={
+    HD_DM_FIELD(creature,strength,"st",3,18),
+    HD_DM_FIELD(creature,dexterity,"dx",3,18),
+    HD_DM_FIELD(creature,constitution,"co",3,18),
+    HD_DM_FIELD(creature,intelligence,"in",3,18),
+    HD_DM_FIELD(creature,piety,"pi",3,18)
+};
+static const struct hd_dm_field hd_object_durability[]={
+    HD_DM_PAIR(object,shotsmax,shotscur,"durability","du",1,1000)
+};
 #undef HD_DM_FIELD
 #undef HD_DM_PAIR
 
@@ -162,6 +174,8 @@ static int hd_dm_edit_template(creature *player,int count,char token[5][32])
     int monster=!strcmp(token[0],"*mset"),apply=0,result;
     const struct hd_dm_field *fields=monster?hd_monster_fields:hd_object_fields,*field=NULL;
     size_t n=monster?sizeof hd_monster_fields/sizeof *fields:sizeof hd_object_fields/sizeof *fields;
+    const struct hd_dm_field *extra=monster?hd_monster_attributes:hd_object_durability;
+    size_t extra_n=monster?sizeof hd_monster_attributes/sizeof *extra:sizeof hd_object_durability/sizeof *extra;
     size_t i,width;
     unsigned id;
     long value,old;
@@ -175,6 +189,7 @@ static int hd_dm_edit_template(creature *player,int count,char token[5][32])
     if (count==1) {
         print(player->fd,"%s fields (preview by default; append apply to save):\n",token[0]);
         for (i=0;i<n;i++) print(player->fd,"  %s: %ld-%ld\n",fields[i].name,fields[i].low,fields[i].high);
+        for (i=0;i<extra_n;i++) print(player->fd,"  %s: %ld-%ld\n",extra[i].name,extra[i].low,extra[i].high);
         return 0;
     }
     if ((count!=4 && count!=5) || (count==5 && strcmp(token[4],"apply")) ||
@@ -183,6 +198,7 @@ static int hd_dm_edit_template(creature *player,int count,char token[5][32])
     if (monster && !strcmp(token[2],"xp")) strcpy(token[2],"experience");
     if (monster && !strcmp(token[2],"pack")) strcpy(token[2],"numwander");
     for (i=0;i<n;i++) if (!strcmp(token[2],fields[i].name)) { field=fields+i; break; }
+    if (!field) for (i=0;i<extra_n;i++) if (!strcmp(token[2],extra[i].name)) { field=extra+i; break; }
     if (!field || !hd_dm_stat_number(token[3],field->high,&value) || value<field->low) goto usage;
     if (monster) {
         if (!hd_dm_monster_template(id,&before.m)) goto missing;
@@ -190,6 +206,12 @@ static int hd_dm_edit_template(creature *player,int count,char token[5][32])
         if (Crt[id].crt) { cache=(unsigned char *)Crt[id].crt; cached_name=Crt[id].crt->name; }
     } else {
         if (!hd_dm_object_template(id,&before.o)) goto missing;
+        if (!strcmp(field->name,"durability")) {
+            object ordinary;
+            if (!hd_dm_ordinary_gear(id,&ordinary) || memcmp(&ordinary,&before.o,sizeof ordinary)) {
+                print(player->fd,"Durability edits require verified ordinary equipment.\n"); return 0;
+            }
+        }
         width=sizeof(object); name=before.o.name;
         if (Obj[id].obj) { cache=(unsigned char *)Obj[id].obj; cached_name=Obj[id].obj->name; }
     }
