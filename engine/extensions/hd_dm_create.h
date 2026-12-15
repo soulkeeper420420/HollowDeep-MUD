@@ -99,8 +99,8 @@ static int hd_dm_create_template(creature *player,int count,char token[5][32])
     const char *input;
     char audit[32];
     union { creature m; object o; } before,after,source;
-    if (player->class<DM || hd_staff_role(player)!=HD_ROLE_OWNER) {
-        print(player->fd,"Native DM and owner role required for template creation.\n"); return 0;
+    if (player->class<DM || hd_staff_rank(hd_staff_role(player))<hd_staff_rank(HD_ROLE_ADMIN)) {
+        print(player->fd,"Native DM and admin or owner role required for template creation.\n"); return 0;
     }
     if (count==base+1 && !strcmp(token[base],"apply")) apply=1;
     else if (count!=base) goto usage;
@@ -159,7 +159,7 @@ static int hd_dm_create_template(creature *player,int count,char token[5][32])
         print(player->fd,"PREVIEW ONLY. Verify the ID is unreferenced; append apply to save.\n"); return 0;
     }
     snprintf(audit,sizeof audit,"%c%c:%u:%u",monster?'m':'o',copy?'p':'c',id,source_id);
-    if (!hd_staff_authorize_action(player,HD_ROLE_OWNER,"buildtry",player->name,audit)) return 0;
+    if (!hd_staff_authorize_action(player,HD_ROLE_ADMIN,"buildtry",player->name,audit)) return 0;
     /* Recheck vacancy before the compare-and-replace. No cache entry is created. */
     if (!hd_dm_vacant(monster,id)) {
         print(player->fd,"Destination changed; creation refused.\n"); return 0;
