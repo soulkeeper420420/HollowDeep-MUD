@@ -183,8 +183,8 @@ static int hd_dm_edit_template(creature *player,int count,char token[5][32])
     unsigned char *cache=NULL,*a=(unsigned char *)&before,*b=(unsigned char *)&after;
     const char *name,*cached_name=NULL;
     char audit[32];
-    if (player->class<DM || hd_staff_role(player)!=HD_ROLE_OWNER) {
-        print(player->fd,"Native DM and owner role required for template editing.\n"); return 0;
+    if (player->class<DM || hd_staff_rank(hd_staff_role(player))<hd_staff_rank(HD_ROLE_ADMIN)) {
+        print(player->fd,"Native DM and admin or owner role required for template editing.\n"); return 0;
     }
     if (count==1) {
         print(player->fd,"%s fields (preview by default; append apply to save):\n",token[0]);
@@ -233,7 +233,7 @@ static int hd_dm_edit_template(creature *player,int count,char token[5][32])
             (field->mirror && memcmp(cache+field->mirror,a+field->mirror,field->width))) goto drift;
     }
     snprintf(audit,sizeof audit,"%c%s:%u:%ld",monster?'m':'o',field->code,id,value);
-    if (!hd_staff_authorize_action(player,HD_ROLE_OWNER,"buildtry",player->name,audit)) return 0;
+    if (!hd_staff_authorize_action(player,HD_ROLE_ADMIN,"buildtry",player->name,audit)) return 0;
     result=hd_dm_replace_record(monster,id,a,b);
     if (!result) { print(player->fd,"Template save refused; original table unchanged.\n"); return 0; }
     if (cache) {
