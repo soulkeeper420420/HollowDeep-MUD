@@ -164,6 +164,10 @@ int main(int argc, char **argv)
             r.first_obj=&ot;
             room_before=r; mob_before=mob; object_before=obj;
             run(owner,"*rcheck",dmcommands); has(1,"ROOM CHECK #1000"); has(1,"Traffic 55%"); has(1,"template 903"); has(1,"Exit east -> 1002");
+            run(owner,"*rspawns",dmcommands); has(1,"SPAWN CHECK #1000"); has(1,"Traffic 55%"); has(1,"901"); has(1,"template 903"); has(1,"340 seconds");
+            run(owner,"*rspawns here",dmcommands); has(1,"SPAWN CHECK #1000");
+            run(mod,"*rspawns",dmcommands); has(3,"Native DM required");
+            run(owner,"*rspawns edit",dmcommands); has(1,"Use *rcheck");
             run(owner,"*activec",dmcommands); has(1,"Shore orc"); has(1,"HP 12/20");
             run(owner,"*mcheck orc",dmcommands); has(1,"XP 40 | Gold 8");
             run(owner,"*activeo",dmcommands); has(1,"Steel sword"); has(1,"ground"); has(1,"carried");
