@@ -1,0 +1,27 @@
+SAVED NATIVE TEMPLATE REFERENCE SEARCH
+
+Native DM class required. Each command reads at most 50 saved records.
+
+  *mrefs <monster-id> [start-room]
+  *orefs <object-id> [rooms [start-room]]
+  *orefs <object-id> carry [start-monster]
+
+Examples:
+  *mrefs 901 8950
+  *orefs 912 rooms 8950
+  *orefs 912 carry 900
+
+Monster room searches count wandering and permanent template slots.
+Object room searches count permanent object slots.
+Carry searches count raw matches in native carry slots 2-10 and
+separately report slot 1, which may instead encode a fleeing threshold.
+
+Use the reported Next start value for the next page. Missing or empty
+records and unverified records are counted separately. Malformed files
+and symlinks are not followed. Searches read saved native headers only;
+they do not populate native caches, inspect player files or mutate rooms.
+
+This is NOT a complete world reference audit. Loaded unsaved state,
+serialized instances, scripts, shops, quest metadata, name references
+and custom rarity hooks are not covered. Do not infer that a template
+can safely be renamed or reused from a zero-match page.
