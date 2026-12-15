@@ -1,6 +1,6 @@
 MONSTER BEHAVIOR AND ORDINARY ARMOR WEAR SLOTS
 
-Native DM class and owner authority are required.
+Native DM class and Admin or Owner authority are required.
 
   *mbehavior <id>                        Inspect base behavior flags.
   *mbehavior <id> aggression on|off [apply]
@@ -17,7 +17,7 @@ unchanged. No loot or rarity probabilities are changed.
 
 Supported slots: body, arms, legs, hands, head, feet. Only verified
 ordinary single-slot armor is accepted; weapons, shields, jewelry,
-special or marked equipment are protected. The owner is responsible
+special or marked equipment are protected. The Admin or Owner is responsible
 for the resulting equipment balance. Without apply the edit is a
 preview. Existing items are unchanged.
 
