@@ -28,9 +28,13 @@ qualify. Existing trail rolls are not changed.
 |---|---:|---:|
 | Ordinary wanderer | 15 level-tier trail pieces | 20% |
 | Ordinary wanderer | 4 district rare pieces | 5% |
-| Named guardian | 8 unique signature pieces | 100% |
+| Named guardian | 8 unique signature pieces | 2% |
 
-An ordinary kill yields at most one of the two rewards. The existing rarity
+An ordinary kill yields at most one of the two rewards. A named guardian
+rolls once for its unique signature; there is no guaranteed drop or extra
+roll. The 98% of guardian kills without equipment still give normal XP,
+gold and Bestiary kill credit. The original live trail remains unchanged.
+The existing rarity
 and enchantment rules are reused; the new gear keys do not activate the old
 armor sets. Initial armor and weapon values are proposed balance values,
 not a full level-15 class benchmark.
@@ -48,8 +52,9 @@ reset. If the new book cannot be written, the normal corpse reward is still
 created. No native character, creature or object layouts change.
 
 Native CI compiles the actual old and new death handlers using original
-ELF32 headers, checks all 29 entries and 87 eligible kills with fixed test
-rolls, legacy book preservation, rarity keys, ownership separation, title
+ELF32 headers, checks all 2,900 possible valid equipment rolls across the
+29 entries, 87 eligible kills, exact 2% signature odds, legacy book
+preservation, rarity keys, ownership separation, title
 thresholds and invalid/corrupt record handling. This is not evidence of a
 private multiplayer release.
 
