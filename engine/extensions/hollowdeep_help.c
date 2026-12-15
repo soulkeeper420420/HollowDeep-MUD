@@ -416,7 +416,7 @@ int dmcommands(creature *player, cmd *command)
     if (hd_staff_can_read_game_log(player)) print(player->fd, "log [sessions|deaths] [1-30]\n");
     if (rank >= 2) print(player->fd, "hstaff audit [name] | grant <name> <role> | revoke <name>\nhbuild info | hdm goto <room> | restore\n");
     if (rank == 3) print(player->fd, "hbuild assign <name> <start> [count] | unassign <name> | ranges\nhdm bring <name> | restore <name>\n");
-    if (build == 1) print(player->fd, "BUILDING: hbuild mine | info | create | name | describe | link | unlink\nAliases: *rbuild | *rset | *rdescribe | *link | *blist | *rname | *runlink | *rtraffic | *rspawn | *rperm | *rrespawn | *rpermobj | *rorespawn | *rlevels | *rflagset\nOwners have full-world editing access\n");
+    if (build == 1) print(player->fd, "BUILDING: hbuild mine | info | create | name | describe | link | unlink\nAliases: *rbuild | *rset | *rdescribe | *link | *blist | *rname | *runlink | *rtraffic | *rspawn | *rperm | *rrespawn | *rpermobj | *rorespawn | *rlevels | *rflagset | *xdoor | *xflagset\nOwners have full-world editing access\n");
     else if (build < 0) print(player->fd, "Builder assignments could not be verified. No editing powers are listed.\n");
     if (player->class >= DM) print(player->fd,"LOCAL WORLD INSPECTION: *rcheck | *mcheck | *ocheck | *activec | *activeo | *rspawns | *mtemplate | *otemplate\n");
     if (hd_native_command_allowed(player,262)) print(player->fd,"TEMPLATE STATS: *mset | *oset (preview before apply)\nTEMPLATE CREATION: *mcreate | *ocreate | *mcopy | *ocopy\nTEMPLATE DETAILS: *mloot | *mdescribe | *odescribe\n");
