@@ -52,3 +52,6 @@ Native DMs can also use *otemplate <id> to inspect saved object templates.
 
 Native DM owners: *mset and *oset list editable numeric template stats.
 Preview with template ID, field and value; append apply to save. See help *mset.
+
+Native DM owners can create basic templates and copy approved base stats:
+*mcreate | *ocreate | *mcopy | *ocopy. See help *mcreate.
