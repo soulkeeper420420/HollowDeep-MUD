@@ -38,6 +38,17 @@ jobs:
           updated = mod.dashboard_update(original)
           assert mod.LINK in updated
           assert mod.dashboard_update(updated) == updated
+          homepage = '<html>' + mod.HOME_ANCHOR + '</html>'
+          linked = mod.home_update(homepage)
+          assert mod.HOME_LINK in linked
+          assert mod.home_update(linked) == linked
+          for bad_home in ('<html>no anchor</html>', homepage + homepage):
+              try:
+                  mod.home_update(bad_home)
+              except RuntimeError:
+                  pass
+              else:
+                  raise AssertionError('Unexpected homepage accepted')
           for bad in ('<?php page_end();', '<?php require_admin(); page_end(); page_end();'):
               try:
                   mod.dashboard_update(bad)
