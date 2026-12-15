@@ -22,3 +22,8 @@ Use *dm all to see registered DM commands with help.
   *rspawns [here]                 Current room traffic, random monster slots,
                                   permanent templates and respawn timers.
 This view never spawns, deletes or edits a creature or resets its timer.
+
+  *mtemplate <id>                Inspect the saved base monster template.
+Shows native level, HP/MP, armor, damage, XP, gold and pack size. This reads
+one validated fixed-size native monster record, not a live creature. It
+never populates the native cache or changes a template, spawn or timer.
