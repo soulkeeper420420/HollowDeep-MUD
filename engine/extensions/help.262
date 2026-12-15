@@ -1,4 +1,4 @@
-TEMPLATE EDITORS - Native DM and owner role required
+TEMPLATE EDITORS - Native DM and Admin or Owner role required
 
   *mset                         List editable monster fields and limits.
   *oset                         List editable object fields and limits.
@@ -13,8 +13,11 @@ Examples:
   *oset 901 value 250 apply
 
 Monster fields: hp, mp, level, experience, gold, armor, thaco,
-ndice, sdice, pdice and numwander (pack size).
+ndice, sdice, pdice, numwander (pack size), strength, dexterity,
+constitution, intelligence and piety. Aliases: xp, pack.
 Object fields: value, weight, armor, ndice, sdice, pdice, adjustment.
+Ordinary equipment also supports durability (1-1000); both saved uses
+and maximum uses are updated.
 The command's field list shows the conservative supported ranges.
 
 HP/MP update both saved maximum and current template values.
@@ -50,7 +53,29 @@ armor, not special items or consumables. Flags, scripts, quest hooks,
 loot tables, rarity/set metadata and pointers are never copied.
 Only an already allocated, all-zero, uncached slot can be used; missing
 files and malformed or occupied slots are rejected. No table expansion.
-An owner must verify that the destination ID is not referenced by any
+An Admin or Owner must verify that the destination ID is not referenced by any
 existing room, loot table, shop or script. These commands do not perform
 a full world reference scan. Preview first; append apply to save.
 New templates are not spawned, granted, or placed by these commands.
+
+TEMPLATE DESCRIPTIONS AND ORDINARY CARRY SLOTS
+
+  *mdescribe <id>                    Read saved monster description.
+  *odescribe <id>                    Read saved object description.
+  *mdescribe <id> preview <text>      Preview literal text.
+  *mdescribe <id> apply <text>        Save literal text.
+  *odescribe <id> preview|apply <text>
+
+Descriptions accept 1-79 letters, digits, spaces and basic punctuation.
+Capitalization is preserved. Scripted/special descriptions are protected.
+Names, keywords, flags and existing instances are unchanged.
+
+  *mloot <monster-id>                 Read native carry slots.
+  *mloot <id> <slot 2-10> <object-id|0> [apply]
+
+Slot 1 is protected because it can represent a fleeing threshold.
+Only basic monsters and eligible ordinary equipment are supported.
+Marked, quest or special equipment, unverified entries and duplicate IDs
+are refused. Zero clears a supported entry. Preview is the default.
+These are native carry slots, not percentage drop chances. Dedicated rare
+and unique drop hooks and their probabilities are unchanged.
