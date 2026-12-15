@@ -16,7 +16,7 @@ from test_runtime import (PLAIN_PROMPT, SmokeFailure, available_port, connect,
                           help_pattern, stop, wait_for_completed_quit)
 
 DENIED = 'Native caretaker/DM permission required'
-INSPECT = ('*rcheck', '*mcheck', '*ocheck', '*activec', '*activeo', '*rspawns', '*mtemplate')
+INSPECT = ('*rcheck', '*mcheck', '*ocheck', '*activec', '*activeo', '*rspawns', '*mtemplate', '*otemplate')
 BUILD = ('*rbuild', '*rset', '*rdescribe', '*link', '*blist', '*rname', '*runlink', '*rtraffic', '*rspawn', '*rperm', '*rrespawn')
 MOD = ('*boot', '*mute', '*unmute')
 
@@ -53,6 +53,22 @@ def replay(args):
         with template_path.open('r+b' if template_path.exists() else 'w+b') as stream:
             stream.seek(len(record))
             stream.write(record)
+        object_source = base / 'object-fixture.c'
+        object_source.write_text(
+            '#include "mstruct.h"\n#include <stdio.h>\n#include <string.h>\n'
+            'int main(void) { object o={0}; strcpy(o.name,"Replay amber blade"); '
+            'strcpy(o.key[0],"blade"); o.value=123; o.ndice=2; o.sdice=6; '
+            'return fwrite(&o,sizeof o,1,stdout)!=1; }\n')
+        object_compiler = base / 'object-fixture'
+        subprocess.run([args.cc, '-I', str(world / manage.SOURCE_DIR), str(object_source),
+                        '-o', str(object_compiler)], check=True, timeout=60)
+        item = subprocess.check_output([str(object_compiler)])
+        if len(item) != 352:
+            raise SmokeFailure('unexpected native object record size')
+        item_path = world / 'objmon/o09'
+        with item_path.open('r+b' if item_path.exists() else 'w+b') as stream:
+            stream.seek(len(item))
+            stream.write(item)
         executable = world / manage.SOURCE_DIR / 'frp.new'
         if executable.read_bytes()[:5] != b'\x7fELF\x01':
             raise SmokeFailure('expected ELF32 build')
@@ -96,6 +112,8 @@ def replay(args):
                 admin.command('*dmhelp link', help_pattern('HBUILD - Assigned world-building ranges', 'Your assignments, or all (owner only).'), paginate=True, empty_page_eof=True)
                 owner.command('*mtemplate 901', ('MONSTER TEMPLATE #901', 'Replay shore crab', 'XP 40 | Gold 8'))
                 mod.command('*mtemplate 901', DENIED)
+                owner.command('*otemplate 901', ('OBJECT TEMPLATE #901', 'Replay amber blade', 'Value 123 gold'))
+                mod.command('*otemplate 901', DENIED)
                 owner.command('*cflags monster', 'Matching flags:')
                 owner.command('*cflags player', re.compile(r'Active flags:|No matching flags\.'))
                 mod.command('*cflags monster nobody', 'Native DM required')
