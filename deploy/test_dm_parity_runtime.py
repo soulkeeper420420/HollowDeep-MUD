@@ -16,8 +16,8 @@ from test_runtime import (PLAIN_PROMPT, SmokeFailure, available_port, connect,
                           help_pattern, stop, wait_for_completed_quit)
 
 DENIED = 'Native caretaker/DM permission required'
-INSPECT = ('*rcheck', '*mcheck', '*ocheck', '*activec', '*activeo', '*rspawns')
-BUILD = ('*rbuild', '*rset', '*rdescribe', '*link', '*blist', '*rname', '*runlink', '*rtraffic')
+INSPECT = ('*rcheck', '*mcheck', '*ocheck', '*activec', '*activeo', '*rspawns', '*mtemplate')
+BUILD = ('*rbuild', '*rset', '*rdescribe', '*link', '*blist', '*rname', '*runlink', '*rtraffic', '*rspawn')
 MOD = ('*boot', '*mute', '*unmute')
 
 
@@ -41,6 +41,18 @@ def replay(args):
         world = manage.prepare_archive(args.archive.resolve(), base / 'world', 'Realmkeeper')
         subprocess.run([sys.executable, str(ROOT / 'engine/manage.py'), 'build',
                         '--work', str(world), '--cc', args.cc], check=True, timeout=240)
+        # Emit a deterministic native monster record only in the disposable world.
+        compiler = base / 'native-records'
+        subprocess.run([args.cc, '-I', str(world / manage.SOURCE_DIR),
+                        str(ROOT / 'deploy/oceancrest-native-records.c'), '-o', str(compiler)],
+                       check=True, timeout=60)
+        record = subprocess.check_output([str(compiler), 'monster', 'Replay shore crab', 'crab',
+                                           'A synthetic crab.', '3', '24', '40', '8', '1', '4',
+                                           '10', '18', '0'])
+        template_path = world / 'objmon/m09'
+        with template_path.open('r+b' if template_path.exists() else 'w+b') as stream:
+            stream.seek(len(record))
+            stream.write(record)
         executable = world / manage.SOURCE_DIR / 'frp.new'
         if executable.read_bytes()[:5] != b'\x7fELF\x01':
             raise SmokeFailure('expected ELF32 build')
@@ -69,7 +81,7 @@ def replay(args):
                                 '*rdescribe No', '*link north 2', '*blist',
                                 '*boot Smokefriend', '*mute Smokefriend 1', '*unmute Smokefriend',
                                 '*rcheck', '*mcheck nobody', '*ocheck nothing', '*activec', '*activeo',
-                                '*rname No', '*runlink north', '*rtraffic 100', '*rspawns'):
+                                '*rname No', '*runlink north', '*rtraffic 100', '*rspawns', '*mtemplate 901', '*rspawn 1 901'):
                     admin.command(command, DENIED)
                 admin.command('save', 'Player saved.')
                 mod.command('save', 'Player saved.')
@@ -82,6 +94,8 @@ def replay(args):
                 owner.command('*dmhelp rcheck', help_pattern('DM WORLD INSPECTION', 'Read-only, native DM class required'), paginate=True)
                 mod.command('*dmhelp rcheck', 'No matching DM help available')
                 admin.command('*dmhelp link', help_pattern('HBUILD - Assigned world-building ranges', 'Your assignments, or all (owner only).'), paginate=True, empty_page_eof=True)
+                owner.command('*mtemplate 901', ('MONSTER TEMPLATE #901', 'Replay shore crab', 'XP 40 | Gold 8'))
+                mod.command('*mtemplate 901', DENIED)
                 owner.command('*cflags monster', 'Matching flags:')
                 owner.command('*cflags player', re.compile(r'Active flags:|No matching flags\.'))
                 mod.command('*cflags monster nobody', 'Native DM required')
@@ -114,6 +128,14 @@ def replay(args):
                 owner.command('hdm goto 8998', 'Teleported Realmkeeper to room 8998')
                 owner.command('*rcheck here', ('ROOM CHECK #8998: Hall of DM Parity', 'Exit north -> 8999', 'Traffic 65%'))
                 owner.command('*rspawns here', ('SPAWN CHECK #8998', 'Traffic 65%', 'Random monster slots:', 'Permanent templates:'))
+                admin.command('*rtraffic 0', 'traffic 0% saved')
+                admin.command('*rspawn 10 901', 'slot 10 template 901 saved')
+                admin.command('*rspawn', 'slot 10: 901')
+                admin.command('*rspawn 10 0', 'slot 10 template 0 saved')
+                admin.command('*rspawn 10 901', 'slot 10 template 901 saved')
+                admin.command('*rspawn 11 901', 'Use *rspawn')
+                mod.command('*rspawn 10 0', DENIED)
+                owner.command('*rspawns', ('Traffic 0%', 'Random monster slots: 901'))
                 admin.command('*rspawns', DENIED)
                 owner.command('*activec', 'No local entries.')
                 owner.command('*activeo', re.compile(r'No local entries\.|GROUND AND OWN OBJECTS'))
@@ -149,8 +171,9 @@ def replay(args):
                 process = launch()
                 owner = join(2, 'Realmkeeper', owner=True, existing=True)
                 owner.command('hdm goto 8998', 'Teleported Realmkeeper to room 8998')
-                owner.command('*rcheck', ('Hall of DM Parity', 'Exit north -> 8999', 'Traffic 65%'))
-                owner.command('*rspawns', ('SPAWN CHECK #8998', 'Traffic 65%'))
+                owner.command('*rcheck', ('Hall of DM Parity', 'Exit north -> 8999', 'Traffic 0%'))
+                owner.command('*rspawns', ('SPAWN CHECK #8998', 'Traffic 0%', 'Random monster slots: 901'))
+                owner.command('*rspawn', 'slot 10: 901')
                 owner.command('look', 'A quiet hall for testing command aliases.')
                 owner.command('hstaff list', 'Smokefriend: mod')
                 admin = join(0, 'Smokehero', existing=True)
