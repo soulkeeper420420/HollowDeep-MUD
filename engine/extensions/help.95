@@ -41,3 +41,6 @@ Native DM-only local inspection: *rcheck, *mcheck, *ocheck, *activec, *activeo, 
 Range-limited Admin/Owner aliases: *rname, *runlink, *rtraffic.
 The new builder/moderation aliases use role-based permissions; original
 native powers still require the native class and legacy restrictions.
+
+Phase 3: *mtemplate <id> (native DM only) and *rspawn [slot template]
+(Admin/Owner, assigned room only). See help *mtemplate and help *rspawn.
