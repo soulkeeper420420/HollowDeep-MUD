@@ -40,7 +40,7 @@ SIGNATURE = [
     ("Keelpinch gauntlets", "keelglove", "HANDS", "ARMOR", 0, 0, 4),
     ("Lockjaw pier sabre", "locksabre", "WIELD", "SHARP", 9, 2, 0),
     ("Fenwick toll ring", "fenring", "FINGER", "ARMOR", 0, 0, 5),
-    ("Rootmaw bark shield", "rootshield", "HELD", "ARMOR", 0, 0, 6),
+    ("Rootmaw barkguard", "rootguard", "BODY", "ARMOR", 0, 0, 6),
     ("Coalheart warhammer", "coalhammer", "WIELD", "BLUNT", 11, 3, 0),
     ("Stormreave crown", "stormcrown", "HEAD", "ARMOR", 0, 0, 8),
 ]
