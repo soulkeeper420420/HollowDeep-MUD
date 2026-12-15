@@ -1,7 +1,7 @@
 name: Verify DM parity through native game connections
 on:
   push:
-    branches: [feature/dm-command-parity-replay, feature/dm-command-parity-phase2, feature/dm-command-parity-phase3, feature/dm-command-parity-phase4, feature/dm-command-parity-phase5, feature/dm-command-parity-phase6, feature/dm-command-parity-phase7, feature/dm-command-parity-phase8, feature/dm-command-parity-phase9]
+    branches: [feature/dm-command-parity-replay, feature/dm-command-parity-phase2, feature/dm-command-parity-phase3, feature/dm-command-parity-phase4, feature/dm-command-parity-phase5, feature/dm-command-parity-phase6, feature/dm-command-parity-phase7, feature/dm-command-parity-phase8, feature/dm-command-parity-phase9, feature/dm-command-parity-phase10]
 permissions:
   contents: read
 jobs:
