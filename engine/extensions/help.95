@@ -37,6 +37,7 @@ Atlas-style command reference:
   *dmhelp <command>           Exact native command help (star optional).
   *cflags player [page]       Your active player flags.
   *cflags monster [keyword|page] [page]  Monster flag reference/inspection.
-Native DM-only local inspection: *rcheck, *mcheck, *ocheck, *activec, *activeo.
+Native DM-only local inspection: *rcheck, *mcheck, *ocheck, *activec, *activeo, *rspawns.
+Range-limited Admin/Owner aliases: *rname, *runlink, *rtraffic.
 The new builder/moderation aliases use role-based permissions; original
 native powers still require the native class and legacy restrictions.
