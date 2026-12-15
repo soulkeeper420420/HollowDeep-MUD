@@ -44,3 +44,6 @@ native powers still require the native class and legacy restrictions.
 
 Phase 3: *mtemplate <id> (native DM only) and *rspawn [slot template]
 (Admin/Owner, assigned room only). See help *mtemplate and help *rspawn.
+
+Phase 4: *rperm and *rrespawn configure permanent slots and preserve timers
+(Admin/Owner, assigned quiet room). See help *rperm.
