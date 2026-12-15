@@ -71,8 +71,57 @@ python3 -B deploy/stage_outskirts_bestiary.py "$BESTIARY_PARENT_MANIFEST" "$NEW_
 
 This produces a private successor with only global.c, creature.c and the
 native executable changed. It does not install the world or executable.
-Before activation, complete the private outskirts world replay and guarded
-installation, then verify the actual installed world and new executable
-with separate disposable character kill, loot, restart, and old/new
-collection checks. A receipt-gated native activation adapter and publication
-must follow that evidence. Never publish these commands as live before then.
+
+## Combined release handoff
+
+Full website and native CI, including all 2,900 equipment-roll cases and
+87 eligible kill records, passed for the 2% drop-rate candidate in run
+49430285042. The follow-up combined release gate must also pass CI and
+private host replay.
+
+Stage the four-district world separately using the independently reviewed
+entrance pins documented in OCEANCREST_OUTSKIRTS.md. Both candidates must
+match the same live Bestiary predecessor. Do not activate the world first
+if using the combined procedure. Independently review the exact world and
+engine manifest SHA-256 values.
+
+From the authorized private native host, run the combined replay:
+
+```sh
+python3 -B deploy/replay_outskirts_combined.py \
+    "$BESTIARY_PARENT_MANIFEST" "$WORLD_CANDIDATE" "$NEW_CANDIDATE" "$REPLAY" \
+    --parent-sha256 "$REVIEWED_PARENT_SHA" \
+    --rooms-sha256 "$WORLD_MANIFEST_SHA" \
+    --engine-sha256 "$ENGINE_MANIFEST_SHA"
+```
+
+The driver creates a fresh mount/network/PID namespace and a loopback-only
+disposable realm. It checks all four route walks, natural pack arrival,
+all eight guardians, representative native melee rewards, death timer,
+single respawn and collection persistence. A synthetic original Bestiary
+record must remain byte-identical. New kills and observed gear must belong
+only to the test character and persist across restart. No real player's
+records are copied. The exact 2% odds are checked by the native harness;
+the actual gameplay replay does not force a signature to drop.
+
+Independently review the resulting receipt and its SHA-256. Then verify
+the whole 29-file release without making changes:
+
+```sh
+python3 -B deploy/activate_outskirts_combined.py \
+    "$BESTIARY_PARENT_MANIFEST" "$WORLD_CANDIDATE" "$NEW_CANDIDATE" \
+    "$REPLAY/result.json" "$HELPERS" \
+    --parent-sha256 "$REVIEWED_PARENT_SHA" \
+    --rooms-sha256 "$WORLD_MANIFEST_SHA" \
+    --engine-sha256 "$ENGINE_MANIFEST_SHA" \
+    --receipt-sha256 "$RECEIPT_SHA"
+```
+
+Only after private replay and release review may the authorized operator
+add --apply. This delegates to the existing locked empty-realm installer,
+checks both candidates and the replay again under the lock, and uses one
+backup/rollback-protected installation for the 26 world files and three
+native targets. A stale world or executable, incomplete receipt or active
+realm is a hard stop. Verify the installed hashes and server operation
+before publishing website and Discord live notices. No private replay
+or activation is claimed by this source candidate.
