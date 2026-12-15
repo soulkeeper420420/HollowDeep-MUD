@@ -17,7 +17,7 @@ from test_runtime import (PLAIN_PROMPT, SmokeFailure, available_port, connect,
 
 DENIED = 'Native caretaker/DM permission required'
 INSPECT = ('*rcheck', '*mcheck', '*ocheck', '*activec', '*activeo', '*rspawns', '*mtemplate', '*otemplate')
-BUILD = ('*rbuild', '*rset', '*rdescribe', '*link', '*blist', '*rname', '*runlink', '*rtraffic', '*rspawn', '*rperm', '*rrespawn')
+BUILD = ('*rbuild', '*rset', '*rdescribe', '*link', '*blist', '*rname', '*runlink', '*rtraffic', '*rspawn', '*rperm', '*rrespawn', '*rpermobj', '*rorespawn')
 MOD = ('*boot', '*mute', '*unmute')
 EDIT = ('*mset', '*oset', '*mcreate', '*ocreate', '*mcopy', '*ocopy', '*mloot', '*mdescribe', '*odescribe')
 
@@ -103,7 +103,7 @@ def replay(args):
                                 '*rdescribe No', '*link north 2', '*blist',
                                 '*boot Smokefriend', '*mute Smokefriend 1', '*unmute Smokefriend',
                                 '*rcheck', '*mcheck nobody', '*ocheck nothing', '*activec', '*activeo',
-                                '*rname No', '*runlink north', '*rtraffic 100', '*rspawns', '*mtemplate 901', '*rspawn 1 901', '*rperm 1 901 3600', '*rrespawn 1 3600'):
+                                '*rname No', '*runlink north', '*rtraffic 100', '*rspawns', '*mtemplate 901', '*rspawn 1 901', '*rperm 1 901 3600', '*rrespawn 1 3600', '*rpermobj 1 912 3600', '*rorespawn 1 3600'):
                     admin.command(command, DENIED)
                 admin.command('save', 'Player saved.')
                 mod.command('save', 'Player saved.')
@@ -223,6 +223,18 @@ def replay(args):
                 timer = re.search(r'slot 1: template 901 \| interval 3600 seconds \| last timer (\d+)', initial).group(1)
                 owner.command('*rrespawn 1 7200', re.compile(r'last timer\s+preserved'))
                 owner.command('*rperm', f'slot 1: template 901 | interval 7200 seconds | last timer {timer}')
+                mod.command('*rpermobj 1 912 3600', DENIED)
+                owner.command('*rpermobj 1 911 3600', 'protected')
+                owner.command('*rpermobj 1 912 299', 'Use *rpermobj')
+                owner.command('*rpermobj 1 912 3600', 'Object slot 1 template 912 saved')
+                owner.command('*rpermobj 2 912 3600', 'conflicts by name')
+                owner.command('*rpermobj 1 clear', 'Object slot 1 cleared and saved')
+                owner.command('*rpermobj 1 912 3600', 'Object slot 1 template 912 saved')
+                obj_initial = owner.command('*rpermobj', 'slot 1: template 912 | interval 3600 seconds')
+                obj_timer = re.search(r'slot 1: template 912 \| interval 3600 seconds \| last timer (\d+)', obj_initial).group(1)
+                owner.command('*rorespawn 1 7200', re.compile(r'last timer\s+preserved'))
+                owner.command('*rpermobj', f'slot 1: template 912 | interval 7200 seconds | last timer {obj_timer}')
+                owner.command('*rspawns', ('Permanent object templates:', 'object slot 1: template 912'))
                 owner.command('hdm goto 8998', 'Teleported Realmkeeper to room 8998')
                 print('PASS: actual room aliases, assigned ranges and read-only native inspection', flush=True)
 
@@ -258,6 +270,8 @@ def replay(args):
                 owner.command('look', 'A quiet hall for testing command aliases.')
                 owner.command('hdm goto 8999', 'Teleported Realmkeeper to room 8999')
                 owner.command('*rperm', f'slot 1: template 901 | interval 7200 seconds | last timer {timer}')
+                owner.command('*rpermobj', f'slot 1: template 912 | interval 7200 seconds | last timer {obj_timer}')
+                owner.command('*rspawns', ('Permanent object templates:', 'object slot 1: template 912'))
                 owner.command('*mtemplate 901', ('HP 80/80', 'XP 150 | Gold 8'))
                 owner.command('*otemplate 901', 'Value 250 gold')
                 owner.command('*mtemplate 910', ('harbor crab', 'HP 12/12'))
