@@ -90,7 +90,9 @@ def encounters():
                 mobs.append(mob)
                 row["boss" if permanent else "wander"]=mob
             rows.append(row)
-    if len(rows)!=21 or len(mobs)!=29 or len({m["name"] for m in mobs})!=29:
+    if (len(rows)!=21 or len(mobs)!=29 or len({m["name"] for m in mobs})!=29 or
+            sum(row["wander"]["pack"] > 1 for row in rows) != 12 or
+            sum("boss" in row for row in rows) != 8):
         raise ValueError("Encounter inventory changed")
     return rows,mobs
 
@@ -144,11 +146,19 @@ def access_routes(world):
                        if native._name(e[:20]).casefold() == direction]
             if len(matches) != 1 or not 1000 <= matches[0] < 1200:
                 raise ValueError(f"Reviewed city walk changed: {number} {direction}")
+            origin, origin_name = number, native._name(raw[2:82])
             number = matches[0]
             raw = read_room(world, number)
             street_hashes[path(number)] = native.digest(raw)
+            reverse, _ = native._exits(number, raw)
+            reverse = [native._name(e[:20]) for e in reverse
+                       if struct.unpack_from("<h", e, 20)[0] == origin]
+            if len(reverse) != 1:
+                raise ValueError(f"Reviewed return walk changed: {number} to {origin}")
             steps.append(dict(direction=direction, room=number,
-                              name=native._name(raw[2:82])))
+                              name=native._name(raw[2:82]),
+                              return_direction=reverse[0], return_room=origin,
+                              return_name=origin_name))
         if number != entry or steps[-1]["name"] != name:
             raise ValueError("Route no longer reaches the reviewed city intersection: " + route)
         routes[route] = steps
