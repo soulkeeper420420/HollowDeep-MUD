@@ -1,4 +1,4 @@
-/* Read one stock-native monster template without involving the live caches.
+/* Read one stock-native monster or object template without involving the live caches.
  * The file/table layout is the same as the pinned Oceancrest world compiler.
  * Serialized pointers are never dereferenced or passed to runtime routines. */
 #ifndef HD_DM_TEMPLATES_H
@@ -57,6 +57,31 @@ static inline int hd_dm_monster_template(unsigned id, creature *out)
     close(fd);
     return n==(ssize_t)sizeof *out && out->type==MONSTER &&
            out->level>0 && out->hpmax>0 &&
+           hd_dm_template_text(out->name,sizeof out->name) &&
+           hd_dm_template_text(out->key[0],sizeof out->key[0]);
+}
+static inline int hd_dm_object_template(unsigned id, object *out)
+{
+    char name[32];
+    struct stat st;
+    int dir,fd;
+    ssize_t n;
+    off_t offset;
+    if (!id || id>=OMAX || sizeof(void*)!=4 || sizeof(long)!=4 ||
+        sizeof(object)!=352 || OFILESIZE!=100) return 0;
+    dir=open(OBJPATH,O_RDONLY|O_DIRECTORY|O_NOFOLLOW);
+    if (dir<0) return 0;
+    snprintf(name,sizeof name,"o%02u",id/OFILESIZE);
+    fd=openat(dir,name,O_RDONLY|O_NOFOLLOW|O_NONBLOCK);
+    close(dir);
+    if (fd<0) return 0;
+    offset=(off_t)(id%OFILESIZE)*sizeof *out;
+    if (fstat(fd,&st) || !S_ISREG(st.st_mode) || st.st_size<offset+(off_t)sizeof *out) {
+        close(fd); return 0;
+    }
+    do { n=pread(fd,out,sizeof *out,offset); } while (n<0 && errno==EINTR);
+    close(fd);
+    return n==(ssize_t)sizeof *out &&
            hd_dm_template_text(out->name,sizeof out->name) &&
            hd_dm_template_text(out->key[0],sizeof out->key[0]);
 }
