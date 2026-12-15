@@ -68,7 +68,11 @@ static void call(creature *player, const char *line)
     snprintf(command.fullstr, sizeof(command.fullstr), "%s", line);
     output[0] = 0;
     /* Deliberately omit the native tokens: handlers must parse literal text. */
-    if (!strncmp(line, "hbuild", 6)) hbuild(player, &command);
+    if (!strncmp(line, "hbuild", 6) || !strncmp(line,"*rbuild",7) ||
+        !strncmp(line,"*rset",5) || !strncmp(line,"*rdescribe",10) ||
+        !strncmp(line,"*link",5) || !strncmp(line,"*blist",6)) hbuild(player,&command);
+    else if (!strncmp(line,"*boot",5) || !strncmp(line,"*mute",5) ||
+             !strncmp(line,"*unmute",7)) hmoderate(player,&command);
     else if (line[0] == '*' || !strncmp(line, "hbonus", 6)) hbonus(player, &command);
     else if (!strncmp(line, "hdm", 3)) hdm(player, &command);
     else if (!strncmp(line, "hmoderate", 9)) hmoderate(player, &command);
@@ -129,6 +133,14 @@ int main(int argc, char **argv)
     call(&implementor, "hmoderate mute Ownerhero 1"); contains("below your own");
     call(&implementor, "hmoderate mute Visitor 1"); contains("muted for 1");
     call(&implementor, "hmoderate unmute Visitor"); contains("may chat again");
+    call(&visitor,"*mute Modhero 1"); contains("Moderator permission");
+    call(&implementor,"*mute Adminhero 1"); contains("below your own");
+    call(&implementor,"*mute Visitor 2"); contains("muted for 2");
+    call(&implementor,"*unmute Visitor"); contains("may chat again");
+    call(&implementor,"*mute Visitor 1441"); contains("1-1440");
+    call(&implementor,"*boot Adminhero"); contains("below your own");
+    call(&implementor,"*boot Visitor"); contains("disconnected through the engine");
+    call(&implementor,"*boot Visitor extra"); contains("Use *boot");
     call(&admin, "hmoderate mute Implhero 1"); contains("muted for 1");
     call(&admin, "hmoderate unmute Implhero"); contains("may chat again");
     call(&implementor, "hdm restore"); contains("Admin permission");
@@ -141,6 +153,10 @@ int main(int argc, char **argv)
     call(&founder, "hbuild assign Adminhero 10 11"); contains("10-20 (11 rooms)");
     call(&founder, "hbuild assign Adminhero 8999 1"); contains("8999-8999");
     call(&admin, "hbuild assign Visitor 8000"); contains("Owner permission");
+    call(&admin,"*blist"); contains("10-20");
+    call(&admin,"*blist all"); contains("Owner permission");
+    call(&founder,"*blist all"); contains("Adminhero");
+    call(&moderator,"*rbuild info"); contains("Admin permission");
     call(&visitor, "hbuild info"); contains("Admin permission");
     call(&moderator, "hbuild info"); contains("Admin permission");
     call(&moderator, "hbuild create 8000"); contains("Admin permission"); check(writes == 0);
@@ -148,15 +164,17 @@ int main(int argc, char **argv)
     before = admin;
     call(&admin, "hbuild name The Hall of 42 Candles"); contains("name saved"); disk_name("The Hall of 42 Candles");
     check(!memcmp(&before, &admin, sizeof(admin)));
-    call(&admin, "hbuild describe The road is long and full of wonders."); contains("describe saved");
+    call(&admin, "*rdescribe The road is long and full of wonders."); contains("describe saved");
     check(!strcmp(first.long_desc, "The road is long and full of wonders.\n"));
+    call(&admin,"*rset name The Hall of 42 Candles"); contains("name saved");
+    call(&visitor,"*rdescribe Forbidden edit"); contains("Admin permission");
     fail_write = 1;
     call(&admin, "hbuild name Broken save"); contains("not applied");
     check(!strcmp(first.name, "The Hall of 42 Candles")); disk_name("The Hall of 42 Candles");
     call(&admin, "hbuild describe Failed description"); contains("not applied");
     check(!strcmp(first.long_desc, "The road is long and full of wonders.\n"));
     fail_write = 0;
-    call(&admin, "hbuild create 8999"); contains("Created room 8999");
+    call(&admin, "*rbuild create 8999"); contains("Created room 8999");
     call(&admin, "hbuild create 8999"); contains("already exists");
     previous_writes = writes;
     call(&admin, "hbuild create 9000"); contains("exact syntax");
@@ -167,7 +185,7 @@ int main(int argc, char **argv)
     memset(overlong + 12, 'a', 80); overlong[92] = 0;
     call(&admin, overlong); contains("1-79");
     call(&admin, "hbuild name Bad\033[31m"); contains("printable"); check(writes == previous_writes);
-    call(&admin, "hbuild link north 20"); contains("one-way");
+    call(&admin, "*link north 20"); contains("one-way");
     check(first.first_ext && first.first_ext->ext->room == 20 && !second.first_ext);
     call(&admin, "hbuild link north 10"); contains("already exists"); check(first.first_ext->ext->room == 20);
     fail_write = 1;
