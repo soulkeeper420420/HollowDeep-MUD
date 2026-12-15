@@ -81,3 +81,13 @@ are refused. Edits require no other players, monsters, ground objects or
 combat in the room. Creation begins the first eligibility timer; native
 room processing decides when the item appears. Changes do not grant,
 remove or immediately spawn an object. Existing rare item rules are unchanged.
+
+Room entry and environmental controls (assigned quiet room):
+  *rlevels              Show the saved minimum and maximum entry levels.
+  *rlevels <min> <max>  Set bounds from 0-25, with zero unrestricted.
+  *rflagset             Show editable environmental flags.
+  *rflagset <flag> on|off
+Supported flags: indoors, dark-always, dark-night. Turn off the other
+darkness flag before enabling one. Changes are audited and saved atomically.
+No other players, monsters or combat may be present during an edit.
+Other native room and exit flags are not changed by these commands.
