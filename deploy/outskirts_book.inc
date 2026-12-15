@@ -18,6 +18,7 @@ static const struct out_entry {
 /* GENERATED_ENTRIES */
 };
 #define OUT_COUNT 29
+#define OUT_SIGNATURE_CHANCE 2
 struct out_book {
     uint32_t version,kills[OUT_COUNT],drops[OUT_COUNT],checksum;
 };
@@ -104,6 +105,7 @@ static unsigned out_reward(const creature *m,int i,int roll,object *item) {
     if(i<0 || i>=OUT_COUNT || roll<1 || roll>100) return 0;
     e=&out_entries[i];
     if(e->permanent) {
+        if(roll>OUT_SIGNATURE_CHANCE) return 0;
         choice=&out_signature[e->signature]; grade=4;
     } else if(roll<=5) {
         choice=&out_rare[e->district]; grade=2;
@@ -120,8 +122,9 @@ static int out_record_kill(creature *m,creature *p) {
     object reward,*copy;
     unsigned seen,fresh;
     if(i<0) return 0;
-    /* One ordinary reward roll, identical odds to the old trail. Reuse
-     * original rarity keys/affixes and attach only to the existing corpse. */
+    /* One equipment roll: 20% trail and 5% rare for ordinary wanderers,
+     * 2% signature for named guardians. No guaranteed or extra unique roll.
+     * Reuse original rarity keys/affixes and the existing corpse. */
     seen=out_reward(m,i,mrand(1,100),&reward);
     if(seen) {
         copy=malloc(sizeof *copy);
