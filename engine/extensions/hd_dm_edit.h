@@ -180,6 +180,8 @@ static int hd_dm_edit_template(creature *player,int count,char token[5][32])
     if ((count!=4 && count!=5) || (count==5 && strcmp(token[4],"apply")) ||
         !hd_dm_number(token[1],monster?CMAX-1:OMAX-1,&id) || !id) goto usage;
     apply=count==5;
+    if (monster && !strcmp(token[2],"xp")) strcpy(token[2],"experience");
+    if (monster && !strcmp(token[2],"pack")) strcpy(token[2],"numwander");
     for (i=0;i<n;i++) if (!strcmp(token[2],fields[i].name)) { field=fields+i; break; }
     if (!field || !hd_dm_stat_number(token[3],field->high,&value) || value<field->low) goto usage;
     if (monster) {
@@ -195,6 +197,10 @@ static int hd_dm_edit_template(creature *player,int count,char token[5][32])
     old=hd_dm_scalar(a,field->offset,field->width);
     hd_dm_put(b,field->offset,field->width,value);
     if (field->mirror) hd_dm_put(b,field->mirror,field->width,value);
+    if ((!strcmp(field->name,"ndice") || !strcmp(field->name,"sdice")) &&
+        (monster ? (after.m.ndice>0 && after.m.sdice<1) : (after.o.ndice>0 && after.o.sdice<1))) {
+        print(player->fd,"Positive damage dice require at least one side. Edit refused.\n"); return 0;
+    }
     if (!memcmp(a,b,width)) { print(player->fd,"Template stat already set; unchanged.\n"); return 0; }
     print(player->fd,"%s template %u: %.79s | %s %ld -> %ld\n",
         monster?"Monster":"Object",id,name,field->name,old,value);
