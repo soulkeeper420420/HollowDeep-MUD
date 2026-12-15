@@ -30,7 +30,7 @@ static int hd_dm_commit_detail(creature *player,int monster,unsigned id,
     if (cache && (memcmp(cache,a,80) || memcmp(cache+offset,a+offset,length))) {
         print(player->fd,"Cached template differs from saved base; edit refused.\n"); return 0;
     }
-    if (!hd_staff_authorize_action(player,HD_ROLE_OWNER,"buildtry",player->name,audit)) return 0;
+    if (!hd_staff_authorize_action(player,HD_ROLE_ADMIN,"buildtry",player->name,audit)) return 0;
     result=hd_dm_replace_record(monster,id,before,after);
     if (!result) {
         print(player->fd,"Template save refused; original table unchanged.\n"); return 0;
@@ -51,8 +51,8 @@ static int hd_dm_behavior(creature *player,int count,char token[5][32])
     int enable;
     const char *field;
     char audit[32];
-    if (player->class<DM || hd_staff_role(player)!=HD_ROLE_OWNER) {
-        print(player->fd,"Native DM and owner role required for behavior editing.\n"); return 0;
+    if (player->class<DM || hd_staff_rank(hd_staff_role(player))<hd_staff_rank(HD_ROLE_ADMIN)) {
+        print(player->fd,"Native DM and admin or owner role required for behavior editing.\n"); return 0;
     }
     if ((count!=2 && count!=4 && count!=5) ||
         !hd_dm_number(token[1],CMAX-1,&id) || !id) goto usage;
@@ -116,8 +116,8 @@ static int hd_dm_wearslot(creature *player,int count,char token[5][32])
     size_t i;
     const char *old;
     char audit[32];
-    if (player->class<DM || hd_staff_role(player)!=HD_ROLE_OWNER) {
-        print(player->fd,"Native DM and owner role required for wear-slot editing.\n"); return 0;
+    if (player->class<DM || hd_staff_rank(hd_staff_role(player))<hd_staff_rank(HD_ROLE_ADMIN)) {
+        print(player->fd,"Native DM and admin or owner role required for wear-slot editing.\n"); return 0;
     }
     if (count==1) goto usage;
     if ((count!=2 && count!=3 && count!=4) ||
@@ -153,8 +153,8 @@ static int hd_dm_loot(creature *player,int count,char token[5][32])
     object item;
     unsigned id,slot,target,i;
     char audit[32];
-    if (player->class<DM || hd_staff_role(player)!=HD_ROLE_OWNER) {
-        print(player->fd,"Native DM and owner role required for loot editing.\n"); return 0;
+    if (player->class<DM || hd_staff_rank(hd_staff_role(player))<hd_staff_rank(HD_ROLE_ADMIN)) {
+        print(player->fd,"Native DM and admin or owner role required for loot editing.\n"); return 0;
     }
     if ((count!=2 && count!=4 && count!=5) ||
         !hd_dm_number(token[1],CMAX-1,&id) || !id) goto usage;
@@ -225,8 +225,8 @@ static int hd_dm_description(creature *player,const cmd *command)
     size_t n,i,offset;
     unsigned long digest=2166136261UL;
     union { creature m; object o; } before,after;
-    if (player->class<DM || hd_staff_role(player)!=HD_ROLE_OWNER) {
-        print(player->fd,"Native DM and owner role required for description editing.\n"); return 0;
+    if (player->class<DM || hd_staff_rank(hd_staff_role(player))<hd_staff_rank(HD_ROLE_ADMIN)) {
+        print(player->fd,"Native DM and admin or owner role required for description editing.\n"); return 0;
     }
     n=strnlen(command->fullstr,sizeof command->fullstr);
     if (n>=sizeof buffer) return 0;
