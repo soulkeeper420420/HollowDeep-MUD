@@ -91,3 +91,15 @@ Supported flags: indoors, dark-always, dark-night. Turn off the other
 darkness flag before enabling one. Changes are audited and saved atomically.
 No other players, monsters or combat may be present during an edit.
 Other native room and exit flags are not changed by these commands.
+
+Ordinary one-way exits (both endpoints assigned):
+  *xdoor <direction>                       Inspect door state and timer.
+  *xdoor <direction> closable <seconds>     Configure an unlocked door.
+  *xdoor <direction> plain                 Restore a plain passage.
+  *xflagset <direction>                    Inspect editable exit state.
+  *xflagset <direction> secret on|off       Change secret-exit visibility.
+Auto-close interval: 30-3600 seconds. A new door starts closed. Opening it
+uses the original native timer; changing an existing interval preserves
+its state and timestamp. Only the current room exit is changed. Reverse
+exits are independent. Edits require a quiet room and are audited and
+saved atomically. Keyed, locked or otherwise restricted exits are refused.
