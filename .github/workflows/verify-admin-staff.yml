@@ -1,0 +1,48 @@
+name: Verify website Staff Operations tools
+on:
+  push:
+    branches: [feature/admin-staff-operations]
+  pull_request:
+    paths:
+      - 'deploy/admin-staff/**'
+      - '.github/workflows/verify-admin-staff.yml'
+permissions:
+  contents: read
+jobs:
+  staff-tools:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate staff command preparation
+        run: node --test deploy/admin-staff/test_staff_tools.mjs
+      - name: Verify PHP syntax and authenticated asset access
+        run: |
+          php -l deploy/admin-staff/staff-tools.php
+          python3 -B deploy/admin-staff/test_controller.py
+      - name: Validate installer syntax and dashboard integration
+        run: |
+          python3 -B - <<'PY'
+          import ast, importlib.util, pathlib
+          path = pathlib.Path('deploy/admin-staff/install.py')
+          ast.parse(path.read_text())
+          spec = importlib.util.spec_from_file_location('staff_installer', path)
+          mod = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(mod)
+          original = '<?php require_admin();\npage_end();\n'
+          updated = mod.dashboard_update(original)
+          assert mod.LINK in updated
+          assert mod.dashboard_update(updated) == updated
+          for bad in ('<?php page_end();', '<?php require_admin(); page_end(); page_end();'):
+              try:
+                  mod.dashboard_update(bad)
+              except RuntimeError:
+                  pass
+              else:
+                  raise AssertionError('Unexpected dashboard accepted')
+          PY
