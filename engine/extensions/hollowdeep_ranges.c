@@ -1,4 +1,4 @@
-/* Owner-assigned, non-overlapping room ranges, independent of moderation. */
+/* Audited staff-managed room ranges, independent of role grants. */
 #include "mstruct.h"
 #include "hollowdeep_staff.h"
 #include "hollowdeep_ranges.h"
@@ -65,7 +65,7 @@ int hd_build_access(creature *player, int room_number)
     if (role < 0) return -1;
     if (hd_staff_rank(role) < hd_staff_rank(HD_ROLE_ADMIN)) return 0;
     if (!load_ranges(&state)) return -1;
-    if (role == HD_ROLE_OWNER) return 1;
+    if (hd_staff_rank(role)>=hd_staff_rank(HD_ROLE_ADMIN)) return room_number<0 || (room_number>=1 && room_number<RMAX);
     for (i = 0; i < state.count; i++)
         if (!strcmp(player->name, state.entries[i].name)
                 && (room_number < 0 || (room_number >= state.entries[i].first && room_number <= state.entries[i].last))) return 1;
@@ -90,7 +90,7 @@ int hd_build_ranges(creature *player, const char *action, const char *arguments)
     if (strcmp(action, "assign") && strcmp(action, "unassign") && strcmp(action, "ranges") && strcmp(action, "mine")) return 0;
     role = hd_staff_role(player);
     if (role < 0 || !load_ranges(&state)) { print(player->fd, "Builder assignments are unavailable; no building access or changes allowed.\n"); return 1; }
-    if (strcmp(action, "mine") && role != HD_ROLE_OWNER) { print(player->fd, "Owner permission required to manage or list all builder ranges. Use hbuild mine for yours.\n"); return 1; }
+    if (!hd_staff_can_manage_ranges(player)) { print(player->fd, "Admin permission or Implementor range authority required.\n"); return 1; }
     if (!strcmp(action, "mine") || !strcmp(action, "ranges")) {
         if (*arguments) goto usage;
         print(player->fd, "BUILDER ROOM RANGES (inclusive)\n");
@@ -101,7 +101,7 @@ int hd_build_ranges(creature *player, const char *action, const char *arguments)
                 removed++;
             }
         if (!removed) print(player->fd, "No matching assignments.\n");
-        if (role == HD_ROLE_OWNER) print(player->fd, "Owners have access to all rooms.\n");
+        if (hd_staff_rank(role)>=hd_staff_rank(HD_ROLE_ADMIN)) print(player->fd, "Admins and owners have access to all rooms.\n");
         return 1;
     }
     words = sscanf(arguments, "%19s %19s %19s %c", name, start, count_text, &extra);
@@ -129,7 +129,7 @@ int hd_build_ranges(creature *player, const char *action, const char *arguments)
         strcpy(entry->name, canonical); entry->first = first; entry->last = last;
         snprintf(value, sizeof(value), "%d:%d", first, last);
     }
-    if (!hd_staff_authorize_action(player, HD_ROLE_OWNER, "rangetry", canonical, value)) return 1;
+    if (!hd_staff_authorize_action(player, HD_ROLE_IMPLEMENTOR, "rangetry", canonical, value)) return 1;
     if (!save_ranges(&state)) { print(player->fd, "Assignment could not be saved; previous ranges retained.\n"); return 1; }
     if (removed) print(player->fd, "Removed all builder ranges for %s; range access revoked immediately.\n", canonical);
     else print(player->fd, "Assigned %s rooms %d-%d (%d rooms). Existing world content is unchanged.\n", canonical, first, last, count);
