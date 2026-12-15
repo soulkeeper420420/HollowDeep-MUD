@@ -15,6 +15,7 @@ extern void print(int fd, const char *format, ...);
 extern void view_file(int fd, int param, char *path);
 extern struct { char *cmdstr; int cmdno; int (*cmdfn)(); } cmdlist[];
 extern struct { char *splstr; int splno; int (*splfn)(); } spllist[];
+#include "hd_dm_edit.h"
 #define PAGE_SIZE 30
 
 /* Native DM class checks are separate from HollowDeep staff roles. The one
@@ -28,6 +29,7 @@ int hd_native_command_allowed(creature *player, int number)
     if (number == 89) return hd_staff_rank(hd_staff_role(player)) >= hd_staff_rank(HD_ROLE_MOD);
     if (number == 92) return hd_staff_rank(hd_staff_role(player)) >= hd_staff_rank(HD_ROLE_ADMIN);
     if (number == 261) return player->class >= DM;
+    if (number == 262) return player->class >= DM && hd_staff_role(player)==HD_ROLE_OWNER;
     if (player->class < CARETAKER) return 0;
     switch (number) {
     case 113:
@@ -365,6 +367,8 @@ int dmcommands(creature *player, cmd *command)
         inspect_object(player,&record,"template");
         return 0;
     }
+    if (count > 0 && (!strcmp(token[0],"*mset") || !strcmp(token[0],"*oset")))
+        return hd_dm_edit_template(player,count,token);
     if (count > 0 && is_inspection(token[0])) return inspect_world(player,count,token);
     if (count>0 && (!strcmp(token[0],"*dm") || !strcmp(token[0],"*dmhelp") || !strcmp(token[0],"*dmcommands"))) {
         if (!hd_native_command_allowed(player,95)) return 0;
@@ -402,6 +406,7 @@ int dmcommands(creature *player, cmd *command)
     if (build == 1) print(player->fd, "BUILDING: hbuild mine | info | create | name | describe | link | unlink\nAliases: *rbuild | *rset | *rdescribe | *link | *blist | *rname | *runlink | *rtraffic | *rspawn | *rperm | *rrespawn\nOwners have full-world editing access\n");
     else if (build < 0) print(player->fd, "Builder assignments could not be verified. No editing powers are listed.\n");
     if (player->class >= DM) print(player->fd,"LOCAL WORLD INSPECTION: *rcheck | *mcheck | *ocheck | *activec | *activeo | *rspawns | *mtemplate | *otemplate\n");
+    if (hd_native_command_allowed(player,262)) print(player->fd,"TEMPLATE STATS: *mset | *oset (preview before apply)\n");
     if (player->class >= CARETAKER) print(player->fd, "NATIVE CLASS POWERS: dmcommands native [page]; help *<command>.\nLegacy target and named-operator restrictions still apply.\n");
     else print(player->fd, "Native * commands require the original caretaker/DM class. A staff role does not grant that class.\n");
     if (player->class >= CARETAKER || rank >= 1) catalog(player, 2, NULL, 0);
