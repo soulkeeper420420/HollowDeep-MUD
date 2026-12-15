@@ -27,6 +27,8 @@ int hd_staff_sync_data(void);
 int hd_staff_write_data(const char *name, const char *data, unsigned long size);
 int hd_staff_can_chat(creature *player);
 int hd_staff_can_read_game_log(creature *player);
+int hd_staff_can_manage_ranges(creature *player);
+int hd_staff_can_audit(creature *player);
 /* Called after native command resolution, before dispatch (covers aliases). */
 int hd_staff_blocks_command(creature *player, int command_number);
 #endif
