@@ -104,6 +104,7 @@ int main(int argc, char **argv)
         creature fixture={0};
         fixture.type=MONSTER; fixture.level=3; fixture.hpmax=fixture.hpcur=24;
         fixture.experience=40; fixture.gold=8;
+        fixture.ndice=1; fixture.sdice=4; fixture.thaco=18; fixture.numwander=1;
         strcpy(fixture.name,"Test shore crab"); strcpy(fixture.key[0],"crab");
         file=fopen(MONPATH "/m09","wb"); assert(file);
         assert(fseek(file,sizeof fixture,SEEK_SET)==0);
@@ -114,6 +115,7 @@ int main(int argc, char **argv)
         object fixture={0};
         strcpy(fixture.name,"Test amber blade"); strcpy(fixture.key[0],"blade");
         fixture.value=123; fixture.ndice=2; fixture.sdice=6;
+        fixture.type=SHARP; fixture.wearflag=WIELD; fixture.shotsmax=fixture.shotscur=20;
         file=fopen(OBJPATH "/o09","wb"); assert(file);
         assert(!fseek(file,sizeof fixture,SEEK_SET));
         assert(fwrite(&fixture,sizeof fixture,1,file)==1);
@@ -256,6 +258,66 @@ int main(int argc, char **argv)
                 fclose(record_file);
                 run(owner,"*otemplate 901",dmcommands); has(1,"Value 250 gold");
                 Obj[901].obj=NULL;
+            }
+            {
+                creature saved_m, original_m, cache_guard={0};
+                object saved_o, original_o;
+                FILE *rf;
+                /* Extend only the synthetic fixture, leaving actual engine
+                 * creation limited to already allocated zero records. */
+                assert(!truncate(MONPATH "/m09",20*sizeof(creature)));
+                rf=fopen(MONPATH "/m09","r+b"); assert(rf);
+                assert(!fseek(rf,4*sizeof(creature),SEEK_SET)); assert(fputc(1,rf)==1); fclose(rf);
+                assert(!truncate(OBJPATH "/o09",20*sizeof(object)));
+                rf=fopen(MONPATH "/m09","rb"); assert(rf);
+                assert(!fseek(rf,sizeof original_m,SEEK_SET));
+                assert(fread(&original_m,sizeof original_m,1,rf)==1); fclose(rf);
+                rf=fopen(OBJPATH "/o09","rb"); assert(rf);
+                assert(!fseek(rf,sizeof original_o,SEEK_SET));
+                assert(fread(&original_o,sizeof original_o,1,rf)==1); fclose(rf);
+                run(admin,"*mcreate 910 harbor-crab apply",dmcommands); has(2,"owner role required");
+                run(owner,"*mcreate 910 harbor-crab",dmcommands); has(1,"PREVIEW ONLY");
+                run(owner,"*mtemplate 910",dmcommands); has(1,"unavailable or invalid");
+                run(owner,"*mcreate 901 overwritten apply",dmcommands); has(1,"not a verified empty");
+                run(owner,"*mcreate 904 truncated-data apply",dmcommands); has(1,"not a verified empty");
+                run(owner,"*mcreate 899 bad-link apply",dmcommands); has(1,"not a verified empty");
+                run(owner,"*mcreate 950 outside apply",dmcommands); has(1,"not a verified empty");
+                Crt[910].crt=&cache_guard;
+                run(owner,"*mcreate 910 harbor-crab apply",dmcommands); has(1,"not a verified empty");
+                Crt[910].crt=NULL;
+                run(owner,"*mcreate 910 bad--name apply",dmcommands); has(1,"*mcreate <id>");
+                run(owner,"*mcreate 910 harbor-crab apply",dmcommands); has(1,"Template 910 created and saved");
+                check(!Crt[910].crt);
+                run(owner,"*mtemplate 910",dmcommands); has(1,"harbor crab"); has(1,"HP 12/12");
+                run(owner,"*mcreate 910 cannot-overwrite apply",dmcommands); has(1,"not a verified empty");
+                run(owner,"*mcopy 901 911 test-shore-crab apply",dmcommands); has(1,"different name");
+                run(owner,"*mcopy 901 911 harbor-crawler apply",dmcommands); has(1,"Template 911 created and saved");
+                rf=fopen(MONPATH "/m09","rb"); assert(rf);
+                assert(!fseek(rf,11*sizeof saved_m,SEEK_SET));
+                assert(fread(&saved_m,sizeof saved_m,1,rf)==1);
+                check(saved_m.hpmax==80 && saved_m.hpcur==80 && saved_m.experience==40);
+                check(saved_m.type==MONSTER && saved_m.fd==-1 && !saved_m.first_obj && !saved_m.parent_rom && !saved_m.first_tlk);
+                check(!strcmp(saved_m.name,"harbor crawler") && !strcmp(saved_m.key[0],"harbor"));
+                assert(!fseek(rf,sizeof saved_m,SEEK_SET));
+                assert(fread(&saved_m,sizeof saved_m,1,rf)==1); fclose(rf);
+                check(!memcmp(&saved_m,&original_m,sizeof saved_m));
+                run(owner,"*ocreate 910 armor bronze-mail",dmcommands); has(1,"PREVIEW ONLY");
+                run(owner,"*otemplate 910",dmcommands); has(1,"unavailable or invalid");
+                run(owner,"*ocreate 910 armor bronze-mail apply",dmcommands); has(1,"Template 910 created and saved");
+                run(owner,"*ocreate 912 weapon bronze-sabre apply",dmcommands); has(1,"Template 912 created and saved");
+                run(owner,"*ocopy 901 911 bronze-cutlass apply",dmcommands); has(1,"Template 911 created and saved");
+                rf=fopen(OBJPATH "/o09","rb"); assert(rf);
+                assert(!fseek(rf,10*sizeof saved_o,SEEK_SET));
+                assert(fread(&saved_o,sizeof saved_o,1,rf)==1);
+                check(saved_o.type==ARMOR && saved_o.wearflag==BODY && saved_o.armor==1);
+                assert(fread(&saved_o,sizeof saved_o,1,rf)==1);
+                check(saved_o.type==SHARP && saved_o.wearflag==WIELD && saved_o.value==250 && saved_o.sdice==6);
+                check(!saved_o.first_obj && !saved_o.parent_crt && !saved_o.parent_rom && !saved_o.parent_obj);
+                check(!strcmp(saved_o.name,"bronze cutlass"));
+                assert(!fseek(rf,sizeof saved_o,SEEK_SET));
+                assert(fread(&saved_o,sizeof saved_o,1,rf)==1); fclose(rf);
+                check(!memcmp(&saved_o,&original_o,sizeof saved_o));
+                check(!Obj[910].obj && !Obj[911].obj && !Obj[912].obj);
             }
             run(owner,"*activec",dmcommands); has(1,"Shore orc"); has(1,"HP 12/20");
             run(owner,"*mcheck orc",dmcommands); has(1,"XP 40 | Gold 8");
