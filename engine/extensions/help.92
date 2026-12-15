@@ -47,3 +47,12 @@ DM-style builder aliases (same assigned ranges and atomic room saves):
 Traffic edits leave random and permanent template slots unchanged. They are
 saved through the audited native builder; invalid values or failed saves
 leave the current room unchanged. Native DMs can review slots with *rspawns.
+
+  *rspawn [slot 1-10 <monster template id|0>]
+Lists or changes one wandering monster slot in your assigned room. 0 clears
+that slot. Nonzero IDs must name a valid native monster template without
+its permanent flag set. This never spawns or removes a live monster, resets
+a timer, changes traffic, or edits a permanent slot. The ten slots are
+selected uniformly by the native wandering-spawn routine; repeated IDs
+increase relative frequency. Use *rtraffic separately. Changes are audited
+and saved atomically; invalid templates and failed saves leave the room unchanged.
