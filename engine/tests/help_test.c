@@ -97,6 +97,17 @@ int main(int argc, char **argv)
     creature *owner = &players[0], *admin = &players[1], *mod = &players[2], *visitor = &players[3], *impl = &players[4], before;
     FILE *file;
     assert(argc == 2 && !chdir(argv[1]) && !mkdir(PLAYERPATH, 0700));
+    assert(!mkdir(MONPATH,0700));
+    {
+        creature fixture={0};
+        fixture.type=MONSTER; fixture.level=3; fixture.hpmax=fixture.hpcur=24;
+        fixture.experience=40; fixture.gold=8;
+        strcpy(fixture.name,"Test shore crab"); strcpy(fixture.key[0],"crab");
+        file=fopen(MONPATH "/m09","wb"); assert(file);
+        assert(fseek(file,sizeof fixture,SEEK_SET)==0);
+        assert(fwrite(&fixture,sizeof fixture,1,file)==1);
+        assert(!fclose(file));
+    }
     character(owner, DMNAME, 1, DM); character(admin, "Adminhero", 2, FIGHTER);
     character(mod, "Modhero", 3, FIGHTER); character(visitor, "Visitor", 4, MAGE);
     character(impl, "Implhero", 5, FIGHTER);
@@ -168,6 +179,10 @@ int main(int argc, char **argv)
             run(owner,"*rspawns here",dmcommands); has(1,"SPAWN CHECK #1000");
             run(mod,"*rspawns",dmcommands); has(3,"Native DM required");
             run(owner,"*rspawns edit",dmcommands); has(1,"Use *rcheck");
+            run(owner,"*mtemplate 901",dmcommands); has(1,"MONSTER TEMPLATE #901"); has(1,"Test shore crab"); has(1,"XP 40 | Gold 8");
+            run(owner,"*mtemplate 902",dmcommands); has(1,"unavailable or invalid");
+            run(owner,"*mtemplate 0",dmcommands); has(1,"Use *mtemplate");
+            run(mod,"*mtemplate 901",dmcommands); has(3,"Native DM required");
             run(owner,"*activec",dmcommands); has(1,"Shore orc"); has(1,"HP 12/20");
             run(owner,"*mcheck orc",dmcommands); has(1,"XP 40 | Gold 8");
             run(owner,"*activeo",dmcommands); has(1,"Steel sword"); has(1,"ground"); has(1,"carried");
