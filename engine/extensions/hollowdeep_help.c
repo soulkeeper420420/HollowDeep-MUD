@@ -1,5 +1,6 @@
 /* Searchable help from the registered command table, with role-aware guides. */
 #include "mstruct.h"
+#include "hd_dm_templates.h"
 #include "hollowdeep_help.h"
 #include "hollowdeep_game.h"
 #include "hollowdeep_staff.h"
@@ -332,6 +333,22 @@ int dmcommands(creature *player, cmd *command)
         print(player->fd,"Use *cflags player [page] | *cflags monster [keyword|page] [page].\n"); return 0;
     }
     if (count > 0 && token[0][0] == '*' && strstr(token[0], "flags")) return hd_flags(player, count, token);
+    if (count > 0 && !strcmp(token[0],"*mtemplate")) {
+        unsigned id;
+        creature record;
+        if (!hd_native_command_allowed(player,261)) {
+            print(player->fd,"Native DM required for template inspection.\n"); return 0;
+        }
+        if (count!=2 || !hd_dm_number(token[1],CMAX-1,&id) || !id || id>32767u) {
+            print(player->fd,"Use *mtemplate <monster template id>.\n"); return 0;
+        }
+        if (!hd_dm_monster_template(id,&record)) {
+            print(player->fd,"Monster template unavailable or invalid.\n"); return 0;
+        }
+        print(player->fd,"MONSTER TEMPLATE #%u (saved base record; no live spawn)\n",id);
+        inspect_monster(player,&record);
+        return 0;
+    }
     if (count > 0 && is_inspection(token[0])) return inspect_world(player,count,token);
     if (count>0 && (!strcmp(token[0],"*dm") || !strcmp(token[0],"*dmhelp") || !strcmp(token[0],"*dmcommands"))) {
         if (!hd_native_command_allowed(player,95)) return 0;
@@ -366,9 +383,9 @@ int dmcommands(creature *player, cmd *command)
     if (hd_staff_can_read_game_log(player)) print(player->fd, "log [sessions|deaths] [1-30]\n");
     if (rank >= 2) print(player->fd, "hstaff audit [name] | grant <name> <role> | revoke <name>\nhbuild info | hdm goto <room> | restore\n");
     if (rank == 3) print(player->fd, "hbuild assign <name> <start> [count] | unassign <name> | ranges\nhdm bring <name> | restore <name>\n");
-    if (build == 1) print(player->fd, "BUILDING: hbuild mine | info | create | name | describe | link | unlink\nAliases: *rbuild | *rset | *rdescribe | *link | *blist | *rname | *runlink | *rtraffic\nOwners have full-world editing access\n");
+    if (build == 1) print(player->fd, "BUILDING: hbuild mine | info | create | name | describe | link | unlink\nAliases: *rbuild | *rset | *rdescribe | *link | *blist | *rname | *runlink | *rtraffic | *rspawn\nOwners have full-world editing access\n");
     else if (build < 0) print(player->fd, "Builder assignments could not be verified. No editing powers are listed.\n");
-    if (player->class >= DM) print(player->fd,"LOCAL WORLD INSPECTION: *rcheck | *mcheck | *ocheck | *activec | *activeo | *rspawns\n");
+    if (player->class >= DM) print(player->fd,"LOCAL WORLD INSPECTION: *rcheck | *mcheck | *ocheck | *activec | *activeo | *rspawns | *mtemplate\n");
     if (player->class >= CARETAKER) print(player->fd, "NATIVE CLASS POWERS: dmcommands native [page]; help *<command>.\nLegacy target and named-operator restrictions still apply.\n");
     else print(player->fd, "Native * commands require the original caretaker/DM class. A staff role does not grant that class.\n");
     if (player->class >= CARETAKER || rank >= 1) catalog(player, 2, NULL, 0);
