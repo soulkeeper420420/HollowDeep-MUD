@@ -108,6 +108,19 @@ int main(int argc, char **argv)
         assert(fwrite(&fixture,sizeof fixture,1,file)==1);
         assert(!fclose(file));
     }
+    {
+        object fixture={0};
+        strcpy(fixture.name,"Test amber blade"); strcpy(fixture.key[0],"blade");
+        fixture.value=123; fixture.ndice=2; fixture.sdice=6;
+        file=fopen(OBJPATH "/o09","wb"); assert(file);
+        assert(!fseek(file,sizeof fixture,SEEK_SET));
+        assert(fwrite(&fixture,sizeof fixture,1,file)==1);
+        memset(&fixture,0,sizeof fixture);
+        assert(fwrite(&fixture,sizeof fixture,1,file)==1);
+        assert(fwrite(&fixture,1,20,file)==20);
+        assert(!fclose(file));
+        assert(!symlink("o09",OBJPATH "/o08"));
+    }
     character(owner, DMNAME, 1, DM); character(admin, "Adminhero", 2, FIGHTER);
     character(mod, "Modhero", 3, FIGHTER); character(visitor, "Visitor", 4, MAGE);
     character(impl, "Implhero", 5, FIGHTER);
@@ -183,6 +196,13 @@ int main(int argc, char **argv)
             run(owner,"*mtemplate 902",dmcommands); has(1,"unavailable or invalid");
             run(owner,"*mtemplate 0",dmcommands); has(1,"Use *mtemplate");
             run(mod,"*mtemplate 901",dmcommands); has(3,"Native DM required");
+            run(owner,"*otemplate 901",dmcommands); has(1,"OBJECT TEMPLATE #901"); has(1,"Test amber blade"); has(1,"Value 123 gold");
+            run(owner,"*otemplate 902",dmcommands); has(1,"unavailable or invalid");
+            run(owner,"*otemplate 903",dmcommands); has(1,"unavailable or invalid");
+            run(owner,"*otemplate 899",dmcommands); has(1,"unavailable or invalid");
+            run(owner,"*otemplate 0",dmcommands); has(1,"Use *otemplate");
+            run(owner,"*otemplate 1000",dmcommands); has(1,"Use *otemplate");
+            run(mod,"*otemplate 901",dmcommands); has(3,"Native DM required");
             run(owner,"*activec",dmcommands); has(1,"Shore orc"); has(1,"HP 12/20");
             run(owner,"*mcheck orc",dmcommands); has(1,"XP 40 | Gold 8");
             run(owner,"*activeo",dmcommands); has(1,"Steel sword"); has(1,"ground"); has(1,"carried");
