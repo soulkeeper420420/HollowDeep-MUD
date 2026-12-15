@@ -51,6 +51,7 @@ int write_rom(int fd, room *location, int permanent_only)
     assert(permanent_only == PERMONLY);
     if (fail_write) { assert(write(fd, "partial", 7) == 7); return -1; }
     assert(write(fd, location->name, sizeof(location->name)) == sizeof(location->name));
+    assert(write(fd, &location->traffic, sizeof(location->traffic)) == sizeof(location->traffic));
     return 0;
 }
 void del_ply_rom(creature *player, room *location) { assert(player->parent_rom == location); player->parent_rom = NULL; }
@@ -70,7 +71,8 @@ static void call(creature *player, const char *line)
     /* Deliberately omit the native tokens: handlers must parse literal text. */
     if (!strncmp(line, "hbuild", 6) || !strncmp(line,"*rbuild",7) ||
         !strncmp(line,"*rset",5) || !strncmp(line,"*rdescribe",10) ||
-        !strncmp(line,"*link",5) || !strncmp(line,"*blist",6)) hbuild(player,&command);
+        !strncmp(line,"*link",5) || !strncmp(line,"*blist",6) ||
+        !strncmp(line,"*rname",6) || !strncmp(line,"*runlink",8) || !strncmp(line,"*rtraffic",9)) hbuild(player,&command);
     else if (!strncmp(line,"*boot",5) || !strncmp(line,"*mute",5) ||
              !strncmp(line,"*unmute",7)) hmoderate(player,&command);
     else if (line[0] == '*' || !strncmp(line, "hbonus", 6)) hbonus(player, &command);
@@ -150,6 +152,8 @@ int main(int argc, char **argv)
     call(&implementor, "hbuild info"); contains("Admin permission");
     check(implementor.class == MAGE && implementor.level == 1 && moves == 0 && writes == 0);
     call(&admin, "hbuild name Needs allocation"); contains("assigned room range");
+    call(&admin, "*rtraffic 75"); contains("assigned room range");
+    check(writes == 0 && first.traffic == 0);
     call(&founder, "hbuild assign Adminhero 10 11"); contains("10-20 (11 rooms)");
     call(&founder, "hbuild assign Adminhero 8999 1"); contains("8999-8999");
     call(&admin, "hbuild assign Visitor 8000"); contains("Owner permission");
@@ -167,6 +171,28 @@ int main(int argc, char **argv)
     call(&admin, "*rdescribe The road is long and full of wonders."); contains("describe saved");
     check(!strcmp(first.long_desc, "The road is long and full of wonders.\n"));
     call(&admin,"*rset name The Hall of 42 Candles"); contains("name saved");
+    call(&admin,"*rname The Hall of 42 Candles"); contains("name saved");
+    call(&admin,"*rtraffic"); contains("traffic 0%");
+    first.random[0] = 9; first.perm_mon[0].misc = 12;
+    call(&admin,"*rtraffic 100"); contains("traffic 100% saved");
+    check(first.traffic == 100 && first.random[0] == 9 && first.perm_mon[0].misc == 12);
+    call(&admin,"*rtraffic 0"); contains("traffic 0% saved");
+    call(&admin,"hbuild traffic 65"); contains("traffic 65% saved");
+    previous_writes = writes;
+    call(&admin,"*rtraffic 65"); contains("unchanged");
+    call(&admin,"*rtraffic 101"); contains("whole percentage");
+    call(&admin,"*rtraffic -1"); contains("whole percentage");
+    call(&admin,"*rtraffic 1.5"); contains("whole percentage");
+    call(&admin,"*rtraffic 10 extra"); contains("whole percentage");
+    call(&moderator,"*rtraffic 90"); contains("Admin permission");
+    check(first.traffic == 65 && writes == previous_writes);
+    fail_write = 1;
+    call(&admin,"*rtraffic 95"); contains("not applied");
+    check(first.traffic == 65);
+    fail_write = 0;
+    file = fopen(ROOMPATH "/r00010", "rb"); assert(file);
+    assert(fseek(file, sizeof(first.name), SEEK_SET) == 0);
+    check(fgetc(file) == 65); fclose(file);
     call(&visitor,"*rdescribe Forbidden edit"); contains("Admin permission");
     fail_write = 1;
     call(&admin, "hbuild name Broken save"); contains("not applied");
@@ -192,7 +218,7 @@ int main(int argc, char **argv)
     call(&admin, "hbuild unlink north"); contains("unchanged"); check(first.first_ext != NULL);
     call(&admin, "hbuild link south 20"); contains("unchanged"); check(first.first_ext->next_tag == NULL);
     fail_write = 0;
-    call(&admin, "hbuild unlink north"); contains("removed and saved"); check(first.first_ext == NULL);
+    call(&admin, "*runlink north"); contains("removed and saved"); check(first.first_ext == NULL);
     call(&admin, "hbuild link south 8998"); contains("destination must also");
     call(&admin, "hbuild link south 8999"); contains("does not exist");
     call(&founder, "hbuild assign Visitor 8000"); contains("8000-8049 (50 rooms)");
@@ -232,6 +258,7 @@ int main(int argc, char **argv)
     call(&founder, "hbuild unassign Adminhero"); contains("revoked immediately");
     previous_writes = writes;
     call(&admin, "hbuild name No longer allowed"); contains("Admin permission"); check(writes == previous_writes);
+    call(&admin, "*rtraffic 5"); contains("Admin permission"); check(first.traffic == 65 && writes == previous_writes);
     call(&admin, "hdm restore"); contains("Admin permission"); check(admin.class == MAGE);
     call(&founder, "hstaff grant Adminhero admin");
     call(&founder, "hbuild assign Adminhero 10 11");
