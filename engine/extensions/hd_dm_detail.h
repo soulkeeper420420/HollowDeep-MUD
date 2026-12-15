@@ -41,6 +41,112 @@ static int hd_dm_commit_detail(creature *player,int monster,unsigned id,
     return 0;
 }
 
+/* Movement flags may be inspected and disabled on simple monsters.
+ * Enabling movement is deliberately deferred: the stock mobile route
+ * selector has inconsistent XNOSEE checks. Do not alter that logic here. */
+static int hd_dm_behavior(creature *player,int count,char token[5][32])
+{
+    creature before,after,basic;
+    unsigned id,bit;
+    int enable;
+    const char *field;
+    char audit[32];
+    if (player->class<DM || hd_staff_role(player)!=HD_ROLE_OWNER) {
+        print(player->fd,"Native DM and owner role required for behavior editing.\n"); return 0;
+    }
+    if ((count!=2 && count!=4 && count!=5) ||
+        !hd_dm_number(token[1],CMAX-1,&id) || !id) goto usage;
+    if (!hd_dm_monster_template(id,&before)) {
+        print(player->fd,"Monster template unavailable or invalid.\n"); return 0;
+    }
+    if (count==2) {
+        print(player->fd,"BEHAVIOR #%u: %.79s\n",id,before.name);
+        print(player->fd,"  aggression %s | roaming %s | follow %s\n",
+              F_ISSET(&before,MAGGRE)?"on":"off",
+              F_ISSET(&before,MMOBIL)?"on":"off",
+              F_ISSET(&before,MFOLLO)?"on":"off");
+        print(player->fd,"Roaming and follow may be disabled, not enabled here.\n"); return 0;
+    }
+    if ((count==5 && strcmp(token[4],"apply")) ||
+        (strcmp(token[3],"on") && strcmp(token[3],"off"))) goto usage;
+    field=token[2]; enable=!strcmp(token[3],"on");
+    if (!strcmp(field,"aggression")) bit=MAGGRE;
+    else if (!strcmp(field,"roaming")) bit=MMOBIL;
+    else if (!strcmp(field,"follow")) bit=MFOLLO;
+    else goto usage;
+    if (enable && bit!=MAGGRE) {
+        print(player->fd,"Movement enabling is deferred pending native route validation.\n"); return 0;
+    }
+    basic=before;
+    F_CLR(&basic,MMOBIL); F_CLR(&basic,MFOLLO);
+    if (!hd_dm_basic_carry(&basic)) {
+        print(player->fd,"Only basic non-scripted monsters support behavior edits.\n"); return 0;
+    }
+    if (!!F_ISSET(&before,bit)==enable) {
+        print(player->fd,"Monster behavior already set; unchanged.\n"); return 0;
+    }
+    after=before;
+    if (enable) F_SET(&after,bit); else F_CLR(&after,bit);
+    print(player->fd,"Monster %u %s: %s -> %s\n",id,field,enable?"off":"on",enable?"on":"off");
+    if (count!=5) {
+        print(player->fd,"PREVIEW ONLY. Append apply to save this behavior.\n"); return 0;
+    }
+    snprintf(audit,sizeof audit,"mb:%u:%u:%d",id,bit,enable);
+    return hd_dm_commit_detail(player,1,id,&before,&after,offsetof(creature,flags),sizeof before.flags,audit);
+usage:
+    print(player->fd,"Use *mbehavior <id> [aggression on|off [apply] | roaming off [apply] | follow off [apply]].\n"); return 0;
+}
+
+/* Single-slot ordinary armor only: exclude dual rings/necklaces, shields,
+ * held objects, weapons and marked or scripted equipment. */
+static const struct { const char *name; int slot; } hd_dm_wear_slots[]={
+    {"body",BODY},{"arms",ARMS},{"legs",LEGS},{"hands",HANDS},{"head",HEAD},{"feet",FEET}
+};
+static const char *hd_dm_wear_name(int slot)
+{
+    size_t i;
+    for (i=0;i<sizeof hd_dm_wear_slots/sizeof hd_dm_wear_slots[0];i++)
+        if (hd_dm_wear_slots[i].slot==slot) return hd_dm_wear_slots[i].name;
+    return NULL;
+}
+static int hd_dm_wearslot(creature *player,int count,char token[5][32])
+{
+    object before,after;
+    unsigned id;
+    size_t i;
+    const char *old;
+    char audit[32];
+    if (player->class<DM || hd_staff_role(player)!=HD_ROLE_OWNER) {
+        print(player->fd,"Native DM and owner role required for wear-slot editing.\n"); return 0;
+    }
+    if (count==1) goto usage;
+    if ((count!=2 && count!=3 && count!=4) ||
+        (count==4 && strcmp(token[3],"apply")) ||
+        !hd_dm_number(token[1],OMAX-1,&id) || !id) goto usage;
+    if (!hd_dm_ordinary_gear(id,&before) || before.type!=ARMOR ||
+        !(old=hd_dm_wear_name(before.wearflag))) {
+        print(player->fd,"Wear-slot editing requires verified ordinary single-slot armor.\n"); return 0;
+    }
+    if (count==2) {
+        print(player->fd,"Object %u: %.79s | wear slot %s (%d)\n",id,before.name,old,(int)before.wearflag); return 0;
+    }
+    for (i=0;i<sizeof hd_dm_wear_slots/sizeof hd_dm_wear_slots[0];i++)
+        if (!strcmp(token[2],hd_dm_wear_slots[i].name)) break;
+    if (i==sizeof hd_dm_wear_slots/sizeof hd_dm_wear_slots[0]) goto usage;
+    if (before.wearflag==hd_dm_wear_slots[i].slot) {
+        print(player->fd,"Wear slot already set; unchanged.\n"); return 0;
+    }
+    after=before; after.wearflag=hd_dm_wear_slots[i].slot;
+    print(player->fd,"Object %u wear slot: %s -> %s\n",id,old,hd_dm_wear_slots[i].name);
+    if (count!=4) {
+        print(player->fd,"PREVIEW ONLY. Append apply to save this wear slot.\n"); return 0;
+    }
+    snprintf(audit,sizeof audit,"ow:%u:%d",id,(int)after.wearflag);
+    return hd_dm_commit_detail(player,0,id,&before,&after,offsetof(object,wearflag),sizeof before.wearflag,audit);
+usage:
+    print(player->fd,"Use *owearslot <id> [body|arms|legs|hands|head|feet [apply]].\n"); return 0;
+}
+
 static int hd_dm_loot(creature *player,int count,char token[5][32])
 {
     creature before,after;
