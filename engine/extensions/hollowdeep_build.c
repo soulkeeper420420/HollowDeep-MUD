@@ -374,11 +374,26 @@ static int ordinary_exit(const exit_ *e)
         e->ltime.ltime>=0 && e->ltime.ltime<=LONG_MAX-e->ltime.interval;
 }
 
+/* The staff audit value holds at most 15 characters. Compact, unique
+ * direction codes retain the complete room and interval in that limit. */
+static const char *exit_audit_direction(const char *name)
+{
+    static const struct { const char *name,*code; } directions[]={
+        {"north","n"},{"south","s"},{"east","e"},{"west","w"},
+        {"northeast","ne"},{"northwest","nw"},{"southeast","se"},{"southwest","sw"},
+        {"up","u"},{"down","d"}
+    };
+    size_t i;
+    for (i=0;i<sizeof directions/sizeof directions[0];i++)
+        if (!strcmp(name,directions[i].name)) return directions[i].code;
+    return NULL;
+}
 static int exit_edit(creature *player,room *current,const char *action,char *rest)
 {
     xtag *tag,*selected=NULL;
     exit_ *original,candidate;
     char *mode,*value=NULL,audit[32];
+    const char *audit_dir;
     unsigned seconds=0;
     int secret=!strcmp(action,"exitflag"),enable;
     time_t now;
@@ -388,7 +403,7 @@ static int exit_edit(creature *player,room *current,const char *action,char *res
         value=strchr(mode,' ');
         if (value) { *value++=0; while (*value==' ') value++; }
     }
-    if (!direction(rest)) goto usage;
+    if (!direction(rest) || !(audit_dir=exit_audit_direction(rest))) goto usage;
     for (tag=current->first_ext;tag;tag=tag->next_tag)
         if (tag->ext && !strncmp(tag->ext->name,rest,sizeof tag->ext->name)) {
             if (selected) {
@@ -418,11 +433,11 @@ static int exit_edit(creature *player,room *current,const char *action,char *res
         if (strcmp(mode,"secret") || !value || (strcmp(value,"on") && strcmp(value,"off"))) goto usage;
         enable=!strcmp(value,"on");
         if (enable) F_SET(&candidate,XSECRT); else F_CLR(&candidate,XSECRT);
-        snprintf(audit,sizeof audit,"xs:%d:%s:%d",current->rom_num,rest,enable);
+        snprintf(audit,sizeof audit,"xs:%d:%s:%d",current->rom_num,audit_dir,enable);
     } else if (!strcmp(mode,"plain") && !value) {
         F_CLR(&candidate,XCLOSS); F_CLR(&candidate,XCLOSD);
         memset(&candidate.ltime,0,sizeof candidate.ltime);
-        snprintf(audit,sizeof audit,"xd:%d:%s:0",current->rom_num,rest);
+        snprintf(audit,sizeof audit,"xd:%d:%s:0",current->rom_num,audit_dir);
     } else if (!strcmp(mode,"closable") && value && hd_dm_number(value,3600,&seconds) && seconds>=30) {
         if (!F_ISSET(original,XCLOSS)) {
             now=time(NULL);
@@ -435,7 +450,7 @@ static int exit_edit(creature *player,room *current,const char *action,char *res
             print(player->fd,"Existing door timer cannot represent the new interval.\n"); return 0;
         }
         candidate.ltime.interval=(long)seconds;
-        snprintf(audit,sizeof audit,"xd:%d:%s:%u",current->rom_num,rest,seconds);
+        snprintf(audit,sizeof audit,"xd:%d:%s:%u",current->rom_num,audit_dir,seconds);
     } else goto usage;
     if (!memcmp(&candidate,original,sizeof candidate)) {
         print(player->fd,"Exit setting already set; unchanged.\n"); return 0;
