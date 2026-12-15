@@ -69,3 +69,15 @@ slots require explicit clearing. New names must not overlap any configured
 permanent or wandering template because native accounting compares names.
 Wandering slot edits also reject overlaps with permanent names. Changes are
 audited and atomically saved. Use *rspawns for a native DM inspection.
+
+Permanent ordinary objects:
+  *rpermobj                         List ten permanent object slots.
+  *rpermobj <slot> <id> <seconds>   Configure an empty slot (300-86400 seconds).
+  *rpermobj <slot> clear            Clear an eligible configured slot.
+  *rorespawn <slot> <seconds>       Change interval, keeping the last timer.
+Use only ordinary unmarked equipment in an assigned room. Special or
+unverified objects, conflicting template names and cache discrepancies
+are refused. Edits require no other players, monsters, ground objects or
+combat in the room. Creation begins the first eligibility timer; native
+room processing decides when the item appears. Changes do not grant,
+remove or immediately spawn an object. Existing rare item rules are unchanged.
