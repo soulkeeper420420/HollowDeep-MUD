@@ -1,5 +1,7 @@
 """World-only Oceancrest outskirts. The four entrances preserve existing room data."""
+import argparse
 import json
+import re
 from pathlib import Path
 import struct
 import tempfile
@@ -15,12 +17,22 @@ ENGINE = "e874bc50cb14f6543edc0e9132139d32eb3477965545642411504724eaed50f5"
 TABLE = "objmon/m09"
 FIRST = 8950
 END = 8971
-PINS = [
-    "b0949e8d6685b29858e6c305055abc1e340af5c02700afa22dd2b9aceccdaf98",
-    "34a3ca0500d46275bd5c3ab68ab77831f0adbde26c486fd9160024d92f515de7",
-    "339d75bfe2f3c367abc0cd7dff2d2072ff6e98e70cde6c6e7e3743e3476fe305",
-    "2bab914bf8484d337f3218a7d697290c1076a7fe4f83f10f6a5f5cd214a5517d",
-]
+# Distinct public city intersections, rather than four adjoining fountain
+# paths. Existing streets receive only a named exit: no combat population.
+ENTRANCES = {
+    "dunes": (1009, "Main Street/Overland Drive Intersection"),
+    "piers": (1021, "Eidenhoft/Hillcrest/Marina Intersection"),
+    "marsh": (1028, "Main Street/Waterfront Way Intersection"),
+    "ruins": (1042, "Oceanview Drive/Regalia Drive Intersection"),
+}
+# Every step is verified against the actual reviewed native room graph.
+ACCESS = {
+    "dunes": ("north", "north", "north", "north", "north", "north"),
+    "piers": ("north", "northeast", "northeast"),
+    "marsh": ("south", "south", "south", "south", "south", "south", "south"),
+    "ruins": ("west", "west", "west"),
+}
+
 # Room, level, wandering monster, keyword, maximum per arrival, permanent, scene
 ROUTES = [
     ("north", "dunes", [
@@ -58,10 +70,11 @@ STATS = [(12,12,3,1,2),(18,19,4,1,3),(25,28,6,1,4),(34,40,8,1,4),
 
 def encounters():
     rows, mobs = [], []
-    for route, (direction, exit_name, rooms) in enumerate(ROUTES):
+    for direction, exit_name, rooms in ROUTES:
         for pos,(name,level,wander,key,pack,boss,scene) in enumerate(rooms):
             number = FIRST+len(rows)
-            row = dict(number=number, entry=1001+route, direction=direction, exit=exit_name,
+            entry, entry_name = ENTRANCES[exit_name]
+            row = dict(number=number, entry=entry, entry_name=entry_name, direction=direction, exit=exit_name,
                        name=name, level=level, scene=scene, back=pos>0, onward=pos+1<len(rooms),
                        traffic=65 if pack==1 else 55, interval=300+level*20 if boss else 0)
             for permanent in range(1+bool(boss)):
@@ -86,10 +99,10 @@ def path(n):
     return f"rooms/r{n:05d}"
 
 
-def entrance(raw,row):
+def entrance(raw,row,pins):
     n=row["entry"]
     exits,end=native._exits(n,raw)
-    if native.digest(raw)!=PINS[n-1001] or native._name(raw[2:82])!="Oceancrest Memorial Fountain Path":
+    if native.digest(raw)!=pins[str(n)] or native._name(raw[2:82])!=row["entry_name"]:
         raise ValueError(f"Approach {n} changed")
     if any(native._name(x[:20])==row["exit"] for x in exits):
         raise ValueError("Duplicate trail exit")
@@ -107,54 +120,99 @@ def make_room(writer,row,sizes):
     if row["onward"]:
         edges.append(("deeper",n+1))
     desc=(row["scene"]+f'\nLevel {row["level"]}. The creatures here wait for you to attack. '
-          'Use out to return to the fountain path.')
+          f'Use out to return to {row["entry_name"]}.')
     texts=[row["name"].encode()+b"\0",desc.encode()+b"\0",b""]
     return (bytes(header)+struct.pack("<i",len(edges))+b"".join(native._exit(*x) for x in edges)
             +bytes(8)+b"".join(struct.pack("<i",len(x))+x for x in texts))
 
 
-def plan(world):
+def read_room(world, number):
+    return stage.read_candidate_file(world, path(number), native.MAX_ROOM_BYTES)
+
+
+def access_routes(world):
+    """Resolve and pin the bounded street walks without changing town rooms."""
+    routes, street_hashes = {}, {}
+    for route, (entry, name) in ENTRANCES.items():
+        number = 1000
+        steps = []
+        for direction in ACCESS[route]:
+            raw = read_room(world, number)
+            street_hashes[path(number)] = native.digest(raw)
+            exits, _ = native._exits(number, raw)
+            matches = [struct.unpack_from("<h", e, 20)[0] for e in exits
+                       if native._name(e[:20]).casefold() == direction]
+            if len(matches) != 1 or not 1000 <= matches[0] < 1200:
+                raise ValueError(f"Reviewed city walk changed: {number} {direction}")
+            number = matches[0]
+            raw = read_room(world, number)
+            street_hashes[path(number)] = native.digest(raw)
+            steps.append(dict(direction=direction, room=number,
+                              name=native._name(raw[2:82])))
+        if number != entry or steps[-1]["name"] != name:
+            raise ValueError("Route no longer reaches the reviewed city intersection: " + route)
+        routes[route] = steps
+    return routes, street_hashes
+
+
+def plan_world(world, writer, pins):
+    """Pure world planning shared by private stage and disposable CI."""
     rows,mobs=encounters()
-    if support.digest(support.regular(world/BINARY))!=ENGINE:
-        raise ValueError("Realm build changed")
+    if (not isinstance(pins, dict) or set(pins) != {str(n) for n,_ in ENTRANCES.values()}
+            or any(not isinstance(v,str) or not re.fullmatch(r"[0-9a-f]{64}",v) for v in pins.values())):
+        raise ValueError("Independently review and pin all four current city entrance records")
     if (world/TABLE).exists() or (world/TABLE).is_symlink() or (world/"objmon").is_symlink():
         raise ValueError("Template table occupied")
+    routes, street_hashes = access_routes(world)
+    if any(street_hashes[path(int(n))] != sha for n,sha in pins.items()):
+        raise ValueError("Reviewed entrance pin differs")
+    sizes=stage.layout(writer)
+    if sizes["monster_max"]<=mobs[-1]["id"] or sizes["room_max"]<END:
+        raise ValueError("Native range exceeded")
+    stage.scan_monster_references(world,sizes,900)
+    native.check_builder_ranges(world,[n for n,_ in ENTRANCES.values()])
+    first=rows[0]["entry"]
+    files,before=native.plan_reserved_rooms(world,first,FIRST,END,
+        lambda data: entrance(data,rows[0],pins),lambda n: make_room(writer,rows[n-FIRST],sizes))
+    for row in rows:
+        if not row["back"] and row["entry"]!=first:
+            name=path(row["entry"])
+            raw=read_room(world,row["entry"])
+            files[name]=entrance(raw,row,pins)
+            before[name]=native.digest(raw)
+    records=bytearray(118400)
+    for m in mobs:
+        desc=(m["name"]+" guards this stretch of the trail." if m["permanent"] else
+              ("An " if m["name"][0] in "AEIOU" else "A ")+m["name"].lower()+" watches you warily.")
+        raw=stage.emit(writer,"monster",m["name"],m["keyword"],desc,m["level"],m["hp"],
+                       m["xp"],m["gold"],m["dice"],m["sides"],m["armor"],m["thaco"],
+                       int(m["permanent"]),m["pack"])
+        if len(raw)!=1184:
+            raise ValueError("Monster layout mismatch")
+        start=m["id"]%100*1184
+        records[start:start+1184]=raw
+    files[TABLE]=bytes(records)
+    return files,dict(baseline={k:before.get(k) for k in files},candidate={k:native.digest(v) for k,v in files.items()},
+                      native_layout=sizes,rows=rows,entrance_pins=pins,access=routes,street_hashes=street_hashes)
+
+
+def plan(world,pins):
+    if support.digest(support.regular(world/BINARY))!=ENGINE:
+        raise ValueError("Realm build changed")
     with tempfile.TemporaryDirectory() as tmp:
         writer=Path(tmp)/"writer"
         stage.compile_writer(world/"src_3.00",writer)
-        sizes=stage.layout(writer)
-        if sizes["monster_max"]<=mobs[-1]["id"] or sizes["room_max"]<END:
-            raise ValueError("Native range exceeded")
-        stage.scan_monster_references(world,sizes,900)
-        native.check_builder_ranges(world,range(1001,1005))
-        files,before=native.plan_reserved_rooms(world,1001,FIRST,END,
-            lambda data: entrance(data,rows[0]),lambda n: make_room(writer,rows[n-FIRST],sizes))
-        for row in rows:
-            if not row["back"] and row["entry"]!=1001:
-                name=path(row["entry"])
-                raw=support.regular(world/name)
-                files[name]=entrance(raw,row)
-                before[name]=native.digest(raw)
-        records=bytearray(118400)
-        for m in mobs:
-            desc=(m["name"]+" guards this stretch of the trail." if m["permanent"] else
-                  ("An " if m["name"][0] in "AEIOU" else "A ")+m["name"].lower()+" watches you warily.")
-            raw=stage.emit(writer,"monster",m["name"],m["keyword"],desc,m["level"],m["hp"],
-                           m["xp"],m["gold"],m["dice"],m["sides"],m["armor"],m["thaco"],
-                           int(m["permanent"]),m["pack"])
-            if len(raw)!=1184:
-                raise ValueError("Monster layout mismatch")
-            start=m["id"]%100*1184
-            records[start:start+1184]=raw
-        files[TABLE]=bytes(records)
-    return files,dict(baseline={k:before.get(k) for k in files},candidate={k:native.digest(v) for k,v in files.items()},
-                      binary=ENGINE,native_layout=sizes,rows=rows)
+        files,manifest=plan_world(world,writer,pins)
+    return files,dict(manifest,binary=ENGINE)
 
 
 def verify(world,folder,digest):
-    files,manifest=plan(world)
     raw=stage.read_candidate_file(folder,"manifest.json",65536)
-    if native.digest(raw)!=digest or json.loads(raw)!=manifest:
+    if native.digest(raw)!=digest:
+        raise ValueError("Manifest checksum mismatch")
+    reviewed=json.loads(raw)
+    files,manifest=plan(world,reviewed["entrance_pins"])
+    if reviewed!=manifest:
         raise ValueError("Manifest mismatch")
     for k,v in files.items():
         if stage.read_candidate_file(folder,k,native.MAX_ROOM_BYTES)!=v:
@@ -162,8 +220,12 @@ def verify(world,folder,digest):
     return manifest
 
 
-def build(folder):
-    files,manifest=plan(WORLD)
+def build(folder,pins):
+    if folder.is_symlink() or folder.exists() or WORLD in folder.resolve().parents:
+        raise ValueError("Use a fresh private stage outside the realm")
+    files,manifest=plan(WORLD,pins)
+    if plan(WORLD,pins)!=(files,manifest):
+        raise ValueError("World changed during staging")
     folder.mkdir(mode=0o700)
     for name,data in files.items():
         dest=folder/name
@@ -175,5 +237,9 @@ def build(folder):
 
 
 if __name__=="__main__":
-    import sys
-    build(Path(sys.argv[1]))
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output",type=Path)
+    parser.add_argument("--entrances",type=Path,required=True,
+                        help="Reviewed JSON map of the four entrance room IDs to SHA-256")
+    args=parser.parse_args()
+    build(args.output,json.loads(support.regular(args.entrances)))
