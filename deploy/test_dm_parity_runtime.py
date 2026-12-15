@@ -19,7 +19,7 @@ DENIED = 'Native caretaker/DM permission required'
 INSPECT = ('*rcheck', '*mcheck', '*ocheck', '*activec', '*activeo', '*rspawns', '*mtemplate', '*otemplate')
 BUILD = ('*rbuild', '*rset', '*rdescribe', '*link', '*blist', '*rname', '*runlink', '*rtraffic', '*rspawn', '*rperm', '*rrespawn')
 MOD = ('*boot', '*mute', '*unmute')
-EDIT = ('*mset', '*oset')
+EDIT = ('*mset', '*oset', '*mcreate', '*ocreate', '*mcopy', '*ocopy')
 
 
 def check_index(response, allowed, denied=()):
@@ -54,11 +54,14 @@ def replay(args):
         with template_path.open('r+b' if template_path.exists() else 'w+b') as stream:
             stream.seek(len(record))
             stream.write(record)
+            stream.seek(10 * len(record))
+            stream.write(bytes(3 * len(record)))
         object_source = base / 'object-fixture.c'
         object_source.write_text(
             '#include "mstruct.h"\n#include <stdio.h>\n#include <string.h>\n'
             'int main(void) { object o={0}; strcpy(o.name,"Replay amber blade"); '
             'strcpy(o.key[0],"blade"); o.value=123; o.ndice=2; o.sdice=6; '
+            'o.type=SHARP; o.wearflag=WIELD; o.shotsmax=o.shotscur=20; '
             'return fwrite(&o,sizeof o,1,stdout)!=1; }\n')
         object_compiler = base / 'object-fixture'
         subprocess.run([args.cc, '-I', str(world / manage.SOURCE_DIR), str(object_source),
@@ -70,6 +73,8 @@ def replay(args):
         with item_path.open('r+b' if item_path.exists() else 'w+b') as stream:
             stream.seek(len(item))
             stream.write(item)
+            stream.seek(10 * len(item))
+            stream.write(bytes(3 * len(item)))
         executable = world / manage.SOURCE_DIR / 'frp.new'
         if executable.read_bytes()[:5] != b'\x7fELF\x01':
             raise SmokeFailure('expected ELF32 build')
@@ -127,6 +132,24 @@ def replay(args):
                 owner.command('*otemplate 901', 'Value 123 gold')
                 owner.command('*oset 901 value 250 apply', 'Template stat saved')
                 owner.command('*otemplate 901', 'Value 250 gold')
+                admin.command('*mcreate 910 harbor-crab apply', DENIED)
+                mod.command('*ocopy 901 911 bronze-cutlass apply', DENIED)
+                owner.command('*mcreate 910 harbor-crab', 'PREVIEW ONLY')
+                owner.command('*mtemplate 910', 'unavailable or invalid')
+                owner.command('*mcreate 910 harbor-crab apply', 'Template 910 created and saved')
+                owner.command('*mcreate 910 overwritten apply', 'not a verified empty')
+                owner.command('*mtemplate 910', ('harbor crab', 'HP 12/12'))
+                owner.command('*mcopy 901 911 harbor-crawler apply', 'Template 911 created and saved')
+                owner.command('*mtemplate 911', ('harbor crawler', 'HP 80/80', 'XP 150 | Gold 8'))
+                owner.command('*ocreate 910 armor bronze-mail', 'PREVIEW ONLY')
+                owner.command('*otemplate 910', 'unavailable or invalid')
+                owner.command('*ocreate 910 armor bronze-mail apply', 'Template 910 created and saved')
+                owner.command('*ocreate 912 weapon bronze-sabre apply', 'Template 912 created and saved')
+                owner.command('*ocopy 901 911 bronze-cutlass apply', 'Template 911 created and saved')
+                owner.command('*otemplate 911', ('bronze cutlass', 'Value 250 gold'))
+                owner.command('*mtemplate 901', ('Replay shore crab', 'HP 80/80'))
+                owner.command('*otemplate 901', ('Replay amber blade', 'Value 250 gold'))
+                print('PASS: template creation and basic copies without overwriting the source', flush=True)
                 owner.command('*cflags monster', 'Matching flags:')
                 owner.command('*cflags player', re.compile(r'Active flags:|No matching flags\.'))
                 mod.command('*cflags monster nobody', 'Native DM required')
@@ -221,6 +244,11 @@ def replay(args):
                 owner.command('*rperm', f'slot 1: template 901 | interval 7200 seconds | last timer {timer}')
                 owner.command('*mtemplate 901', ('HP 80/80', 'XP 150 | Gold 8'))
                 owner.command('*otemplate 901', 'Value 250 gold')
+                owner.command('*mtemplate 910', ('harbor crab', 'HP 12/12'))
+                owner.command('*mtemplate 911', ('harbor crawler', 'HP 80/80', 'XP 150 | Gold 8'))
+                owner.command('*otemplate 910', 'bronze mail')
+                owner.command('*otemplate 911', ('bronze cutlass', 'Value 250 gold'))
+                owner.command('*otemplate 912', 'bronze sabre')
                 owner.command('hstaff list', 'Smokefriend: mod')
                 admin = join(0, 'Smokehero', existing=True)
                 admin.command('*rbuild info', DENIED)
