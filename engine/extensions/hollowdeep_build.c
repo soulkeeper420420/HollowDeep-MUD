@@ -3,6 +3,7 @@
  * a character's native class or lending privileges to another command.
  */
 #include "mstruct.h"
+#include "hd_dm_templates.h"
 #include "hollowdeep_staff.h"
 #include "hollowdeep_build.h"
 #include "hollowdeep_ranges.h"
@@ -126,6 +127,7 @@ static int build_alias(creature *player, cmd *original, cmd *alias)
     else if (!strcmp(verb,"*rname")) action="name";
     else if (!strcmp(verb,"*runlink")) action="unlink";
     else if (!strcmp(verb,"*rtraffic")) action="traffic";
+    else if (!strcmp(verb,"*rspawn")) action="spawn";
     else if (!strcmp(verb,"*blist")) {
         if (!*rest) action=hd_staff_role(player)==HD_ROLE_OWNER?"ranges":"mine";
         else if (!strcmp(rest,"mine")) action="mine";
@@ -154,7 +156,7 @@ int hbuild(creature *player, cmd *command)
         print(player->fd, "Use printable text; see help hbuild.\n"); return 0;
     }
     if (!*action || !strcmp(action, "help")) {
-        print(player->fd, "HBUILD: mine | info | create <room> | name <text> | describe <text> | link <direction> <room> | unlink <direction> | traffic [0-100]\nBuild only in assigned ranges; owners manage assign/unassign/ranges. Default assignment: 50 rooms.\nChanges save immediately; links are one-way. See help hbuild.\n");
+        print(player->fd, "HBUILD: mine | info | create <room> | name <text> | describe <text> | link <direction> <room> | unlink <direction> | traffic [0-100] | spawn [slot template]\nBuild only in assigned ranges; owners manage assign/unassign/ranges. Default assignment: 50 rooms.\nChanges save immediately; links are one-way. See help hbuild.\n");
         return 0;
     }
     if (hd_build_ranges(player, action, rest)) return 0;
@@ -183,6 +185,45 @@ int hbuild(creature *player, cmd *command)
         return 0;
     }
     candidate = *current;
+    if (!strcmp(action, "spawn")) {
+        unsigned slot, template_id;
+        creature template_record;
+        char audit_value[32];
+        if (!*rest) {
+            int i;
+            print(player->fd,"Room %d wandering slots (0 = empty):\n",current->rom_num);
+            for (i=0;i<10;i++) print(player->fd,"  slot %d: %d\n",i+1,current->random[i]);
+            return 0;
+        }
+        split=strchr(rest,' ');
+        if (!split) goto spawn_usage;
+        *split++=0;
+        while (*split==' ') split++;
+        if (!hd_dm_number(rest,10,&slot) || !slot ||
+            !hd_dm_number(split,CMAX-1,&template_id) || template_id>32767u) goto spawn_usage;
+        if (template_id && (!hd_dm_monster_template(template_id,&template_record) ||
+                            F_ISSET(&template_record,MPERMT))) {
+            print(player->fd,"Choose an existing valid non-permanent monster template. Room unchanged.\n");
+            return 0;
+        }
+        if (current->random[slot-1]==(int)template_id) {
+            print(player->fd,"Wandering slot already set; unchanged.\n");
+            return 0;
+        }
+        candidate.random[slot-1]=template_id;
+        snprintf(audit_value,sizeof audit_value,"s%u:%u:%d",slot,template_id,current->rom_num);
+        if (!hd_staff_authorize_action(player,HD_ROLE_ADMIN,"buildtry",player->name,audit_value)) return 0;
+        if (!save_room(&candidate,0)) {
+            print(player->fd,"Wandering slot could not be saved; the edit was not applied.\n");
+            return 0;
+        }
+        current->random[slot-1]=candidate.random[slot-1];
+        print(player->fd,"Room %d wandering slot %u template %u saved.\n",current->rom_num,slot,template_id);
+        return 0;
+spawn_usage:
+        print(player->fd,"Use *rspawn [slot 1-10 <monster template id|0>]. 0 clears a slot.\n");
+        return 0;
+    }
     if (!strcmp(action, "traffic")) {
         const char *p;
         unsigned value = 0;
