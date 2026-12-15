@@ -16,6 +16,8 @@
 
 static char output[8][32768], viewed[256];
 static creature players[5];
+csparse Crt[CMAX];
+osparse Obj[OMAX];
 static int checks;
 long hd_staff_test_now(void) { return 1800000000L; }
 void print(int fd, const char *format, ...)
@@ -203,6 +205,58 @@ int main(int argc, char **argv)
             run(owner,"*otemplate 0",dmcommands); has(1,"Use *otemplate");
             run(owner,"*otemplate 1000",dmcommands); has(1,"Use *otemplate");
             run(mod,"*otemplate 901",dmcommands); has(3,"Native DM required");
+            {
+                creature cached, disk, expected;
+                object cached_item, disk_item, expected_item;
+                FILE *record_file;
+                record_file=fopen(MONPATH "/m09","rb"); assert(record_file);
+                assert(!fseek(record_file,sizeof cached,SEEK_SET));
+                assert(fread(&cached,sizeof cached,1,record_file)==1); fclose(record_file);
+                expected=cached; Crt[901].crt=&cached;
+                run(admin,"*mset 901 hp 80 apply",dmcommands); has(2,"owner role required");
+                run(owner,"*mset 901 hp 80",dmcommands); has(1,"PREVIEW ONLY");
+                check(!memcmp(&cached,&expected,sizeof cached));
+                run(owner,"*mtemplate 901",dmcommands); has(1,"HP 24/24");
+                run(owner,"*mset 901 hp 2001 apply",dmcommands); has(1,"Use *mset");
+                cached.hpmax=25;
+                run(owner,"*mset 901 hp 80 apply",dmcommands); has(1,"Cached template differs");
+                check(cached.hpmax==25 && cached.hpcur==24); cached.hpmax=24;
+                run(owner,"*mset 901 hp 80 apply",dmcommands); has(1,"Template stat saved");
+                expected.hpmax=expected.hpcur=80;
+                check(!memcmp(&cached,&expected,sizeof cached));
+                record_file=fopen(MONPATH "/m09","rb"); assert(record_file);
+                assert(!fseek(record_file,sizeof disk,SEEK_SET));
+                assert(fread(&disk,sizeof disk,1,record_file)==1); fclose(record_file);
+                check(!memcmp(&disk,&expected,sizeof disk));
+                run(owner,"*mset 901 hp 80 apply",dmcommands); has(1,"unchanged");
+                run(owner,"*mtemplate 901",dmcommands); has(1,"HP 80/80");
+                Crt[901].crt=NULL;
+                record_file=fopen(OBJPATH "/o09","rb"); assert(record_file);
+                assert(!fseek(record_file,sizeof cached_item,SEEK_SET));
+                assert(fread(&cached_item,sizeof cached_item,1,record_file)==1); fclose(record_file);
+                expected_item=cached_item; Obj[901].obj=&cached_item;
+                run(owner,"*oset 901 value 250 apply",dmcommands); has(1,"original table unchanged");
+                check(!memcmp(&cached_item,&expected_item,sizeof cached_item));
+                assert(!truncate(OBJPATH "/o09",3*sizeof(object)));
+                run(owner,"*oset 901 value 250",dmcommands); has(1,"PREVIEW ONLY");
+                run(owner,"*otemplate 901",dmcommands); has(1,"Value 123 gold");
+                assert(!chmod(OBJPATH "/o09",0666));
+                run(owner,"*oset 901 value 250 apply",dmcommands); has(1,"original table unchanged");
+                assert(!chmod(OBJPATH "/o09",0600));
+                run(owner,"*oset 901 sdice 0 apply",dmcommands); has(1,"Positive damage dice");
+                run(owner,"*oset 901 value 250 apply",dmcommands); has(1,"Template stat saved");
+                expected_item.value=250;
+                check(!memcmp(&cached_item,&expected_item,sizeof cached_item));
+                record_file=fopen(OBJPATH "/o09","rb"); assert(record_file);
+                assert(!fseek(record_file,sizeof disk_item,SEEK_SET));
+                assert(fread(&disk_item,sizeof disk_item,1,record_file)==1);
+                check(!memcmp(&disk_item,&expected_item,sizeof disk_item));
+                assert(fread(&disk_item,sizeof disk_item,1,record_file)==1);
+                { object empty={0}; check(!memcmp(&disk_item,&empty,sizeof empty)); }
+                fclose(record_file);
+                run(owner,"*otemplate 901",dmcommands); has(1,"Value 250 gold");
+                Obj[901].obj=NULL;
+            }
             run(owner,"*activec",dmcommands); has(1,"Shore orc"); has(1,"HP 12/20");
             run(owner,"*mcheck orc",dmcommands); has(1,"XP 40 | Gold 8");
             run(owner,"*activeo",dmcommands); has(1,"Steel sword"); has(1,"ground"); has(1,"carried");
@@ -255,6 +309,8 @@ int main(int argc, char **argv)
     has(1, "Total DM commands:"); has(1, "*goldbonus"); has(1, "*expbonus"); has(1, "\033[36m");
     F_CLR(owner, PANSIC);
     check(hd_native_command_allowed(owner,261)); check(!hd_native_command_allowed(admin,261));
+    check(hd_native_command_allowed(owner,262)); check(!hd_native_command_allowed(admin,262));
+    run(owner,"*dmhelp mset",dmcommands); check(strstr(viewed,"help.262")!=NULL);
     check(hd_native_command_allowed(admin,92)); check(!hd_native_command_allowed(mod,92));
     check(hd_native_command_allowed(mod,89)); check(!hd_native_command_allowed(visitor,89));
     run(owner,"*dm all",dmcommands); has(1,"AVAILABLE DM HELP FILES"); has(1,"*rcheck"); has(1,"*rbuild");
