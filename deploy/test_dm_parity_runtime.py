@@ -169,7 +169,7 @@ def replay(args):
                 owner.command('*rperm 1 901 3600', 'slot 1 template 901 saved')
                 initial = owner.command('*rperm', 'slot 1: template 901 | interval 3600 seconds')
                 timer = re.search(r'slot 1: template 901 \| interval 3600 seconds \| last timer (\d+)', initial).group(1)
-                owner.command('*rrespawn 1 7200', 'last timer preserved')
+                owner.command('*rrespawn 1 7200', re.compile(r'last timer\s+preserved'))
                 owner.command('*rperm', f'slot 1: template 901 | interval 7200 seconds | last timer {timer}')
                 owner.command('hdm goto 8998', 'Teleported Realmkeeper to room 8998')
                 print('PASS: actual room aliases, assigned ranges and read-only native inspection', flush=True)
