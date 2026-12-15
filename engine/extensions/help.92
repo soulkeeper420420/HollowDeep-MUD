@@ -56,3 +56,16 @@ a timer, changes traffic, or edits a permanent slot. The ten slots are
 selected uniformly by the native wandering-spawn routine; repeated IDs
 increase relative frequency. Use *rtraffic separately. Changes are audited
 and saved atomically; invalid templates and failed saves leave the room unchanged.
+
+  *rperm                             List ten permanent monster slots.
+  *rperm <slot> <template> <seconds> Configure an empty slot (60-86400 seconds).
+  *rperm <slot> clear                Explicitly clear a permanent slot.
+  *rrespawn <slot> <seconds>         Change interval; preserve last timer.
+Permanent edits require an assigned room with only the builder present, no
+monsters or combat. The first eligibility timer begins at configuration;
+native respawn checks decide when an eligible monster actually appears.
+No immediate spawn, deletion, or timer reset is performed. Existing occupied
+slots require explicit clearing. New names must not overlap any configured
+permanent or wandering template because native accounting compares names.
+Wandering slot edits also reject overlaps with permanent names. Changes are
+audited and atomically saved. Use *rspawns for a native DM inspection.
