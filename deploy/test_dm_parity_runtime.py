@@ -70,6 +70,8 @@ def replay(args):
                                 '*boot Smokefriend', '*mute Smokefriend 1', '*unmute Smokefriend',
                                 '*rcheck', '*mcheck nobody', '*ocheck nothing', '*activec', '*activeo'):
                     admin.command(command, DENIED)
+                admin.command('save', 'Player saved.')
+                mod.command('save', 'Player saved.')
                 owner.command('hstaff grant Smokehero admin', 'now has the admin role')
                 owner.command('hstaff grant Smokefriend mod', 'now has the mod role')
                 check_index(owner.command('*dm', 'Total DM commands:'), INSPECT + BUILD + MOD + ('*dm', '*cflags'))
@@ -78,7 +80,7 @@ def replay(args):
                 check_index(mod.command('*dm all', 'Commands with help:'), MOD, INSPECT + BUILD)
                 owner.command('*dmhelp rcheck', help_pattern('DM WORLD INSPECTION', 'Read-only, native DM class required'), paginate=True)
                 mod.command('*dmhelp rcheck', 'No matching DM help available')
-                admin.command('*dmhelp link', 'HBUILD - Assigned world-building ranges', paginate=True)
+                admin.command('*dmhelp link', help_pattern('HBUILD - Assigned world-building ranges', 'Your assignments, or all (owner only).'), paginate=True, empty_page_eof=True)
                 owner.command('*cflags monster', 'Matching flags:')
                 owner.command('*cflags player', re.compile(r'Active flags:|No matching flags\.'))
                 mod.command('*cflags monster nobody', 'Native DM required')
