@@ -200,14 +200,18 @@ static int hd_dm_edit_template(creature *player,int count,char token[5][32])
         monster?"Monster":"Object",id,name,field->name,old,value);
     if (!apply) { print(player->fd,"PREVIEW ONLY. Append apply to save this stat.\n"); return 0; }
     if (cache) {
-        if (memcmp(name,cached_name,80)) goto drift;
-        for (i=0;i<width;i++) if (a[i]!=b[i] && cache[i]!=a[i]) goto drift;
+        if (memcmp(name,cached_name,80) ||
+            memcmp(cache+field->offset,a+field->offset,field->width) ||
+            (field->mirror && memcmp(cache+field->mirror,a+field->mirror,field->width))) goto drift;
     }
     snprintf(audit,sizeof audit,"%c%s:%u:%ld",monster?'m':'o',field->code,id,value);
     if (!hd_staff_authorize_action(player,HD_ROLE_OWNER,"buildtry",player->name,audit)) return 0;
     result=hd_dm_replace_record(monster,id,a,b);
     if (!result) { print(player->fd,"Template save refused; original table unchanged.\n"); return 0; }
-    if (cache) for (i=0;i<width;i++) if (a[i]!=b[i]) cache[i]=b[i];
+    if (cache) {
+        memcpy(cache+field->offset,b+field->offset,field->width);
+        if (field->mirror) memcpy(cache+field->mirror,b+field->mirror,field->width);
+    }
     print(player->fd,"Template stat saved. Existing creatures and objects are unchanged.\n");
     if (result==2) print(player->fd,"Warning: directory sync failed; verify durability before restart.\n");
     return 0;
