@@ -49,3 +49,6 @@ Phase 4: *rperm and *rrespawn configure permanent slots and preserve timers
 (Admin/Owner, assigned quiet room). See help *rperm.
 
 Native DMs can also use *otemplate <id> to inspect saved object templates.
+
+Native DM owners: *mset and *oset list editable numeric template stats.
+Preview with template ID, field and value; append apply to save. See help *mset.
