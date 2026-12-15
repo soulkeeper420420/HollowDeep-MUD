@@ -38,9 +38,13 @@ def pin(value):
 def review(world,parent,parent_pin,rooms,rooms_pin,engine,engine_pin):
     for value in (parent_pin,rooms_pin,engine_pin):
         pin(value)
+    world=world.resolve(strict=True)
     for folder in (rooms,engine):
-        if folder.is_symlink() or world==folder or world in folder.parents:
-            raise ValueError("Use private staged candidates outside the live world")
+        resolved=folder.resolve(strict=True)
+        if folder.is_symlink() or folder.absolute()!=resolved or any(
+                resolved==root or root in resolved.parents for root in
+                (world,Path("/srv/hollowdeep"),Path("/var/www"),Path("/etc"),Path("/var/lib/hollowdeep"))):
+            raise ValueError("Use canonical private staged candidates outside production")
         support.protected_dir(folder)
     if rooms==engine or rooms in engine.parents or engine in rooms.parents:
         raise ValueError("Keep native and world candidates separate")
