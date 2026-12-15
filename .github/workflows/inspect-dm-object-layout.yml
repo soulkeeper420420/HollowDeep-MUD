@@ -1,0 +1,39 @@
+name: Inspect native object record layout for DM template tools
+on:
+  push:
+    branches: [feature/dm-command-parity-phase4]
+    paths: ['.github/workflows/inspect-dm-object-layout.yml']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Inspect exact pinned stock object table format
+        run: |
+          set -euo pipefail
+          (cd private/workshop-files && sha256sum -c hollowdeep-server-kit.sha256)
+          tar -xzf private/workshop-files/hollowdeep-server-kit.tar.gz -C "$RUNNER_TEMP" hollowdeep-server-kit/Mordor_3.00.tar.gz
+          python3 - <<'PY'
+          import hashlib, os, re, tarfile
+          from pathlib import Path
+          archive=Path(os.environ['RUNNER_TEMP'])/'hollowdeep-server-kit/Mordor_3.00.tar.gz'
+          assert hashlib.sha256(archive.read_bytes()).hexdigest()=='05fa24e9d475636bb77020e00a3c2b77a21516af63eef7baf6779ffc1f75e0c0'
+          with tarfile.open(archive) as t:
+              for name in ('mtype.h','mdefine.h','files2.c','files1.c','global.c'):
+                  path='src_3.00/'+name
+                  if path not in t.getnames(): continue
+                  lines=t.extractfile(path).read().decode('latin-1').splitlines()
+                  if name.endswith('.h'):
+                      print(name, '\n'.join(l for l in lines if re.search(r'#define\s+(O\w*MAX|CMAX|MFILESIZE|OFILESIZE|OBJPATH|O\w*SIZE|MAXOBJ)\b',l)))
+                  else:
+                      for i,l in enumerate(lines):
+                          if re.match(r'^(int|void)\s+load_obj\s*\(',l):
+                              end=next((j for j in range(i+1,min(i+220,len(lines))) if lines[j]=='}'),i+80)
+                              print(name,'\n'.join(lines[i:end+1]))
+              print('Object table lengths:',[(m.name,m.size) for m in t.getmembers() if re.fullmatch(r'objmon/o[0-9]+',m.name)])
+          PY
