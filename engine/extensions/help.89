@@ -7,7 +7,7 @@ Syntax: hmoderate announce <message>
         hmoderate kick <name>
 
 Requires mod, implementor, admin or owner. Mod and Implementor are peers.
-You may moderate only characters below your own staff authority. Native caretakers require an owner. The founder is protected.
+You may moderate only characters below your own staff authority. Native caretakers require an Admin or Owner. The founder is protected.
 Mute/kick targets must be online and have saved their character already.
 Review shows the current mute and up to ten recent mutes, unmutes or kicks
 for a saved character. Review also works while the character is offline.
