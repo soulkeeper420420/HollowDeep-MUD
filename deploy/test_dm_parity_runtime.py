@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""Native socket regression for DM aliases; disposable localhost only."""
+import argparse
+import importlib.util
+import os
+from pathlib import Path
+import re
+import secrets
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'engine/tests'))
+from test_runtime import (PLAIN_PROMPT, SmokeFailure, available_port, connect,
+                          help_pattern, stop, wait_for_completed_quit)
+
+DENIED = 'Native caretaker/DM permission required'
+INSPECT = ('*rcheck', '*mcheck', '*ocheck', '*activec', '*activeo')
+BUILD = ('*rbuild', '*rset', '*rdescribe', '*link', '*blist')
+MOD = ('*boot', '*mute', '*unmute')
+
+
+def check_index(response, allowed, denied=()):
+    for word in allowed:
+        if not re.search(r'(?<!\S)' + re.escape(word) + r'(?!\S)', response):
+            raise SmokeFailure('missing registered staff command: ' + word)
+    for word in denied:
+        if re.search(r'(?<!\S)' + re.escape(word) + r'(?!\S)', response):
+            raise SmokeFailure('unavailable staff command exposed: ' + word)
+
+
+def replay(args):
+    spec = importlib.util.spec_from_file_location('dm_manage', ROOT / 'engine/manage.py')
+    manage = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(manage)
+    passwords = [secrets.token_hex(6) for _ in range(3)]
+    clients = []
+    with tempfile.TemporaryDirectory(prefix='hollowdeep-dm-parity-') as tmp:
+        base = Path(tmp)
+        world = manage.prepare_archive(args.archive.resolve(), base / 'world', 'Realmkeeper')
+        subprocess.run([sys.executable, str(ROOT / 'engine/manage.py'), 'build',
+                        '--work', str(world), '--cc', args.cc], check=True, timeout=240)
+        executable = world / manage.SOURCE_DIR / 'frp.new'
+        if executable.read_bytes()[:5] != b'\x7fELF\x01':
+            raise SmokeFailure('expected ELF32 build')
+        port = available_port(0)
+        with (base / 'engine.log').open('ab') as log:
+            def launch():
+                return subprocess.Popen([str(executable), str(port), '-r'], cwd=world,
+                                        env={**os.environ, 'HOLLOWDEEP_BIND': '127.0.0.1'},
+                                        stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
+
+            def join(index, name, *, owner=False, existing=False):
+                client = connect(port, process, passwords, **({'prompt_pattern': PLAIN_PROMPT} if owner else {}))
+                clients.append(client)
+                if existing:
+                    client.login(name, passwords[index], **({'welcome': 'Realmkeeper the '} if owner else {}))
+                else:
+                    client.create(name, passwords[index])
+                return client
+
+            process = launch()
+            try:
+                admin = join(0, 'Smokehero')
+                mod = join(1, 'Smokefriend')
+                owner = join(2, 'Realmkeeper', owner=True)
+                for command in ('*dm', '*cflags player', '*rbuild info', '*rset name No',
+                                '*rdescribe No', '*link north 2', '*blist',
+                                '*boot Smokefriend', '*mute Smokefriend 1', '*unmute Smokefriend',
+                                '*rcheck', '*mcheck nobody', '*ocheck nothing', '*activec', '*activeo'):
+                    admin.command(command, DENIED)
+                owner.command('hstaff grant Smokehero admin', 'now has the admin role')
+                owner.command('hstaff grant Smokefriend mod', 'now has the mod role')
+                check_index(owner.command('*dm', 'Total DM commands:'), INSPECT + BUILD + MOD + ('*dm', '*cflags'))
+                check_index(owner.command('*dm all', 'Commands with help:'), INSPECT + BUILD + MOD)
+                check_index(admin.command('*dm all', 'Commands with help:'), BUILD + MOD, INSPECT)
+                check_index(mod.command('*dm all', 'Commands with help:'), MOD, INSPECT + BUILD)
+                owner.command('*dmhelp rcheck', help_pattern('DM WORLD INSPECTION', 'Read-only, native DM class required'), paginate=True)
+                mod.command('*dmhelp rcheck', 'No matching DM help available')
+                admin.command('*dmhelp link', 'HBUILD - Assigned world-building ranges', paginate=True)
+                owner.command('*cflags monster', 'Matching flags:')
+                owner.command('*cflags player', re.compile(r'Active flags:|No matching flags\.'))
+                mod.command('*cflags monster nobody', 'Native DM required')
+                print('PASS: registered socket commands and role-filtered DM help', flush=True)
+
+                owner.command('hbuild assign Smokehero 8950', '8950-8999')
+                admin.command('*blist mine', '8950-8999')
+                owner.command('*blist all', 'Smokehero: 8950-8999')
+                admin.command('*rbuild create 8998', 'Created room 8998')
+                admin.command('*rbuild create 8999', 'Created room 8999')
+                admin.command('*rbuild create 8998', 'already exists')
+                admin.command('hdm goto 8998', 'Teleported Smokehero to room 8998')
+                admin.command('*rset name Hall of DM Parity', 'name saved')
+                admin.command('*rdescribe A quiet hall for testing command aliases.', 'describe saved')
+                admin.command('*link north 8999', 'one-way')
+                admin.command('*link north 8999', 'already exists')
+                admin.command('*link south 2', 'destination must also')
+                mod.command('*rset name Unauthorized', DENIED)
+                admin.command('*rcheck', DENIED)
+                owner.command('hdm goto 8998', 'Teleported Realmkeeper to room 8998')
+                owner.command('*rcheck here', ('ROOM CHECK #8998: Hall of DM Parity', 'Exit north -> 8999'))
+                owner.command('*activec', 'No local entries.')
+                owner.command('*activeo', re.compile(r'No local entries\.|GROUND AND OWN OBJECTS'))
+                owner.command('*mcheck nosuchmonster', 'No matching local keyword/selection')
+                owner.command('*ocheck nosuchobject', 'No matching local keyword/selection')
+                owner.command('*rcheck 8999', 'Use *rcheck')
+                owner.command('look', ('Hall of DM Parity', 'A quiet hall for testing command aliases.'))
+                print('PASS: actual room aliases, assigned ranges and read-only native inspection', flush=True)
+
+                mod.command('save', 'Player saved.')
+                mod.command('*mute Smokehero 1', 'below your own staff role')
+                admin.command('*mute Smokefriend 1441', '1-1440')
+                admin.command('*mute Smokefriend 1', 'muted for 1')
+                mod.command('say muted test', 'You are muted')
+                admin.command('*unmute Smokefriend', 'may chat again')
+                mod.command('say restored chat', 'Ok.')
+                admin.command('*boot Realmkeeper', 'below your own staff role')
+                owner.command('*boot Smokefriend', 'disconnected through the engine')
+                mod.close()
+                wait_for_completed_quit(port, process, passwords)
+                mod = join(1, 'Smokefriend', existing=True)
+                mod.command('hstaff whoami', 'role: mod')
+                owner.command('hstaff revoke Smokehero', 'now has the player role')
+                admin.command('*rdescribe Revoked edit', DENIED)
+                admin.command('*mute Smokefriend 1', DENIED)
+                print('PASS: moderation hierarchy, mute/unmute, safe boot, reconnect and immediate revocation', flush=True)
+
+                admin.quit()
+                mod.quit()
+                owner.quit()
+                wait_for_completed_quit(port, process, passwords)
+                stop(process)
+                process = launch()
+                owner = join(2, 'Realmkeeper', owner=True, existing=True)
+                owner.command('hdm goto 8998', 'Teleported Realmkeeper to room 8998')
+                owner.command('*rcheck', ('Hall of DM Parity', 'Exit north -> 8999'))
+                owner.command('look', 'A quiet hall for testing command aliases.')
+                owner.command('hstaff list', 'Smokefriend: mod')
+                admin = join(0, 'Smokehero', existing=True)
+                admin.command('*rbuild info', DENIED)
+                print('PASS: room/exit persistence and revoked permissions after restart', flush=True)
+            finally:
+                for client in clients:
+                    client.close()
+                stop(process)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--archive', type=Path, required=True)
+    parser.add_argument('--cc', required=True)
+    replay(parser.parse_args())
