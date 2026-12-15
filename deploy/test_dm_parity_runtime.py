@@ -17,7 +17,7 @@ from test_runtime import (PLAIN_PROMPT, SmokeFailure, available_port, connect,
 
 DENIED = 'Native caretaker/DM permission required'
 INSPECT = ('*rcheck', '*mcheck', '*ocheck', '*activec', '*activeo', '*rspawns', '*mtemplate', '*otemplate')
-BUILD = ('*rbuild', '*rset', '*rdescribe', '*link', '*blist', '*rname', '*runlink', '*rtraffic', '*rspawn', '*rperm', '*rrespawn', '*rpermobj', '*rorespawn')
+BUILD = ('*rbuild', '*rset', '*rdescribe', '*link', '*blist', '*rname', '*runlink', '*rtraffic', '*rspawn', '*rperm', '*rrespawn', '*rpermobj', '*rorespawn', '*rlevels', '*rflagset')
 MOD = ('*boot', '*mute', '*unmute')
 EDIT = ('*mset', '*oset', '*mcreate', '*ocreate', '*mcopy', '*ocopy', '*mloot', '*mdescribe', '*odescribe')
 
@@ -103,7 +103,7 @@ def replay(args):
                                 '*rdescribe No', '*link north 2', '*blist',
                                 '*boot Smokefriend', '*mute Smokefriend 1', '*unmute Smokefriend',
                                 '*rcheck', '*mcheck nobody', '*ocheck nothing', '*activec', '*activeo',
-                                '*rname No', '*runlink north', '*rtraffic 100', '*rspawns', '*mtemplate 901', '*rspawn 1 901', '*rperm 1 901 3600', '*rrespawn 1 3600', '*rpermobj 1 912 3600', '*rorespawn 1 3600'):
+                                '*rname No', '*runlink north', '*rtraffic 100', '*rspawns', '*mtemplate 901', '*rspawn 1 901', '*rperm 1 901 3600', '*rrespawn 1 3600', '*rpermobj 1 912 3600', '*rorespawn 1 3600', '*rlevels 3 10', '*rflagset indoors on'):
                     admin.command(command, DENIED)
                 admin.command('save', 'Player saved.')
                 mod.command('save', 'Player saved.')
@@ -165,7 +165,15 @@ def replay(args):
                 owner.command('*mloot 910 2 912 apply', 'Template detail saved')
                 owner.command('*mloot 910 3 912 apply', 'Duplicate loot IDs')
                 owner.command('*mloot 910', 'Slot 2: 912 bronze sabre')
-                print('PASS: literal description and ordinary carry-table edits', flush=True)
+                owner.command('*mset 910 strength 14', 'PREVIEW ONLY')
+                owner.command('*mset 910 strength 19 apply', 'Use *mset')
+                owner.command('*mset 910 strength 14 apply', 'Template stat saved')
+                owner.command('*mtemplate 910', 'STR 14')
+                owner.command('*oset 912 durability 100', 'PREVIEW ONLY')
+                owner.command('*oset 911 durability 100 apply', 'verified ordinary equipment')
+                owner.command('*oset 912 durability 100 apply', 'Template stat saved')
+                owner.command('*otemplate 912', 'Durability/uses 100/100')
+                print('PASS: literal description, carry-table, attributes and durability edits', flush=True)
                 owner.command('*cflags monster', 'Matching flags:')
                 owner.command('*cflags player', re.compile(r'Active flags:|No matching flags\.'))
                 mod.command('*cflags monster nobody', 'Native DM required')
@@ -214,6 +222,16 @@ def replay(args):
                 owner.command('*rcheck 8999', 'Use *rcheck')
                 owner.command('look', ('Hall of DM Parity', 'A quiet hall for testing command aliases.'))
                 owner.command('hdm goto 8999', 'Teleported Realmkeeper to room 8999')
+                owner.command('*rlevels 3 10', 'entry levels 3-10 saved')
+                admin.command('north', 'You must be at least level 3')
+                owner.command('*rlevels 0 0', 'entry levels 0-0 saved')
+                admin.command('north', 'New room 8999')
+                admin.command('hdm goto 8998', 'Teleported Smokehero to room 8998')
+                owner.command('*rlevels 3 10', 'entry levels 3-10 saved')
+                owner.command('*rflagset indoors on', 'indoors on saved')
+                owner.command('*rflagset dark-night on', 'dark-night on saved')
+                owner.command('*rflagset dark-always on', 'other darkness flag')
+                owner.command('*rflagset dark-night off', 'dark-night off saved')
                 owner.command('*rperm 1 901 3600', 'slot 1 template 901 saved')
                 owner.command('*rperm 2 901 3600', 'conflicts by name')
                 owner.command('*rspawn 1 901', 'conflicts by name')
@@ -274,11 +292,13 @@ def replay(args):
                 owner.command('*rspawns', ('Permanent object templates:', 'object slot 1: template 912'))
                 owner.command('*mtemplate 901', ('HP 80/80', 'XP 150 | Gold 8'))
                 owner.command('*otemplate 901', 'Value 250 gold')
-                owner.command('*mtemplate 910', ('harbor crab', 'HP 12/12'))
+                owner.command('*rlevels', 'entry levels 3-10')
+                owner.command('*rflagset', ('indoors on', 'dark-night off'))
+                owner.command('*mtemplate 910', ('harbor crab', 'HP 12/12', 'STR 14'))
                 owner.command('*mtemplate 911', ('harbor crawler', 'HP 80/80', 'XP 150 | Gold 8'))
                 owner.command('*otemplate 910', 'bronze mail')
                 owner.command('*otemplate 911', ('bronze cutlass', 'Value 250 gold'))
-                owner.command('*otemplate 912', 'bronze sabre')
+                owner.command('*otemplate 912', ('bronze sabre', 'Durability/uses 100/100'))
                 owner.command('*mdescribe 910', 'A small Crab scuttles on wet rocks.')
                 owner.command('*odescribe 912', 'A Bronze Sabre.')
                 owner.command('*mloot 910', 'Slot 2: 912 bronze sabre')
