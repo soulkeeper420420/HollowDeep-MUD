@@ -86,16 +86,34 @@ int main(void) {
     for(int i=0;i<OUT_COUNT;i++) {
         const struct out_entry *e=&out_entries[i];
         setup(e);
-        kill_at(100);
-        assert(strstr(output,"discovered") && drops==e->permanent);
-        assert(calls==1+e->permanent);
-        assert(!!strstr(output,"title unlocked")==!!(i==4||i==11||i==20||i==28));
-        if(e->permanent) {
-            assert(oc_grade(&loot)==3);
-            assert(!strcmp(loot.key[0],out_signature[e->signature].key));
+        /* Exhaustively enumerate every possible roll for this template.
+         * Reward selection is pure; no item is attached or kill recorded. */
+        int trail_count=0,rare_count=0,signature_count=0;
+        object sample;
+        for(int chance=1;chance<=100;chance++) {
+            unsigned grade=out_reward(&mob,i,chance,&sample);
+            assert(grade==(e->permanent?(chance<=2?4u:0u):
+                          chance<=5?2u:chance<=25?1u:0u));
+            trail_count+=grade==1;
+            rare_count+=grade==2;
+            signature_count+=grade==4;
         }
+        assert(trail_count==(e->permanent?0:20));
+        assert(rare_count==(e->permanent?0:5));
+        assert(signature_count==(e->permanent?2:0));
+        assert(!out_reward(&mob,i,0,&sample) && !out_reward(&mob,i,101,&sample));
+        /* A failed equipment roll still discovers a monster and unlocks
+         * titles. Test the roll immediately above the guardian cutoff. */
+        kill_at(e->permanent?3:100);
+        assert(strstr(output,"discovered") && !drops && calls==1);
+        assert(!strstr(output,"New equipment recorded"));
+        assert(!!strstr(output,"title unlocked")==!!(i==4||i==11||i==20||i==28));
+        assert(out_read(&hero,&b,path) && b.kills[i]==1 && !b.drops[i]);
         show(e->key,1); assert(strstr(output,e->name) && strstr(output,"Kills: 1"));
-        for(int chance=25;chance>=1;chance-=24) {
+        assert(strstr(output,"No equipment recorded yet."));
+        int rolls[]={e->permanent?2:25,1};
+        for(int j=0;j<2;j++) {
+            int chance=rolls[j];
             kill_at(chance);
             assert(drops==1 && calls==2 && !strstr(output,"discovered"));
             const struct coast_item *choice=e->permanent?&out_signature[e->signature]:
@@ -143,7 +161,7 @@ int main(void) {
     assert(drops==1 && strstr(output,"unavailable"));
     assert(!stat(path,&st) && st.st_size==3);
     assert(oc_read(&hero,&old,oldpath) && !memcmp(&old,&before,sizeof old));
-    puts("PASS: 29 independent discoveries, 87 eligible kills, 27 gear definitions, legacy book preserved, invalid and corrupt records refused");
+    puts("PASS: all 2900 valid equipment rolls, 2% guardian signatures, 29 discoveries, 87 eligible kills, 27 gear definitions, legacy book preserved, invalid and corrupt records refused");
     return 0;
 }
 '''
