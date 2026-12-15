@@ -24,6 +24,7 @@ extern int write_rom(int fd, room *location, int permanent_only);
 extern void add_ply_rom(creature *player, room *location);
 extern void del_ply_rom(creature *player, room *location);
 extern creature *find_who(char *name);
+extern osparse Obj[];
 
 /* Read the original line: Mordor's word parser consumes numbers as selectors
  * and drops articles, both of which would corrupt builder input. */
@@ -132,6 +133,8 @@ static int build_alias(creature *player, cmd *original, cmd *alias)
     else if (!strcmp(verb,"*rspawn")) action="spawn";
     else if (!strcmp(verb,"*rperm")) action="perm";
     else if (!strcmp(verb,"*rrespawn")) action="respawn";
+    else if (!strcmp(verb,"*rpermobj")) action="permobj";
+    else if (!strcmp(verb,"*rorespawn")) action="objrespawn";
     else if (!strcmp(verb,"*blist")) {
         if (!*rest) action=hd_staff_role(player)==HD_ROLE_OWNER?"ranges":"mine";
         else if (!strcmp(rest,"mine")) action="mine";
@@ -253,6 +256,104 @@ usage:
     return 0;
 }
 
+/* Object respawn and pickup timers compare names in the stock engine.
+ * Admit only ordinary gear whose cached template agrees with the disk. */
+static int verified_room_object(unsigned id, object *item)
+{
+    return hd_dm_ordinary_gear(id,item) &&
+        (!Obj[id].obj || !memcmp(Obj[id].obj,item,sizeof *item));
+}
+static int room_object_conflict(const room *r,const object *item,int except)
+{
+    object other;
+    int i,id;
+    for (i=0;i<10;i++) if (i!=except && (id=r->perm_obj[i].misc)) {
+        if (id<0 || !hd_dm_object_template((unsigned)id,&other) ||
+            !strcasecmp(item->name,other.name)) return 1;
+    }
+    return 0;
+}
+static int permanent_object_edit(creature *player,room *current,const char *action,char *rest)
+{
+    room candidate=*current;
+    unsigned slot,id=0,seconds=0;
+    int i,clear=0,interval_only=!strcmp(action,"objrespawn");
+    object item;
+    char *second,*third,audit[32];
+    time_t now;
+    if (!*rest && !interval_only) {
+        print(player->fd,"Room %d permanent object slots (0 = empty):\n",current->rom_num);
+        for (i=0;i<10;i++)
+            print(player->fd,"  slot %d: template %d | interval %ld seconds | last timer %ld\n",
+                i+1,current->perm_obj[i].misc,(long)current->perm_obj[i].interval,(long)current->perm_obj[i].ltime);
+        return 0;
+    }
+    second=strchr(rest,' ');
+    if (!second) goto usage;
+    *second++=0; while (*second==' ') second++;
+    if (!hd_dm_number(rest,10,&slot) || !slot) goto usage;
+    i=(int)slot-1;
+    if (interval_only || !strcmp(second,"clear")) {
+        if (interval_only && (!hd_dm_number(second,86400,&seconds) || seconds<300)) goto usage;
+        if (!current->perm_obj[i].misc) {
+            print(player->fd,"That permanent object slot is empty.\n"); return 0;
+        }
+        if (current->perm_obj[i].misc<0 ||
+            !verified_room_object((unsigned)current->perm_obj[i].misc,&item) ||
+            room_object_conflict(current,&item,i)) goto protected_slot;
+        if (interval_only) {
+            if (current->perm_obj[i].ltime<0 ||
+                current->perm_obj[i].ltime>LONG_MAX-(long)seconds) {
+                print(player->fd,"Existing object timer is invalid; room unchanged.\n"); return 0;
+            }
+            if (current->perm_obj[i].interval==(long)seconds) {
+                print(player->fd,"Object respawn interval already set; unchanged.\n"); return 0;
+            }
+            candidate.perm_obj[i].interval=(long)seconds;
+            snprintf(audit,sizeof audit,"ot%u:%u:%d",slot,seconds,current->rom_num);
+        } else {
+            clear=1;
+            memset(&candidate.perm_obj[i],0,sizeof candidate.perm_obj[i]);
+            snprintf(audit,sizeof audit,"op%u:0:%d",slot,current->rom_num);
+        }
+    } else {
+        third=strchr(second,' ');
+        if (!third) goto usage;
+        *third++=0; while (*third==' ') third++;
+        if (!hd_dm_number(second,OMAX-1,&id) || !id ||
+            !hd_dm_number(third,86400,&seconds) || seconds<300) goto usage;
+        if (current->perm_obj[i].misc || current->perm_obj[i].ltime || current->perm_obj[i].interval) {
+            print(player->fd,"Permanent object slot is not empty; clear it explicitly first.\n"); return 0;
+        }
+        if (!verified_room_object(id,&item) || room_object_conflict(current,&item,i)) goto protected_slot;
+        now=time(NULL);
+        if (now<=0 || now>LONG_MAX-(long)seconds) {
+            print(player->fd,"Server clock cannot represent the new timer; room unchanged.\n"); return 0;
+        }
+        candidate.perm_obj[i].misc=(short)id;
+        candidate.perm_obj[i].interval=(long)seconds;
+        candidate.perm_obj[i].ltime=(long)now;
+        snprintf(audit,sizeof audit,"op%u:%u:%d",slot,id,current->rom_num);
+    }
+    if (!quiet_room(player,current) || current->first_obj) {
+        print(player->fd,"Object edits require a quiet empty room: only you, no monsters, objects or combat.\n"); return 0;
+    }
+    if (!hd_staff_authorize_action(player,HD_ROLE_ADMIN,"buildtry",player->name,audit)) return 0;
+    if (!save_room(&candidate,0)) {
+        print(player->fd,"Permanent object slot could not be saved; the edit was not applied.\n"); return 0;
+    }
+    current->perm_obj[i]=candidate.perm_obj[i];
+    if (interval_only)
+        print(player->fd,"Object slot %u interval %u seconds saved; last timer preserved.\n",slot,seconds);
+    else if (clear) print(player->fd,"Object slot %u cleared and saved.\n",slot);
+    else print(player->fd,"Object slot %u template %u saved; first eligibility after %u seconds.\n",slot,id,seconds);
+    return 0;
+protected_slot:
+    print(player->fd,"Object template is protected, unverified, or conflicts by name. Room unchanged.\n"); return 0;
+usage:
+    print(player->fd,"Use *rpermobj [slot 1-10 <ordinary item id> <300-86400 seconds>|slot clear] or *rorespawn <slot> <300-86400 seconds>.\n"); return 0;
+}
+
 int hbuild(creature *player, cmd *command)
 {
     char storage[256], *action, *rest, *split, *description;
@@ -268,7 +369,7 @@ int hbuild(creature *player, cmd *command)
         print(player->fd, "Use printable text; see help hbuild.\n"); return 0;
     }
     if (!*action || !strcmp(action, "help")) {
-        print(player->fd, "HBUILD: mine | info | create <room> | name <text> | describe <text> | link <direction> <room> | unlink <direction> | traffic [0-100] | spawn [slot template] | perm | respawn\nBuild only in assigned ranges; owners manage assign/unassign/ranges. Default assignment: 50 rooms.\nChanges save immediately; links are one-way. See help hbuild.\n");
+        print(player->fd, "HBUILD: mine | info | create <room> | name <text> | describe <text> | link <direction> <room> | unlink <direction> | traffic [0-100] | spawn [slot template] | perm | respawn | permobj | objrespawn\nBuild only in assigned ranges; owners manage assign/unassign/ranges. Default assignment: 50 rooms.\nChanges save immediately; links are one-way. See help hbuild.\n");
         return 0;
     }
     if (hd_build_ranges(player, action, rest)) return 0;
@@ -297,6 +398,7 @@ int hbuild(creature *player, cmd *command)
         return 0;
     }
     if (!strcmp(action,"perm") || !strcmp(action,"respawn")) return permanent_edit(player,current,action,rest);
+    if (!strcmp(action,"permobj") || !strcmp(action,"objrespawn")) return permanent_object_edit(player,current,action,rest);
     candidate = *current;
     if (!strcmp(action, "spawn")) {
         unsigned slot, template_id;
