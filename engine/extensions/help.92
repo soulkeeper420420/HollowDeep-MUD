@@ -1,21 +1,21 @@
-HBUILD - Assigned world-building ranges
+HBUILD - World building and range assignments
 
-Admin or Owner: hbuild mine and hbuild info
-Owners manage assignments for existing saved characters:
+Admin or Owner: full-world room editing and hbuild info.
+Implementor, Admin or Owner: manage ranges for existing saved characters:
   hbuild assign <name> <start> [count]  Default 50 rooms; count 1-500.
   hbuild unassign <name>               Remove ALL of that builder's ranges.
   hbuild ranges                        Show everyone's assignments.
 
 Example: hbuild assign Aria 8000 assigns rooms 8000-8049 inclusive.
 Ranges may not overlap. IDs must stay within 2-8999. Assignment does not
-create, erase or overwrite any rooms. Owners can edit any existing room.
-All other builders, including admins, edit only their assigned ranges.
+create, erase or overwrite any rooms. Admins and Owners can edit any existing room.
+Implementors manage assignment records but cannot edit rooms.
 
 Builder commands:
-  hbuild create <room>                 Create an unused assigned room.
+  hbuild create <room>                 Create an unused room.
   hbuild name <text>                   Rename the current room (1-79 chars).
   hbuild describe <text>               Replace its long description (1-180 chars).
-  hbuild link <direction> <room>       Add a one-way exit within your ranges.
+  hbuild link <direction> <room>       Add a one-way exit.
   hbuild unlink <direction>            Remove a current-room exit.
   hbuild traffic [0-100]               View/set the native traffic percent.
 
@@ -25,31 +25,30 @@ Directions: north, south, east, west, northeast, northwest, southeast,
 southwest, up, down. Use full lowercase directions. A return exit must be
 created separately from the other room. Keep text printable ASCII.
 
-Use hdm goto <room> to enter an existing assigned room. Ask an owner to
-connect your area to the public world; both ends of a builder's link must be
-assigned. New rooms are empty; existing flags and permanent contents remain.
-Assignments persist and are usable only while the character is an Admin or Owner. Use hbuild
-unassign to remove range access; hstaff revoke removes the role separately.
-Unassigning retains completed rooms. Corrupt data denies building access.
+Use hdm goto <room> to enter an existing room. Both endpoints must be valid.
+New rooms are empty; existing flags and permanent contents remain.
+Assignments are independent records, not role grants. Admins and Owners
+retain full-world access regardless of assignment. Use hstaff revoke to
+remove role powers. Unassigning retains completed rooms. Corrupt data denies building access.
 The audit records authorized buildtry/rangetry attempts before effects;
 read the command response to confirm success. Class and level stay intact.
 
-DM-style builder aliases (same assigned ranges and atomic room saves):
+DM-style builder aliases (same Admin/Owner checks and atomic room saves):
   *rbuild <action>     Same actions as hbuild.
   *rset <action>       Same validated builder actions as hbuild.
   *rdescribe <text>   Replace current room description.
-  *link <direction> <room>  One-way link; both endpoints must be assigned.
-  *blist [mine|all]   Your assignments, or all (owner only).
+  *link <direction> <room>  One-way link; both endpoints must be valid.
+  *blist [mine|all]   Your assignments, or all (Admin/Owner).
 
   *rname <text>          Rename the current room.
   *runlink <direction>   Remove a one-way exit from the current room.
-  *rtraffic [0-100]      Read/set traffic in your assigned room; 0-100 whole percent.
+  *rtraffic [0-100]      Read/set traffic in the current room; 0-100 whole percent.
 Traffic edits leave random and permanent template slots unchanged. They are
 saved through the audited native builder; invalid values or failed saves
 leave the current room unchanged. Native DMs can review slots with *rspawns.
 
   *rspawn [slot 1-10 <monster template id|0>]
-Lists or changes one wandering monster slot in your assigned room. 0 clears
+Lists or changes one wandering monster slot in the current room. 0 clears
 that slot. Nonzero IDs must name a valid native monster template without
 its permanent flag set. This never spawns or removes a live monster, resets
 a timer, changes traffic, or edits a permanent slot. The ten slots are
@@ -61,7 +60,7 @@ and saved atomically; invalid templates and failed saves leave the room unchange
   *rperm <slot> <template> <seconds> Configure an empty slot (60-86400 seconds).
   *rperm <slot> clear                Explicitly clear a permanent slot.
   *rrespawn <slot> <seconds>         Change interval; preserve last timer.
-Permanent edits require an assigned room with only the builder present, no
+Permanent edits require a room with only the builder present, no
 monsters or combat. The first eligibility timer begins at configuration;
 native respawn checks decide when an eligible monster actually appears.
 No immediate spawn, deletion, or timer reset is performed. Existing occupied
@@ -75,14 +74,14 @@ Permanent ordinary objects:
   *rpermobj <slot> <id> <seconds>   Configure an empty slot (300-86400 seconds).
   *rpermobj <slot> clear            Clear an eligible configured slot.
   *rorespawn <slot> <seconds>       Change interval, keeping the last timer.
-Use only ordinary unmarked equipment in an assigned room. Special or
+Use only ordinary unmarked equipment in a room. Special or
 unverified objects, conflicting template names and cache discrepancies
 are refused. Edits require no other players, monsters, ground objects or
 combat in the room. Creation begins the first eligibility timer; native
 room processing decides when the item appears. Changes do not grant,
 remove or immediately spawn an object. Existing rare item rules are unchanged.
 
-Room entry and environmental controls (assigned quiet room):
+Room entry and environmental controls (quiet room):
   *rlevels              Show the saved minimum and maximum entry levels.
   *rlevels <min> <max>  Set bounds from 0-25, with zero unrestricted.
   *rflagset             Show editable environmental flags.
@@ -92,7 +91,7 @@ darkness flag before enabling one. Changes are audited and saved atomically.
 No other players, monsters or combat may be present during an edit.
 Other native room and exit flags are not changed by these commands.
 
-Ordinary one-way exits (both endpoints assigned):
+Ordinary one-way exits (both endpoints valid):
   *xdoor <direction>                       Inspect door state and timer.
   *xdoor <direction> closable <seconds>     Configure an unlocked door.
   *xdoor <direction> plain                 Restore a plain passage.
@@ -103,3 +102,6 @@ uses the original native timer; changing an existing interval preserves
 its state and timestamp. Only the current room exit is changed. Reverse
 exits are independent. Edits require a quiet room and are audited and
 saved atomically. Keyed, locked or otherwise restricted exits are refused.
+
+Implementor range tools: hbuild mine | ranges | assign | unassign.
+Implementors do not gain the starred room editing aliases or native DM class.
