@@ -53,6 +53,7 @@ int write_rom(int fd, room *location, int permanent_only)
     assert(write(fd, location->name, sizeof(location->name)) == sizeof(location->name));
     assert(write(fd, &location->traffic, sizeof(location->traffic)) == sizeof(location->traffic));
     assert(write(fd, location->random, sizeof(location->random)) == sizeof(location->random));
+    assert(write(fd, location->perm_mon, sizeof(location->perm_mon)) == sizeof(location->perm_mon));
     return 0;
 }
 void del_ply_rom(creature *player, room *location) { assert(player->parent_rom == location); player->parent_rom = NULL; }
@@ -73,7 +74,7 @@ static void call(creature *player, const char *line)
     if (!strncmp(line, "hbuild", 6) || !strncmp(line,"*rbuild",7) ||
         !strncmp(line,"*rset",5) || !strncmp(line,"*rdescribe",10) ||
         !strncmp(line,"*link",5) || !strncmp(line,"*blist",6) ||
-        !strncmp(line,"*rname",6) || !strncmp(line,"*runlink",8) || !strncmp(line,"*rtraffic",9) || !strncmp(line,"*rspawn",7)) hbuild(player,&command);
+        !strncmp(line,"*rname",6) || !strncmp(line,"*runlink",8) || !strncmp(line,"*rtraffic",9) || !strncmp(line,"*rspawn",7) || !strncmp(line,"*rperm",6) || !strncmp(line,"*rrespawn",9)) hbuild(player,&command);
     else if (!strncmp(line,"*boot",5) || !strncmp(line,"*mute",5) ||
              !strncmp(line,"*unmute",7)) hmoderate(player,&command);
     else if (line[0] == '*' || !strncmp(line, "hbonus", 6)) hbonus(player, &command);
@@ -127,6 +128,15 @@ int main(int argc, char **argv)
         assert(fwrite(&fixture,1,20,file)==20);
         assert(!fclose(file));
         assert(!symlink("m09",MONPATH "/m08"));
+        fixture.type=MONSTER; fixture.level=3; fixture.hpmax=fixture.hpcur=24;
+        file=fopen(MONPATH "/m00","wb"); assert(file);
+        strcpy(fixture.name,"Test wandering rat"); strcpy(fixture.key[0],"rat");
+        assert(!fseek(file,9*sizeof fixture,SEEK_SET));
+        assert(fwrite(&fixture,sizeof fixture,1,file)==1);
+        strcpy(fixture.name,"Test resident wolf"); strcpy(fixture.key[0],"wolf");
+        assert(!fseek(file,12*sizeof fixture,SEEK_SET));
+        assert(fwrite(&fixture,sizeof fixture,1,file)==1);
+        assert(!fclose(file));
     }
     first.rom_num = 10; strcpy(first.name, "Original room"); second.rom_num = 20;
     file = fopen(ROOMPATH "/r00010", "w"); assert(file); fputs(first.name, file); fclose(file);
@@ -235,6 +245,48 @@ int main(int argc, char **argv)
     fclose(file);
     call(&admin,"*rspawn 2 0"); contains("slot 2 template 0 saved");
     check(first.random[1]==0 && first.random[0]==9 && first.perm_mon[0].misc==12);
+    {
+        long initial_timer;
+        ctag occupied={0};
+        call(&admin,"*rperm"); contains("slot 1: template 12");
+        previous_writes=writes;
+        call(&admin,"*rperm 2 9 3600"); contains("conflicts by name");
+        call(&admin,"*rperm 2 12 3600"); contains("conflicts by name");
+        call(&admin,"*rperm 1 901 3600"); contains("not empty");
+        call(&admin,"*rperm 2 901 59"); contains("Use *rperm");
+        call(&admin,"*rperm 2 901 86401"); contains("Use *rperm");
+        call(&admin,"*rrespawn 2 3600"); contains("slot is empty");
+        call(&moderator,"*rperm 2 901 3600"); contains("Admin permission");
+        occupied.crt=&visitor; first.first_ply=&occupied;
+        call(&admin,"*rperm 2 901 3600"); contains("quiet room");
+        first.first_ply=NULL; first.first_mon=&occupied;
+        call(&admin,"*rperm 2 901 3600"); contains("quiet room");
+        first.first_mon=NULL;
+        check(writes==previous_writes && !first.perm_mon[1].misc);
+        fail_write=1;
+        call(&admin,"*rperm 2 901 3600"); contains("not applied");
+        check(!first.perm_mon[1].misc);
+        fail_write=0;
+        call(&admin,"*rperm 2 901 3600"); contains("slot 2 template 901 saved");
+        initial_timer=first.perm_mon[1].ltime;
+        check(initial_timer>0 && first.perm_mon[1].interval==3600);
+        check(first.perm_mon[0].misc==12 && first.random[0]==9 && first.traffic==65);
+        call(&admin,"*rspawn 3 901"); contains("conflicts by name");
+        call(&admin,"*rrespawn 2 7200"); contains("interval 7200 seconds saved");
+        check(first.perm_mon[1].ltime==initial_timer && first.perm_mon[1].interval==7200);
+        file=fopen(ROOMPATH "/r00010","rb"); assert(file);
+        assert(!fseek(file,sizeof first.name+sizeof first.traffic+sizeof first.random,SEEK_SET));
+        { lasttime slots[10]; assert(fread(slots,sizeof slots,1,file)==1);
+          check(slots[1].misc==901 && slots[1].ltime==initial_timer && slots[1].interval==7200); }
+        fclose(file);
+        fail_write=1;
+        call(&admin,"*rperm 2 clear"); contains("not applied");
+        check(first.perm_mon[1].misc==901 && first.perm_mon[1].ltime==initial_timer);
+        fail_write=0;
+        call(&admin,"*rperm 2 clear"); contains("slot 2 cleared and saved");
+        check(!first.perm_mon[1].misc && !first.perm_mon[1].ltime && !first.perm_mon[1].interval);
+        check(first.perm_mon[0].misc==12);
+    }
     call(&visitor,"*rdescribe Forbidden edit"); contains("Admin permission");
     fail_write = 1;
     call(&admin, "hbuild name Broken save"); contains("not applied");
