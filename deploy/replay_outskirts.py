@@ -15,7 +15,7 @@ from oceancrest_balance import trail, runtime, iso, home
 import outskirts as coast
 
 
-def play(world, manifest, reader, log):
+def play(world, manifest, reader, log, *, isolation=iso, combat=True):
     port=runtime.available_port(None)
     password=secrets.token_hex(6)
     clients=[]
@@ -23,22 +23,30 @@ def play(world, manifest, reader, log):
     rows=manifest["rows"]
     fountain="Oceancrest Memorial Fountain"
     access=manifest["access"]
-    owner_prompt=re.compile(r"HP -?\d+/\d+ \| MP -?\d+/\d+ \| Breath --: ")
+    owner_prompt=(re.compile(r"HP -?\d+/\d+ \| MP -?\d+/\d+ \| Breath --: ")
+                  if isolation else runtime.PLAIN_PROMPT)
 
     def launch(new=False):
         nonlocal process
-        process=subprocess.Popen(["/bin/hollowdeep",str(port),"-r"],cwd=world,
-            stdin=subprocess.DEVNULL,stdout=log,stderr=log,
-            preexec_fn=iso.jail(world),env=iso.child_environment())
-        for name,prompt in (("Trailhero",iso.PROMPT),("Realmkeeper",owner_prompt)):
+        if isolation:
+            process=subprocess.Popen(["/bin/hollowdeep",str(port),"-r"],cwd=world,
+                stdin=subprocess.DEVNULL,stdout=log,stderr=log,
+                preexec_fn=isolation.jail(world),env=isolation.child_environment())
+        else:
+            process=subprocess.Popen([str(world/coast.BINARY),str(port),"-r"],cwd=world,
+                stdin=subprocess.DEVNULL,stdout=log,stderr=log,
+                env=dict(os.environ,HOLLOWDEEP_BIND="127.0.0.1"))
+        for name,prompt in (("Trailhero",isolation.PROMPT if isolation else runtime.PROMPT),
+                            ("Realmkeeper",owner_prompt)):
             c=runtime.connect(port,process,[password],prompt_pattern=prompt)
             clients.append(c)
             if new:
-                trail.create_fighter(c,name,password,iso)
+                trail.create_fighter(c,name,password,isolation)
                 if name=="Trailhero":
                     c.command("clear noauto","Auto attack mode enabled.")
             else:
-                c.login(name,password,welcome=name+" the ")
+                c.login(name,password,welcome=(name+" the " if isolation or name=="Realmkeeper"
+                                               else "Hollowdeep: original Mordor 3.00"))
         return clients
 
     def stop():
@@ -48,12 +56,19 @@ def play(world, manifest, reader, log):
         clients.clear()
         runtime.stop(process)
 
+    def move(command, destination, room):
+        trail.travel(hero,command,destination)
+        # Several original streets have identical names. A name match alone
+        # must never certify that the player reached the correct location.
+        if trail.saved_hero(hero,world,reader)["room"]!=room:
+            raise AssertionError(f"Wrong saved room after {command}: expected {room}")
+
     def street_walk(route, returning=False):
         for step in (reversed(access[route]) if returning else access[route]):
             if returning:
-                trail.travel(hero,"go "+step["return_direction"],step["return_name"])
+                move("go "+step["return_direction"],step["return_name"],step["return_room"])
             else:
-                trail.travel(hero,"go "+step["direction"],step["name"])
+                move("go "+step["direction"],step["name"],step["room"])
 
     try:
         hero,owner=launch(True)
@@ -63,17 +78,17 @@ def play(world, manifest, reader, log):
         for row in rows:
             if not row["back"]:
                 street_walk(row["exit"])
-            trail.travel(hero,"go "+(row["exit"] if not row["back"] else "deeper"),row["name"])
+            move("go "+(row["exit"] if not row["back"] else "deeper"),row["name"],row["number"])
             if row.get("boss"):
                 hero.command("look",re.compile(re.escape(row["boss"]["name"]),re.I))
             if not row["onward"]:
-                trail.travel(hero,"go back",rows[row["number"]-coast.FIRST-1]["name"])
-                trail.travel(hero,"out",row["entry_name"])
+                move("go back",rows[row["number"]-coast.FIRST-1]["name"],row["number"]-1)
+                move("out",row["entry_name"],row["entry"])
                 street_walk(row["exit"],returning=True)
                 hero.command("look",fountain)
                 print("PASS: route",row["exit"],"and return",flush=True)
         street_walk("dunes")
-        trail.travel(hero,"go dunes",rows[0]["name"])
+        move("go dunes",rows[0]["name"],rows[0]["number"])
         start=time.monotonic()
         while True:
             view=hero.command("look",rows[0]["name"])
@@ -83,13 +98,16 @@ def play(world, manifest, reader, log):
                 raise AssertionError("No simultaneous pack observed")
             time.sleep(1)
         print("PASS: natural multi-monster arrival",flush=True)
+        if not combat:
+            stop()
+            return
         owner.command("hdm goto 8950","Teleported Realmkeeper to room 8950")
-        trail.defeat(hero,owner,world,reader,rows[0]["wander"],8950,corpses=True)
+        trail.defeat(hero,owner,world,reader,rows[0]["wander"],8950,corpses=isolation is not None)
         row=rows[1]
         boss=row["boss"]
-        trail.travel(hero,"go deeper",row["name"])
+        move("go deeper",row["name"],row["number"])
         owner.command("hdm goto 8951","Teleported Realmkeeper to room 8951")
-        trail.defeat(hero,owner,world,reader,boss,8951,corpses=True)
+        reward=trail.defeat(hero,owner,world,reader,boss,8951,corpses=isolation is not None)
         trail.assert_absent(hero,row["name"],boss["name"])
         save="hbuild name "+row["name"]
         owner.command(save,"Room 8951 name saved.")
@@ -102,6 +120,9 @@ def play(world, manifest, reader, log):
         trail.assert_absent(hero,row["name"],boss["name"])
         if trail.permanent_state(world,manifest,8951)!=timer:
             raise AssertionError("Timer changed at restart")
+        saved=trail.saved_hero(hero,world,reader)
+        if (saved["xp"],saved["gold"],saved["room"])!=(reward["xp"],reward["gold"],8951):
+            raise AssertionError("Earned rewards or saved room changed on restart")
         stop()
         # Age only the stopped jail's room. Do not alter the actual interval.
         path=world/coast.path(8951)
@@ -170,7 +191,7 @@ def main():
     if coast.verify(coast.WORLD,candidate,digest)!=manifest:
         raise RuntimeError("Reviewed world or candidate changed during replay")
     (output/"result.json").write_text(json.dumps(dict(status="passed",manifest=digest,binary=coast.ENGINE,
-        test="outskirts",routes=sorted(access for access in manifest["access"]),
+        test="outskirts",routes=sorted(manifest["access"]),
         rooms=len(manifest["rows"]),checks=["natural-pack","melee-rewards","permanent-death-timer","single-respawn"]),
         sort_keys=True)+"\n")
 
