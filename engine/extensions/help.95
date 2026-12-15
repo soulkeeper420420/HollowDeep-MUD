@@ -47,3 +47,5 @@ Phase 3: *mtemplate <id> (native DM only) and *rspawn [slot template]
 
 Phase 4: *rperm and *rrespawn configure permanent slots and preserve timers
 (Admin/Owner, assigned quiet room). See help *rperm.
+
+Native DMs can also use *otemplate <id> to inspect saved object templates.
