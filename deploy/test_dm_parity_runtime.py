@@ -16,7 +16,7 @@ from test_runtime import (PLAIN_PROMPT, SmokeFailure, available_port, connect,
                           help_pattern, stop, wait_for_completed_quit)
 
 DENIED = 'Native caretaker/DM permission required'
-INSPECT = ('*rcheck', '*mcheck', '*ocheck', '*activec', '*activeo', '*rspawns', '*mtemplate', '*otemplate')
+INSPECT = ('*rcheck', '*mcheck', '*ocheck', '*activec', '*activeo', '*rspawns', '*mtemplate', '*otemplate', '*mrefs', '*orefs')
 BUILD = ('*rbuild', '*rset', '*rdescribe', '*link', '*blist', '*rname', '*runlink', '*rtraffic', '*rspawn', '*rperm', '*rrespawn', '*rpermobj', '*rorespawn', '*rlevels', '*rflagset', '*xdoor', '*xflagset')
 MOD = ('*boot', '*mute', '*unmute')
 EDIT = ('*mset', '*oset', '*mcreate', '*ocreate', '*mcopy', '*ocopy', '*mloot', '*mdescribe', '*odescribe', '*mbehavior', '*owearslot')
@@ -319,6 +319,12 @@ def replay(args):
                 owner.command('*rcheck', ('Hall of DM Parity', 'Exit north -> 8999', 'Traffic 0%'))
                 owner.command('*rspawns', ('SPAWN CHECK #8998', 'Traffic 0%', 'Random monster slots: 901'))
                 owner.command('*rspawn', 'slot 10: 901')
+                owner.command('*mrefs 901 8950', ('Room 8998: wandering=1; permanent=0', 'Room 8999: wandering=0; permanent=1'))
+                owner.command('*orefs 912 rooms 8950', 'Room 8999: wandering=0; permanent=1')
+                owner.command('*orefs 912 carry 900', 'Monster 910: carry slots 2-10=1; slot 1 raw match=0')
+                owner.command('*mrefs 901 0', 'Use *mrefs')
+                admin.command('*mrefs 901 8950', DENIED)
+                mod.command('*orefs 912 carry 900', DENIED)
                 owner.command('look', 'A quiet hall for testing command aliases.')
                 owner.command('hdm goto 8999', 'Teleported Realmkeeper to room 8999')
                 owner.command('*rperm', f'slot 1: template 901 | interval 7200 seconds | last timer {timer}')
