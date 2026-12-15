@@ -1,0 +1,41 @@
+name: Inspect native permanent object respawn semantics
+on:
+  push:
+    branches: [feature/dm-command-parity-phase8]
+    paths: ['.github/workflows/inspect-permanent-objects.yml']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Inspect pinned public stock engine
+        run: |
+          set -euo pipefail
+          (cd private/workshop-files && sha256sum -c hollowdeep-server-kit.sha256)
+          tar -xzf private/workshop-files/hollowdeep-server-kit.tar.gz -C "$RUNNER_TEMP" hollowdeep-server-kit/Mordor_3.00.tar.gz
+          python3 - <<'PY'
+          import hashlib, os, re, tarfile
+          from pathlib import Path
+          archive=Path(os.environ['RUNNER_TEMP'])/'hollowdeep-server-kit/Mordor_3.00.tar.gz'
+          assert hashlib.sha256(archive.read_bytes()).hexdigest()=='05fa24e9d475636bb77020e00a3c2b77a21516af63eef7baf6779ffc1f75e0c0'
+          with tarfile.open(archive) as t:
+              for member in t.getmembers():
+                  if not re.fullmatch(r'src_3\.00/[^/]+\.[ch]',member.name):
+                      continue
+                  lines=t.extractfile(member).read().decode('latin-1').splitlines()
+                  selected=set()
+                  for i,line in enumerate(lines):
+                      if re.search(r'\bperm_obj\b|\badd_permobj_rom\b',line):
+                          selected.update(range(max(0,i-8),min(len(lines),i+12)))
+                      if re.match(r'^(int|void)\s+(add_permobj_rom|del_obj_rom|write_rom)\s*\(',line):
+                          end=next((j for j in range(i+1,min(i+250,len(lines))) if lines[j]=='}'),i+80)
+                          selected.update(range(i,end+1))
+                  if selected:
+                      print(member.name)
+                      print('\n'.join(f'{i+1}: {lines[i]}' for i in sorted(selected)))
+          PY
