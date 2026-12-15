@@ -27,3 +27,8 @@ This view never spawns, deletes or edits a creature or resets its timer.
 Shows native level, HP/MP, armor, damage, XP, gold and pack size. This reads
 one validated fixed-size native monster record, not a live creature. It
 never populates the native cache or changes a template, spawn or timer.
+
+  *otemplate <id>                Inspect the saved base object template.
+Shows item type, wear slot, armor, weight, value, damage, durability/uses and
+adjustment. Only the native ID range is accepted. This reads one fixed-size
+record without caching, creating, editing or granting an item.
