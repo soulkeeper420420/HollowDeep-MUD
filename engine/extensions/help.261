@@ -18,3 +18,7 @@ Use *rflags here, *mflags <keyword>, *oflags <keyword> and *xflags <exit>
 for the existing flag reference, subject to the usual permissions.
 
 Use *dm all to see registered DM commands with help.
+
+  *rspawns [here]                 Current room traffic, random monster slots,
+                                  permanent templates and respawn timers.
+This view never spawns, deletes or edits a creature or resets its timer.
