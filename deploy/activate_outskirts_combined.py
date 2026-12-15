@@ -59,7 +59,7 @@ def review(world,parent,parent_pin,rooms,rooms_pin,engine,engine_pin):
             native["baseline"][coast.BINARY]!=coast.ENGINE or
             set(native["candidate"])&set(geometry["candidate"]) or
             set(native["candidate"])!=book.TARGETS or
-            len(geometry["candidate"])!=26):
+            len(geometry["candidate"])!=(41 if "streets" in geometry else 26)):
         raise ValueError("Incompatible world and native predecessors or target inventories")
     if support.regular(engine/"manifest.json")!=raw:
         raise ValueError("Native manifest changed during verification")
@@ -76,7 +76,7 @@ def receipt_for(reviewed):
             "registry":reviewed["engine"]["registry_sha256"],
             "routes":sorted(reviewed["world"]["access"]),
             "rooms":len(reviewed["world"]["rows"]),
-            "checks":list(CHECKS)}
+            "checks":list(CHECKS)+(["city-15-streets-4-guardians"] if "streets" in reviewed["world"] else [])}
 
 
 def verify_receipt(reviewed,receipt,receipt_pin):
@@ -92,7 +92,7 @@ def verify_receipt(reviewed,receipt,receipt_pin):
 def target_manifest(reviewed):
     world,native=reviewed["world"],reviewed["engine"]
     result={key:{**world[key],**native[key]} for key in ("baseline","candidate")}
-    if len(result["baseline"])!=29 or set(result["baseline"])!=set(result["candidate"]):
+    if len(result["baseline"])!=(44 if "streets" in world else 29) or set(result["baseline"])!=set(result["candidate"]):
         raise ValueError("Unexpected combined release target inventory")
     return result
 
@@ -130,7 +130,7 @@ def main():
         print("COMBINED OUTSKIRTS WORLD AND BESTIARY VERIFIED; no installation performed")
         return
     support.protected_dir(args.helpers.absolute())
-    # Read and copy only the reviewed 29 target files. The locked native
+    # Read and copy only the reviewed target files. The locked native
     # installer re-verifies their hashes, checks an empty realm and creates
     # its own rollback backup before changing the world or executable.
     with tempfile.TemporaryDirectory(prefix="outskirts-combined-",dir=args.engine.absolute().parent) as tmp:

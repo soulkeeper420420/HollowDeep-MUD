@@ -29,6 +29,8 @@ def verify(world, candidate, receipt, manifest_pin, receipt_pin):
     support.protected_dir(receipt.parent)
     raw=support.regular(receipt)
     manifest=coast.verify(world,candidate,manifest_pin)
+    if "streets" in manifest:
+        raise ValueError("City population requires the combined private replay")
     if support.digest(raw)!=receipt_pin or json.loads(raw)!=receipt_for(manifest_pin,manifest):
         raise ValueError("Private replay does not prove the exact four-district candidate")
     if support.regular(receipt)!=raw:

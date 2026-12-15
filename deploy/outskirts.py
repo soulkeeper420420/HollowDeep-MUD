@@ -206,13 +206,16 @@ def plan_world(world, writer, pins):
                       native_layout=sizes,rows=rows,entrance_pins=pins,access=routes,street_hashes=street_hashes)
 
 
-def plan(world,pins):
+def plan(world,pins,city=False):
     if support.digest(support.regular(world/BINARY))!=ENGINE:
         raise ValueError("Realm build changed")
     with tempfile.TemporaryDirectory() as tmp:
         writer=Path(tmp)/"writer"
         stage.compile_writer(world/"src_3.00",writer)
         files,manifest=plan_world(world,writer,pins)
+        if city:
+            from oceancrest_streets import add_streets
+            add_streets(world,writer,files,manifest)
     return files,dict(manifest,binary=ENGINE)
 
 
@@ -221,7 +224,7 @@ def verify(world,folder,digest):
     if native.digest(raw)!=digest:
         raise ValueError("Manifest checksum mismatch")
     reviewed=json.loads(raw)
-    files,manifest=plan(world,reviewed["entrance_pins"])
+    files,manifest=plan(world,reviewed["entrance_pins"],"streets" in reviewed)
     if reviewed!=manifest:
         raise ValueError("Manifest mismatch")
     for k,v in files.items():
@@ -230,11 +233,11 @@ def verify(world,folder,digest):
     return manifest
 
 
-def build(folder,pins):
+def build(folder,pins,city=False):
     if folder.is_symlink() or folder.exists() or WORLD in folder.resolve().parents:
         raise ValueError("Use a fresh private stage outside the realm")
-    files,manifest=plan(WORLD,pins)
-    if plan(WORLD,pins)!=(files,manifest):
+    files,manifest=plan(WORLD,pins,city)
+    if plan(WORLD,pins,city)!=(files,manifest):
         raise ValueError("World changed during staging")
     folder.mkdir(mode=0o700)
     for name,data in files.items():
@@ -251,5 +254,6 @@ if __name__=="__main__":
     parser.add_argument("output",type=Path)
     parser.add_argument("--entrances",type=Path,required=True,
                         help="Reviewed JSON map of the four entrance room IDs to SHA-256")
+    parser.add_argument("--city", action="store_true")
     args=parser.parse_args()
-    build(args.output,json.loads(support.regular(args.entrances)))
+    build(args.output,json.loads(support.regular(args.entrances)),args.city)

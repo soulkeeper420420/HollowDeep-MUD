@@ -76,9 +76,27 @@ def play(world, manifest, reader, log, *, isolation=iso, combat=True, observe=No
     try:
         hero,owner=launch(True)
         checkpoint("before",hero,owner)
+        if "streets" in manifest:
+            for number,street in manifest["streets"].items():
+                owner.command("hdm goto "+number,"Teleported Realmkeeper to room "+number)
+                owner.command("look",street["name"])
+                if "boss" in street:
+                    owner.command("look",re.compile(re.escape(street["boss"]["name"]),re.I))
+            print("PASS: 15 original streets and four permanent city encounters",flush=True)
         owner.command("hdm goto 1000","Teleported Realmkeeper to room 1000")
         owner.command("hdm bring Trailhero","Teleported Trailhero to room 1000")
         hero.command("save","Player saved.")
+        if "streets" in manifest:
+            owner.command("hdm goto 1007","Teleported Realmkeeper to room 1007")
+            owner.command("hdm bring Trailhero","Teleported Trailhero to room 1007")
+            start=time.monotonic()
+            while "grain sparrow" not in hero.command("look","Main Street").lower():
+                if time.monotonic()-start>240:
+                    raise AssertionError("Street encounter did not arrive")
+                time.sleep(2)
+            print("PASS: natural street encounter on Main Street",flush=True)
+            owner.command("hdm goto 1000","Teleported Realmkeeper to room 1000")
+            owner.command("hdm bring Trailhero","Teleported Trailhero to room 1000")
         for row in rows:
             if not row["back"]:
                 street_walk(row["exit"])
