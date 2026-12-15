@@ -135,6 +135,8 @@ static int build_alias(creature *player, cmd *original, cmd *alias)
     else if (!strcmp(verb,"*rrespawn")) action="respawn";
     else if (!strcmp(verb,"*rpermobj")) action="permobj";
     else if (!strcmp(verb,"*rorespawn")) action="objrespawn";
+    else if (!strcmp(verb,"*rlevels")) action="levels";
+    else if (!strcmp(verb,"*rflagset")) action="flagset";
     else if (!strcmp(verb,"*blist")) {
         if (!*rest) action=hd_staff_role(player)==HD_ROLE_OWNER?"ranges":"mine";
         else if (!strcmp(rest,"mine")) action="mine";
@@ -369,7 +371,7 @@ int hbuild(creature *player, cmd *command)
         print(player->fd, "Use printable text; see help hbuild.\n"); return 0;
     }
     if (!*action || !strcmp(action, "help")) {
-        print(player->fd, "HBUILD: mine | info | create <room> | name <text> | describe <text> | link <direction> <room> | unlink <direction> | traffic [0-100] | spawn [slot template] | perm | respawn | permobj | objrespawn\nBuild only in assigned ranges; owners manage assign/unassign/ranges. Default assignment: 50 rooms.\nChanges save immediately; links are one-way. See help hbuild.\n");
+        print(player->fd, "HBUILD: mine | info | create <room> | name <text> | describe <text> | link <direction> <room> | unlink <direction> | traffic [0-100] | spawn [slot template] | perm | respawn | permobj | objrespawn | levels | flagset\nBuild only in assigned ranges; owners manage assign/unassign/ranges. Default assignment: 50 rooms.\nChanges save immediately; links are one-way. See help hbuild.\n");
         return 0;
     }
     if (hd_build_ranges(player, action, rest)) return 0;
@@ -400,6 +402,85 @@ int hbuild(creature *player, cmd *command)
     if (!strcmp(action,"perm") || !strcmp(action,"respawn")) return permanent_edit(player,current,action,rest);
     if (!strcmp(action,"permobj") || !strcmp(action,"objrespawn")) return permanent_object_edit(player,current,action,rest);
     candidate = *current;
+    if (!strcmp(action,"levels")) {
+        unsigned low,high;
+        char audit_value[32];
+        if (!*rest) {
+            print(player->fd,"Room %d entry levels %u-%u (0 = unrestricted).\n",
+                current->rom_num,(unsigned)(unsigned char)current->lolevel,
+                (unsigned)(unsigned char)current->hilevel);
+            return 0;
+        }
+        split=strchr(rest,' ');
+        if (!split) goto levels_usage;
+        *split++=0; while (*split==' ') split++;
+        if (!hd_dm_number(rest,25,&low) || !hd_dm_number(split,25,&high) ||
+            (high && low>high)) goto levels_usage;
+        if (low==(unsigned)(unsigned char)current->lolevel &&
+            high==(unsigned)(unsigned char)current->hilevel) {
+            print(player->fd,"Room entry levels already set; unchanged.\n"); return 0;
+        }
+        if (!quiet_room(player,current)) {
+            print(player->fd,"Entry level edits require a quiet room: only you, no monsters or combat.\n"); return 0;
+        }
+        candidate.lolevel=(char)low; candidate.hilevel=(char)high;
+        snprintf(audit_value,sizeof audit_value,"rl:%d:%u:%u",current->rom_num,low,high);
+        if (!hd_staff_authorize_action(player,HD_ROLE_ADMIN,"buildtry",player->name,audit_value)) return 0;
+        if (!save_room(&candidate,0)) {
+            print(player->fd,"Entry levels could not be saved; the edit was not applied.\n"); return 0;
+        }
+        current->lolevel=candidate.lolevel; current->hilevel=candidate.hilevel;
+        print(player->fd,"Room %d entry levels %u-%u saved.\n",current->rom_num,low,high);
+        return 0;
+levels_usage:
+        print(player->fd,"Use *rlevels [minimum maximum] (0-25, zero = unrestricted; minimum cannot exceed nonzero maximum).\n");
+        return 0;
+    }
+    if (!strcmp(action,"flagset")) {
+        static const struct { const char *name; unsigned bit; } flags[]={
+            {"indoors",RNDOOR},{"dark-always",RDARKR},{"dark-night",RDARKN}
+        };
+        unsigned i,bit;
+        int enable;
+        char audit_value[32];
+        if (!*rest) {
+            print(player->fd,"Editable environmental flags:\n");
+            for (i=0;i<sizeof flags/sizeof flags[0];i++)
+                print(player->fd,"  %s %s\n",flags[i].name,F_ISSET(current,flags[i].bit)?"on":"off");
+            return 0;
+        }
+        split=strchr(rest,' ');
+        if (!split) goto flagset_usage;
+        *split++=0; while (*split==' ') split++;
+        if (strcmp(split,"on") && strcmp(split,"off")) goto flagset_usage;
+        enable=!strcmp(split,"on");
+        for (i=0;i<sizeof flags/sizeof flags[0];i++)
+            if (!strcasecmp(rest,flags[i].name)) break;
+        if (i==sizeof flags/sizeof flags[0]) goto flagset_usage;
+        bit=flags[i].bit;
+        if (!!F_ISSET(current,bit)==enable) {
+            print(player->fd,"Room flag already set; unchanged.\n"); return 0;
+        }
+        if (enable && ((bit==RDARKR && F_ISSET(current,RDARKN)) ||
+                       (bit==RDARKN && F_ISSET(current,RDARKR)))) {
+            print(player->fd,"Turn off the other darkness flag first. Room unchanged.\n"); return 0;
+        }
+        if (!quiet_room(player,current)) {
+            print(player->fd,"Environmental edits require a quiet room: only you, no monsters or combat.\n"); return 0;
+        }
+        if (enable) F_SET(&candidate,bit); else F_CLR(&candidate,bit);
+        snprintf(audit_value,sizeof audit_value,"rf:%d:%u:%d",current->rom_num,bit,enable);
+        if (!hd_staff_authorize_action(player,HD_ROLE_ADMIN,"buildtry",player->name,audit_value)) return 0;
+        if (!save_room(&candidate,0)) {
+            print(player->fd,"Room flag could not be saved; the edit was not applied.\n"); return 0;
+        }
+        memcpy(current->flags,candidate.flags,sizeof current->flags);
+        print(player->fd,"Room %d flag %s %s saved.\n",current->rom_num,flags[i].name,split);
+        return 0;
+flagset_usage:
+        print(player->fd,"Use *rflagset [indoors|dark-always|dark-night on|off].\n");
+        return 0;
+    }
     if (!strcmp(action, "spawn")) {
         unsigned slot, template_id;
         creature template_record;
