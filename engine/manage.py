@@ -45,6 +45,7 @@ COMMAND_TABLE = tuple((number, name, name) for number, name in enumerate(EXTENSI
     *((89, name, 'hmoderate') for name in ('*boot', '*mute', '*unmute')),
     (262, '*mset', 'dmcommands'), (262, '*oset', 'dmcommands'),
     *((262, name, 'dmcommands') for name in ('*mcreate', '*ocreate', '*mcopy', '*ocopy', '*mloot', '*mdescribe', '*odescribe')),
+    (263, '*mbehavior', 'dmcommands'), (263, '*owearslot', 'dmcommands'),
     *((261, name, 'dmcommands') for name in ('*rcheck', '*mcheck', '*ocheck', '*activec', '*activeo', '*rspawns', '*mtemplate', '*otemplate')),
     *((95, name, 'dmcommands') for name in ('*flags', '*oflags', '*mflags', '*pflags', '*rflags', '*xflags')),
     (240, 'hclan', 'hclan'), (241, 'hparty', 'hparty'), (242, 'report', 'hd_report'),
