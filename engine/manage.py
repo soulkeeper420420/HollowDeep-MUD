@@ -41,7 +41,7 @@ GAME_COMMANDS = (
 COMMAND_TABLE = tuple((number, name, name) for number, name in enumerate(EXTENSION_COMMANDS, 84)) + (
     (94, '*expbonus', 'hbonus'), (94, '*goldbonus', 'hbonus'), (95, '*dmcommands', 'dmcommands'),
     (95, '*dm', 'dmcommands'), (95, '*cflags', 'dmcommands'),
-    *((92, name, 'hbuild') for name in ('*rbuild', '*rset', '*rdescribe', '*link', '*blist', '*rname', '*runlink', '*rtraffic', '*rspawn', '*rperm', '*rrespawn')),
+    *((92, name, 'hbuild') for name in ('*rbuild', '*rset', '*rdescribe', '*link', '*blist', '*rname', '*runlink', '*rtraffic', '*rspawn', '*rperm', '*rrespawn', '*rpermobj', '*rorespawn')),
     *((89, name, 'hmoderate') for name in ('*boot', '*mute', '*unmute')),
     (262, '*mset', 'dmcommands'), (262, '*oset', 'dmcommands'),
     *((262, name, 'dmcommands') for name in ('*mcreate', '*ocreate', '*mcopy', '*ocopy', '*mloot', '*mdescribe', '*odescribe')),
