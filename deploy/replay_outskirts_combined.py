@@ -51,8 +51,9 @@ def decode(raw,count):
 class Collections:
     ORDER=("before","wander","guardian","restart","respawn")
 
-    def __init__(self,root):
+    def __init__(self,root,owner_uid=65534):
         self.root=root
+        self.scope="portable" if owner_uid is None else "private"
         data=root/"hollowdeep-data"
         self.legacy=data/"bestiary-Trailhero.v1"
         self.new=data/"outskirts-bestiary-Trailhero.v1"
@@ -62,7 +63,8 @@ class Collections:
         # a production player's book.
         with self.legacy.open("xb") as f:
             f.write(self.legacy_bytes)
-        os.chown(self.legacy,65534,65534)
+        if owner_uid is not None:
+            os.chown(self.legacy,owner_uid,owner_uid)
         self.legacy.chmod(0o600)
         self.labels=[]
         self.first=None
@@ -127,7 +129,7 @@ class Collections:
                 raise AssertionError("New collection changed across server restart")
         self.preserved()
         self.labels.append(label)
-        print("PASS: private collection checkpoint",label,flush=True)
+        print("PASS:",self.scope,"collection checkpoint",label,flush=True)
 
     def finish(self):
         self.preserved()
