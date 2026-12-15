@@ -67,14 +67,14 @@ int main(int argc, char **argv)
         return 0;
     }
 #endif
-    if (argc == 14 && !strcmp(argv[1], "monster")) {
+    if ((argc == 14 || argc == 15) && !strcmp(argv[1], "monster")) {
         creature m;
         memset(&m, 0, sizeof m);
         copy(m.name, sizeof m.name, argv[2]);
         copy(m.key[0], sizeof m.key[0], argv[3]);
         copy(m.description, sizeof m.description, argv[4]);
         m.type = MONSTER; m.fd = -1;
-        m.level = integer(argv[5], 1, 10);
+        m.level = integer(argv[5], 1, argc == 15 ? 15 : 10);
         m.hpmax = m.hpcur = integer(argv[6], 1, 200);
         m.experience = integer(argv[7], 1, 500);
         m.gold = integer(argv[8], 0, 100);
@@ -84,7 +84,7 @@ int main(int argc, char **argv)
         m.thaco = integer(argv[12], 1, 20);
         m.strength = m.dexterity = m.constitution = 9 + m.level / 2;
         m.intelligence = m.piety = 8;
-        m.numwander = 1;
+        m.numwander = argc == 15 ? integer(argv[14], 1, 3) : 1;
         /* Permanence is assigned by the native room respawn handler, not
          * by the reusable template. Named creatures avoid article prefixes. */
         if (integer(argv[13], 0, 1))

@@ -123,7 +123,7 @@ def fresh_room(writer, row, ids):
             b"".join(struct.pack("<i", len(text)) + text for text in texts))
 
 
-def scan_monster_references(world, sizes):
+def scan_monster_references(world, sizes, first=800):
     """No old random/permanent slot may refer to the new monster file."""
     directory = world / "rooms"
     if directory.is_symlink() or not directory.is_dir():
@@ -146,7 +146,7 @@ def scan_monster_references(world, sizes):
         random = struct.unpack_from("<10h", raw, sizes["random"])
         perm = [struct.unpack_from("<h", raw, sizes["perm"] + n * sizes["timer_bytes"] + sizes["misc"])[0]
                 for n in range(10)]
-        if any(800 <= n < 900 for n in (*random, *perm)):
+        if any(first <= n < first+100 for n in (*random, *perm)):
             raise ValueError("Existing room already references the reserved monster file")
 
 

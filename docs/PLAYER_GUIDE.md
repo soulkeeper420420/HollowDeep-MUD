@@ -27,6 +27,43 @@ Use `spells` to check your spellbook and mana. Try `cast vigor` to heal yourself
 
 New Rangers can attempt `haste` immediately. New Clerics and Paladins can attempt `pray` immediately. Normal success chances and cooldowns apply. Existing characters keep their current equipment, spells and timers.
 
+## Hunting around Oceancrest
+
+For your first fight, walk north four times from the Memorial Fountain to Main Street (#1007). Wait for a grain sparrow and try `kill sparrow`. Use `look`, then `loot corpse <number>` and `get gold`. More street encounters are listed below. These creatures wait for you to attack.
+
+| Room | Street | Level | Wanderer | Maximum per arrival | Permanent |
+|---|---|---:|---|---:|---|
+| #1007 | Main Street | 1 | Grain sparrow | 2 | — |
+| #1012 | Main Street | 4 | Market sneak | 1 | Copperthumb |
+| #1117 | Marina Way/Overland Drive Intersection | 2 | Wharf skink | 2 | — |
+| #1123 | Marina Way | 6 | Bilge scavenger | 1 | Barnacle Bill |
+| #1094 | Nagaritha Drive/Hafnia Way Intersection | 5 | Canal skater | 2 | — |
+| #1095 | Nagaritha Drive | 3 | Brick lizard | 1 | — |
+| #1084 | Golden Dolphin Way | 7 | Gilt pickpocket | 1 | Coinwhistle |
+| #1029 | Main Street | 4 | Cart prowler | 1 | — |
+| #1055 | Eidenhoft Boulevard | 2 | Hedge stoat | 2 | — |
+| #1076 | Rosecrest Street | 8 | Thorn creeper | 2 | — |
+| #1040 | Oceanview Drive/Hillcrest Drive Intersection | 3 | Salt gull | 2 | — |
+| #1068 | Rosecrest Street/Regalia Drive Intersection | 6 | Stone drake | 1 | — |
+| #1148 | Regalia Drive | 2 | Gutter ferret | 2 | — |
+| #1135 | Overland Drive | 4 | Roadside cur | 2 | — |
+| #1161 | Rosecrest Street | 9 | Briar lurker | 1 | Rosefang |
+
+### Four hunting districts
+
+Start each walk at the Memorial Fountain (#1000).
+
+| Levels | Directions | Entrance | Rooms |
+|---|---|---|---|
+| 1–5 | North six times | #1009, `go dunes` | #8950–8954 |
+| 2–6 | North, northeast, northeast | #1021, `go piers` | #8955–8959 |
+| 5–9 | South seven times | #1028, `go marsh` | #8960–8964 |
+| 10–15 | West three times | #1042, `go ruins` | #8965–8970 |
+
+Use `go deeper` to advance, `go back` to retrace a step and `out` to return to the district's city intersection. The 12 named guardians across town and districts respawn in 5 minutes 40 seconds to 10 minutes. Street encounters roll at 42–48% per occupied-room check. District rooms roll at 55–65%. Packs can arrive together, but some rolls bring only one monster.
+
+Use `bestiary outskirts` to track the 29 district monsters. Try `bestiary outskirts dunes`, `bestiary outskirts drops` and `bestiary outskirts rewards`. District wanderers have a 20% Trail gear chance and a 5% Rare gear chance. Eligible district guardian kills have a 2% chance of signature gear. The 19 street creatures give XP and gold separately and do not count toward the district book or its equipment rolls.
+
 ## Oceancrest hunting loot
 
 From the Memorial Fountain (#1000), use `go hunttrail`. Oceancrest Wharfside Walk (#8920) starts the trail, which ends at #8929. Travel east toward tougher encounters, west toward easier ones or `out` to return. The trail covers levels 1–10.
