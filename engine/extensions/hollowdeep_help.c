@@ -309,6 +309,10 @@ spawn_details:
     for (i=0;i<(int)(sizeof r->perm_mon/sizeof r->perm_mon[0]);i++) if (r->perm_mon[i].misc>0)
         print(p->fd,"  slot %d: template %d | interval %ld seconds | last timer %ld\n",
               i+1,r->perm_mon[i].misc,(long)r->perm_mon[i].interval,(long)r->perm_mon[i].ltime);
+    print(p->fd,"Permanent object templates:\n");
+    for (i=0;i<10;i++) if (r->perm_obj[i].misc>0)
+        print(p->fd,"  object slot %d: template %d | interval %ld seconds | last timer %ld\n",
+              i+1,r->perm_obj[i].misc,(long)r->perm_obj[i].interval,(long)r->perm_obj[i].ltime);
     print(p->fd,"Flags: *rflags here | Monsters: *activec | Objects: *activeo | Spawns: *rspawns\n");
     return 0;
 usage:
@@ -410,7 +414,7 @@ int dmcommands(creature *player, cmd *command)
     if (hd_staff_can_read_game_log(player)) print(player->fd, "log [sessions|deaths] [1-30]\n");
     if (rank >= 2) print(player->fd, "hstaff audit [name] | grant <name> <role> | revoke <name>\nhbuild info | hdm goto <room> | restore\n");
     if (rank == 3) print(player->fd, "hbuild assign <name> <start> [count] | unassign <name> | ranges\nhdm bring <name> | restore <name>\n");
-    if (build == 1) print(player->fd, "BUILDING: hbuild mine | info | create | name | describe | link | unlink\nAliases: *rbuild | *rset | *rdescribe | *link | *blist | *rname | *runlink | *rtraffic | *rspawn | *rperm | *rrespawn\nOwners have full-world editing access\n");
+    if (build == 1) print(player->fd, "BUILDING: hbuild mine | info | create | name | describe | link | unlink\nAliases: *rbuild | *rset | *rdescribe | *link | *blist | *rname | *runlink | *rtraffic | *rspawn | *rperm | *rrespawn | *rpermobj | *rorespawn\nOwners have full-world editing access\n");
     else if (build < 0) print(player->fd, "Builder assignments could not be verified. No editing powers are listed.\n");
     if (player->class >= DM) print(player->fd,"LOCAL WORLD INSPECTION: *rcheck | *mcheck | *ocheck | *activec | *activeo | *rspawns | *mtemplate | *otemplate\n");
     if (hd_native_command_allowed(player,262)) print(player->fd,"TEMPLATE STATS: *mset | *oset (preview before apply)\nTEMPLATE CREATION: *mcreate | *ocreate | *mcopy | *ocopy\nTEMPLATE DETAILS: *mloot | *mdescribe | *odescribe\n");
