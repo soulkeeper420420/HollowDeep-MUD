@@ -100,6 +100,27 @@ int main(int argc, char **argv)
     FILE *file;
     assert(argc == 2 && !chdir(argv[1]) && !mkdir(PLAYERPATH, 0700));
     assert(!mkdir(MONPATH,0700));
+    assert(!mkdir(ROOMPATH,0700));
+    {
+        room fixture={0};
+        int empty[6]={0};
+        fixture.rom_num=100; strcpy(fixture.name,"Reference fixture");
+        fixture.random[0]=901; fixture.random[9]=901;
+        fixture.perm_mon[2].misc=901; fixture.perm_obj[3].misc=912;
+        file=fopen(ROOMPATH "/r00100","wb"); assert(file);
+        assert(fwrite(&fixture,sizeof fixture,1,file)==1);
+        assert(fwrite(empty,sizeof empty,1,file)==1); assert(!fclose(file));
+        assert(!symlink("r00100",ROOMPATH "/r00101"));
+        file=fopen(ROOMPATH "/r00102","wb"); assert(file);
+        assert(fwrite(&fixture,10,1,file)==1); assert(!fclose(file));
+        file=fopen(ROOMPATH "/r00103","wb"); assert(file);
+        assert(fwrite(&fixture,sizeof fixture,1,file)==1);
+        assert(fwrite(empty,sizeof empty,1,file)==1); assert(!fclose(file));
+        fixture.rom_num=150;
+        file=fopen(ROOMPATH "/r00150","wb"); assert(file);
+        assert(fwrite(&fixture,sizeof fixture,1,file)==1);
+        assert(fwrite(empty,sizeof empty,1,file)==1); assert(!fclose(file));
+    }
     {
         creature fixture={0};
         fixture.type=MONSTER; fixture.level=3; fixture.hpmax=fixture.hpcur=24;
@@ -132,6 +153,22 @@ int main(int argc, char **argv)
     run(admin, "hstaff grant Modhero mod", hstaff); has(2, "now has the mod role");
     run(admin, "hstaff grant Implhero implementor", hstaff); has(2, "now has the implementor role");
     catalog_check(visitor); catalog_check(owner);
+    run(visitor,"*mrefs 901 100",dmcommands); has(4,"Native DM required");
+    run(admin,"*orefs 912 rooms 100",dmcommands); has(2,"Native DM required");
+    run(owner,"*mrefs 901 100",dmcommands);
+    has(1,"rooms 100-149"); has(1,"Room 100: wandering=2; permanent=1");
+    has(1,"Matching records 1 | checked 1 | missing/empty 46 | unverified 3");
+    has(1,"Next start: 150"); check(!strstr(output[1],"Room 150:"));
+    run(owner,"*mrefs 901 150",dmcommands); has(1,"Room 150: wandering=2; permanent=1");
+    run(owner,"*orefs 912 rooms 100",dmcommands); has(1,"Room 100: wandering=0; permanent=1");
+    run(owner,"*orefs 911 rooms 100",dmcommands); has(1,"Matching records 0");
+    has(1,"Not a complete reference or rename audit");
+    run(owner,"*mrefs 901 0",dmcommands); has(1,"Use *mrefs");
+    run(owner,"*mrefs 901 9000",dmcommands); has(1,"Use *mrefs");
+    run(owner,"*orefs 912 other 100",dmcommands); has(1,"Use *mrefs");
+    run(owner,"*mrefs 901 8999",dmcommands); has(1,"End of this source range");
+    check(!Crt[901].crt && !Obj[912].obj);
+    check(hd_native_command_allowed(owner,264)); check(!hd_native_command_allowed(admin,264));
     {
         hd_bank bank;
         const char *k;
@@ -371,7 +408,10 @@ int main(int argc, char **argv)
                     check(!memcmp(&cached_m,&expected_m,sizeof cached_m));
                     run(owner,"*mloot 910 3 912 apply",dmcommands); has(1,"Duplicate loot IDs");
                     run(owner,"*mloot 910",dmcommands); has(1,"Slot 2: 912 bronze sabre");
+                    run(owner,"*orefs 912 carry 900",dmcommands); has(1,"Monster 910: carry slots 2-10=1; slot 1 raw match=0");
+                    has(1,"Slot 1 may be a fleeing threshold");
                     run(owner,"*mloot 910 2 0 apply",dmcommands); has(1,"Template detail saved");
+                    run(owner,"*orefs 912 carry 900",dmcommands); has(1,"Matching records 0");
                     expected_m.carry[1]=0;
                     check(!memcmp(&cached_m,&expected_m,sizeof cached_m));
                     rf=fopen(MONPATH "/m09","rb"); assert(rf);
