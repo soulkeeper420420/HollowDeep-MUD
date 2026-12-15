@@ -74,7 +74,7 @@ if ($method === 'HEAD') exit;
 
 <section class="panel" aria-labelledby="prepare-title">
 <div class="section-head"><h2 id="prepare-title">Prepare a staff command</h2><span class="tag">Copy only</span></div>
-<p>Choose the role of the character you intend to use and the action you want to prepare. Moderation targets, saved-account existence, staff hierarchy and audit availability are checked by the MUD, not this page.</p>
+<p>Choose the role of the character you intend to use and the action you want to prepare. The expanded Admin and Implementor permission policy requires the corresponding native release; older builds may deny these commands. Moderation targets, saved-account existence, staff hierarchy and audit availability are checked by the MUD, not this page.</p>
 <noscript><p>Enable JavaScript to prepare commands. The reference tables and existing tools remain available.</p></noscript>
 <div class="fields">
 <label><span>Planning role</span><select id="planning-role"><option value="mod">Moderator</option><option value="implementor">Implementor</option><option value="admin">Admin</option><option value="owner">Owner</option></select></label>
@@ -94,10 +94,10 @@ if ($method === 'HEAD') exit;
 <thead><tr><th scope="col">Role</th><th scope="col">Tools</th><th scope="col">Limits</th></tr></thead>
 <tbody>
 <tr><th scope="row">Moderator</th><td>Roster, announcements, review, mute, unmute, kick, game log, reward events.</td><td>Lower roles only; x1–5 events, 1–60 min.</td></tr>
-<tr><th scope="row">Implementor</th><td>Same starting authority as Moderator; staff clan.</td><td>Peers cannot moderate one another. Game log is not granted to Implementors; native DM class is separate.</td></tr>
-<tr><th scope="row">Admin</th><td>Moderator tools, role assignments below Admin, staff audit, assigned building, teleport, self-restore.</td><td>Mod/Implementor appointments only; x1–10 events, 1–1440 min.</td></tr>
-<tr><th scope="row">Owner</th><td>Admin tools, protected hierarchy management, builder range assignments, world access, targeted DM actions.</td><td>Founder/self protections; x1–20 events, 1–1440 min.</td></tr>
-<tr><th scope="row">Native DM</th><td>Native world inspection and class-gated commands.</td><td>A staff role alone does not grant native class powers. Template edits additionally require Owner.</td></tr>
+<tr><th scope="row">Implementor</th><td>Moderator tools plus game logs, staff audit and builder range assignments.</td><td>Peers cannot moderate one another. Range management does not grant general world editing or staff role assignment.</td></tr>
+<tr><th scope="row">Admin</th><td>All operational staff tools: role management, audit, range assignments, full-world building, targeted teleport/restore and events.</td><td>May appoint Admins; existing Admin/Owner roles and founder remain protected. x1–20 events, 1–1440 min.</td></tr>
+<tr><th scope="row">Owner</th><td>All Admin operational tools; protected owner identity and owner-role management.</td><td>Founder/self protections; x1–20 events, 1–1440 min.</td></tr>
+<tr><th scope="row">Native DM</th><td>Native world inspection and class-gated commands.</td><td>A staff role alone does not grant native class powers. Template edits additionally require Admin or Owner.</td></tr>
 </tbody>
 </table></div>
 </section>
@@ -120,7 +120,7 @@ if ($method === 'HEAD') exit;
 <tr><th scope="row">Room building and spawns</th><td><code>*rname</code>, <code>*runlink</code>, <code>*rtraffic</code>, <code>*rspawn</code>, <code>*rperm</code>, <code>*rrespawn</code>, <code>*rpermobj</code>, <code>*rorespawn</code>, <code>*rlevels</code>, <code>*rflagset</code></td></tr>
 <tr><th scope="row">Doors</th><td><code>*xdoor</code>, <code>*xflagset</code></td></tr>
 <tr><th scope="row">Template and reference inspection</th><td><code>*rspawns</code>, <code>*mtemplate</code>, <code>*otemplate</code>, <code>*mrefs</code>, <code>*orefs</code></td></tr>
-<tr><th scope="row">Native DM + Owner edits</th><td><code>*mset</code>, <code>*oset</code>, <code>*mcreate</code>, <code>*ocreate</code>, <code>*mcopy</code>, <code>*ocopy</code>, <code>*mloot</code>, <code>*mdescribe</code>, <code>*odescribe</code>, <code>*mbehavior</code>, <code>*owearslot</code></td></tr>
+<tr><th scope="row">Native DM + Admin/Owner edits</th><td><code>*mset</code>, <code>*oset</code>, <code>*mcreate</code>, <code>*ocreate</code>, <code>*mcopy</code>, <code>*ocopy</code>, <code>*mloot</code>, <code>*mdescribe</code>, <code>*odescribe</code>, <code>*mbehavior</code>, <code>*owearslot</code></td></tr>
 </tbody>
 </table></div>
 </details>
