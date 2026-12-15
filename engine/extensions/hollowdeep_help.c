@@ -32,7 +32,7 @@ int hd_native_command_allowed(creature *player, int number)
     if (number == 89) return hd_staff_rank(hd_staff_role(player)) >= hd_staff_rank(HD_ROLE_MOD);
     if (number == 92) return hd_staff_rank(hd_staff_role(player)) >= hd_staff_rank(HD_ROLE_ADMIN);
     if (number == 261 || number == 264) return player->class >= DM;
-    if (number == 262 || number == 263) return player->class >= DM && hd_staff_role(player)==HD_ROLE_OWNER;
+    if (number == 262 || number == 263) return player->class >= DM && hd_staff_rank(hd_staff_role(player))>=hd_staff_rank(HD_ROLE_ADMIN);
     if (player->class < CARETAKER) return 0;
     switch (number) {
     case 113:
@@ -88,7 +88,8 @@ static void catalog(creature *player, int mode, const char *query, int page)
     for (i = 0; i < total; i++) {
         int native = cmdlist[i].cmdstr[0] == '*';
         if ((cmdlist[i].cmdno == 92 || cmdlist[i].cmdno == 93) &&
-            hd_staff_rank(hd_staff_role(player)) < hd_staff_rank(HD_ROLE_ADMIN)) continue;
+            hd_staff_rank(hd_staff_role(player)) < hd_staff_rank(HD_ROLE_ADMIN) &&
+            !(hd_staff_role(player)==HD_ROLE_IMPLEMENTOR && !strcmp(cmdlist[i].cmdstr,"hbuild"))) continue;
         if (cmdlist[i].cmdno == HD_LOG_COMMAND && !hd_staff_can_read_game_log(player)) continue;
         if (native && !hd_native_command_allowed(player, cmdlist[i].cmdno)) continue;
         if ((mode == 1 && cmdlist[i].cmdno != 100) || (mode >= 2 && !native)) continue;
@@ -171,7 +172,8 @@ int help(creature *player, cmd *command)
     }
     for (i = 0; cmdlist[i].cmdno; i++) {
         if ((cmdlist[i].cmdno == 92 || cmdlist[i].cmdno == 93) &&
-            hd_staff_rank(hd_staff_role(player)) < hd_staff_rank(HD_ROLE_ADMIN)) continue;
+            hd_staff_rank(hd_staff_role(player)) < hd_staff_rank(HD_ROLE_ADMIN) &&
+            !(hd_staff_role(player)==HD_ROLE_IMPLEMENTOR && !strcmp(cmdlist[i].cmdstr,"hbuild"))) continue;
         if (cmdlist[i].cmdno == HD_LOG_COMMAND && !hd_staff_can_read_game_log(player)) continue;
         if (cmdlist[i].cmdstr[0] == '*' && !hd_native_command_allowed(player, cmdlist[i].cmdno)) continue;
         if (!strcmp(token[1], cmdlist[i].cmdstr)) { number = cmdlist[i].cmdno; found = exact = 1; break; }
@@ -416,12 +418,13 @@ int dmcommands(creature *player, cmd *command)
         print(player->fd, "%s\nhstaff whoami | list\nhmoderate review <name> | announce | mute | unmute | kick\nstaffclan who | say <message>\n", hd_staff_badge(player));
         print(player->fd, "hbonus presets | start <preset> | start <xp|gold|both> <multiplier> <minutes> | stop\n");
         print(player->fd, "*expbonus <multiplier> <minutes> | *goldbonus <multiplier> <minutes>\n");
-        print(player->fd, "Your event limits: x1-x%d, 1-%d minutes.\n", rank == 3 ? 20 : rank == 2 ? 10 : 5, rank >= 2 ? 1440 : 60);
+        print(player->fd, "Your event limits: x1-x%d, 1-%d minutes.\n", rank >= 2 ? 20 : 5, rank >= 2 ? 1440 : 60);
     }
     if (hd_staff_can_read_game_log(player)) print(player->fd, "log [sessions|deaths] [1-30]\n");
-    if (rank >= 2) print(player->fd, "hstaff audit [name] | grant <name> <role> | revoke <name>\nhbuild info | hdm goto <room> | restore\n");
-    if (rank == 3) print(player->fd, "hbuild assign <name> <start> [count] | unassign <name> | ranges\nhdm bring <name> | restore <name>\n");
-    if (build == 1) print(player->fd, "BUILDING: hbuild mine | info | create | name | describe | link | unlink\nAliases: *rbuild | *rset | *rdescribe | *link | *blist | *rname | *runlink | *rtraffic | *rspawn | *rperm | *rrespawn | *rpermobj | *rorespawn | *rlevels | *rflagset | *xdoor | *xflagset\nOwners have full-world editing access\n");
+    if (hd_staff_can_audit(player)) print(player->fd,"hstaff audit [name]\n");
+    if (hd_staff_can_manage_ranges(player)) print(player->fd,"hbuild assign <name> <start> [count] | unassign <name> | ranges | mine\n");
+    if (rank >= 2) print(player->fd,"hstaff grant <name> <role> | revoke <name>\nhbuild info | hdm goto <room> | restore\nhdm bring <name> | restore <name>\n");
+    if (build == 1) print(player->fd, "BUILDING: hbuild mine | info | create | name | describe | link | unlink\nAliases: *rbuild | *rset | *rdescribe | *link | *blist | *rname | *runlink | *rtraffic | *rspawn | *rperm | *rrespawn | *rpermobj | *rorespawn | *rlevels | *rflagset | *xdoor | *xflagset\nAdmins and owners have full-world editing access\n");
     else if (build < 0) print(player->fd, "Builder assignments could not be verified. No editing powers are listed.\n");
     if (player->class >= DM) print(player->fd,"LOCAL WORLD INSPECTION: *rcheck | *mcheck | *ocheck | *activec | *activeo | *rspawns | *mtemplate | *otemplate\n");
     if (hd_native_command_allowed(player,264)) print(player->fd,"SAVED REFERENCE SEARCH: *mrefs | *orefs (50 records per page)\n");
