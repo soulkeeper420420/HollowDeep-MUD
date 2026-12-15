@@ -41,9 +41,9 @@ GAME_COMMANDS = (
 COMMAND_TABLE = tuple((number, name, name) for number, name in enumerate(EXTENSION_COMMANDS, 84)) + (
     (94, '*expbonus', 'hbonus'), (94, '*goldbonus', 'hbonus'), (95, '*dmcommands', 'dmcommands'),
     (95, '*dm', 'dmcommands'), (95, '*cflags', 'dmcommands'),
-    *((92, name, 'hbuild') for name in ('*rbuild', '*rset', '*rdescribe', '*link', '*blist', '*rname', '*runlink', '*rtraffic')),
+    *((92, name, 'hbuild') for name in ('*rbuild', '*rset', '*rdescribe', '*link', '*blist', '*rname', '*runlink', '*rtraffic', '*rspawn')),
     *((89, name, 'hmoderate') for name in ('*boot', '*mute', '*unmute')),
-    *((261, name, 'dmcommands') for name in ('*rcheck', '*mcheck', '*ocheck', '*activec', '*activeo', '*rspawns')),
+    *((261, name, 'dmcommands') for name in ('*rcheck', '*mcheck', '*ocheck', '*activec', '*activeo', '*rspawns', '*mtemplate')),
     *((95, name, 'dmcommands') for name in ('*flags', '*oflags', '*mflags', '*pflags', '*rflags', '*xflags')),
     (240, 'hclan', 'hclan'), (241, 'hparty', 'hparty'), (242, 'report', 'hd_report'),
     (243, 'remort', 'hd_remort'), (243, 'rebirth', 'hd_remort'),
@@ -53,7 +53,7 @@ COMMAND_TABLE = tuple((number, name, name) for number, name in enumerate(EXTENSI
 ) + GAME_COMMANDS
 EXTENSION_SOURCES = tuple(f'{name}.{suffix}' for name in
                           ('hollowdeep', 'hollowdeep_net', 'hollowdeep_staff', 'hollowdeep_stance', 'hollowdeep_build', 'hollowdeep_ranges', 'hollowdeep_bonus', 'hollowdeep_help', 'hollowdeep_social', 'hollowdeep_learning', 'hollowdeep_remort', 'hollowdeep_home', 'hollowdeep_game')
-                          for suffix in ('c', 'h')) + ('hd_home_store.h', 'hd_home_record.h', 'hollowdeep_journal.inc', 'hd_flags.h', 'hd_flag_catalog.inc', 'hd_item_flags.h', 'hd_item_commands.inc')
+                          for suffix in ('c', 'h')) + ('hd_home_store.h', 'hd_home_record.h', 'hollowdeep_journal.inc', 'hd_flags.h', 'hd_flag_catalog.inc', 'hd_item_flags.h', 'hd_item_commands.inc', 'hd_dm_templates.h')
 EXTRA_HELP = tuple(f'help.{number}' for number in (14, 39, 46, 78, 81, 82, 83, 100, 109, 123, 147, 148, 149, -2))
 EXTENSION_HELP = tuple(dict.fromkeys(f'help.{number}' for number, _, _ in COMMAND_TABLE if number >= 84)) + EXTRA_HELP
 
@@ -406,7 +406,7 @@ def apply_compatibility(work, admin):
                 'LDFLAGS = -m32\nLDLIBS = -lm\n'
                 'OBJECTS = ' + ' '.join(f'{name}.o' for name in CORE) + '\n\n'
                 'frp.new: $(OBJECTS)\n\t$(CC) $(LDFLAGS) $(OBJECTS) -o $@ $(LDLIBS)\n'
-                '%.o: %.c mstruct.h mtype.h mextern.h hollowdeep.h hollowdeep_net.h hollowdeep_staff.h hollowdeep_stance.h hollowdeep_build.h hollowdeep_ranges.h hollowdeep_bonus.h hollowdeep_help.h hollowdeep_social.h hollowdeep_learning.h hollowdeep_remort.h hollowdeep_home.h hollowdeep_game.h hd_home_store.h hd_home_record.h hd_flags.h hd_flag_catalog.inc hd_item_flags.h hd_item_commands.inc\n\t$(CC) $(CFLAGS) -c $< -o $@\n'
+                '%.o: %.c mstruct.h mtype.h mextern.h hollowdeep.h hollowdeep_net.h hollowdeep_staff.h hollowdeep_stance.h hollowdeep_build.h hollowdeep_ranges.h hollowdeep_bonus.h hollowdeep_help.h hollowdeep_social.h hollowdeep_learning.h hollowdeep_remort.h hollowdeep_home.h hollowdeep_game.h hd_home_store.h hd_home_record.h hd_flags.h hd_flag_catalog.inc hd_item_flags.h hd_item_commands.inc hd_dm_templates.h\n\t$(CC) $(CFLAGS) -c $< -o $@\n'
                 'hollowdeep.o: hollowdeep_journal.inc\n'
                 'clean:\n\trm -f $(OBJECTS) frp.new\n.PHONY: clean\n')
     (source / 'Makefile').write_text(makefile)
