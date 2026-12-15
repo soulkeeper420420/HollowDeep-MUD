@@ -27,8 +27,7 @@ static int factor_limit(int role)
 {
     switch (role) {
     case HD_ROLE_MOD: case HD_ROLE_IMPLEMENTOR: return 5;
-    case HD_ROLE_ADMIN: return 10;
-    case HD_ROLE_OWNER: return 20;
+    case HD_ROLE_ADMIN: case HD_ROLE_OWNER: return 20;
     default: return 0;
     }
 }
@@ -230,8 +229,9 @@ int hbonus(creature *player, cmd *command)
     if (stop) {
         xp = (both || xp) && state.xp.until;
         gold = (both || gold) && state.gold.until;
-        if ((xp && hd_staff_rank(role) < hd_staff_rank(state.xp.role)) ||
-            (gold && hd_staff_rank(role) < hd_staff_rank(state.gold.role))) {
+        if (hd_staff_rank(role)<hd_staff_rank(HD_ROLE_ADMIN) &&
+            ((xp && hd_staff_rank(role) < hd_staff_rank(state.xp.role)) ||
+             (gold && hd_staff_rank(role) < hd_staff_rank(state.gold.role)))) {
             print(player->fd, "Only staff of the event creator's rank or higher may stop this event.\n"); return 0;
         }
         snprintf(value, sizeof value, "%s", both ? "stop" : !strcmp(verb, "*expbonus") ? "stopxp" : "stopgold");
@@ -273,7 +273,7 @@ int hbonus(creature *player, cmd *command)
     else if (!quick) print(player->fd, "Bonus event started: XP x%d, gold x%d, %d minutes.\n", state.xp.factor, state.gold.factor, minutes);
     return 0;
 usage:
-    print(player->fd, "*expbonus <multiplier> <minutes> | *goldbonus <multiplier> <minutes>\nhbonus [status] | presets | start <preset> | start <xp|gold|both> <multiplier> <minutes> | stop\nModerators/Implementors: x1-x5, 1-60 minutes.\nAdmins: x1-x10, 1-1440 minutes. Owners: x1-x20, 1-1440 minutes.\n");
+    print(player->fd, "*expbonus <multiplier> <minutes> | *goldbonus <multiplier> <minutes>\nhbonus [status] | presets | start <preset> | start <xp|gold|both> <multiplier> <minutes> | stop\nModerators/Implementors: x1-x5, 1-60 minutes.\nAdmins/Owners: x1-x20, 1-1440 minutes.\n");
     return 0;
 }
 
