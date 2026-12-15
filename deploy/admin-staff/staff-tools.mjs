@@ -18,6 +18,8 @@ const actions = [
     {id:'eventstatus',group:'Events',label:'Current reward events',rank:1,words:'hbonus status'},
     {id:'eventstart',group:'Events',label:'Start XP/gold event',rank:1,words:'hbonus start',fields:[field('reward','Reward','select',{choices:['xp','gold','both'],initial:'both'}),field('multiplier','Multiplier','int',{min:1,limit:'multiplier',initial:2}),field('minutes','Minutes','int',{min:1,limit:'duration',initial:20})],note:'One event does not stack with another. Native limits and event owner rank apply.'},
     {id:'eventstop',group:'Events',label:'Stop reward events',rank:1,words:'hbonus stop',note:'Only the native event creator’s rank or higher may stop it.'},
+    {id:'gamelog',group:'Moderation',label:'Recent game log',rank:1,exclude:['implementor'],words:'log',fields:[field('count','Entries','int',{min:1,max:30,initial:10})]},
+    {id:'logfilter',group:'Moderation',label:'Review sessions or deaths',rank:1,exclude:['implementor'],words:'log',fields:[field('filter','Event type','select',{choices:['sessions','deaths']}),field('count','Entries','int',{min:1,max:30,initial:10})]},
     {id:'audit',group:'Administration',label:'Recent staff audit',rank:2,words:'hstaff audit'},
     {id:'auditname',group:'Administration',label:'Audit a character',rank:2,words:'hstaff audit',fields:[character]},
     {id:'grant',group:'Administration',label:'Assign staff role',rank:2,words:'hstaff grant',fields:[character,field('role','Role','select',{choices:['mod','implementor','admin','owner'],roleChoices:true})],note:'Saved character required. Admins can manage only Mods and Implementors; owners can manage higher roles. Founder/self changes are refused.'},
@@ -38,7 +40,7 @@ const actions = [
 ];
 export function availableActions(role) {
     if (!Object.hasOwn(roles,role)) return [];
-    return actions.filter(action=>action.rank<=roles[role]).map(action=>structuredClone(action));
+    return actions.filter(action=>action.rank<=roles[role] && !action.exclude?.includes(role)).map(action=>structuredClone(action));
 }
 export function fieldsFor(role,actionId) {
     const action=availableActions(role).find(a=>a.id===actionId);
