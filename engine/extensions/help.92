@@ -17,6 +17,7 @@ Builder commands:
   hbuild describe <text>               Replace its long description (1-180 chars).
   hbuild link <direction> <room>       Add a one-way exit within your ranges.
   hbuild unlink <direction>            Remove a current-room exit.
+  hbuild traffic [0-100]               View/set the native traffic percent.
 
 Changes save immediately in the original world format. Existing rooms cannot
 be overwritten by create. Existing exits must be unlinked before replacement.
@@ -39,3 +40,10 @@ DM-style builder aliases (same assigned ranges and atomic room saves):
   *rdescribe <text>   Replace current room description.
   *link <direction> <room>  One-way link; both endpoints must be assigned.
   *blist [mine|all]   Your assignments, or all (owner only).
+
+  *rname <text>          Rename the current room.
+  *runlink <direction>   Remove a one-way exit from the current room.
+  *rtraffic [0-100]      Read/set traffic in your assigned room; 0-100 whole percent.
+Traffic edits leave random and permanent template slots unchanged. They are
+saved through the audited native builder; invalid values or failed saves
+leave the current room unchanged. Native DMs can review slots with *rspawns.
