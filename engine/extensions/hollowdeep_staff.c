@@ -617,8 +617,25 @@ int hmoderate(creature *player, cmd *command)
     int role, index, target_role;
     unsigned long now = now_seconds(), minutes = 10;
     char target[HD_NAME_BYTES], number[16], *end;
-    if (strcmp(action, "announce")) {
+    if (strcmp(action, "announce") || command->str[0][0]=='*' || command->fullstr[0]=='*') {
+        const char *compat=NULL;
         if (!staff_words(command, &literal)) { print(player->fd, "Use help hmoderate for moderation syntax.\n"); return 0; }
+        if (literal.num>0) {
+            if (!strcmp(literal.str[0],"*boot")) compat="kick";
+            else if (!strcmp(literal.str[0],"*mute")) compat="mute";
+            else if (!strcmp(literal.str[0],"*unmute")) compat="unmute";
+        }
+        if (compat) {
+            if (literal.num<2 || literal.num>=COMMANDMAX ||
+                (literal.num!=2 && (strcmp(compat,"mute") || literal.num!=3))) {
+                print(player->fd,"Use *boot <name> | *mute <name> [minutes] | *unmute <name>.\n");
+                return 0;
+            }
+            memmove(literal.str+2,literal.str+1,(literal.num-1)*sizeof literal.str[0]);
+            strcpy(literal.str[0],"hmoderate");
+            strcpy(literal.str[1],compat);
+            literal.num++;
+        }
         command = &literal;
         action = command->num > 1 ? command->str[1] : "help";
     }

@@ -40,6 +40,10 @@ GAME_COMMANDS = (
 )
 COMMAND_TABLE = tuple((number, name, name) for number, name in enumerate(EXTENSION_COMMANDS, 84)) + (
     (94, '*expbonus', 'hbonus'), (94, '*goldbonus', 'hbonus'), (95, '*dmcommands', 'dmcommands'),
+    (95, '*dm', 'dmcommands'), (95, '*cflags', 'dmcommands'),
+    *((92, name, 'hbuild') for name in ('*rbuild', '*rset', '*rdescribe', '*link', '*blist')),
+    *((89, name, 'hmoderate') for name in ('*boot', '*mute', '*unmute')),
+    *((261, name, 'dmcommands') for name in ('*rcheck', '*mcheck', '*ocheck', '*activec', '*activeo')),
     *((95, name, 'dmcommands') for name in ('*flags', '*oflags', '*mflags', '*pflags', '*rflags', '*xflags')),
     (240, 'hclan', 'hclan'), (241, 'hparty', 'hparty'), (242, 'report', 'hd_report'),
     (243, 'remort', 'hd_remort'), (243, 'rebirth', 'hd_remort'),
@@ -350,6 +354,15 @@ def apply_compatibility(work, admin):
         text = replace_once(text, '#include "mstruct.h"',
                             '#include "mstruct.h"\n#include "hollowdeep.h"\n#include "hollowdeep_staff.h"\n#include "hollowdeep_stance.h"\n#include "hollowdeep_build.h"\n#include "hollowdeep_bonus.h"\n#include "hollowdeep_help.h"\n#include "hollowdeep_social.h"\n#include "hollowdeep_remort.h"\n#include "hollowdeep_home.h"\n#include "hollowdeep_game.h"',
                             'extension include')
+        # Preserve the original native help name, routing it through the
+        # same role-aware command/help index instead of a second listing.
+        text, count = re.subn(r'\{\s*"\*dmhelp"\s*,\s*\d+\s*,\s*[A-Za-z_]\w*\s*\}',
+                              '{ "*dmhelp", 95, dmcommands }', text)
+        if count != 1:
+            raise ValueError('Expected exactly one original *dmhelp entry')
+        for _, command, _ in COMMAND_TABLE:
+            if command.startswith('*') and re.search(r'\{\s*"' + re.escape(command) + '"\s*,', text):
+                raise ValueError(f'Native command alias already registered: {command}')
         anchor = '\t{ "touch", 83, touch_of_death},'
         return replace_once(text, anchor, anchor + '\n' + ''.join(
             f'\t{{ "{command}", {number}, {handler} }},\n'

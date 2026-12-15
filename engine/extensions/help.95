@@ -30,3 +30,13 @@ Use the first keyword. The first matching entry is displayed.
 
 Native DMs: see help identify for *itemflag. Object ext1-ext10 are
 per-copy marks. Inspect the carried item with *oflags <keyword> or id.
+
+Atlas-style command reference:
+  *dm | *dmhelp                List allowed starred commands.
+  *dm all | *dmhelp all        List allowed commands with installed help.
+  *dmhelp <command>           Exact native command help (star optional).
+  *cflags player [page]       Your active player flags.
+  *cflags monster [keyword|page] [page]  Monster flag reference/inspection.
+Native DM-only local inspection: *rcheck, *mcheck, *ocheck, *activec, *activeo.
+The new builder/moderation aliases use role-based permissions; original
+native powers still require the native class and legacy restrictions.

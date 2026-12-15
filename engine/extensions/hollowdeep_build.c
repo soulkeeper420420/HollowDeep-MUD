@@ -107,13 +107,46 @@ static const char *direction(const char *name)
     return NULL;
 }
 
+/* Atlas-style spellings route to the existing audited, range-limited
+ * builder. Literal text is preserved and no new mutation path is added. */
+static int build_alias(creature *player, cmd *original, cmd *alias)
+{
+    const char *p=original->fullstr, *rest, *action=NULL;
+    char verb[24];
+    size_t n;
+    int written;
+    if (strnlen(p,sizeof original->fullstr)==sizeof original->fullstr) return -1;
+    while (*p==' ') p++;
+    n=strcspn(p," ");
+    if (!n || n>=sizeof verb) return 0;
+    memcpy(verb,p,n); verb[n]=0;
+    rest=p+n; while (*rest==' ') rest++;
+    if (!strcmp(verb,"*rdescribe")) action="describe";
+    else if (!strcmp(verb,"*link")) action="link";
+    else if (!strcmp(verb,"*blist")) {
+        if (!*rest) action=hd_staff_role(player)==HD_ROLE_OWNER?"ranges":"mine";
+        else if (!strcmp(rest,"mine")) action="mine";
+        else if (!strcmp(rest,"all")) action="ranges";
+        else return -1;
+        rest="";
+    } else return 0;
+    memset(alias,0,sizeof *alias);
+    written=snprintf(alias->fullstr,sizeof alias->fullstr,"hbuild %s%s%s",
+                     action,*rest?" ":"",rest);
+    return written>=0 && (size_t)written<sizeof alias->fullstr?1:-1;
+}
+
 int hbuild(creature *player, cmd *command)
 {
     char storage[256], *action, *rest, *split, *description;
     room *current = player->parent_rom, *destination, candidate;
     xtag *exit_tag, **link_at;
-    int id, ok;
+    int id, ok, compat;
+    cmd alias;
     if (!permission(player, HD_ROLE_ADMIN)) return 0;
+    compat=build_alias(player,command,&alias);
+    if (compat<0) { print(player->fd, "Use *rdescribe <text> | *link <direction> <room> | *blist [mine|all].\n"); return 0; }
+    if (compat) command=&alias;
     if (!arguments(command, storage, &action, &rest)) {
         print(player->fd, "Use printable text; see help hbuild.\n"); return 0;
     }

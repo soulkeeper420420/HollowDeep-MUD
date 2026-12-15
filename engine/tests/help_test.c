@@ -144,6 +144,44 @@ int main(int argc, char **argv)
         run(owner,"*xflags east",dmcommands); has(1,"XPMONK");
         check(hd_bank_update('P',owner->name,HD_MUTE_BONUS,1));
         run(owner,"*pflags self",dmcommands); has(1,"MUTE_BONUS");
+        run(owner,"*cflags player",dmcommands); has(1,"MUTE_BONUS");
+        run(owner,"*cflags monster orc",dmcommands); has(1,"MROBOT");
+        run(mod,"*cflags monster orc",dmcommands); has(3,"Native DM required");
+        /* Inspect actual native room/entity structures without mutating them. */
+        {
+            room room_before;
+            creature mob_before;
+            object object_before;
+            ctag second_mob={NULL,&mob};
+            r.rom_num=1000; strcpy(r.name,"Inspection square");
+            r.traffic=55; r.random[0]=901; r.perm_mon[0].misc=903;
+            r.perm_mon[0].interval=340;
+            ex.room=1002;
+            mob.type=MONSTER; strcpy(mob.name,"Shore orc"); mob.level=4;
+            mob.hpcur=12; mob.hpmax=20; mob.experience=40; mob.gold=8;
+            mob.ndice=1; mob.sdice=4;
+            strcpy(obj.name,"Steel sword"); obj.type=SHARP; obj.sdice=8; obj.value=25;
+            r.first_obj=&ot;
+            room_before=r; mob_before=mob; object_before=obj;
+            run(owner,"*rcheck",dmcommands); has(1,"ROOM CHECK #1000"); has(1,"Traffic 55%"); has(1,"template 903"); has(1,"Exit east -> 1002");
+            run(owner,"*activec",dmcommands); has(1,"Shore orc"); has(1,"HP 12/20");
+            run(owner,"*mcheck orc",dmcommands); has(1,"XP 40 | Gold 8");
+            run(owner,"*activeo",dmcommands); has(1,"Steel sword"); has(1,"ground"); has(1,"carried");
+            run(owner,"*ocheck sword",dmcommands); has(1,"Multiple or incomplete");
+            run(owner,"*ocheck sword 2",dmcommands); has(1,"Steel sword"); has(1,"carried"); has(1,"Value 25 gold");
+            run(owner,"*ocheck sword 3",dmcommands); has(1,"No matching local");
+            run(owner,"*activeo 99",dmcommands); has(1,"Choose a page");
+            run(owner,"*mcheck orc 0",dmcommands); has(1,"Use *rcheck");
+            run(mod,"*rcheck",dmcommands); has(3,"Native DM required");
+            run(admin,"*activec",dmcommands); has(2,"Native DM required");
+            run(visitor,"*ocheck sword",dmcommands); has(4,"Native DM required");
+            check(!memcmp(&r,&room_before,sizeof r)); check(!memcmp(&mob,&mob_before,sizeof mob));
+            check(!memcmp(&obj,&object_before,sizeof obj));
+            mt.next_tag=&second_mob;
+            run(owner,"*mcheck orc",dmcommands); has(1,"Multiple or incomplete");
+            run(owner,"*mcheck orc 2",dmcommands); has(1,"Shore orc");
+            mt.next_tag=NULL;
+        }
         owner->parent_rom = NULL; owner->first_obj = NULL;
     }
     run(visitor, "help log", help); check(!viewed[0]);
@@ -177,6 +215,16 @@ int main(int argc, char **argv)
     run(owner, "dmcommands native", dmcommands); has(1, "NATIVE DM COMMANDS");
     has(1, "Total DM commands:"); has(1, "*goldbonus"); has(1, "*expbonus"); has(1, "\033[36m");
     F_CLR(owner, PANSIC);
+    check(hd_native_command_allowed(owner,261)); check(!hd_native_command_allowed(admin,261));
+    check(hd_native_command_allowed(admin,92)); check(!hd_native_command_allowed(mod,92));
+    check(hd_native_command_allowed(mod,89)); check(!hd_native_command_allowed(visitor,89));
+    run(owner,"*dm all",dmcommands); has(1,"AVAILABLE DM HELP FILES"); has(1,"*rcheck"); has(1,"*rbuild");
+    run(owner,"*dmhelp rcheck",dmcommands); check(strstr(viewed,"help.261")!=NULL);
+    run(owner,"*dmhelp *link",dmcommands); check(strstr(viewed,"help.92")!=NULL);
+    run(mod,"*dmhelp shutdown",dmcommands); has(3,"No matching DM help"); check(!viewed[0]);
+    run(mod,"*dmhelp rcheck",dmcommands); has(3,"No matching DM help");
+    run(visitor,"*dm all",dmcommands); check(!*output[4]);
+    run(admin,"*dm all",dmcommands); has(2,"*rbuild"); has(2,"*boot"); check(!strstr(output[2],"*rcheck"));
     run(impl, "*dmcommands", dmcommands); has(5, "*expbonus"); check(!strstr(output[5], "*shutdown"));
     check(!strstr(output[5], "\033"));
     before = *visitor;

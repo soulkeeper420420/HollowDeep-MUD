@@ -26,3 +26,6 @@ Example:
   hmoderate mute Trouble 10
   hmoderate unmute Trouble
   hmoderate kick Trouble
+
+DM-style aliases (same role, hierarchy, audit and duration rules):
+  *boot <name> | *mute <name> [minutes] | *unmute <name>
