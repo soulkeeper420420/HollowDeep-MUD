@@ -382,6 +382,62 @@ int main(int argc, char **argv)
                     assert(!fseek(rf,12*sizeof saved_o,SEEK_SET));
                     assert(fread(&saved_o,sizeof saved_o,1,rf)==1); fclose(rf);
                     check(!memcmp(&saved_o,&expected_o,sizeof saved_o));
+                    run(admin,"*mbehavior 910 aggression on apply",dmcommands); has(2,"owner role required");
+                    run(owner,"*mbehavior 910",dmcommands); has(1,"aggression off");
+                    run(owner,"*mbehavior 910 aggression on",dmcommands); has(1,"PREVIEW ONLY");
+                    check(!memcmp(&cached_m,&expected_m,sizeof cached_m));
+                    run(owner,"*mbehavior 910 roaming on apply",dmcommands); has(1,"Movement enabling is deferred");
+                    run(owner,"*mbehavior 910 follow on apply",dmcommands); has(1,"Movement enabling is deferred");
+                    F_SET(&cached_m,MFOLLO);
+                    run(owner,"*mbehavior 910 aggression on apply",dmcommands); has(1,"Cached template differs");
+                    cached_m=expected_m;
+                    run(owner,"*mbehavior 910 aggression on apply",dmcommands); has(1,"Template detail saved");
+                    F_SET(&expected_m,MAGGRE);
+                    check(!memcmp(&cached_m,&expected_m,sizeof cached_m));
+                    /* Seed only the synthetic saved record with movement
+                     * flags to exercise their supported disabling path. */
+                    F_SET(&expected_m,MMOBIL); F_SET(&expected_m,MFOLLO);
+                    rf=fopen(MONPATH "/m09","r+b"); assert(rf);
+                    assert(!fseek(rf,10*sizeof saved_m,SEEK_SET));
+                    assert(fwrite(&expected_m,sizeof expected_m,1,rf)==1); fclose(rf);
+                    cached_m=expected_m;
+                    run(owner,"*mbehavior 910 roaming off",dmcommands); has(1,"PREVIEW ONLY");
+                    check(!memcmp(&cached_m,&expected_m,sizeof cached_m));
+                    run(owner,"*mbehavior 910 roaming off apply",dmcommands); has(1,"Template detail saved");
+                    F_CLR(&expected_m,MMOBIL);
+                    run(owner,"*mbehavior 910 follow off apply",dmcommands); has(1,"Template detail saved");
+                    F_CLR(&expected_m,MFOLLO);
+                    check(!memcmp(&cached_m,&expected_m,sizeof cached_m));
+                    run(owner,"*mbehavior 910",dmcommands); has(1,"aggression on | roaming off | follow off");
+                    rf=fopen(MONPATH "/m09","rb"); assert(rf);
+                    assert(!fseek(rf,10*sizeof saved_m,SEEK_SET));
+                    assert(fread(&saved_m,sizeof saved_m,1,rf)==1); fclose(rf);
+                    check(!memcmp(&saved_m,&expected_m,sizeof saved_m));
+                    {
+                        object armor,expected_armor;
+                        rf=fopen(OBJPATH "/o09","rb"); assert(rf);
+                        assert(!fseek(rf,10*sizeof armor,SEEK_SET));
+                        assert(fread(&armor,sizeof armor,1,rf)==1); fclose(rf);
+                        expected_armor=armor; Obj[910].obj=&armor;
+                        run(mod,"*owearslot 910 head apply",dmcommands); has(3,"owner role required");
+                        run(owner,"*owearslot 910",dmcommands); has(1,"wear slot body");
+                        run(owner,"*owearslot 910 head",dmcommands); has(1,"PREVIEW ONLY");
+                        check(!memcmp(&armor,&expected_armor,sizeof armor));
+                        run(owner,"*owearslot 910 ring apply",dmcommands); has(1,"Use *owearslot");
+                        run(owner,"*owearslot 912 head apply",dmcommands); has(1,"ordinary single-slot armor");
+                        armor.wearflag=LEGS;
+                        run(owner,"*owearslot 910 head apply",dmcommands); has(1,"Cached template differs");
+                        armor=expected_armor;
+                        run(owner,"*owearslot 910 head apply",dmcommands); has(1,"Template detail saved");
+                        expected_armor.wearflag=HEAD;
+                        check(!memcmp(&armor,&expected_armor,sizeof armor));
+                        rf=fopen(OBJPATH "/o09","rb"); assert(rf);
+                        assert(!fseek(rf,10*sizeof saved_o,SEEK_SET));
+                        assert(fread(&saved_o,sizeof saved_o,1,rf)==1); fclose(rf);
+                        check(!memcmp(&saved_o,&expected_armor,sizeof saved_o));
+                        run(owner,"*owearslot 910",dmcommands); has(1,"wear slot head");
+                        Obj[910].obj=NULL;
+                    }
                     Crt[910].crt=NULL; Obj[912].obj=NULL;
                 }
             }
@@ -438,6 +494,7 @@ int main(int argc, char **argv)
     F_CLR(owner, PANSIC);
     check(hd_native_command_allowed(owner,261)); check(!hd_native_command_allowed(admin,261));
     check(hd_native_command_allowed(owner,262)); check(!hd_native_command_allowed(admin,262));
+    check(hd_native_command_allowed(owner,263)); check(!hd_native_command_allowed(admin,263));
     run(owner,"*dmhelp mset",dmcommands); check(strstr(viewed,"help.262")!=NULL);
     check(hd_native_command_allowed(admin,92)); check(!hd_native_command_allowed(mod,92));
     check(hd_native_command_allowed(mod,89)); check(!hd_native_command_allowed(visitor,89));
