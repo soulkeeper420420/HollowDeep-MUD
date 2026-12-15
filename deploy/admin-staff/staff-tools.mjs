@@ -18,38 +18,38 @@ const actions = [
     {id:'eventstatus',group:'Events',label:'Current reward events',rank:1,words:'hbonus status'},
     {id:'eventstart',group:'Events',label:'Start XP/gold event',rank:1,words:'hbonus start',fields:[field('reward','Reward','select',{choices:['xp','gold','both'],initial:'both'}),field('multiplier','Multiplier','int',{min:1,limit:'multiplier',initial:2}),field('minutes','Minutes','int',{min:1,limit:'duration',initial:20})],note:'One event does not stack with another. Native limits and event owner rank apply.'},
     {id:'eventstop',group:'Events',label:'Stop reward events',rank:1,words:'hbonus stop',note:'Only the native event creator’s rank or higher may stop it.'},
-    {id:'gamelog',group:'Moderation',label:'Recent game log',rank:1,exclude:['implementor'],words:'log',fields:[field('count','Entries','int',{min:1,max:30,initial:10})]},
-    {id:'logfilter',group:'Moderation',label:'Review sessions or deaths',rank:1,exclude:['implementor'],words:'log',fields:[field('filter','Event type','select',{choices:['sessions','deaths']}),field('count','Entries','int',{min:1,max:30,initial:10})]},
-    {id:'audit',group:'Administration',label:'Recent staff audit',rank:2,words:'hstaff audit'},
-    {id:'auditname',group:'Administration',label:'Audit a character',rank:2,words:'hstaff audit',fields:[character]},
-    {id:'grant',group:'Administration',label:'Assign staff role',rank:2,words:'hstaff grant',fields:[character,field('role','Role','select',{choices:['mod','implementor','admin','owner'],roleChoices:true})],note:'Saved character required. Admins can manage only Mods and Implementors; owners can manage higher roles. Founder/self changes are refused.'},
-    {id:'revoke',group:'Administration',label:'Revoke staff role',rank:2,words:'hstaff revoke',fields:[character],note:'Room assignments are separate. An owner may also need to unassign building ranges.'},
-    {id:'ranges',group:'Building',label:'My assigned rooms',rank:2,words:'hbuild mine'},
+    {id:'gamelog',group:'Moderation',label:'Recent game log',rank:1,words:'log',fields:[field('count','Entries','int',{min:1,max:30,initial:10})]},
+    {id:'logfilter',group:'Moderation',label:'Review sessions or deaths',rank:1,words:'log',fields:[field('filter','Event type','select',{choices:['sessions','deaths']}),field('count','Entries','int',{min:1,max:30,initial:10})]},
+    {id:'audit',group:'Administration',label:'Recent staff audit',rank:1,allow:['implementor','admin','owner'],words:'hstaff audit'},
+    {id:'auditname',group:'Administration',label:'Audit a character',rank:1,allow:['implementor','admin','owner'],words:'hstaff audit',fields:[character]},
+    {id:'grant',group:'Administration',label:'Assign staff role',rank:2,words:'hstaff grant',fields:[character,field('role','Role','select',{choices:['mod','implementor','admin','owner'],roleChoices:true})],note:'Saved character required. Admins can appoint Admins and manage lower roles; only Owners can appoint Owners or change existing Admin/Owner roles. Founder/self changes are refused.'},
+    {id:'revoke',group:'Administration',label:'Revoke staff role',rank:2,words:'hstaff revoke',fields:[character],note:'Room assignments are separate. An Admin, Owner or Implementor may also need to unassign building ranges.'},
+    {id:'ranges',group:'Building',label:'My assigned rooms',rank:1,allow:['implementor','admin','owner'],words:'hbuild mine'},
     {id:'roominfo',group:'Building',label:'Inspect current room',rank:2,words:'hbuild info'},
     {id:'goto',group:'Building',label:'Teleport to room',rank:2,words:'hdm goto',fields:[room],note:'Combat and possession restrictions apply.'},
     {id:'restore',group:'Building',label:'Restore my HP and MP',rank:2,words:'hdm restore'},
-    {id:'roomcreate',group:'Building',label:'Create vacant room',rank:2,words:'hbuild create',fields:[room],note:'Assigned room only. Native engine rejects overwrites.'},
+    {id:'roomcreate',group:'Building',label:'Create vacant room',rank:2,words:'hbuild create',fields:[room],note:'Admin/Owner full-world building in the updated native policy. Native engine rejects overwrites.'},
     {id:'roomname',group:'Building',label:'Rename current room',rank:2,words:'hbuild name',fields:[field('name','New room name','text',{max:79})]},
     {id:'roomdescription',group:'Building',label:'Describe current room',rank:2,words:'hbuild describe',fields:[field('message','Description','text',{max:180})]},
-    {id:'roomlink',group:'Building',label:'Link one-way exit',rank:2,words:'hbuild link',fields:[field('direction','Direction','select',{choices:directions}),room],note:'Both endpoints must be assigned. Return exits are independent.'},
-    {id:'allranges',group:'Owner tools',label:'All builder assignments',rank:3,words:'hbuild ranges'},
-    {id:'assign',group:'Owner tools',label:'Assign builder range',rank:3,words:'hbuild assign',fields:[character,field('start','First room','int',{min:2,max:8999}),field('count','Room count','int',{min:1,max:500,initial:50})],note:'Does not create or erase rooms. Confirm the proposed range is appropriate before running.'},
-    {id:'unassign',group:'Owner tools',label:'Remove builder assignments',rank:3,words:'hbuild unassign',fields:[character]},
-    {id:'bring',group:'Owner tools',label:'Bring online character',rank:3,words:'hdm bring',fields:[character],note:'Lower-role characters only. Combat and possession restrictions apply.'},
-    {id:'restoreother',group:'Owner tools',label:'Restore character HP and MP',rank:3,words:'hdm restore',fields:[character],note:'Lower-role characters only. Existing maximum stats are unchanged.'},
+    {id:'roomlink',group:'Building',label:'Link one-way exit',rank:2,words:'hbuild link',fields:[field('direction','Direction','select',{choices:directions}),room],note:'Return exits are independent. Verify native builder authority and both endpoints.'},
+    {id:'allranges',group:'Advanced staff',label:'All builder assignments',rank:1,allow:['implementor','admin','owner'],words:'hbuild ranges'},
+    {id:'assign',group:'Advanced staff',label:'Assign builder range',rank:1,allow:['implementor','admin','owner'],words:'hbuild assign',fields:[character,field('start','First room','int',{min:2,max:8999}),field('count','Room count','int',{min:1,max:500,initial:50})],note:'Does not create or erase rooms or grant a staff role. Confirm the proposed range is appropriate before running.'},
+    {id:'unassign',group:'Advanced staff',label:'Remove builder assignments',rank:1,allow:['implementor','admin','owner'],words:'hbuild unassign',fields:[character]},
+    {id:'bring',group:'Advanced staff',label:'Bring online character',rank:2,words:'hdm bring',fields:[character],note:'Lower-role characters only. Combat and possession restrictions apply.'},
+    {id:'restoreother',group:'Advanced staff',label:'Restore character HP and MP',rank:2,words:'hdm restore',fields:[character],note:'Lower-role characters only. Existing maximum stats are unchanged.'},
 ];
 export function availableActions(role) {
     if (!Object.hasOwn(roles,role)) return [];
-    return actions.filter(action=>action.rank<=roles[role] && !action.exclude?.includes(role)).map(action=>structuredClone(action));
+    return actions.filter(action=>action.rank<=roles[role] && (!action.allow || action.allow.includes(role))).map(action=>structuredClone(action));
 }
 export function fieldsFor(role,actionId) {
     const action=availableActions(role).find(a=>a.id===actionId);
     if (!action) throw new Error('Choose a command for the selected planning role.');
     const rank=roles[role];
     return (action.fields||[]).map(f=>{
-        if (f.limit==='multiplier') f.max=rank===1?5:rank===2?10:20;
+        if (f.limit==='multiplier') f.max=rank===1?5:20;
         if (f.limit==='duration') f.max=rank===1?60:1440;
-        if (f.roleChoices && rank===2) f.choices=['mod','implementor'];
+        if (f.roleChoices && rank===2) f.choices=['mod','implementor','admin'];
         return f;
     });
 }
