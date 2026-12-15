@@ -123,6 +123,9 @@ static int build_alias(creature *player, cmd *original, cmd *alias)
     rest=p+n; while (*rest==' ') rest++;
     if (!strcmp(verb,"*rdescribe")) action="describe";
     else if (!strcmp(verb,"*link")) action="link";
+    else if (!strcmp(verb,"*rname")) action="name";
+    else if (!strcmp(verb,"*runlink")) action="unlink";
+    else if (!strcmp(verb,"*rtraffic")) action="traffic";
     else if (!strcmp(verb,"*blist")) {
         if (!*rest) action=hd_staff_role(player)==HD_ROLE_OWNER?"ranges":"mine";
         else if (!strcmp(rest,"mine")) action="mine";
@@ -145,13 +148,13 @@ int hbuild(creature *player, cmd *command)
     cmd alias;
     if (!permission(player, HD_ROLE_ADMIN)) return 0;
     compat=build_alias(player,command,&alias);
-    if (compat<0) { print(player->fd, "Use *rdescribe <text> | *link <direction> <room> | *blist [mine|all].\n"); return 0; }
+    if (compat<0) { print(player->fd, "Use *rdescribe <text> | *link <direction> <room> | *runlink <direction> | *rname <text> | *rtraffic [0-100] | *blist [mine|all].\n"); return 0; }
     if (compat) command=&alias;
     if (!arguments(command, storage, &action, &rest)) {
         print(player->fd, "Use printable text; see help hbuild.\n"); return 0;
     }
     if (!*action || !strcmp(action, "help")) {
-        print(player->fd, "HBUILD: mine | info | create <room> | name <text> | describe <text> | link <direction> <room> | unlink <direction>\nBuild only in assigned ranges; owners manage assign/unassign/ranges. Default assignment: 50 rooms.\nChanges save immediately; links are one-way. See help hbuild.\n");
+        print(player->fd, "HBUILD: mine | info | create <room> | name <text> | describe <text> | link <direction> <room> | unlink <direction> | traffic [0-100]\nBuild only in assigned ranges; owners manage assign/unassign/ranges. Default assignment: 50 rooms.\nChanges save immediately; links are one-way. See help hbuild.\n");
         return 0;
     }
     if (hd_build_ranges(player, action, rest)) return 0;
@@ -180,6 +183,38 @@ int hbuild(creature *player, cmd *command)
         return 0;
     }
     candidate = *current;
+    if (!strcmp(action, "traffic")) {
+        const char *p;
+        unsigned value = 0;
+        char operation[12];
+        if (!*rest) {
+            print(player->fd, "Room %d traffic %u%%. Use *rtraffic <0-100>.\n", current->rom_num, (unsigned)(unsigned char)current->traffic);
+            return 0;
+        }
+        if (strlen(rest) > 3) goto traffic_usage;
+        for (p = rest; *p; p++) {
+            if (*p < '0' || *p > '9') goto traffic_usage;
+            value = value * 10 + (unsigned)(*p - '0');
+        }
+        if (value > 100) goto traffic_usage;
+        if (value == (unsigned)(unsigned char)current->traffic) {
+            print(player->fd, "Room %d traffic already %u%%; unchanged.\n", current->rom_num, value);
+            return 0;
+        }
+        candidate.traffic = value;
+        snprintf(operation, sizeof operation, "traffic%u", value);
+        if (!record(player, HD_ROLE_ADMIN, "buildtry", player->name, operation, current->rom_num)) return 0;
+        if (!save_room(&candidate, 0)) {
+            print(player->fd, "Room traffic could not be saved; the edit was not applied.\n");
+            return 0;
+        }
+        current->traffic = candidate.traffic;
+        print(player->fd, "Room %d traffic %u%% saved.\n", current->rom_num, value);
+        return 0;
+traffic_usage:
+        print(player->fd, "Use *rtraffic <0-100> (whole percentage).\n");
+        return 0;
+    }
     if ((!strcmp(action, "name") || !strcmp(action, "describe")) && *rest) {
         if (strlen(rest) > (!strcmp(action, "name") ? 79U : 180U)) {
             print(player->fd, "Names allow 1-79 characters; descriptions allow 1-180.\n"); return 0;
