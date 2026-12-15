@@ -32,7 +32,17 @@ rules are unchanged; the new monsters are not added to those systems yet.
 The stock-world test verifies the original city graph, all 29 native
 monster records, group sizes, traffic, guardian timers and 26 exact world
 targets, including rejection of occupied IDs, spawn references and wrong
-entrance pins. It does not certify the private native realm.
+entrance pins. The initial full website and native CI passed on the
+distributed candidate (run 49428111781).
+
+The separate multiplayer CI job starts a fresh portable ELF32 realm,
+traverses the four original city walks and all 21 hunting rooms, confirms
+the actual saved room number at every step, sees the eight guardians and
+waits for a naturally arriving pack. Six offline release-gate tests reject
+wrong or incomplete private receipts and changed candidate inputs. Neither
+portable socket replay nor offline tests certify the private native realm
+or authorize installation.
+
 
 Use the authorized private native build host with the exact reviewed
 Bestiary executable (the pin in outskirts.py). Independently inspect the
