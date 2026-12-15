@@ -99,6 +99,7 @@ jobs:
           python3 -B engine/tests/test_home_rooms.py --archive "$MORDOR_ARCHIVE"
           python3 -B deploy/test_oceancrest_outskirts.py --archive "$MORDOR_ARCHIVE"
           python3 -B deploy/test_outskirts_release.py
+          python3 -B deploy/test_outskirts_combined.py
           python3 -B deploy/test_outskirts_bestiary.py "$RUNNER_TEMP/hollowdeep-world/src_3.00"
           CC="$RUNNER_TEMP/gcc32" python3 -B engine/tests/test_home_runtime.py --clan-halls --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
           CC="$RUNNER_TEMP/gcc32" python3 -B engine/tests/test_rewards.py --clan-expeditions --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
