@@ -24,7 +24,7 @@ Use *dm all to see registered DM commands with help.
 This view never spawns, deletes or edits a creature or resets its timer.
 
   *mtemplate <id>                Inspect the saved base monster template.
-Shows native level, HP/MP, armor, damage, XP, gold and pack size. This reads
+Shows native level, HP/MP, armor, damage, XP, gold, pack size and five base attributes. This reads
 one validated fixed-size native monster record, not a live creature. It
 never populates the native cache or changes a template, spawn or timer.
 
