@@ -43,7 +43,7 @@ class ControllerTests(unittest.TestCase):
                 except OSError:time.sleep(.05)
             else:self.fail('Fixture did not start')
             for role in ('player','mod','implementor'):
-                for q in ('','?view=uploads','?view=publishing','?asset=css','?download='+'a'*32):self.assertEqual(request(q,role=role)[0],303)
+                for q in ('','?view=uploads','?view=editor','?view=publishing','?asset=css','?download='+'a'*32):self.assertEqual(request(q,role=role)[0],303)
             code,h,html=request();self.assertEqual(code,200);self.assertIn(b'Uploads &amp; Validation</a>',html);self.assertIn(b'name="action" value="upload"',html);self.assertNotIn(b'Publication status',html)
             pub=request('?view=publishing')[2];self.assertIn(b'Live publishing is disabled',pub);self.assertNotIn(b'name="action" value="upload"',pub);self.assertEqual(request('?view=other')[0],404);self.assertEqual(request('?view[]=uploads')[0],404);self.assertEqual(request('?view=uploads&a=1')[0],404)
             token=re.search(rb'name="csrf" value="([a-f0-9]+)"',html).group(1).decode()
@@ -85,6 +85,31 @@ class ControllerTests(unittest.TestCase):
             self.assertEqual(receipt['status'],'rolled-back');self.assertTrue(receipt['backup_verified'])
             self.assertEqual((private/'backups'/receipt['backup']).read_bytes(),b'good\n')
             self.assertIn(b'rolled-back',request('?view=publishing')[2]);self.assertNotIn(b'Request rollback',request('?view=publishing')[2])
+            editor=request('?view=editor')[2];self.assertIn(b'Save draft &amp; validate',editor)
+            self.assertNotIn(b'Request publication',editor)
+            first={'action':'save_help','kind':'help','target':'help.242','text':'REPORT draft & <sample>','parent':''}
+            self.assertEqual(publish(first,role='player')[0],303)
+            self.assertEqual(publish({**first,'csrf':'bad'})[0],403)
+            self.assertEqual(publish({**first,'target':'../help.242'})[0],400)
+            self.assertEqual(publish({**first,'kind':'spell-help'})[0],400)
+            self.assertEqual(publish({**first,'text':'x'*65537})[0],400)
+            self.assertEqual(publish(first)[0],303)
+            def metas():return [json.loads((p/'meta.json').read_text()) for p in (private/'staging').iterdir() if p.is_dir()]
+            orig=next(m for m in metas() if m.get('sha256')==digest(first['text'].encode()))
+            ident=orig['id'];self.assertTrue(orig['valid'])
+            self.assertEqual(request('?view=editor&draft='+ident,role='mod')[0],303)
+            self.assertIn(b'REPORT draft &amp; &lt;sample&gt;',request('?view=editor&draft='+ident)[2])
+            self.assertEqual(request('?view=uploads&draft='+ident)[0],404)
+            self.assertEqual(publish({**first,'parent':ident,'target':'help.243'})[0],400)
+            updated={**first,'text':'Revised REPORT draft','parent':ident}
+            self.assertEqual(publish(updated)[0],303)
+            revision=next(m for m in metas() if m.get('parent_id')==ident)
+            self.assertTrue(revision['valid']);self.assertNotEqual(revision['id'],ident)
+            self.assertEqual(request('?download='+ident)[2],first['text'].encode())
+            self.assertEqual(request('?download='+revision['id'])[2],updated['text'].encode())
+            self.assertEqual(target.read_bytes(),b'Old help\n')
+            self.assertIn(b'Revision of',request('?view=uploads')[2])
+
 
         finally:proc.terminate();proc.wait(timeout=5)
 if __name__=='__main__':unittest.main()
