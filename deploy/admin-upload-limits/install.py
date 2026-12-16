@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Scoped, reviewed admin upload limit update. No native game changes."""
-import argparse,fcntl,os,stat,subprocess,tempfile
+import argparse,fcntl,os,re,stat,subprocess,tempfile
 from pathlib import Path
 HERE=Path(__file__).resolve().parent;REPO=HERE.parents[1]
 VHOST=Path('/etc/nginx/sites-enabled/hollowdeep')
@@ -11,7 +11,7 @@ PATHS=('/admin/content-workbench.php','/admin/release-studio.php')
 
 def run(*args):return subprocess.check_output([str(x) for x in args],text=True).strip()
 def patch_config(text):
-    if text.count(ANCHOR)!=1 or 'fastcgi_pass unix:/run/php/php8.3-fpm.sock;' not in text:raise RuntimeError('Unexpected website vhost')
+    if text.count(ANCHOR)!=1 or not re.search(r'\bfastcgi_pass\s+unix:/run/php/php8\.3-fpm\.sock\s*;',text):raise RuntimeError('Unexpected website vhost')
     if INCLUDE in text:
         if text.count(INCLUDE)!=1:raise RuntimeError('Duplicate upload include')
         return text
