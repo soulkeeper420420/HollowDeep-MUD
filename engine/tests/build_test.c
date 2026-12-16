@@ -173,7 +173,9 @@ int main(int argc, char **argv)
     check(hd_staff_rank(-1) == -1 && hd_staff_rank(HD_ROLE_COUNT) == -1);
     call(&implementor, "hstaff whoami"); contains("role: implementor");
     call(&implementor, "hstaff list"); contains("Implhero: implementor");
-    call(&implementor, "hstaff audit"); contains("Admin permission");
+    call(&implementor, "hstaff audit"); contains("RECENT STAFF ACTIONS");
+    check(hd_staff_can_read_game_log(&implementor) && hd_staff_can_audit(&implementor));
+    check(hd_staff_can_manage_ranges(&implementor) && !hd_staff_can_manage_ranges(&moderator));
     call(&implementor, "hstaff grant Visitor mod"); contains("permission required");
     call(&implementor, "hmoderate mute Modhero 1"); contains("below your own");
     call(&moderator, "hmoderate mute Implhero 1"); contains("below your own");
@@ -193,18 +195,23 @@ int main(int argc, char **argv)
     call(&admin, "hmoderate unmute Implhero"); contains("may chat again");
     call(&implementor, "hdm restore"); contains("Admin permission");
     call(&implementor, "hdm goto 20"); contains("Admin permission");
-    call(&implementor, "hbuild assign Visitor 8000"); contains("Admin permission");
+    call(&implementor, "hbuild assign Visitor 8000"); contains("8000-8049");
+    call(&implementor,"hbuild ranges"); contains("Visitor: 8000-8049");
+    call(&implementor,"hbuild unassign Visitor"); contains("revoked immediately");
+    call(&moderator,"hbuild assign Visitor 8000"); contains("Admin permission");
+    check(hd_build_access(&implementor,8000)==0 && hd_build_access(&visitor,8000)==0);
     call(&implementor, "hbuild name Not assigned"); contains("Admin permission");
     call(&implementor, "hbuild info"); contains("Admin permission");
     check(implementor.class == MAGE && implementor.level == 1 && moves == 0 && writes == 0);
-    call(&admin, "hbuild name Needs allocation"); contains("assigned room range");
-    call(&admin, "*rtraffic 75"); contains("assigned room range");
+    check(hd_build_access(&admin,10)==1 && hd_build_access(&admin,8998)==1);
+    check(hd_build_access(&admin,RMAX)==0);
     check(writes == 0 && first.traffic == 0);
     call(&founder, "hbuild assign Adminhero 10 11"); contains("10-20 (11 rooms)");
     call(&founder, "hbuild assign Adminhero 8999 1"); contains("8999-8999");
-    call(&admin, "hbuild assign Visitor 8000"); contains("Owner permission");
+    call(&admin, "hbuild assign Visitor 8000"); contains("8000-8049");
+    call(&admin, "hbuild unassign Visitor"); contains("revoked immediately");
     call(&admin,"*blist"); contains("10-20");
-    call(&admin,"*blist all"); contains("Owner permission");
+    call(&admin,"*blist all"); contains("Adminhero");
     call(&founder,"*blist all"); contains("Adminhero");
     call(&moderator,"*rbuild info"); contains("Admin permission");
     call(&visitor, "hbuild info"); contains("Admin permission");
@@ -444,7 +451,7 @@ int main(int argc, char **argv)
         F_SET(e,XLOCKS);
         call(&admin,"*xflagset north secret on"); contains("protected");
         F_CLR(e,XLOCKS);
-        e->room=8998;
+        e->room=RMAX;
         call(&admin,"*xdoor north closable 60"); contains("destination must also");
         e->room=20;
         check(writes==previous_writes && !memcmp(e,&before,sizeof before));
@@ -475,7 +482,7 @@ int main(int argc, char **argv)
     call(&admin, "hbuild link south 20"); contains("unchanged"); check(first.first_ext->next_tag == NULL);
     fail_write = 0;
     call(&admin, "*runlink north"); contains("removed and saved"); check(first.first_ext == NULL);
-    call(&admin, "hbuild link south 8998"); contains("destination must also");
+    call(&admin, "hbuild link south 8998"); contains("does not exist");
     call(&admin, "hbuild link south 8999"); contains("does not exist");
     call(&founder, "hbuild assign Visitor 8000"); contains("8000-8049 (50 rooms)");
     call(&visitor, "hbuild mine"); contains("Admin permission");
@@ -495,7 +502,8 @@ int main(int argc, char **argv)
     call(&admin, "hdm goto 20"); contains("Teleported Adminhero to room 20"); check(admin.parent_rom == &second);
     check(admin.class == MAGE && admin.level == 1);
     call(&admin, "hdm restore"); contains("Restored Adminhero"); check(admin.hpcur == 40 && admin.mpcur == 20);
-    call(&admin, "hdm restore Visitor"); contains("Owner permission"); check(visitor.hpcur == 1);
+    call(&admin, "hdm restore Visitor"); contains("Restored Visitor"); check(visitor.hpcur == 40);
+    call(&admin,"hdm restore Ownerhero"); contains("protected");
     call(&owner, "hdm restore Visitor"); contains("Restored Visitor"); check(visitor.hpcur == 40);
     call(&owner, "hdm restore Realmkeeper"); contains("protected");
     call(&owner, "hdm bring Adminhero"); contains("Teleported Adminhero to room 10"); check(admin.parent_rom == &first);
@@ -529,7 +537,7 @@ int main(int argc, char **argv)
     call(&visitor, "hbonus stop"); contains("permission required");
     {
         creature *actors[] = {&moderator, &implementor, &admin, &founder};
-        int factors[] = {5, 5, 10, 20}, durations[] = {60, 60, 1440, 1440};
+        int factors[] = {5, 5, 20, 20}, durations[] = {60, 60, 1440, 1440};
         int i, j;
         char line[128];
         for (i = 0; i < 4; i++) {
@@ -569,12 +577,11 @@ int main(int argc, char **argv)
     clock_now++; check(hd_bonus_gold(100) == 100 && hd_bonus_xp(&visitor, 100) == 100);
     call(&founder, "hbonus start xp 20 1440"); contains("Bonus event started");
     check(hd_bonus_gold(100) == 100 && hd_bonus_xp(&visitor, 100) == 2000);
-    call(&admin, "hbonus stop"); contains("creator's rank or higher");
     call(&implementor, "hbonus stop"); contains("creator's rank or higher");
     visitor.experience = 2147483640L;
     check(hd_bonus_xp(&visitor, 100) == 7); check(hd_bonus_xp(&visitor, -1) == 0);
     visitor.experience = 0;
-    call(&founder, "hbonus stop"); contains("stopped");
+    call(&admin, "hbonus stop"); contains("stopped");
     call(&admin, "hbonus start gold 2 30"); contains("started");
     check(hd_bonus_xp(&visitor, 100) == 100 && hd_bonus_gold(100) == 200);
     check(hd_bonus_gold(2147483640L) == 2147483647L);
@@ -616,7 +623,7 @@ int main(int argc, char **argv)
     /* Persisted role IDs must retain their limits after a fresh load. */
     {
         const char *bad[] = {"HOLLOWDEEP_BONUS 1 6 1 1800100000 1\n",
-            "HOLLOWDEEP_BONUS 1 6 1 1800100000 4\n", "HOLLOWDEEP_BONUS 1 11 1 1800100000 2\n",
+            "HOLLOWDEEP_BONUS 1 6 1 1800100000 4\n", "HOLLOWDEEP_BONUS 1 21 1 1800100000 2\n",
             "HOLLOWDEEP_BONUS 1 21 1 1800100000 3\n", "HOLLOWDEEP_BONUS 1 2 1 1800100000 5\n",
             "HOLLOWDEEP_BONUS 1 1 1 1800100000 0\n"};
         unsigned int i;
@@ -628,6 +635,8 @@ int main(int argc, char **argv)
     }
     call(&admin, "hstaff revoke Implhero"); contains("now has the player role");
     check(hd_staff_role(&implementor) == HD_ROLE_PLAYER);
+    check(!hd_staff_can_read_game_log(&implementor) && !hd_staff_can_audit(&implementor));
+    call(&implementor,"hbuild ranges"); contains("Admin permission");
     file = fopen("hollowdeep-data/bonus.db", "w"); assert(file); fputs("corrupt", file); fclose(file);
     check(hd_bonus_gold(100) == 100 && hd_bonus_xp(&visitor, 100) == 100);
     call(&founder, "hbonus stop"); contains("unavailable");
