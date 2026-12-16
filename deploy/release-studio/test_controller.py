@@ -38,12 +38,13 @@ class ControllerTests(unittest.TestCase):
                 except OSError:time.sleep(.05)
             else:self.fail('Fixture did not start')
             for role in ('player','mod','implementor'):
-                for q in ('','?asset=css','?download='+'a'*32):self.assertEqual(request(q,role=role)[0],303)
-            code,h,html=request();self.assertEqual(code,200);self.assertIn(b'Live publishing is disabled',html)
+                for q in ('','?view=uploads','?view=publishing','?asset=css','?download='+'a'*32):self.assertEqual(request(q,role=role)[0],303)
+            code,h,html=request();self.assertEqual(code,200);self.assertIn(b'Uploads &amp; Validation</a>',html);self.assertIn(b'name="action" value="upload"',html);self.assertNotIn(b'Publication status',html)
+            pub=request('?view=publishing')[2];self.assertIn(b'Live publishing is disabled',pub);self.assertNotIn(b'name="action" value="upload"',pub);self.assertEqual(request('?view=other')[0],404);self.assertEqual(request('?view[]=uploads')[0],404);self.assertEqual(request('?view=uploads&a=1')[0],404)
             token=re.search(rb'name="csrf" value="([a-f0-9]+)"',html).group(1).decode()
             self.assertEqual(upload(b'good\n',role='mod')[0],303)
             self.assertEqual(upload(b'good\n',csrf='bad')[0],403)
-            self.assertEqual(upload(b'good\n')[0],303)
+            up=upload(b'good\n');self.assertEqual(up[0],303);self.assertTrue(up[1]['Location'].endswith('?view=uploads'))
             self.assertEqual(upload(b'escape\n',target='../x')[0],303)
             dirs=[p for p in (private/'staging').iterdir() if p.is_dir()]
             meta=[json.loads((p/'meta.json').read_text()) for p in dirs];good=next(x for x in meta if x['valid']);bad=next(x for x in meta if not x['valid'])
@@ -52,9 +53,10 @@ class ControllerTests(unittest.TestCase):
             f={'id':good['id'],'expected':'a'*64,'note':'reviewed','confirm':'PUBLISH help.242'}
             self.assertEqual(publish(f)[0],409)
             (private/'results/catalog.json').write_text(json.dumps({'enabled':True,'targets':{'help.242':'a'*64}}))
+            self.assertIn(b'Request publication',request('?view=publishing')[2]);self.assertNotIn(b'Request publication',request('?view=uploads')[2]);self.assertNotIn(b'Rejected:',request('?view=publishing')[2]);self.assertIn(b'Rejected:',request('?view=uploads')[2])
             self.assertEqual(publish({**f,'confirm':'wrong'})[0],400)
             self.assertEqual(publish({**f,'id':bad['id']})[0],400)
-            self.assertEqual(publish(f)[0],303)
+            pub=publish(f);self.assertEqual(pub[0],303);self.assertTrue(pub[1]['Location'].endswith('?view=publishing'))
             self.assertEqual(publish(f)[0],409)
             q=json.loads((private/'requests'/(good['id']+'.json')).read_text());self.assertEqual(q['expected_sha256'],'a'*64)
         finally:proc.terminate();proc.wait(timeout=5)
