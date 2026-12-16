@@ -1,0 +1,61 @@
+import http.client,json,re,socket,subprocess,tempfile,time,unittest,urllib.parse
+from pathlib import Path
+HERE=Path(__file__).resolve().parent
+class ControllerTests(unittest.TestCase):
+ def test_upload_and_gate(self):
+    with tempfile.TemporaryDirectory() as tmp:
+        root=Path(tmp);web=root/'web';web.mkdir();private=root/'private';private.mkdir()
+        for n in ('staging','requests','results'):(private/n).mkdir()
+        fixture=root/'bootstrap.php';fixture.write_text("""<?php session_start(); function require_admin(){if(($_SERVER['HTTP_X_TEST_ROLE']??'')!=='admin'){header('Location: /login',true,303);exit;}}""")
+        src=(HERE/'release-studio.php').read_text().replace("'/var/www/hollowdeep/app/hollowdeep_v2/bootstrap.php'",repr(str(fixture))).replace("'/var/www/hollowdeep/app/hollowdeep-release-studio/'",repr(str(private)+'/'))
+        (web/'release-studio.php').write_text(src)
+        for n in ('validator.py','studio.css'):(private/n).write_bytes((HERE/n).read_bytes())
+        with socket.socket() as s:s.bind(('127.0.0.1',0));port=s.getsockname()[1]
+        proc=subprocess.Popen(['php','-S',f'127.0.0.1:{port}','-t',str(web)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        cookie='';token=''
+        def request(q='',method='GET',role='admin',body=None,ctype=None):
+            nonlocal cookie
+            conn=http.client.HTTPConnection('127.0.0.1',port,timeout=35)
+            try:
+                headers={'X-Test-Role':role}
+                if cookie:headers['Cookie']=cookie
+                if ctype:headers['Content-Type']=ctype
+                conn.request(method,'/release-studio.php'+q,body=body,headers=headers)
+                r=conn.getresponse();h=dict(r.getheaders());data=r.read()
+                if 'Set-Cookie' in h:cookie=h['Set-Cookie'].split(';')[0]
+                return r.status,h,data
+            finally:conn.close()
+        def upload(data,kind='help',target='help.242',csrf=None,role='admin'):
+            b='fixture-boundary';parts=[]
+            for k,v in {'action':'upload','csrf':token if csrf is None else csrf,'kind':kind,'target':target}.items():
+                parts.append(f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode())
+            parts.append(f'--{b}\r\nContent-Disposition: form-data; name="file"; filename="help.txt"\r\nContent-Type: application/octet-stream\r\n\r\n'.encode()+data+b'\r\n')
+            return request(method='POST',role=role,body=b''.join(parts)+f'--{b}--\r\n'.encode(),ctype='multipart/form-data; boundary='+b)
+        def publish(fields):return request(method='POST',body=urllib.parse.urlencode({'action':'publish','csrf':token,**fields}),ctype='application/x-www-form-urlencoded')
+        try:
+            for i in range(80):
+                try:request(role='mod');break
+                except OSError:time.sleep(.05)
+            else:self.fail('Fixture did not start')
+            for role in ('player','mod','implementor'):
+                for q in ('','?asset=css','?download='+'a'*32):self.assertEqual(request(q,role=role)[0],303)
+            code,h,html=request();self.assertEqual(code,200);self.assertIn(b'Live publishing is disabled',html)
+            token=re.search(rb'name="csrf" value="([a-f0-9]+)"',html).group(1).decode()
+            self.assertEqual(upload(b'good\n',role='mod')[0],303)
+            self.assertEqual(upload(b'good\n',csrf='bad')[0],403)
+            self.assertEqual(upload(b'good\n')[0],303)
+            self.assertEqual(upload(b'escape\n',target='../x')[0],303)
+            dirs=[p for p in (private/'staging').iterdir() if p.is_dir()]
+            meta=[json.loads((p/'meta.json').read_text()) for p in dirs];good=next(x for x in meta if x['valid']);bad=next(x for x in meta if not x['valid'])
+            self.assertEqual(request('?download='+good['id'])[2],b'good\n')
+            self.assertEqual(request('?download=../../bootstrap.php')[0],404)
+            f={'id':good['id'],'expected':'a'*64,'note':'reviewed','confirm':'PUBLISH help.242'}
+            self.assertEqual(publish(f)[0],409)
+            (private/'results/catalog.json').write_text(json.dumps({'enabled':True,'targets':{'help.242':'a'*64}}))
+            self.assertEqual(publish({**f,'confirm':'wrong'})[0],400)
+            self.assertEqual(publish({**f,'id':bad['id']})[0],400)
+            self.assertEqual(publish(f)[0],303)
+            self.assertEqual(publish(f)[0],409)
+            q=json.loads((private/'requests'/(good['id']+'.json')).read_text());self.assertEqual(q['expected_sha256'],'a'*64)
+        finally:proc.terminate();proc.wait(timeout=5)
+if __name__=='__main__':unittest.main()
