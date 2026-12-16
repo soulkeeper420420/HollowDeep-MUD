@@ -608,6 +608,7 @@ int main(int argc, char **argv)
     check(hd_bonus_xp(&visitor, 100) == 300 && hd_bonus_gold(100) == 200);
     output[0] = 0; clock_now += 59; hd_bonus_tick(); check(!*output);
     clock_now++; hd_bonus_tick(); contains("### Last minute of goldbonus! ###");
+    contains("### 3x experience bonus: 2 minutes remaining! ###");
     output[0] = 0; hd_bonus_tick(); check(!*output);
     clock_now += 60; hd_bonus_tick(); contains("Goldbonus has ended."); contains("Last minute of experience bonus!");
     check(hd_bonus_xp(&visitor, 100) == 300 && hd_bonus_gold(100) == 100);
@@ -619,13 +620,70 @@ int main(int argc, char **argv)
     call(&moderator, "*goldbonus stop"); contains("Goldbonus has ended.");
     check(hd_bonus_gold(100) == 100 && hd_bonus_xp(&visitor, 100) == 200);
     call(&moderator, "*expbonus stop"); contains("Experience bonus has ended.");
+    /* Independent minute boundaries, missed ticks, mute and clock rollback. */
+    call(&moderator,"*expbonus 2 5"); contains("next 5 minutes");
+    clock_now += 30;
+    call(&moderator,"*goldbonus 3 4"); contains("next 4 minutes");
+    output[0]=0; clock_now += 29; hd_bonus_tick(); check(!*output);
+    clock_now++; hd_bonus_tick(); contains("2x experience bonus: 4 minutes remaining");
+    check(!strstr(output,"goldbonus"));
+    output[0]=0; clock_now += 30; hd_bonus_tick(); contains("3x goldbonus: 3 minutes remaining");
+    check(!strstr(output,"experience bonus"));
+    output[0]=0; clock_now -= 30; hd_bonus_tick(); check(!*output);
+    clock_now += 30; hd_bonus_tick(); check(!*output);
+    /* Late heartbeat emits the current count only, not stale notices. */
+    clock_now += 90; hd_bonus_tick();
+    contains("2x experience bonus: 2 minutes remaining");
+    contains("3x goldbonus: 2 minutes remaining");
+    check(!strstr(output,"experience bonus: 3 minutes"));
+    output[0]=0; hd_bonus_tick(); check(!*output);
+    call(&visitor,"hbonus alerts off");
+    output[0]=0; clock_now += 60; hd_bonus_tick(); check(!*output);
+    call(&visitor,"hbonus alerts on");
+    output[0]=0; hd_bonus_tick(); check(!*output);
+    clock_now += 30; hd_bonus_tick(); contains("Goldbonus has ended.");
+    check(!strstr(output,"Experience bonus has ended."));
+    output[0]=0; clock_now += 30; hd_bonus_tick(); contains("Experience bonus has ended.");
+    check(hd_bonus_gold(100)==100 && hd_bonus_xp(&visitor,100)==100);
+    output[0]=0; hd_bonus_tick(); check(!*output);
+
+    /* Migrate old independent V2 timers without replaying missed minutes. */
+    file=fopen("hollowdeep-data/bonus.db","w"); assert(file);
+    fprintf(file,"HOLLOWDEEP_BONUS 2 2 %lu 1 0 3 %lu 2 0\n",
+            (unsigned long)(clock_now+180),(unsigned long)(clock_now+120));
+    assert(!fclose(file));
+    output[0]=0; hd_bonus_tick(); check(!*output);
+    file=fopen("hollowdeep-data/bonus.db","r"); assert(file);
+    assert(fgets(saved,sizeof saved,file)); assert(!fclose(file));
+    check(!strncmp(saved,"HOLLOWDEEP_BONUS 3 ",19));
+    check(hd_bonus_xp(&visitor,100)==200 && hd_bonus_gold(100)==300);
+    clock_now += 60; hd_bonus_tick(); contains("2x experience bonus: 2 minutes remaining");
+    contains("Last minute of goldbonus!");
+    output[0]=0; hd_bonus_tick(); check(!*output);
+    clock_now += 60; hd_bonus_tick(); contains("Last minute of experience bonus!");
+    contains("Goldbonus has ended.");
+    output[0]=0; clock_now += 60; hd_bonus_tick(); contains("Experience bonus has ended.");
+
+    /* V1 combined records remain readable; a pending final warning survives. */
+    file=fopen("hollowdeep-data/bonus.db","w"); assert(file);
+    fprintf(file,"HOLLOWDEEP_BONUS 1 2 3 %lu 2\n",(unsigned long)(clock_now+60));
+    assert(!fclose(file));
+    output[0]=0; hd_bonus_tick(); contains("Last minute of experience bonus!");
+    contains("Last minute of goldbonus!");
+    output[0]=0; hd_bonus_tick(); check(!*output);
+    clock_now += 60; hd_bonus_tick(); contains("Experience bonus has ended.");
+    contains("Goldbonus has ended.");
+
     Tablesize = 0;
     /* Persisted role IDs must retain their limits after a fresh load. */
     {
         const char *bad[] = {"HOLLOWDEEP_BONUS 1 6 1 1800100000 1\n",
             "HOLLOWDEEP_BONUS 1 6 1 1800100000 4\n", "HOLLOWDEEP_BONUS 1 21 1 1800100000 2\n",
             "HOLLOWDEEP_BONUS 1 21 1 1800100000 3\n", "HOLLOWDEEP_BONUS 1 2 1 1800100000 5\n",
-            "HOLLOWDEEP_BONUS 1 1 1 1800100000 0\n"};
+            "HOLLOWDEEP_BONUS 1 1 1 1800100000 0\n",
+            "HOLLOWDEEP_BONUS 3 2 1800100000 1 0 1 0 0 0\n",
+            "HOLLOWDEEP_BONUS 3 2 1800100000 1 1441 1 0 0 0\n",
+            "HOLLOWDEEP_BONUS 3 1 0 0 1 1 0 0 0\n"};
         unsigned int i;
         for (i = 0; i < sizeof(bad)/sizeof(bad[0]); i++) {
             file = fopen("hollowdeep-data/bonus.db", "w"); assert(file); fputs(bad[i], file); fclose(file);
