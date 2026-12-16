@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh private native ID-only index every two minutes
+[Timer]
+OnBootSec=45s
+OnUnitInactiveSec=120s
+AccuracySec=10s
+Unit=hollowdeep-native-catalog.service
+Persistent=false
+[Install]
+WantedBy=timers.target
