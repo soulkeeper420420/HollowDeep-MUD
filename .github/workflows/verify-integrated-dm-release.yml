@@ -1,0 +1,232 @@
+name: Verify integrated DM toolbox and staff release candidate
+
+on:
+  push:
+    branches: [release/dm-toolbox-staff-integration]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Rebuild the reviewed-source candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+          git merge-base --is-ancestor "ad4c4d52f64b180713a1e64338a98aecb71c7888" HEAD
+          test -z "$(git diff --name-only ad4c4d52f64b180713a1e64338a98aecb71c7888 HEAD -- engine server deploy private)"
+          test -z "$(git status --porcelain)"
+          kit=private/workshop-files/hollowdeep-server-kit.tar.gz
+          old_sha=43a9637550615557c968450021489bc81cd1154a824ec9a4522fd662d45fb935
+          printf '%s  %s\n' "$old_sha" "$kit" | sha256sum -c -
+          tar -xzf "$kit" -C "$RUNNER_TEMP" hollowdeep-server-kit/Mordor_3.00.tar.gz
+          node scripts/package-server-kit.mjs "$RUNNER_TEMP/hollowdeep-server-kit/Mordor_3.00.tar.gz"
+          python3 - <<'PY'
+          import hashlib, pathlib
+          old = '43a9637550615557c968450021489bc81cd1154a824ec9a4522fd662d45fb935'
+          kit = pathlib.Path('private/workshop-files/hollowdeep-server-kit.tar.gz')
+          new = hashlib.sha256(kit.read_bytes()).hexdigest()
+          if new == old:
+              raise ValueError('Candidate source archive did not change')
+          for name, count in [('install-ubuntu.sh',1), ('enable-public.py',1), ('console-bootstrap.py',2), ('make-console-setup.py',1)]:
+              path = pathlib.Path('deploy') / name
+              text = path.read_text()
+              if text.count(old) != count:
+                  raise ValueError(f'Unexpected source pin inventory in {path}')
+              path.write_text(text.replace(old, new))
+          PY
+          python3 deploy/make-console-setup.py
+          python3 deploy/make-native-update.py
+          mv outputs/hollowdeep-native-update.py outputs/hollowdeep-native-update-from-legacy.py
+          python3 deploy/make-native-update.py --from-update deploy/baseline/staff-builder-repair.py --from-sha256 3f1bdb212d5fc7c95c6967c0be93dc280b816f11654e30151f8d085571ac4316
+          mv outputs/hollowdeep-native-update.py outputs/hollowdeep-native-update-from-repair.py
+          python3 deploy/make-native-update.py --from-update deploy/baseline/spells-update.py --from-sha256 2e366aac5195273541d4d1ad033e3352eb14eab484b0bcf0564bca7932bcfe81
+          python3 deploy/make-bridge-installer.py
+          python3 - <<'PY'
+          import ast, hashlib, json, pathlib, shutil
+          root = pathlib.Path('deploy/artifacts')
+          meta_path = root / 'RELEASE.json'
+          meta = json.loads(meta_path.read_text())
+          records = {record['file']:record for record in meta['artifacts']}
+          for name in ('hollowdeep-native-update.py','hollowdeep-native-update-from-repair.py','hollowdeep-native-update-from-legacy.py','hollowdeep-browser-setup.py'):
+              path = root / name
+              shutil.copyfile(pathlib.Path('outputs') / name, path)
+              raw = path.read_bytes()
+              payloads = [ast.literal_eval(node.value) for node in ast.parse(raw).body if isinstance(node,ast.Assign) and isinstance(node.targets[0],ast.Name) and node.targets[0].id == 'PAYLOAD_SHA256']
+              if len(payloads) != 1:
+                  raise ValueError(f'Unexpected payload constants in {name}')
+              records[name].update(sha256=hashlib.sha256(raw).hexdigest(),payload_sha256=payloads[0])
+          kit = pathlib.Path('private/workshop-files/hollowdeep-server-kit.tar.gz')
+          index = kit.with_name('index.json')
+          meta['artifact_use'] = 'Integrated Phase 13 DM toolbox and staff portable candidate only; historical installer predecessors remain pinned. Do not run generic installers over the private realm. Native successor integration and isolated replay remain required.'
+          meta['source_kit_sha256'] = hashlib.sha256(kit.read_bytes()).hexdigest()
+          meta['installer_publication'] = {'status':'release candidate; not published','release':'dm-toolbox-staff-phase13','published':False,'workshop_index_files':len(json.loads(index.read_text())['files']),'workshop_index_sha256':hashlib.sha256(index.read_bytes()).hexdigest()}
+          meta_path.write_text(json.dumps(meta,indent=2)+'\n')
+          PY
+          python3 deploy/make-simple-update.py
+          cp outputs/hollowdeep-update.py deploy/artifacts/hollowdeep-update.py
+          python3 - <<'PY'
+          import hashlib, json, pathlib
+          root = pathlib.Path('deploy/artifacts')
+          meta_path = root / 'RELEASE.json'
+          meta = json.loads(meta_path.read_text())
+          lines = []
+          for record in sorted(meta['artifacts'],key=lambda record:record['file']):
+              name = record['file']
+              record['sha256'] = hashlib.sha256((root/name).read_bytes()).hexdigest()
+              lines.append(record['sha256'] + '  ' + name)
+          meta_path.write_text(json.dumps(meta,indent=2)+'\n')
+          (root/'SHA256SUMS').write_text('\n'.join(lines)+'\n')
+          PY
+      - name: Verify generated candidate
+        shell: bash
+        run: |
+          python3 deploy/test_console_bootstrap.py
+          python3 deploy/test_enable_public.py
+          python3 -B deploy/test_native_update.py
+          python3 deploy/test_simple_update.py
+          python3 deploy/test_bridge_installer.py
+          (cd deploy/artifacts && sha256sum -c SHA256SUMS)
+          (cd private/workshop-files && sha256sum -c hollowdeep-server-kit.sha256)
+          git diff --check -- deploy/artifacts/RELEASE.json deploy/artifacts/SHA256SUMS deploy/install-ubuntu.sh deploy/enable-public.py deploy/console-bootstrap.py deploy/make-console-setup.py
+          python3 - <<'PY'
+          import hashlib, json, pathlib, subprocess
+          root = pathlib.Path('private/workshop-files')
+          current = json.loads((root/'index.json').read_text())['files']
+          old = json.loads(subprocess.check_output(['git','show','HEAD:private/workshop-files/index.json']))['files']
+          old_paths = {entry['path'] for entry in old}
+          paths = {entry['path'] for entry in current}
+          if len(current) != len(paths) or old_paths - paths or paths - old_paths != {'extensions/hd_dm_create.h', 'extensions/hd_dm_detail.h', 'extensions/hd_dm_edit.h', 'extensions/hd_dm_refs.h', 'extensions/hd_dm_templates.h', 'extensions/help.262', 'extensions/help.263', 'extensions/help.264'}:
+              raise SystemExit('Unexpected Workshop file inventory')
+          for entry in current:
+              name = entry['path']
+              source = 'server/' + name.removeprefix('bridge/') if name.startswith('bridge/') else 'engine/' + name
+              raw = subprocess.check_output(['git','show','HEAD:'+source]).decode('utf-8')
+              if entry['content'] != raw or entry['baseContent'] != raw:
+                  raise SystemExit('Workshop source does not match tracked public source: '+name)
+          metadata = json.loads(pathlib.Path('deploy/artifacts/RELEASE.json').read_text())
+          if metadata['installer_publication']['published'] is not False:
+              raise SystemExit('Candidate incorrectly claims publication')
+          print('Verified Workshop source entries:', len(current))
+          for name in ('index.json','hollowdeep-server-kit.tar.gz'):
+              print(name, hashlib.sha256((root/name).read_bytes()).hexdigest())
+          print('Packaging candidate verified locally on the disposable runner. No archive, index, patch or installer was uploaded or committed.')
+          PY
+
+  website:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      - name: Install locked dependencies
+        run: |
+          npm ci
+          npm ci --prefix server
+      - name: Test client and bridge
+        run: node --test tests/*.test.mjs server/test/*.test.mjs
+      - name: Test private world atlas export
+        run: python3 deploy/admin-atlas/test_export.py
+      - name: Test Staff Operations and protected link
+        run: |
+          node --test deploy/admin-staff/test_staff_tools.mjs
+          php -l deploy/admin-staff/staff-tools.php
+          python3 -B deploy/admin-staff/test_controller.py
+      - name: Type check
+        run: node node_modules/typescript/bin/tsc --noEmit
+      - name: Build website
+        run: npm run build
+
+  integrated-native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install 32-bit build tools
+        timeout-minutes: 20
+        run: |
+          cat > "$RUNNER_TEMP/hollowdeep-ubuntu.list" <<'APT'
+          deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://archive.ubuntu.com/ubuntu noble main universe restricted multiverse
+          deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://archive.ubuntu.com/ubuntu noble-updates main universe restricted multiverse
+          deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://security.ubuntu.com/ubuntu noble-security main universe restricted multiverse
+          APT
+          apt_options=(-o "Dir::Etc::sourcelist=$RUNNER_TEMP/hollowdeep-ubuntu.list" -o Dir::Etc::sourceparts=- -o Acquire::Retries=2 -o Acquire::https::Timeout=30)
+          sudo env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get "${apt_options[@]}" update
+          sudo env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get "${apt_options[@]}" install -y build-essential gcc-multilib libc6-dev-i386
+          cat > "$RUNNER_TEMP/gcc32" <<'CC'
+          #!/bin/sh
+          exec gcc -m32 "$@"
+          CC
+          chmod +x "$RUNNER_TEMP/gcc32"
+      - name: Extract pinned original distribution
+        run: |
+          tar -xzf private/workshop-files/hollowdeep-server-kit.tar.gz -C "$RUNNER_TEMP" hollowdeep-server-kit/Mordor_3.00.tar.gz
+          echo "MORDOR_ARCHIVE=$RUNNER_TEMP/hollowdeep-server-kit/Mordor_3.00.tar.gz" >> "$GITHUB_ENV"
+      - name: Prepare and build original ELF32 engine
+        run: |
+          python3 engine/tests/test_prepare.py --archive "$MORDOR_ARCHIVE"
+          python3 engine/manage.py prepare --archive "$MORDOR_ARCHIVE" --destination "$RUNNER_TEMP/hollowdeep-world" --admin Realmkeeper
+          python3 -B deploy/test_fatal_hit.py
+          PYTHONPATH=deploy python3 -B -c 'import fatal_hit, pathlib, sys; fatal_hit.regression(pathlib.Path(sys.argv[1]).read_text(encoding="latin1"), flags=("-m32",))' "$RUNNER_TEMP/hollowdeep-world/src_3.00/combat.c"
+          python3 engine/manage.py build --work "$RUNNER_TEMP/hollowdeep-world"
+      - name: Exercise native behavior with 32-bit types
+        run: |
+          CC="$RUNNER_TEMP/gcc32" python3 engine/tests/test_game_commands.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
+          CC="$RUNNER_TEMP/gcc32" python3 engine/tests/test_artifact_night.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
+          CC="$RUNNER_TEMP/gcc32" python3 engine/tests/test_bounty.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
+          CC="$RUNNER_TEMP/gcc32" python3 engine/tests/test_journal.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
+          CC="$RUNNER_TEMP/gcc32" python3 engine/tests/test_extensions.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
+          CC="$RUNNER_TEMP/gcc32" python3 engine/tests/test_learning.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
+          CC="$RUNNER_TEMP/gcc32" python3 engine/tests/test_remort.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
+          CC="$RUNNER_TEMP/gcc32" python3 engine/tests/test_remort_store.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
+          python3 engine/tests/test_bard_trainer.py --archive "$MORDOR_ARCHIVE"
+          for suite in staff stance build rewards parser help network input; do
+            python3 "engine/tests/test_${suite}.py" --source "$RUNNER_TEMP/hollowdeep-world/src_3.00" --cc "$RUNNER_TEMP/gcc32"
+          done
+          python3 engine/tests/test_runtime_client.py
+      - name: Exercise disposable multiplayer world and persistence
+        run: python3 engine/tests/test_runtime.py --archive "$MORDOR_ARCHIVE"
+      - name: Verify home framing, commands, and reserved world geometry
+        # Exact private HDTR3 codec/store transforms and the native ownership
+        # replay remain pinned host gates; public CI must not substitute for them.
+        run: |
+          CC="$RUNNER_TEMP/gcc32" python3 -B engine/tests/test_home_record.py
+          python3 -B engine/tests/test_home_rooms.py --archive "$MORDOR_ARCHIVE"
+          python3 -B deploy/test_oceancrest_outskirts.py --archive "$MORDOR_ARCHIVE"
+          python3 -B deploy/test_outskirts_release.py
+          python3 -B deploy/test_outskirts_combined.py
+          python3 -B deploy/test_outskirts_bestiary.py "$RUNNER_TEMP/hollowdeep-world/src_3.00"
+          CC="$RUNNER_TEMP/gcc32" python3 -B engine/tests/test_home_runtime.py --clan-halls --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
+          CC="$RUNNER_TEMP/gcc32" python3 -B engine/tests/test_rewards.py --clan-expeditions --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
+          python3 -B deploy/admin-atlas/test_export.py
+          python3 -B deploy/test_home_replay.py
+          python3 -B deploy/test_home_ownership_replay.py
+          python3 -B deploy/test_journal_stage.py
+          python3 -B deploy/test_journal_replay.py
+          python3 -B deploy/test_hunter_services_stage.py
+          python3 -B deploy/test_hunter_item_stage.py
+      - name: Verify DM toolbox and staff role multiplayer replay
+        run: python3 -B deploy/test_dm_parity_runtime.py --archive "$MORDOR_ARCHIVE" --cc "$RUNNER_TEMP/gcc32"
