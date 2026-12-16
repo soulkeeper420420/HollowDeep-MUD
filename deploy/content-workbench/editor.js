@@ -1,5 +1,18 @@
 const $=id=>document.getElementById(id);
 const csrf=document.querySelector('meta[name="workbench-csrf"]').content;
+if ($('setup')) {
+ const button=$('initialize');
+ button.onclick=async()=>{
+  const file=$('workbook').files[0];if(!file){$('setup-status').textContent='Choose the XLSX workbook first.';return}
+  if(!file.name.toLowerCase().endsWith('.xlsx')||file.size>15000000){$('setup-status').textContent='Choose an XLSX under 15 MB.';return}
+  button.disabled=true;$('setup-status').textContent='Validating and importing private workbook…';
+  const body=new FormData();body.append('workbook',file);
+  try{
+   const r=await fetch('?api=initialize',{method:'POST',credentials:'same-origin',headers:{'X-Workbench-CSRF':csrf},body});
+   const d=await r.json();if(!r.ok)throw Error(d.error||'Upload failed');location.reload();
+  } catch(e){$('setup-status').textContent=e.message;button.disabled=false}
+ };
+} else {
 let sheet, name, revision=0, page=0, changes=new Map(), busy=false;
 const pageSize=50;
 const status=(s,error=false)=>{$('status').textContent=s;$('status').className=error?'error':''};
@@ -75,3 +88,5 @@ $('export').onclick=()=>{if(!sheet)return;const lines=[sheet.headers.map(csvCell
  const blob=new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'});const a=el('a');a.href=URL.createObjectURL(blob);a.download=name.replace(/[^a-z0-9_-]/gi,'_')+'-rev-'+revision+(changes.size?'-pending':'')+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 window.addEventListener('beforeunload',e=>{if(changes.size){e.preventDefault();e.returnValue=''}});
 try{const d=await api('sheets');for(const [n,count] of Object.entries(d.sheets)){const o=el('option',n+' ('+count+')');o.value=n;$('sheet').append(o)}await loadSheet(d.sheets['Items']?'Items':Object.keys(d.sheets)[0]);await history()}catch(e){status(e.message,true);controls()}
+
+}
