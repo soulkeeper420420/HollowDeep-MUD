@@ -33,7 +33,8 @@ manage = load("oceancrest_manage", ROOT / "engine/manage.py")
 def verify_records(world, output, manifest, writer):
     rows, monsters = stage.load_plan()
     sizes, ids = manifest["native_layout"], manifest["monster_ids"]
-    updates, before, _, _ = stage.plan(world, writer)
+    entrance_pin = stage.native.digest((world / "rooms/r01000").read_bytes())
+    updates, before, _, _ = stage.plan(world, writer, entrance_pin)
     assert set(updates) == stage.TARGETS and set(before) == stage.TARGETS
     assert manifest["baseline"] == before
     assert all((output / name).read_bytes() == data and
@@ -76,7 +77,7 @@ def verify_records(world, output, manifest, writer):
 
     def refuses():
         try:
-            stage.plan(world, writer)
+            stage.plan(world, writer, entrance_pin)
         except ValueError:
             return
         raise AssertionError("Unsafe world collision accepted")
@@ -122,9 +123,10 @@ def verify_release(world, source, candidate, manifest, cc):
     manifest_path = candidate / "manifest.json"
     raw = manifest_path.read_bytes()
     pin = stage.native.digest(raw)
-    assert stage.verify_candidate(world, source, candidate, pin, cc) == manifest
+    entrance_pin = stage.native.digest((world / "rooms/r01000").read_bytes())
+    assert stage.verify_candidate(world, source, candidate, pin, cc, entrance_pin) == manifest
 
-    def refused(checksum, entrance=stage.FOUNTAIN_SHA):
+    def refused(checksum, entrance=entrance_pin):
         try:
             stage.verify_candidate(world, source, candidate, checksum, cc, entrance)
         except ValueError:
@@ -172,7 +174,7 @@ def verify_release(world, source, candidate, manifest, cc):
             assert (fresh / "rooms/r01000").read_bytes()[:480] == revised[:480]
     finally:
         entry.write_bytes(original)
-    assert stage.verify_candidate(world, source, candidate, pin, cc) == manifest
+    assert stage.verify_candidate(world, source, candidate, pin, cc, entrance_pin) == manifest
     print("PASS: exact candidate re-derivation, rehash tamper refusal and reviewed entrance reconciliation", flush=True)
 
 
@@ -487,7 +489,8 @@ def main():
         source = world / "src_3.00"
         writer = folder / "writer"
         stage.compile_writer(source, writer, args.cc)
-        manifest = stage.stage(world, source, args.output, args.cc)
+        entrance_pin = stage.native.digest((world / "rooms/r01000").read_bytes())
+        manifest = stage.stage(world, source, args.output, args.cc, entrance_pin)
         verify_records(world, args.output, manifest, writer)
         verify_release(world, source, args.output, manifest, args.cc)
         for name in stage.TARGETS:
