@@ -7,6 +7,7 @@ header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: same-origin');
 header("Content-Security-Policy: default-src 'none'; style-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
 $base='/var/www/hollowdeep/app/hollowdeep-release-studio/';
+$sandboxInbox='/var/lib/hollowdeep-worldtest-inbox';$sandboxState='/var/lib/hollowdeep-worldtest';
 $method=$_SERVER['REQUEST_METHOD']??'';
 if(!in_array($method,['GET','POST','HEAD'],true)){http_response_code(405);exit;}
 if(!isset($_SESSION['release_studio_csrf']))$_SESSION['release_studio_csrf']=bin2hex(random_bytes(32));
@@ -75,6 +76,39 @@ function world_preview(string $base,string $id):array{
     if($exit!==0&&($r['valid']??null)!==false)return ['valid'=>false,'error'=>'World preview unavailable'];
     return $r;
 }
+function sandbox_active(array $c):bool{
+    $t=$c['updated_at']??null;
+    return ($c['schema']??null)==='hollowdeep-world-test-v1'&&is_int($t)&&$t>=time()-180&&$t<=time()+30&&
+      is_digest($c['probe_sha256']??null)&&is_digest($c['layout_sha256']??null)&&is_string($c['engine_commit']??null)&&preg_match('/\A[a-f0-9]{40}\z/',$c['engine_commit'])===1&&($c['max_checks']??null)===128;
+}
+function sandbox_request(string $base,string $inbox,string $state,string $id):void{
+    if(!is_id($id))fail(400,'Invalid staged artifact');
+    $dir=$base.'staging/'.$id;$m=read_meta($dir.'/meta.json');$p=$dir.'/payload';
+    if(is_link($dir)||is_link($p)||!is_file($p)||filesize($p)<1||filesize($p)>15000000||
+       ($m['id']??null)!==$id||($m['valid']??null)!==true||($m['publication_class']??null)!=='review-only'||
+       !preview_kind($m['kind']??null)||!is_digest($m['sha256']??null)||!is_string($m['target']??null)||strlen($m['target'])>20)fail(400,'Choose a validated native binary or bundle');
+    if(!sandbox_active(read_meta($state.'/catalog.json'))||!is_dir($inbox)||is_link($inbox))fail(503,'World Testing Sandbox is offline');
+    $data=file_get_contents($p,false,null,0,15000001);
+    if(!is_string($data)||strlen($data)!==filesize($p)||!hash_equals($m['sha256'],hash('sha256',$data)))fail(409,'Staged checksum no longer matches');
+    $lock=fopen($inbox.'/lock','c');if(!$lock||!flock($lock,LOCK_EX))fail(503,'Test queue unavailable');
+    $tmp=null;
+    try{
+        $dest=$inbox.'/'.$id;
+        if(file_exists($dest)||is_link($dest)||is_file($state.'/'.$id.'.json'))fail(409,'Artifact already has a test request; upload a fresh revision to retest');
+        $jobs=array_filter(glob($inbox.'/*',GLOB_ONLYDIR)?:[],fn($d)=>is_id(basename($d)));
+        if(count($jobs)>=32)fail(507,'Test history limit reached; operator archive required');
+        $pending=0;$used=0;foreach($jobs as $job){if(!is_file($state.'/'.basename($job).'.json'))$pending++;if(is_file($job.'/payload')&&!is_link($job.'/payload'))$used+=filesize($job.'/payload');}
+        if($pending>=4||$used+strlen($data)>200000000)fail(507,'Test queue or private storage limit reached');
+        $tmp=$inbox.'/.request-'.bin2hex(random_bytes(16));
+        if(!mkdir($tmp,0750))throw new RuntimeException('Test queue unavailable');
+        $q=['schema'=>'hollowdeep-world-test-v1','id'=>$id,'kind'=>$m['kind'],'target'=>$m['target'],'sha256'=>$m['sha256'],'bytes'=>strlen($data),'submitted'=>time()];
+        $raw=json_encode($q,JSON_THROW_ON_ERROR);
+        if(file_put_contents($tmp.'/payload',$data)!==strlen($data)||!chmod($tmp.'/payload',0640)||
+           file_put_contents($tmp.'/request.json',$raw)!==strlen($raw)||!chmod($tmp.'/request.json',0640)||!chmod($tmp,0750)||!rename($tmp,$dest))throw new RuntimeException('Test request unavailable');
+        $tmp=null;
+    }catch(Throwable $e){if($tmp!==null){@unlink($tmp.'/payload');@unlink($tmp.'/request.json');@rmdir($tmp);}fail(503,'Could not create private test request');}
+    finally{flock($lock,LOCK_UN);fclose($lock);}
+}
 function stage_artifact(string $base,string $kind,string $target,string $filename,int $size,?string $upload,?string $text,?string $parent=null):string{
     if(!function_exists('proc_open'))fail(503,'Validator unavailable');
     $lock=fopen($base.'staging/lock','c');
@@ -119,7 +153,7 @@ if(isset($_GET['download'])){
     if($method==='GET')readfile($p);exit;
 }
 $view=$_GET['view']??'uploads';$draft=$_GET['draft']??null;
-if(!is_string($view)||!in_array($view,['uploads','editor','publishing','native','preview'],true)||array_diff(array_keys($_GET),['view','draft'])||
+if(!is_string($view)||!in_array($view,['uploads','editor','publishing','native','preview','sandbox'],true)||array_diff(array_keys($_GET),['view','draft'])||
    ($_GET!==[]&&!isset($_GET['view']))||(array_key_exists('draft',$_GET)&&($view!=='editor'||!is_id($draft)||$method==='POST')))fail(404,'Unknown request');
 $editMeta=[];$editText='';$previewResult=null;$previewId='';
 if($draft!==null)[$editMeta,$editText]=help_draft($base,$draft);
@@ -129,7 +163,10 @@ $nativeKinds=['native-room'=>'Native room record','native-monsters'=>'Native mon
 if($method==='POST'){
     if(!is_string($_POST['csrf']??null)||!hash_equals($csrf,$_POST['csrf']))fail(403,'Invalid request token');
     $action=$_POST['action']??null;
-    if($action==='world_preview'){
+    if($action==='sandbox_test'){
+        if($view!=='sandbox'||!is_id($_POST['id']??null))fail(400,'Choose a validated native artifact');
+        sandbox_request($base,$sandboxInbox,$sandboxState,$_POST['id']);header('Location: /admin/release-studio.php?view=sandbox',true,303);exit;
+    }elseif($action==='world_preview'){
         if($view!=='preview'||!is_id($_POST['id']??null))fail(400,'Choose a validated native artifact');
         $previewId=$_POST['id'];$previewResult=world_preview($base,$previewId);
     }elseif($action==='upload'){
@@ -172,7 +209,7 @@ usort($rows,fn($a,$b)=>strcmp((string)$b['uploaded'],(string)$a['uploaded']));$r
 ?>
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Release Studio | HollowDeep MUD</title><link rel="stylesheet" href="?asset=css"></head><body>
 <header><nav><a href="/admin/dashboard.php">Admin Control Center</a><a href="/admin/content-workbench.php">Content Workbench</a><a href="/admin/staff-tools.php">Staff Operations</a></nav><h1>Release Studio</h1><p>Private staging, validation and controlled publishing. Uploaded files never execute.</p></header>
-<main><nav class="studio-tabs" aria-label="Release Studio sections"><a href="?view=uploads"<?=($view==='uploads'?' aria-current="page"':'')?>>Uploads &amp; Validation</a><a href="?view=native"<?=($view==='native'?' aria-current="page"':'')?>>Native Game Files</a><a href="?view=preview"<?=($view==='preview'?' aria-current="page"':'')?>>World Change Preview</a><a href="?view=editor"<?=($view==='editor'?' aria-current="page"':'')?>>Help Editor</a><a href="?view=publishing"<?=($view==='publishing'?' aria-current="page"':'')?>>Publishing</a></nav>
+<main><nav class="studio-tabs" aria-label="Release Studio sections"><a href="?view=uploads"<?=($view==='uploads'?' aria-current="page"':'')?>>Uploads &amp; Validation</a><a href="?view=native"<?=($view==='native'?' aria-current="page"':'')?>>Native Game Files</a><a href="?view=preview"<?=($view==='preview'?' aria-current="page"':'')?>>World Change Preview</a><a href="?view=sandbox"<?=($view==='sandbox'?' aria-current="page"':'')?>>World Testing Sandbox</a><a href="?view=editor"<?=($view==='editor'?' aria-current="page"':'')?>>Help Editor</a><a href="?view=publishing"<?=($view==='publishing'?' aria-current="page"':'')?>>Publishing</a></nav>
 <?php if($view==='uploads'):?><section><h2>Upload and validate</h2><p>Only numbered help text can become a direct publication candidate. Other uploads need content-specific review, tests or builds before release.</p>
 <form method="post" enctype="multipart/form-data"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="upload">
 <label>File type<select name="kind"><?php foreach($kinds as $k=>$v):?><option value="<?=h($k)?>"><?=h($v)?></option><?php endforeach;?></select></label>
@@ -198,6 +235,18 @@ usort($rows,fn($a,$b)=>strcmp((string)$b['uploaded'],(string)$a['uploaded']));$r
 <?php if(!empty($previewResult['manifest_planning_only'])):?><p>The bundle includes planning JSON; those declarations do not count as binary additions or removals.</p><?php endif;?>
 <?php if(!empty($previewResult['warnings'])):?><details><summary>Native validation reference warnings</summary><ul><?php foreach($previewResult['warnings'] as $warning):?><li><?=h((string)$warning)?></li><?php endforeach;?></ul></details><?php endif;?>
 <?php endif;?></section><?php endif;?>
+<?php elseif($view==='sandbox'): $testCatalog=read_meta($sandboxState.'/catalog.json');$testActive=sandbox_active($testCatalog);?><section><h2>World Testing Sandbox</h2>
+<p>Run actual native ELF32 room, monster and item loader checks in a disposable filesystem containing only your staged native records. No production world, player saves, public port, combat simulation, or publishing. A passing loader test is advisory, not approval.</p>
+<p class="<?=$testActive?'ok':'error'?>"><?=$testActive?'Test worker online':'Test worker offline or awaiting refresh'?></p>
+<?php if($testActive):?><p>Reviewed engine source <code><?=h(substr($testCatalog['engine_commit'],0,12))?></code> · Limit 128 loadable records · One request per staged revision</p>
+<form method="post" action="?view=sandbox"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="sandbox_test"><label>Validated native artifact<select name="id" required><option value="">Select staged native file</option><?php foreach($rows as $m):if(($m['valid']??null)!==true||($m['publication_class']??null)!=='review-only'||!preview_kind($m['kind']??null)||!is_id($m['id']??null)||is_dir($sandboxInbox.'/'.$m['id']))continue;?><option value="<?=h($m['id'])?>"><?=h((string)($m['filename']??'Native package'))?> · <?=h((string)($m['target']??''))?> · <?=h((string)($m['uploaded']??''))?></option><?php endforeach;?></select></label><button type="submit">Queue native loader test</button></form><?php endif;?>
+<p>Refresh this page for test receipts. Planning JSON, empty tables, and unresolved external dependencies are not runtime-tested. Split larger packages into smaller tests.</p><p><a href="?view=sandbox">Refresh test status</a></p></section>
+<section><h2>Test receipts</h2><?php $shown=0;foreach($rows as $m):$id=$m['id']??null;if(!is_id($id)||!is_dir($sandboxInbox.'/'.$id)||is_link($sandboxInbox.'/'.$id))continue;$shown++;$q=read_meta($sandboxInbox.'/'.$id.'/request.json');$r=read_meta($sandboxState.'/'.$id.'.json');$status=$r['status']??'queued';if(!in_array($status,['queued','processing','passed','failed','rejected','interrupted'],true))$status='unavailable';if(($q['sha256']??null)!==($m['sha256']??'')||($r&&($r['sha256']??null)!==($m['sha256']??'')&&$status!=='rejected'))$status='checksum mismatch';?>
+<article><h3><?=h((string)$m['filename'])?></h3><p class="<?=$status==='passed'?'ok':(in_array($status,['failed','rejected','interrupted','checksum mismatch'],true)?'error':'')?>"><?=h(ucfirst($status))?> · Review only</p>
+<p>Artifact SHA-256 <code><?=h((string)($q['sha256']??''))?></code></p>
+<?php if(in_array($status,['passed','failed'],true)):?><p><?=h((string)($r['passed']??0))?> passed / <?=h((string)($r['required']??0))?> required · <?=h((string)($r['attempted']??0))?> attempted · <?=h((string)($r['empty_tables']??0))?> empty tables (not loaded) · <?=h((string)($r['validation_warnings']??0))?> offline validation warnings</p>
+<p>Loader build <code><?=h((string)($r['probe_sha256']??''))?></code></p><details><summary>Individual native loader checks</summary><ul><?php foreach(($r['checks']??[]) as $row):?><li><?=h((string)($row['kind']??''))?> #<?=h((string)($row['id']??''))?> · <?=h((string)($row['status']??''))?></li><?php endforeach;?></ul></details><?php endif;?>
+<?php if($status==='rejected'&&!empty($r['error'])):?><p class="error"><?=h((string)$r['error'])?></p><?php endif;?></article><?php endforeach;if(!$shown):?><p>No test requests yet.</p><?php endif;?></section>
 <?php elseif($view==='editor'):?><section><h2><?=$draft===null?'Create help draft':'Revise staged help draft'?></h2>
 <p>Write command or spell help directly in your browser. Saving creates a new private staged file and runs the same validator as an upload. It does not publish anything.</p>
 <?php if($draft!==null):?><p>Based on draft <code><?=h($draft)?></code>. The original stays unchanged. <a href="?view=editor">Create a new draft instead</a></p><?php endif;?>
@@ -208,7 +257,7 @@ usort($rows,fn($a,$b)=>strcmp((string)$b['uploaded'],(string)$a['uploaded']));$r
 <?=h($editText)?></textarea></label>
 <button type="submit">Save draft &amp; validate</button></form></section>
 <?php else:?><section><h2>Publication status</h2><p><?=$active?'Controlled help publishing is enabled for the operator-approved targets.':'Live publishing is disabled or the operator-controlled worker is offline. A fresh worker catalog and allowlist are required.'?></p><?php if($active):?><h3>Approved live targets</h3><dl><?php foreach($catalog['targets'] as $t=>$hash):if(!is_target($t)||!is_digest($hash))continue;?><dt><?=h($t)?></dt><dd><code><?=h($hash)?></code></dd><?php endforeach;?></dl><?php endif;?><p><a href="?view=uploads">Upload and validate a file</a> before requesting publication.</p></section><?php endif;?>
-<?php if(!in_array($view,['editor','preview'],true)):?>
+<?php if(!in_array($view,['editor','preview','sandbox'],true)):?>
 <?php if($view==='native')$rows=array_values(array_filter($rows,fn($m)=>native_kind((string)($m['kind']??''))));
 if($view==='uploads')$rows=array_values(array_filter($rows,fn($m)=>!native_kind((string)($m['kind']??''))));
 if($view==='publishing')$rows=array_values(array_filter($rows,fn($m)=>!empty($m['valid'])&&($m['publication_class']??'')==='existing-help-text'));?>

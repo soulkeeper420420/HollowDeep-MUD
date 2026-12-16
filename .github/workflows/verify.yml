@@ -74,6 +74,17 @@ jobs:
           python3 -B deploy/test_fatal_hit.py
           PYTHONPATH=deploy python3 -B -c 'import fatal_hit, pathlib, sys; fatal_hit.regression(pathlib.Path(sys.argv[1]).read_text(encoding="latin1"), flags=("-m32",))' "$RUNNER_TEMP/hollowdeep-world/src_3.00/combat.c"
           python3 engine/manage.py build --work "$RUNNER_TEMP/hollowdeep-world"
+      - name: Build disposable native world loader probe
+        run: |
+          mkdir "$RUNNER_TEMP/world-loader"
+          python3 -B deploy/release-studio/build_world_probe.py --engine engine --archive "$MORDOR_ARCHIVE" --build-dir "$RUNNER_TEMP/world-loader" --room-max 16000
+          gcc -m32 -I "$RUNNER_TEMP/world-loader/world/src_3.00" deploy/release-studio/native_layout.c -o "$RUNNER_TEMP/world-loader/layout-probe"
+          "$RUNNER_TEMP/world-loader/layout-probe" > "$RUNNER_TEMP/world-loader/native-layout.json"
+          if python3 -c 'import ctypes,sys;sys.exit(0 if ctypes.CDLL(None).syscall(444,0,0,1)>=3 else 1)'; then
+            python3 -B deploy/release-studio/test_world_sandbox.py --probe "$RUNNER_TEMP/world-loader/world-load-probe" --layout "$RUNNER_TEMP/world-loader/native-layout.json"
+          else
+            echo "CI kernel lacks Landlock ABI 3; actual native fixture confinement requires the mandatory isolated host proof."
+          fi
       - name: Exercise native behavior with 32-bit types
         run: |
           CC="$RUNNER_TEMP/gcc32" python3 engine/tests/test_game_commands.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
