@@ -3,6 +3,7 @@ from pathlib import Path
 from publish_help import digest,rollback_id
 from worker import run
 from test_native_validator import fixture_layout,room
+from native_catalog import SCHEMA,layout_fingerprint,write
 HERE=Path(__file__).resolve().parent
 class ControllerTests(unittest.TestCase):
  def test_upload_and_gate(self):
@@ -15,8 +16,12 @@ class ControllerTests(unittest.TestCase):
         fixture=root/'bootstrap.php';fixture.write_text("""<?php session_start(); function require_admin(){if(($_SERVER['HTTP_X_TEST_ROLE']??'')!=='admin'){header('Location: /login',true,303);exit;}}""")
         src=(HERE/'release-studio.php').read_text().replace("'/var/www/hollowdeep/app/hollowdeep_v2/bootstrap.php'",repr(str(fixture))).replace("'/var/www/hollowdeep/app/hollowdeep-release-studio/'",repr(str(private)+'/'))
         (web/'release-studio.php').write_text(src)
-        for n in ('validator.py','studio.css','native_validator.py','world-review-template.json'):(private/n).write_bytes((HERE/n).read_bytes())
+        for n in ('validator.py','studio.css','native_validator.py','native_catalog.py','world-review-template.json'):(private/n).write_bytes((HERE/n).read_bytes())
         (private/'native-layout.json').write_text(json.dumps(fixture_layout()))
+        local_snapshot=private/'fixture-catalog.json'
+        catalog_module=private/'native_catalog.py'
+        catalog_module.write_text(catalog_module.read_text().replace("'/var/lib/hollowdeep-native-catalog/catalog.json'",repr(str(local_snapshot))))
+        write(local_snapshot,{'schema':SCHEMA,'generated_at':int(time.time()),'layout_sha256':layout_fingerprint(fixture_layout()),'ids':{'rooms':[3],'monsters':[],'items':[]}})
         with socket.socket() as s:s.bind(('127.0.0.1',0));port=s.getsockname()[1]
         proc=subprocess.Popen(['php','-S',f'127.0.0.1:{port}','-t',str(web)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         cookie='';token=''
@@ -118,6 +123,17 @@ class ControllerTests(unittest.TestCase):
             native_meta=next(m for m in metas() if m.get('kind')=='native-room')
             self.assertTrue(native_meta['valid']);self.assertEqual(native_meta['publication_class'],'review-only')
             self.assertEqual(publish({**f,'id':native_meta['id']})[0],400)
+            self.assertEqual(upload(room(destination=3),kind='native-room',target='r00002')[0],303)
+            matched=next(m for m in metas() if m.get('reference_counts',{}).get('catalog')==1)
+            self.assertTrue(matched['valid']);self.assertEqual(matched['publication_class'],'review-only')
+            self.assertEqual(publish({**f,'id':matched['id']})[0],400)
+            native=request('?view=native')[2];self.assertIn(b'Matched recent live ID catalog',native)
+            self.assertIn(b'Private ID catalog checked at',native)
+            self.assertEqual(request('?view=native',role='mod')[0],303)
+            local_snapshot.unlink()
+            self.assertEqual(upload(room(destination=3),kind='native-room',target='r00002')[0],303)
+            self.assertTrue(any(m.get('reference_counts',{}).get('unresolved')==1 for m in metas()))
+
             self.assertEqual(upload(room()[:-1],kind='native-room',target='r00002')[0],303)
             native=request('?view=native')[2];self.assertIn(b'Truncated record',native);self.assertNotIn(b'Request publication',native)
             self.assertNotIn(b'native-room',request('?view=publishing')[2])

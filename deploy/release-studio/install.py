@@ -79,7 +79,7 @@ def install(commit):
     for n in ('staging','requests'):setup_dir(PRIVATE/n,uid,gid,0o700)
     setup_dir(PRIVATE/'results',0,gid,0o750)
     # Root-controlled publisher config and worker are intentionally not installed here.
-    files={PRIVATE/n:((HERE/n).read_bytes(),gid,0o640) for n in ('validator.py','studio.css','native_validator.py','world-review-template.json')}
+    files={PRIVATE/n:((HERE/n).read_bytes(),gid,0o640) for n in ('validator.py','studio.css','native_validator.py','native_catalog.py','world-review-template.json')}
     layout=isolated_native_layout('/srv/hollowdeep/world/src_3.00')
     files[PRIVATE/'native-layout.json']=(json.dumps(layout).encode(),gid,0o640)
     files[ADMIN/'release-studio.php']=((HERE/'release-studio.php').read_bytes(),0,0o644)

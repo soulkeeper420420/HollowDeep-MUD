@@ -2,6 +2,11 @@
 """Private, offline native-record and world-review validator. No extraction or execution."""
 import argparse, hashlib, io, json, re, stat, struct, zipfile
 from pathlib import Path
+import importlib.util
+_catalog_spec=importlib.util.spec_from_file_location('hd_native_catalog',Path(__file__).resolve().with_name('native_catalog.py'))
+_catalog=importlib.util.module_from_spec(_catalog_spec)
+_catalog_spec.loader.exec_module(_catalog)
+checked_ids,load_catalog,LIVE_CATALOG=_catalog.checked_ids,_catalog.load,_catalog.LIVE_CATALOG
 MAX=15_000_000
 SIZES={'room':480,'monster':1184,'item':352,'timer':12}
 KINDS=('native-room','native-monsters','native-items','native-bundle','world-review')
@@ -46,10 +51,14 @@ class Cursor:
         return n
 
 class Review:
-    def __init__(self,layout):
+    def __init__(self,layout,catalog=None,now=None):
         self.l=validate_layout(layout);self.errors=[];self.warnings=[];self.error_total=0;self.warning_total=0
         self.ids={k:set() for k in SECTIONS};self.tables={'monsters':set(),'items':set()}
         self.refs=set();self.counts={k:0 for k in SECTIONS};self.external={k:set() for k in SECTIONS}
+        try:self.catalog=checked_ids(catalog,self.l,now) if catalog is not None else None
+        except (ValueError,KeyError,TypeError):self.catalog=None
+        self.catalog_ids={k:set(v) for k,v in self.catalog['ids'].items()} if self.catalog else {}
+        self.reference_counts={'package':0,'catalog':0,'missing_catalog':0,'unresolved':0,'missing_package':0}
     def issue(self,where,message,warning=False):
         arr=self.warnings if warning else self.errors
         if warning:self.warning_total+=1
@@ -179,11 +188,22 @@ class Review:
     def check_refs(self):
         planned=getattr(self,'review_ids',{})
         for k,n,where in sorted(self.refs):
-            if k in self.tables and n//100 in self.tables[k] and n not in self.ids[k]:self.issue(where,'Missing '+k+' #'+str(n)+' in supplied table')
-            elif n not in self.ids[k]:
+            if k in self.tables and n//100 in self.tables[k] and n not in self.ids[k]:
+                self.reference_counts['missing_package']+=1
+                self.issue(where,'Missing '+k+' #'+str(n)+' in supplied table')
+            elif n in self.ids[k]:
+                self.reference_counts['package']+=1
+            elif k in self.catalog_ids and n in self.catalog_ids[k]:
+                self.reference_counts['catalog']+=1
+            elif k in self.catalog_ids:
+                self.reference_counts['missing_catalog']+=1
+                qualifier=' (review declaration; not an installed ID)' if n in planned.get(k,set()) else ''
+                self.issue(where,'Not found in the recent '+k+' ID catalog: #'+str(n)+qualifier,True)
+            else:
+                self.reference_counts['unresolved']+=1
                 if n in self.external[k]:message='Declared external '+k+' #'+str(n)+' not checked against live world'
                 elif n in planned.get(k,set()):message='Review declaration for '+k+' #'+str(n)+' is not a verified native record'
-                else:message='Unresolved '+k+' #'+str(n)+' (live catalog not consulted)'
+                else:message='Unresolved '+k+' #'+str(n)+' (live catalog not consulted for this section)'
                 self.issue(where,message,True)
     def file(self,data,kind,target):
         if kind=='native-room' and re.fullmatch(r'r[0-9]{5}',target):self.room(data,int(target[1:]),target)
@@ -210,19 +230,20 @@ class Review:
                     except (ValueError,UnicodeError,struct.error,RecursionError) as exc:self.issue(path,str(exc))
         else:raise ValueError('Supply matching rNNNNN, mNN or oNN target; bundles and JSON must have no target')
 
-def validate(data,kind,target,layout):
+def validate(data,kind,target,layout,catalog=None,now=None):
     if kind not in KINDS or not 1<=len(data)<=MAX:raise ValueError('Invalid native upload kind or size')
-    r=Review(layout)
+    r=Review(layout,catalog,now)
     try:r.file(data,kind,target);r.check_refs()
     except (ValueError,UnicodeError,struct.error,RecursionError,zipfile.BadZipFile,NotImplementedError,RuntimeError) as e:r.issue('File',str(e))
-    return {'valid':not r.error_total,'kind':kind,'target':target,'publication_class':'review-only','sha256':hashlib.sha256(data).hexdigest(),'bytes':len(data),'counts':r.counts,'errors':r.errors,'warnings':r.warnings,'error_count':r.error_total,'warning_count':r.warning_total,'error':'Native review has errors' if r.error_total else '', 'scope':'Offline ABI and package checks; no live catalog, engine loading or publication.'}
+    return {'valid':not r.error_total,'kind':kind,'target':target,'publication_class':'review-only','sha256':hashlib.sha256(data).hexdigest(),'bytes':len(data),'counts':r.counts,'errors':r.errors,'warnings':r.warnings,'error_count':r.error_total,'warning_count':r.warning_total,'error':'Native review has errors' if r.error_total else '', 'reference_counts':r.reference_counts,'catalog_generated_at':r.catalog['generated_at'] if r.catalog else None,'scope':'ABI, package and recent ID catalog checks only; no engine loading or publication.' if r.catalog else 'Offline ABI and package checks; no fresh live ID catalog, engine loading or publication.'}
 
 def main():
     p=argparse.ArgumentParser();p.add_argument('kind',choices=KINDS);p.add_argument('file',type=Path);p.add_argument('--target',default='');a=p.parse_args()
     try:
         if a.file.is_symlink() or not a.file.is_file() or a.file.stat().st_size>MAX:raise ValueError('Invalid staged file')
         layout=json.loads(Path(__file__).with_name('native-layout.json').read_text())
-        result=validate(a.file.read_bytes(),a.kind,a.target,layout)
+        catalog=load_catalog(LIVE_CATALOG,layout)
+        result=validate(a.file.read_bytes(),a.kind,a.target,layout,catalog)
     except (ValueError,OSError,TypeError,KeyError) as e:result={'valid':False,'error':'Native validator unavailable or invalid input'}
     print(json.dumps(result,ensure_ascii=True))
     raise SystemExit(0 if result['valid'] else 2)
