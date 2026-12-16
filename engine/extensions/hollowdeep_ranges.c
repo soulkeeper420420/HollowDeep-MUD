@@ -60,16 +60,11 @@ static int save_ranges(const struct range_state *state)
 int hd_build_access(creature *player, int room_number)
 {
     struct range_state state;
-    unsigned int i;
     int role = hd_staff_role(player);
     if (role < 0) return -1;
     if (hd_staff_rank(role) < hd_staff_rank(HD_ROLE_ADMIN)) return 0;
     if (!load_ranges(&state)) return -1;
-    if (hd_staff_rank(role)>=hd_staff_rank(HD_ROLE_ADMIN)) return room_number<0 || (room_number>=1 && room_number<RMAX);
-    for (i = 0; i < state.count; i++)
-        if (!strcmp(player->name, state.entries[i].name)
-                && (room_number < 0 || (room_number >= state.entries[i].first && room_number <= state.entries[i].last))) return 1;
-    return 0;
+    return room_number<0 || (room_number>=1 && room_number<RMAX);
 }
 
 static int integer(const char *text)
@@ -131,7 +126,7 @@ int hd_build_ranges(creature *player, const char *action, const char *arguments)
     }
     if (!hd_staff_authorize_action(player, HD_ROLE_IMPLEMENTOR, "rangetry", canonical, value)) return 1;
     if (!save_ranges(&state)) { print(player->fd, "Assignment could not be saved; previous ranges retained.\n"); return 1; }
-    if (removed) print(player->fd, "Removed all builder ranges for %s; range access revoked immediately.\n", canonical);
+    if (removed) print(player->fd, "Removed all builder ranges for %s; assignment revoked immediately; role-based access unchanged.\n", canonical);
     else print(player->fd, "Assigned %s rooms %d-%d (%d rooms). Existing world content is unchanged.\n", canonical, first, last, count);
     return 1;
 usage:
