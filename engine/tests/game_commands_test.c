@@ -151,12 +151,14 @@ int main(int argc, char **argv)
     log_command(&player, "log");
     assert(strstr(output, "permission required"));
     log_command(&implementor, "log");
-    assert(strstr(output, "permission required"));
+    assert(strstr(output, "No matching game events"));
     log_command(&mod, "log");
     assert(strstr(output, "No matching game events"));
     hd_game_log_event(&player, HD_GAME_JOIN);
     hd_game_log_event(&player, HD_GAME_DEATH);
     hd_game_log_event(&player, HD_GAME_LEAVE);
+    log_command(&implementor, "log deaths 1");
+    assert(strstr(output, "Visitor died") && !strstr(output, "left"));
     log_command(&mod, "log sessions 1");
     assert(strstr(output, "Visitor left") && !strstr(output, "Visitor joined") && !strstr(output, "died"));
     log_command(&admin, "LOG deaths 2");
