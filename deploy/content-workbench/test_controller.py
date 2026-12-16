@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Exercise admin boundary, CSRF, saved revisions, conflicts, and rollback in an isolated PHP fixture."""
-import http.client,json,re,socket,subprocess,tempfile,time,unittest
+import http.client,json,re,socket,subprocess,tempfile,time,unittest,zipfile,io
 from pathlib import Path
 HERE=Path(__file__).resolve().parent
 
 class WorkbenchTest(unittest.TestCase):
     def test_controller(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root=Path(tmp); private=root/'private';private.mkdir();(private/'revisions').mkdir()
+            root=Path(tmp); private=root/'private';private.mkdir();(private/'revisions').mkdir();(private/'incoming').mkdir()
             fixture=root/'bootstrap.php'
             fixture.write_text("""<?php
 session_start();
@@ -17,10 +17,17 @@ function require_admin() {
 """)
             src=(HERE/'content-workbench.php').read_text().replace("'/var/www/hollowdeep/app/hollowdeep_v2/bootstrap.php'",repr(str(fixture))).replace("'/var/www/hollowdeep/app/hollowdeep-content-workbench/'",repr(str(private)+'/'))
             (root/'content-workbench.php').write_text(src)
-            for f in ('editor.js','editor.css'): (private/f).write_bytes((HERE/f).read_bytes())
-            (private/'HollowDeep_Content_Workbench.xlsx').write_bytes(b'fixture')
+            for f in ('editor.js','editor.css','prepare.py'): (private/f).write_bytes((HERE/f).read_bytes())
             sheet={'headers':['ID','Power','Note'],'editable':[False,True,True],'numeric':[True,True,False],'rows':[{'id':5,'cells':[7,12,'original']}]}
-            (private/'baseline.json').write_text(json.dumps({'sheets':{'Items':sheet}}))
+            stream=io.BytesIO()
+            from prepare import REQUIRED
+            names=sorted(REQUIRED)
+            with zipfile.ZipFile(stream,'w') as z:
+                z.writestr('xl/workbook.xml','<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'+''.join('<sheet name="'+n+'" r:id="rId'+str(i)+'"/>' for i,n in enumerate(names))+'</sheets></workbook>')
+                z.writestr('xl/_rels/workbook.xml.rels','<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+''.join('<Relationship Id="rId'+str(i)+'" Target="worksheets/sheet'+str(i)+'.xml"/>' for i in range(len(names)))+'</Relationships>')
+                for i,n in enumerate(names):
+                    z.writestr('xl/worksheets/sheet'+str(i)+'.xml','<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="4"><c r="A4" t="inlineStr"><is><t>Native ID</t></is></c><c r="B4" t="inlineStr"><is><t>Weight</t></is></c><c r="C4" t="inlineStr"><is><t>Note</t></is></c></row><row r="5"><c r="A5"><v>7</v></c><c r="B5"><v>12</v></c><c r="C5" t="inlineStr"><is><t>original</t></is></c></row></sheetData></worksheet>')
+            workbook=stream.getvalue()
             with socket.socket() as s:s.bind(('127.0.0.1',0));port=s.getsockname()[1]
             proc=subprocess.Popen(['php','-S',f'127.0.0.1:{port}','-t',str(root)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
             cookie='';token=''
@@ -37,19 +44,36 @@ function require_admin() {
                     if 'Set-Cookie' in h:cookie=h['Set-Cookie'].split(';',1)[0]
                     return r.status,h,data
                 finally:conn.close()
+            def upload(payload,auth=False,role='admin'):
+                boundary='hollowdeep-fixture-boundary'
+                body=('--'+boundary+'\r\nContent-Disposition: form-data; name="workbook"; filename="Workbench.xlsx"\r\nContent-Type: application/octet-stream\r\n\r\n').encode()+payload+('\r\n--'+boundary+'--\r\n').encode()
+                conn=http.client.HTTPConnection('127.0.0.1',port,timeout=30)
+                try:
+                    headers={'X-Test-Role':role,'Cookie':cookie,'Content-Type':'multipart/form-data; boundary='+boundary}
+                    if auth:headers['X-Workbench-CSRF']=token
+                    conn.request('POST','/content-workbench.php?api=initialize',body=body,headers=headers)
+                    r=conn.getresponse();return r.status,r.read()
+                finally:conn.close()
             try:
                 for _ in range(80):
                     try:req(role='player');break
                     except OSError:time.sleep(.05)
                 else:self.fail('Fixture failed to start')
                 for role in ['player','mod','implementor']:
-                    for path in ['','?api=sheets','?api=sheet&name=Items','?api=history','?asset=js','?download=baseline','?api=save']:
+                    for path in ['','?api=sheets','?api=sheet&name=Items','?api=history','?asset=js','?download=baseline','?api=save','?api=initialize']:
                         self.assertEqual(req(path,role=role)[0],303)
                 code,h,html=req();self.assertEqual(code,200)
                 token=re.search(rb'name="workbench-csrf" content="([a-f0-9]+)"',html).group(1).decode()
                 self.assertIn('no-store',h['Cache-Control'])
+                self.assertIn(b'Initialize private workbench',html)
+                self.assertEqual(upload(workbook,role='mod')[0],303)
+                self.assertEqual(upload(workbook)[0],403)
+                self.assertEqual(upload(b'not a workbook',auth=True)[0],400)
+                status,body=upload(workbook,auth=True);self.assertEqual(status,200,body)
+                self.assertEqual(upload(workbook,auth=True)[0],409)
+                self.assertIn(b'Save draft revision',req()[2])
                 self.assertEqual(req('?asset=js')[2],(HERE/'editor.js').read_bytes())
-                self.assertEqual(req('?download=baseline')[2],b'fixture')
+                self.assertEqual(req('?download=baseline')[2],workbook)
                 self.assertEqual(req('?download=baseline',method='HEAD')[2],b'')
                 self.assertEqual(req('?asset=../../bootstrap.php')[0],404)
                 self.assertEqual(req('?api=sheet&name=bogus')[0],404)
