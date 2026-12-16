@@ -4,6 +4,8 @@ from publish_help import digest,rollback_id
 from worker import run
 from test_native_validator import fixture_layout,room
 from native_catalog import SCHEMA,layout_fingerprint,write
+import world_baseline as wb
+from test_world_preview import fixture as preview_fixture
 HERE=Path(__file__).resolve().parent
 class ControllerTests(unittest.TestCase):
  def test_upload_and_gate(self):
@@ -16,12 +18,18 @@ class ControllerTests(unittest.TestCase):
         fixture=root/'bootstrap.php';fixture.write_text("""<?php session_start(); function require_admin(){if(($_SERVER['HTTP_X_TEST_ROLE']??'')!=='admin'){header('Location: /login',true,303);exit;}}""")
         src=(HERE/'release-studio.php').read_text().replace("'/var/www/hollowdeep/app/hollowdeep_v2/bootstrap.php'",repr(str(fixture))).replace("'/var/www/hollowdeep/app/hollowdeep-release-studio/'",repr(str(private)+'/'))
         (web/'release-studio.php').write_text(src)
-        for n in ('validator.py','studio.css','native_validator.py','native_catalog.py','world-review-template.json'):(private/n).write_bytes((HERE/n).read_bytes())
+        for n in ('validator.py','studio.css','native_validator.py','native_catalog.py','world_baseline.py','world_preview.py','world-review-template.json'):(private/n).write_bytes((HERE/n).read_bytes())
         (private/'native-layout.json').write_text(json.dumps(fixture_layout()))
         local_snapshot=private/'fixture-catalog.json'
         catalog_module=private/'native_catalog.py'
         catalog_module.write_text(catalog_module.read_text().replace("'/var/lib/hollowdeep-native-catalog/catalog.json'",repr(str(local_snapshot))))
         write(local_snapshot,{'schema':SCHEMA,'generated_at':int(time.time()),'layout_sha256':layout_fingerprint(fixture_layout()),'ids':{'rooms':[3],'monsters':[],'items':[]},'skipped_files':{'rooms':1,'monsters':0,'items':0}})
+        baseline=private/'fixture-baseline.json'
+        baseline_module=private/'world_baseline.py'
+        baseline_module.write_text(baseline_module.read_text().replace("'/var/lib/hollowdeep-world-preview/baseline.json'",repr(str(baseline))))
+        fixtures_dir=root/'preview-fixtures';fixtures_dir.mkdir()
+        rooms,objmon=preview_fixture(fixtures_dir,fixture_layout())
+        wb.write(baseline,wb.scan(rooms,objmon,fixture_layout()))
         with socket.socket() as s:s.bind(('127.0.0.1',0));port=s.getsockname()[1]
         proc=subprocess.Popen(['php','-S',f'127.0.0.1:{port}','-t',str(web)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         cookie='';token=''
@@ -50,7 +58,7 @@ class ControllerTests(unittest.TestCase):
                 except OSError:time.sleep(.05)
             else:self.fail('Fixture did not start')
             for role in ('player','mod','implementor'):
-                for q in ('','?view=uploads','?view=editor','?view=publishing','?view=native','?template=world-review','?asset=css','?download='+'a'*32):self.assertEqual(request(q,role=role)[0],303)
+                for q in ('','?view=uploads','?view=editor','?view=publishing','?view=native','?view=preview','?template=world-review','?asset=css','?download='+'a'*32):self.assertEqual(request(q,role=role)[0],303)
             code,h,html=request();self.assertEqual(code,200);self.assertIn(b'Uploads &amp; Validation</a>',html);self.assertIn(b'name="action" value="upload"',html);self.assertNotIn(b'Publication status',html)
             pub=request('?view=publishing')[2];self.assertIn(b'Live publishing is disabled',pub);self.assertNotIn(b'name="action" value="upload"',pub);self.assertEqual(request('?view=other')[0],404);self.assertEqual(request('?view[]=uploads')[0],404);self.assertEqual(request('?view=uploads&a=1')[0],404)
             token=re.search(rb'name="csrf" value="([a-f0-9]+)"',html).group(1).decode()
@@ -123,6 +131,20 @@ class ControllerTests(unittest.TestCase):
             native_meta=next(m for m in metas() if m.get('kind')=='native-room')
             self.assertTrue(native_meta['valid']);self.assertEqual(native_meta['publication_class'],'review-only')
             self.assertEqual(publish({**f,'id':native_meta['id']})[0],400)
+            def preview(id,role='admin',token_override=None):
+                return request('?view=preview',method='POST',role=role,body=urllib.parse.urlencode({'action':'world_preview','id':id,'csrf':token if token_override is None else token_override}),ctype='application/x-www-form-urlencoded')
+            self.assertIn(b'World Change Preview',request('?view=preview')[2])
+            self.assertEqual(preview(native_meta['id'],'mod')[0],303)
+            self.assertEqual(preview(native_meta['id'],token_override='bad')[0],403)
+            self.assertEqual(preview('../payload')[0],400)
+            self.assertEqual(preview(good['id'])[0],400)
+            code,_,html=preview(native_meta['id']);self.assertEqual(code,200)
+            self.assertIn(b'Comparison result',html);self.assertIn(b'Live baseline',html);self.assertIn(b'Proposed removals',html)
+            self.assertIn(b'Rooms #2',html);self.assertIn(b'changed',html)
+            self.assertNotIn(b'Request publication',html)
+            baseline.unlink()
+            self.assertIn(b'No fresh, compatible private preview baseline',preview(native_meta['id'])[2])
+
             self.assertEqual(upload(room(destination=3),kind='native-room',target='r00002')[0],303)
             matched=next(m for m in metas() if m.get('reference_counts',{}).get('catalog')==1)
             self.assertTrue(matched['valid']);self.assertEqual(matched['publication_class'],'review-only')

@@ -1,0 +1,11 @@
+# World Change Preview (Admin, review-only)
+
+Select a validated native room, monster table, item table, or native bundle in the new tab. The validator rechecks the staged bytes and original SHA-256, validates the current ABI, and compares selected numeric fields against a fresh private baseline. This is deliberately not a binary diff: only room exit destination and random/permanent spawn IDs, selected monster base statistics and carry IDs, and item statistics/scroll references are compared. Room names, descriptions, embedded creatures and inventory, player saves, credentials and arbitrary file contents are not collected.
+
+The baseline records exact supported room IDs and table groups, skipped file IDs/groups and unsupported occupied creature slots. Added means an addition candidate relative to that snapshot; changed/same apply only to selected fields. A complete replacement table can omit a previously occupied supported slot, producing a proposed removal. Omitted room files or untouched tables never imply deletion. Unsupported coverage is labeled unverified, and missing matches do not prove absence. Stale or ABI-incompatible baselines are rejected. Details and impact rows are capped; counts include all evaluated rows.
+
+Reverse dependencies check known selected room spawn IDs and monster carry IDs after applying the proposed replacements in memory. Unknown files, quest/merchant/loot definitions, named exits, runtime state and player inventories are not examined. A zero impact count is not proof of safety. Planning JSON is not a native edit. No native uploads may enter the publishing or rollback workflow.
+
+The separately approved world-preview timer uses the existing proven read-only mount strategy, a distinct private snapshot directory, the game user without capabilities, private networking, and read-only website-worker access. It refreshes every two minutes and expires after five minutes. It does not replace the ID-only catalog, change the REPORT publisher, or restart the MUD. Commission with the reviewed installer after the isolated tests and repository checks pass. No live baseline data belongs in GitHub or public release notes.
+
+Disposable engine-loading tests and native world publication require a separate future milestone and explicit approval.
