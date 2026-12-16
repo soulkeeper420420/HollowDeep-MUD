@@ -8,9 +8,8 @@ Moderators, implementors, admins and owners:
   hbonus stop
 
 Moderators/Implementors: whole-number x1-x5, 1-60 minutes.
-Admins: whole-number x1-x10, 1-1440 minutes.
-Owners: whole-number x1-x20, 1-1440 minutes.
-x1 means ordinary rewards for that event. Staff may stop events started
+Admins/Owners: whole-number x1-x20, 1-1440 minutes.
+x1 means ordinary rewards for that event. Admins and Owners may stop any event. Other staff may stop events started
 by their own rank or lower. Moderators and implementors are equal peers.
 Start independent timers with *expbonus 2 2 and *goldbonus 2 2.
 The first number is the multiplier and the second is minutes.

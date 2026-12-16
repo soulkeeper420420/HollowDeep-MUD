@@ -1,0 +1,41 @@
+name: Verify DM parity through native game connections
+on:
+  push:
+    branches: [feature/dm-command-parity-replay, feature/dm-command-parity-phase2, feature/dm-command-parity-phase3, feature/dm-command-parity-phase4, feature/dm-command-parity-phase5, feature/dm-command-parity-phase6, feature/dm-command-parity-phase7, feature/dm-command-parity-phase8, feature/dm-command-parity-phase9, feature/dm-command-parity-phase10, feature/dm-command-parity-phase11, feature/dm-command-parity-phase12, feature/dm-command-parity-phase13]
+permissions:
+  contents: read
+jobs:
+  native-dm-parity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install 32-bit build tools
+        timeout-minutes: 20
+        run: |
+          sudo apt-get -o Acquire::Retries=2 update
+          sudo env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get -o Acquire::Retries=2 install -y build-essential gcc-multilib libc6-dev-i386
+          cat > "$RUNNER_TEMP/gcc32" <<'CC'
+          #!/bin/sh
+          exec gcc -m32 "$@"
+          CC
+          chmod +x "$RUNNER_TEMP/gcc32"
+      - name: Extract pinned original distribution
+        run: |
+          (cd private/workshop-files && sha256sum -c hollowdeep-server-kit.sha256)
+          tar -xzf private/workshop-files/hollowdeep-server-kit.tar.gz -C "$RUNNER_TEMP" hollowdeep-server-kit/Mordor_3.00.tar.gz
+          printf '%s  %s\n' 05fa24e9d475636bb77020e00a3c2b77a21516af63eef7baf6779ffc1f75e0c0 "$RUNNER_TEMP/hollowdeep-server-kit/Mordor_3.00.tar.gz" | sha256sum -c -
+      - name: Verify builder rollback and native permission tables
+        run: |
+          python3 -B engine/manage.py prepare --archive "$RUNNER_TEMP/hollowdeep-server-kit/Mordor_3.00.tar.gz" --destination "$RUNNER_TEMP/dm-test-source" --admin Realmkeeper
+          python3 -B engine/tests/test_staff.py --source "$RUNNER_TEMP/dm-test-source/src_3.00" --cc "$RUNNER_TEMP/gcc32"
+          python3 -B engine/tests/test_build.py --source "$RUNNER_TEMP/dm-test-source/src_3.00" --cc "$RUNNER_TEMP/gcc32"
+          python3 -B engine/tests/test_help.py --source "$RUNNER_TEMP/dm-test-source/src_3.00" --cc "$RUNNER_TEMP/gcc32"
+      - name: Verify all new aliases in disposable localhost realm
+        run: |
+          python3 -B deploy/test_dm_parity_runtime.py --archive "$RUNNER_TEMP/hollowdeep-server-kit/Mordor_3.00.tar.gz" --cc "$RUNNER_TEMP/gcc32"

@@ -1,0 +1,24 @@
+MONSTER BEHAVIOR AND ORDINARY ARMOR WEAR SLOTS
+
+Native DM class and Admin or Owner authority are required.
+
+  *mbehavior <id>                        Inspect base behavior flags.
+  *mbehavior <id> aggression on|off [apply]
+  *mbehavior <id> roaming off [apply]
+  *mbehavior <id> follow off [apply]
+
+Basic non-scripted monsters only. Without apply the edit is a preview.
+Enabling roaming or pursuit is not supported until the native route
+selection behavior has been verified. Existing spawned monsters are
+unchanged. No loot or rarity probabilities are changed.
+
+  *owearslot <id>                        Inspect ordinary armor slot.
+  *owearslot <id> <slot> [apply]
+
+Supported slots: body, arms, legs, hands, head, feet. Only verified
+ordinary single-slot armor is accepted; weapons, shields, jewelry,
+special or marked equipment are protected. The Admin or Owner is responsible
+for the resulting equipment balance. Without apply the edit is a
+preview. Existing items are unchanged.
+
+All edits are audited and use the native atomic template saver.

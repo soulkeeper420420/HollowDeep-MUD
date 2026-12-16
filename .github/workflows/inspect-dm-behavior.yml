@@ -1,0 +1,41 @@
+name: Audit native monster behavior and wear slots
+on:
+  push:
+    branches: [feature/dm-command-parity-phase11]
+    paths: ['.github/workflows/inspect-dm-behavior.yml']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Inspect pinned native definitions and behavior
+        run: |
+          set -euo pipefail
+          (cd private/workshop-files && sha256sum -c hollowdeep-server-kit.sha256)
+          tar -xzf private/workshop-files/hollowdeep-server-kit.tar.gz -C "$RUNNER_TEMP" hollowdeep-server-kit/Mordor_3.00.tar.gz
+          python3 - <<'PY'
+          import hashlib, os, re, tarfile
+          from pathlib import Path
+          archive=Path(os.environ['RUNNER_TEMP'])/'hollowdeep-server-kit/Mordor_3.00.tar.gz'
+          assert hashlib.sha256(archive.read_bytes()).hexdigest()=='05fa24e9d475636bb77020e00a3c2b77a21516af63eef7baf6779ffc1f75e0c0'
+          with tarfile.open(archive) as t:
+              for member in t.getmembers():
+                  if not re.fullmatch(r'src_3\.00/[^/]+\.[ch]',member.name): continue
+                  lines=t.extractfile(member).read().decode('latin-1').splitlines()
+                  selected=set()
+                  for i,l in enumerate(lines):
+                      if re.search(r'\b(?:MAGGRE|MMOBIL|MFOLLO|wearflag|MAXWEAR)\b',l):
+                          selected.update(range(max(0,i-3),min(len(lines),i+5)))
+                  if member.name.endswith('/mtype.h'):
+                      for i,l in enumerate(lines):
+                          if re.match(r'#define\s+(?:BODY|HEAD|LEGS|ARMS|HANDS|FEET|NECK|WAIST|WRIST|FINGER|BACK|WIELD|HELD|FACE|SHIELD|FINGER1|FINGER2)\b',l):
+                              selected.update(range(max(0,i-2),min(len(lines),i+3)))
+                  if selected:
+                      print(member.name)
+                      print('\n'.join(f'{i+1}: {lines[i]}' for i in sorted(selected)))
+          PY

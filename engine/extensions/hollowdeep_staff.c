@@ -235,10 +235,21 @@ int hd_staff_role(creature *player)
     return actor_role(&state, player);
 }
 
+static int range_authority(int role)
+{
+    return role == HD_ROLE_IMPLEMENTOR || hd_staff_rank(role) >= hd_staff_rank(HD_ROLE_ADMIN);
+}
 int hd_staff_can_read_game_log(creature *player)
 {
-    int role = hd_staff_role(player);
-    return role == HD_ROLE_MOD || role == HD_ROLE_ADMIN || role == HD_ROLE_OWNER;
+    return hd_staff_rank(hd_staff_role(player)) >= hd_staff_rank(HD_ROLE_MOD);
+}
+int hd_staff_can_manage_ranges(creature *player)
+{
+    return range_authority(hd_staff_role(player));
+}
+int hd_staff_can_audit(creature *player)
+{
+    return range_authority(hd_staff_role(player));
 }
 
 /* Staff clan membership is derived from the validated role database. It has
@@ -450,7 +461,10 @@ int hd_staff_authorize_action(creature *player, int required, const char *action
     if (hd_staff_rank(required) < 0
             || (strcmp(action, "buildtry") && strcmp(action, "powertry") && strcmp(action, "rangetry") && strcmp(action, "eventtry"))
             || strlen(target) >= HD_NAME_BYTES || strlen(value) >= 16
-            || !load_staff(&state) || hd_staff_rank(actor_role(&state, player)) < hd_staff_rank(required)
+            || !load_staff(&state) ||
+            ((!strcmp(action,"rangetry") && required==HD_ROLE_IMPLEMENTOR)
+             ? !range_authority(actor_role(&state,player))
+             : hd_staff_rank(actor_role(&state,player)) < hd_staff_rank(required))
             || !audit_action(&state, player, action, target, value, now_seconds())) {
         print(player->fd, "The required role and audit storage could not be verified; no world or DM change was made.\n");
         return 0;
@@ -534,7 +548,7 @@ int hstaff(creature *player, cmd *command)
         return 0;
     }
     if (!strcmp(action, "audit") && (command->num == 2 || command->num == 3)) {
-        if (hd_staff_rank(role) < hd_staff_rank(HD_ROLE_ADMIN)) { print(player->fd, "Admin permission required.\n"); return 0; }
+        if (!range_authority(role)) { print(player->fd, "Admin permission or Implementor audit authority required.\n"); return 0; }
         if (command->num == 2) {
             print(player->fd, "RECENT STAFF ACTIONS (UTC epoch seconds)\n");
             /* Keep the existing unfiltered display in chronological order. */
@@ -561,8 +575,8 @@ int hstaff(creature *player, cmd *command)
         else for (i = 0; i < HD_ROLE_COUNT; i++) if (!strcmp(command->str[3], ROLE_NAMES[i])) desired = (int)i;
         if (desired < 0) { print(player->fd, "Roles: player, mod, implementor, admin, owner.\n"); return 0; }
         target_role = named_role(&state, target);
-        if (hd_staff_rank(role) < hd_staff_rank(HD_ROLE_OWNER) && (hd_staff_rank(target_role) >= hd_staff_rank(role) || hd_staff_rank(desired) >= hd_staff_rank(role))) {
-            print(player->fd, "Only an owner can assign or change admins and owners.\n"); return 0;
+        if (role != HD_ROLE_OWNER && (hd_staff_rank(target_role) >= hd_staff_rank(role) || desired==HD_ROLE_OWNER)) {
+            print(player->fd, "Only an owner can appoint owners or change an existing admin/owner role.\n"); return 0;
         }
         if (!strcmp(target, player->name)) { print(player->fd, "Ask another owner to change your own role.\n"); return 0; }
         if (target_role == desired) { print(player->fd, "%s already has the %s role.\n", target, ROLE_NAMES[desired]); return 0; }
@@ -663,8 +677,8 @@ int hmoderate(creature *player, cmd *command)
         if ((!strcmp(action, "mute") || !strcmp(action, "kick")) && !online) {
             print(player->fd, "That character must be online for this action.\n"); return 0;
         }
-        if (online && online->class >= CARETAKER && hd_staff_rank(role) < hd_staff_rank(HD_ROLE_OWNER)) {
-            print(player->fd, "Only an owner may moderate a native caretaker.\n"); return 0;
+        if (online && online->class >= CARETAKER && hd_staff_rank(role) < hd_staff_rank(HD_ROLE_ADMIN)) {
+            print(player->fd, "Only an admin or owner may moderate a native caretaker.\n"); return 0;
         }
         if (!strcmp(action, "review")) {
             index = entry_index(&state, target);

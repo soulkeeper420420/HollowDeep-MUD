@@ -8,19 +8,20 @@ Syntax: hstaff whoami
 
 Targets are saved character names of 3-19 letters, as in the original login.
 
-The configured founder is the first owner and cannot be demoted. Owners may
-assign owners, admins, mods and implementors. Admins may assign/remove mods
-and implementors; they cannot change admins or owners. Mods and implementors
-are separate roles with equal authority; neither may assign roles or
-moderate the other. Characters must
-already exist and have saved. Another owner must change your own role.
+The configured founder cannot be demoted. Owners may appoint any role.
+Admins may appoint Admins and manage lower roles, but cannot appoint
+Owners, change existing Admin/Owner roles or change their own role.
+Mods and Implementors remain peers for moderation; neither can grant roles.
+Saved character accounts are required.
 
-Roles also grant hbuild and hdm powers: mods/implementors inspect rooms; admins teleport
-and restore themselves; owners assign room ranges and summon/restore lower
-roles. Assigned builders edit only their ranges; owners edit any room.
-Timed rewards: help hbonus. Class, level and legacy * permissions stay intact.
-Roster access requires mod or implementor; recent audit access requires admin. The last
-64 staff action records persist with the role data. The audit records actor,
+Admins and Owners have full-world builder access and can summon/restore
+lower-role characters. Implementors can manage builder assignments and
+review staff audit and game logs, but cannot edit rooms, grant roles or
+use targeted DM powers. All staff may review game logs (help log).
+Assignment records do not grant a staff role or native DM class.
+Timed rewards: help hbonus. Native class gates remain separate.
+Roster access requires staff; audit requires Implementor, Admin or Owner.
+The last 64 staff action records persist. The audit records actor,
 action, target and duration/role, never announcements or passwords. Give a
 character name to see up to ten matching records as actor or target.
 
