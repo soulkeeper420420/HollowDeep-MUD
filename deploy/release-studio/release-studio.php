@@ -47,6 +47,40 @@ function rollback_candidate(array $r,string $id,array $catalog):bool{
       is_digest($r['sha256']??null)&&is_digest($r['previous_sha256']??null)&&$r['previous_sha256']!==$r['sha256']&&
       ($catalog['targets'][$target]??null)===$r['sha256'];
 }
+function help_draft(string $base,string $id):array{
+    if(!is_id($id))fail(400,'Invalid draft ID');
+    $dir=$base.'staging/'.$id;$path=$dir.'/payload';
+    if(is_link($dir)||is_link($path)||!is_file($path)||filesize($path)>65536)fail(404,'Help draft unavailable');
+    $m=read_meta($dir.'/meta.json');$data=file_get_contents($path);
+    if(($m['id']??null)!==$id||($m['valid']??null)!==true||($m['publication_class']??null)!=='existing-help-text'||
+       !in_array($m['kind']??null,['help','spell-help'],true)||!is_target($m['target']??null)||!is_digest($m['sha256']??null)||
+       !is_string($data)||!hash_equals($m['sha256'],hash('sha256',$data)))fail(409,'Draft validation or checksum no longer matches');
+    return [$m,$data];
+}
+function stage_artifact(string $base,string $kind,string $target,string $filename,int $size,?string $upload,?string $text,?string $parent=null):string{
+    if(!function_exists('proc_open'))fail(503,'Validator unavailable');
+    $lock=fopen($base.'staging/lock','c');
+    if(!$lock||!flock($lock,LOCK_EX))fail(503,'Staging unavailable');
+    try{
+        $folders=glob($base.'staging/*',GLOB_ONLYDIR)?:[];
+        if(count($folders)>=500)fail(507,'Staging limit reached; operator archive required');
+        $total=0;foreach($folders as $folder)if(!is_link($folder)&&is_file($folder.'/payload')&&!is_link($folder.'/payload'))$total+=filesize($folder.'/payload');
+        if($total+$size>1000000000)fail(507,'Staging storage limit reached');
+        $id=bin2hex(random_bytes(16));$dir=$base.'staging/'.$id;
+        if(!mkdir($dir,0700))fail(503,'Staging unavailable');
+        $payload=$dir.'/payload';
+        if($upload!==null){$ok=move_uploaded_file($upload,$payload);}
+        else{$ok=is_string($text)&&file_put_contents($payload,$text,LOCK_EX)===$size;}
+        if(!$ok||!chmod($payload,0600)||filesize($payload)!==$size)fail(503,'Draft save failed');
+        $out=$dir.'/validation.json';$proc=proc_open(['/usr/bin/timeout','30s','/usr/bin/python3','-I',$base.'validator.py',$kind,$payload,'--target',$target],
+            [0=>['file','/dev/null','r'],1=>['file',$out,'w'],2=>['file','/dev/null','w']],$pipes);
+        $exit=is_resource($proc)?proc_close($proc):1;$meta=read_meta($out);
+        if($exit!==0||empty($meta['valid']))$meta=['valid'=>false,'kind'=>$kind,'target'=>$target,'error'=>(string)($meta['error']??'Validator failed')];
+        $meta['id']=$id;$meta['filename']=substr(basename($filename),0,160);$meta['uploaded']=gmdate('c');
+        if($parent!==null)$meta['parent_id']=$parent;
+        put_meta($dir.'/meta.json',$meta);return $id;
+    }finally{flock($lock,LOCK_UN);fclose($lock);}
+}
 if(isset($_GET['asset'])){
     if($_GET!==['asset'=>'css']||$method==='POST')fail(404,'Unknown asset');
     $p=$base.'studio.css';if(!is_file($p)||is_link($p))fail(503,'Asset unavailable');
@@ -60,8 +94,11 @@ if(isset($_GET['download'])){
     header('Content-Type: application/octet-stream');header('Content-Disposition: attachment; filename="staged-'.$id.'.bin"');header('Content-Length: '.filesize($p));
     if($method==='GET')readfile($p);exit;
 }
-$view=$_GET['view']??'uploads';
-if(($_GET!==[] && count($_GET)!==1)||!is_string($view)||!in_array($view,['uploads','publishing'],true)||($_GET!==[]&&!isset($_GET['view'])))fail(404,'Unknown request');
+$view=$_GET['view']??'uploads';$draft=$_GET['draft']??null;
+if(!is_string($view)||!in_array($view,['uploads','editor','publishing'],true)||array_diff(array_keys($_GET),['view','draft'])||
+   ($_GET!==[]&&!isset($_GET['view']))||(array_key_exists('draft',$_GET)&&($view!=='editor'||!is_id($draft)||$method==='POST')))fail(404,'Unknown request');
+$editMeta=[];$editText='';
+if($draft!==null)[$editMeta,$editText]=help_draft($base,$draft);
 $catalog=read_meta($base.'results/catalog.json');$active=catalog_active($catalog);
 $kinds=['help'=>'Command help text','spell-help'=>'Spell help text','json'=>'JSON draft / manifest','csv'=>'CSV draft','xlsx'=>'Excel workbook','zip'=>'ZIP package','source-text'=>'Source text (review only)'];
 if($method==='POST'){
@@ -71,24 +108,16 @@ if($method==='POST'){
         $kind=$_POST['kind']??null;$target=$_POST['target']??'';$f=$_FILES['file']??null;
         if(!is_string($kind)||!isset($kinds[$kind])||!is_string($target)||strlen($target)>20||!is_array($f)||($f['error']??1)!==UPLOAD_ERR_OK||
            !is_string($f['tmp_name']??null)||!is_uploaded_file($f['tmp_name'])||($f['size']??0)<=0||$f['size']>15000000)fail(400,'Choose a supported file up to 15 MB');
-        if(!function_exists('proc_open'))fail(503,'Validator unavailable');
-        $uploadLock=fopen($base.'staging/lock','c');
-        if(!$uploadLock||!flock($uploadLock,LOCK_EX))fail(503,'Staging unavailable');
-        $folders=glob($base.'staging/*',GLOB_ONLYDIR)?:[];
-        if(count($folders)>=500)fail(507,'Staging limit reached; operator archive required');
-        $total=0;foreach($folders as $folder)if(!is_link($folder)&&is_file($folder.'/payload')&&!is_link($folder.'/payload'))$total+=filesize($folder.'/payload');
-        if($total+$f['size']>1000000000)fail(507,'Staging storage limit reached');
-        $id=bin2hex(random_bytes(16));$dir=$base.'staging/'.$id;
-        if(!mkdir($dir,0700))fail(503,'Staging unavailable');
-        $payload=$dir.'/payload';
-        if(!move_uploaded_file($f['tmp_name'],$payload)||!chmod($payload,0600))fail(503,'Upload failed');
-        $out=$dir.'/validation.json';$proc=proc_open(['/usr/bin/timeout','30s','/usr/bin/python3','-I',$base.'validator.py',$kind,$payload,'--target',$target],
-             [0=>['file','/dev/null','r'],1=>['file',$out,'w'],2=>['file','/dev/null','w']],$pipes);
-        $exit=is_resource($proc)?proc_close($proc):1;
-        $meta=read_meta($out);
-        if($exit!==0||empty($meta['valid']))$meta=['valid'=>false,'kind'=>$kind,'target'=>$target,'error'=>(string)($meta['error']??'Validator failed')];
-        $meta['id']=$id;$meta['filename']=substr(basename((string)($f['name']??'upload')),0,160);$meta['uploaded']=gmdate('c');
-        put_meta($dir.'/meta.json',$meta);
+        stage_artifact($base,$kind,$target,(string)($f['name']??'upload'),(int)$f['size'],$f['tmp_name'],null);
+    }elseif($action==='save_help'){
+        $kind=$_POST['kind']??null;$target=$_POST['target']??null;$text=$_POST['text']??null;$parent=$_POST['parent']??'';
+        if(!is_string($kind)||!in_array($kind,['help','spell-help'],true)||!is_target($target)||
+           !str_starts_with($target,$kind==='help'?'help.':'spell.')||!is_string($text)||strlen($text)<1||strlen($text)>65536||!is_string($parent)||($parent!==''&&!is_id($parent)))fail(400,'Choose a matching numbered help target and text up to 64 KB');
+        if($parent!==''){
+            [$previous,$old]=help_draft($base,$parent);
+            if($previous['target']!==$target||$previous['kind']!==$kind)fail(400,'A revision must keep its original help target and file type');
+        }
+        stage_artifact($base,$kind,$target,$target.'.txt',strlen($text),null,$text,$parent===''?null:$parent);
     }elseif($action==='publish'){
         $id=$_POST['id']??null;$note=$_POST['note']??null;$confirm=$_POST['confirm']??null;$expected=$_POST['expected']??null;
         if(!is_string($id)||!preg_match('/\A[a-f0-9]{32}\z/',$id)||!is_string($note)||strlen(trim($note))<1||strlen($note)>300||!is_string($confirm)||!is_string($expected))fail(400,'Invalid approval');
@@ -106,7 +135,7 @@ if($method==='POST'){
         if($confirm!=='ROLLBACK '.$r['target'])fail(400,'Type the exact rollback confirmation');
         queue_release($base,['action'=>'rollback','id'=>rollback_id($release),'release_id'=>$release,'target'=>$r['target'],'sha256'=>$r['previous_sha256'],'expected_sha256'=>$expected,'note'=>trim($note),'requested'=>gmdate('c')]);
     }else fail(400,'Unknown action');
-    header('Location: /admin/release-studio.php?view='.($action==='upload'?'uploads':'publishing'),true,303);exit;
+    header('Location: /admin/release-studio.php?view='.(in_array($action,['upload','save_help'],true)?'uploads':'publishing'),true,303);exit;
 }
 header('Content-Type: text/html; charset=utf-8');if($method==='HEAD')exit;
 $rows=[];foreach(glob($base.'staging/*',GLOB_ONLYDIR)?:[] as $path){$id=basename($path);if(preg_match('/\A[a-f0-9]{32}\z/',$id)&&!is_link($path)){$m=read_meta($path.'/meta.json');if($m)$rows[]=$m;}}
@@ -114,17 +143,28 @@ usort($rows,fn($a,$b)=>strcmp((string)$b['uploaded'],(string)$a['uploaded']));$r
 ?>
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Release Studio | HollowDeep MUD</title><link rel="stylesheet" href="?asset=css"></head><body>
 <header><nav><a href="/admin/dashboard.php">Admin Control Center</a><a href="/admin/content-workbench.php">Content Workbench</a><a href="/admin/staff-tools.php">Staff Operations</a></nav><h1>Release Studio</h1><p>Private staging, validation and controlled publishing. Uploaded files never execute.</p></header>
-<main><nav class="studio-tabs" aria-label="Release Studio sections"><a href="?view=uploads"<?=($view==='uploads'?' aria-current="page"':'')?>>Uploads &amp; Validation</a><a href="?view=publishing"<?=($view==='publishing'?' aria-current="page"':'')?>>Publishing</a></nav>
+<main><nav class="studio-tabs" aria-label="Release Studio sections"><a href="?view=uploads"<?=($view==='uploads'?' aria-current="page"':'')?>>Uploads &amp; Validation</a><a href="?view=editor"<?=($view==='editor'?' aria-current="page"':'')?>>Help Editor</a><a href="?view=publishing"<?=($view==='publishing'?' aria-current="page"':'')?>>Publishing</a></nav>
 <?php if($view==='uploads'):?><section><h2>Upload and validate</h2><p>Only numbered help text can become a direct publication candidate. Other uploads need content-specific review, tests or builds before release.</p>
 <form method="post" enctype="multipart/form-data"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="upload">
 <label>File type<select name="kind"><?php foreach($kinds as $k=>$v):?><option value="<?=h($k)?>"><?=h($v)?></option><?php endforeach;?></select></label>
 <label>Numbered help target (help / spell files only)<input name="target" placeholder="help.242 or spell.67" maxlength="20"></label>
 <label>File (up to 15 MB)<input type="file" name="file" required></label><button type="submit">Upload and validate</button></form></section>
+<?php elseif($view==='editor'):?><section><h2><?=$draft===null?'Create help draft':'Revise staged help draft'?></h2>
+<p>Write command or spell help directly in your browser. Saving creates a new private staged file and runs the same validator as an upload. It does not publish anything.</p>
+<?php if($draft!==null):?><p>Based on draft <code><?=h($draft)?></code>. The original stays unchanged. <a href="?view=editor">Create a new draft instead</a></p><?php endif;?>
+<form method="post" action="?view=editor"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="save_help"><input type="hidden" name="parent" value="<?=h((string)$draft)?>">
+<label>File type<select name="kind"><option value="help"<?=($editMeta['kind']??'help')==='help'?' selected':''?>>Command help</option><option value="spell-help"<?=($editMeta['kind']??'')==='spell-help'?' selected':''?>>Spell help</option></select></label>
+<label>Numbered target<input name="target" required maxlength="20" placeholder="help.242 or spell.67" value="<?=h((string)($editMeta['target']??''))?>"></label>
+<label>Help text<textarea class="help-editor" name="text" rows="20" maxlength="65536" required>
+<?=h($editText)?></textarea></label>
+<button type="submit">Save draft &amp; validate</button></form></section>
 <?php else:?><section><h2>Publication status</h2><p><?=$active?'Controlled help publishing is enabled for the operator-approved targets.':'Live publishing is disabled or the operator-controlled worker is offline. A fresh worker catalog and allowlist are required.'?></p><?php if($active):?><h3>Approved live targets</h3><dl><?php foreach($catalog['targets'] as $t=>$hash):if(!is_target($t)||!is_digest($hash))continue;?><dt><?=h($t)?></dt><dd><code><?=h($hash)?></code></dd><?php endforeach;?></dl><?php endif;?><p><a href="?view=uploads">Upload and validate a file</a> before requesting publication.</p></section><?php endif;?>
+<?php if($view!=='editor'):?>
 <?php if($view==='publishing')$rows=array_values(array_filter($rows,fn($m)=>!empty($m['valid'])&&($m['publication_class']??'')==='existing-help-text'));?>
 <section><h2><?=$view==='uploads'?'Staged files':'Publication candidates'?></h2><div class="cards"><?php foreach($rows as $m):$id=(string)$m['id'];$result=read_meta($base.'results/'.$id.'.json');$q=read_meta($base.'requests/'.$id.'.json');$target=(string)($m['target']??'');$expected=$catalog['targets'][$target]??null;?>
 <article><h3><?=h((string)$m['filename'])?></h3><p><?=h((string)$m['kind'])?> · <?=h((string)$m['uploaded'])?></p>
-<p><a href="?download=<?=h($id)?>">Download staged file</a></p>
+<p><a href="?download=<?=h($id)?>">Download staged file</a><?php if(!empty($m['valid'])&&($m['publication_class']??'')==='existing-help-text'):?> · <a href="?view=editor&amp;draft=<?=h($id)?>">Edit as new draft</a><?php endif;?></p>
+<?php if(is_id($m['parent_id']??null)):?><p>Revision of <a href="?view=editor&amp;draft=<?=h($m['parent_id'])?>"><?=h($m['parent_id'])?></a></p><?php endif;?>
 <p class="<?=empty($m['valid'])?'error':'ok'?>"><?=empty($m['valid'])?'Rejected: '.h((string)($m['error']??'Validation failed')):'Validated for '.h((string)$m['publication_class'])?></p>
 <?php if(!empty($m['valid'])):?><dl><dt>SHA-256</dt><dd><?=h((string)$m['sha256'])?></dd><dt>Bytes</dt><dd><?=h((string)$m['bytes'])?></dd><?php if($target!==''):?><dt>Target</dt><dd><?=h($target)?></dd><?php endif;?></dl><?php endif;?>
 <?php if(!empty($m['valid'])&&($m['publication_class']??'')==='existing-help-text'):
@@ -134,6 +174,7 @@ $preview=$base.'staging/'.$id.'/payload';if(is_file($preview)&&!is_link($preview
 <?php elseif(!empty($m['valid'])&&($m['publication_class']??'')==='existing-help-text'&&is_digest($expected)&&$active):?>
 <form method="post"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="publish"><input type="hidden" name="id" value="<?=h($id)?>"><input type="hidden" name="expected" value="<?=h($expected)?>"><p>Live baseline SHA-256: <code><?=h($expected)?></code></p><label>Approval note<input name="note" maxlength="300" required></label><label>Type PUBLISH <?=h($target)?> to confirm<input name="confirm" autocomplete="off" required></label><button>Request publication</button></form>
 <?php endif;?><?php elseif(!empty($m['valid'])&&($m['publication_class']??'')==='existing-help-text'):?><p><a href="?view=publishing">Review in Publishing</a></p><?php endif;?></article><?php endforeach;?><?php if(!$rows):?><p><?=$view==='uploads'?'No uploads yet.':'No validated help publication candidates yet.'?></p><?php endif;?></div></section>
+<?php endif;?>
 <?php if($view==='publishing'):
 $history=[];
 foreach(glob($base.'results/*.json')?:[] as $p){
