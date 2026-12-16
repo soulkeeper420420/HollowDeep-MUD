@@ -5,8 +5,9 @@ require_admin();
 header('Cache-Control: private, no-store');
 header('Referrer-Policy: same-origin');
 header('X-Content-Type-Options: nosniff');
-header("Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
+header("Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
 $base = '/var/www/hollowdeep/app/hollowdeep-content-workbench/';
+$dataDir = $base.'incoming/active/';
 $method = $_SERVER['REQUEST_METHOD'] ?? '';
 if (!in_array($method, ['GET','HEAD','POST'], true)) { header('Allow: GET, HEAD, POST'); http_response_code(405); exit; }
 if (!isset($_SESSION['workbench_csrf'])) $_SESSION['workbench_csrf'] = bin2hex(random_bytes(32));
@@ -84,17 +85,49 @@ if(isset($_GET['asset'])) {
 }
 if(isset($_GET['download'])) {
     if(count($_GET)!==1 || $_GET['download']!=='baseline' || $method==='POST') fail(404,'Unknown download.');
-    $p=$base.'HollowDeep_Content_Workbench.xlsx';
+    $p=$dataDir.'HollowDeep_Content_Workbench.xlsx';
     if(!is_file($p)||is_link($p)) fail(503,'Original workbook unavailable.');
     header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     header('Content-Disposition: attachment; filename="HollowDeep_Content_Workbench.xlsx"');
     header('Content-Length: '.filesize($p));
     if($method==='GET') readfile($p); exit;
 }
+if($api==='initialize') {
+    if($method!=='POST') fail(405,'POST required.');
+    if(!hash_equals($csrf,$_SERVER['HTTP_X_WORKBENCH_CSRF']??'')) fail(403,'Invalid request token.');
+    if(is_dir($dataDir)||is_link(rtrim($dataDir,'/'))) fail(409,'Workbench is already initialized.');
+    $incoming=$base.'incoming';$file=$_FILES['workbook']??null;
+    if(!is_dir($incoming)||is_link($incoming)||!is_array($file)||($file['error']??1)!==UPLOAD_ERR_OK||
+        !is_string($file['tmp_name']??null)||!is_uploaded_file($file['tmp_name'])||
+        !is_string($file['name']??null)||strtolower(pathinfo($file['name'],PATHINFO_EXTENSION))!=='xlsx'||
+        ($file['size']??0)<=0||$file['size']>15000000) fail(400,'Upload a valid XLSX file under 15 MB.');
+    $lock=fopen($incoming.'/initialize.lock','c');
+    if(!$lock||!flock($lock,LOCK_EX)) fail(503,'Initialization unavailable.');
+    if(is_dir($dataDir)||is_link(rtrim($dataDir,'/'))) fail(409,'Workbench is already initialized.');
+    if(!function_exists('proc_open')) fail(503,'Workbook validation is unavailable on this server.');
+    $stage=$incoming.'/.stage-'.bin2hex(random_bytes(16));
+    try {
+        if(!mkdir($stage,0700)) throw new RuntimeException('Staging unavailable');
+        $xlsx=$stage.'/HollowDeep_Content_Workbench.xlsx';$json=$stage.'/baseline.json';
+        if(!move_uploaded_file($file['tmp_name'],$xlsx)||!chmod($xlsx,0600)) throw new RuntimeException('Workbook staging failed');
+        $proc=proc_open(['/usr/bin/timeout','20s','/usr/bin/python3','-I',$base.'prepare.py',$xlsx,$json],
+            [0=>['file','/dev/null','r'],1=>['file','/dev/null','w'],2=>['file','/dev/null','w']],$pipes);
+        if(!is_resource($proc)||proc_close($proc)!==0||!is_file($json)||is_link($json)||filesize($json)>25000000) {
+            throw new RuntimeException('Workbook validation failed');
+        }
+        if(!chmod($json,0600)||!rename($stage,rtrim($dataDir,'/'))) throw new RuntimeException('Initialization failed');
+        jsonout(['initialized'=>true]);
+    } catch(Throwable $e) {
+        foreach(['HollowDeep_Content_Workbench.xlsx','baseline.json'] as $f) if(is_file($stage.'/'.$f)) unlink($stage.'/'.$f);
+        if(is_dir($stage)) rmdir($stage);
+        fail(400,'Workbook validation failed. Upload the original HollowDeep Content Workbench XLSX.');
+    }
+}
 if($api!==null) {
     if(!is_string($api) || !in_array($api,['sheets','sheet','history','save','restore'],true)) fail(404,'Unknown action.');
     try {
-        $baseline=read_json($base.'baseline.json')['sheets'];
+        if (!is_file($dataDir.'baseline.json')) fail(503,'Initialize the private workbook first.');
+        $baseline=read_json($dataDir.'baseline.json')['sheets'];
         $dir=$base.'revisions';
         if(!is_dir($dir)||is_link($dir)) fail(503,'Revision storage unavailable.');
         $lock=fopen($dir.'/lock','c');
@@ -151,9 +184,14 @@ if($method==='HEAD') exit;
 <meta name="workbench-csrf" content="<?=htmlspecialchars($csrf,ENT_QUOTES,'UTF-8')?>">
 <title>Content Workbench | HollowDeep MUD</title><link rel="stylesheet" href="?asset=css"><script type="module" src="?asset=js"></script></head>
 <body><header><nav><a href="/admin/dashboard.php">Admin Control Center</a><a href="/admin/staff-tools.php">Staff Operations</a><a href="/admin/world-atlas.php">World Atlas</a></nav><h1>Content Workbench</h1><p>Edit game-content drafts; the live MUD is not modified. Original stats and source references remain in the downloadable baseline.</p></header>
-<main><div class="toolbar"><label>Worksheet <select id="sheet"></select></label><label>Filter rows <input id="search" type="search" placeholder="Name, ID, room or text"></label><span id="revision">Loading…</span><a href="?download=baseline">Download original XLSX</a><button id="export">Export edited CSV</button></div>
+<main>
+<?php if (!is_file($dataDir.'baseline.json')): ?>
+<section id="setup"><h2>Initialize private workbench</h2><p>Upload the HollowDeep Content Workbench XLSX once. It will be validated and stored outside the public website, creating revision zero. Only an administrator can upload it.</p>
+<label>Workbook <input type="file" id="workbook" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label><button id="initialize">Initialize workbook</button><p id="setup-status" role="status"></p></section>
+<?php else: ?>
+<div class="toolbar"><label>Worksheet <select id="sheet"></select></label><label>Filter rows <input id="search" type="search" placeholder="Name, ID, room or text"></label><span id="revision">Loading…</span><a href="?download=baseline">Download original XLSX</a><button id="export">Export edited CSV</button></div>
 <div class="toolbar"><button id="prev">Previous</button><span id="page"></span><button id="next">Next</button><span id="pending"></span></div>
 <p id="status" role="status" aria-live="polite"></p><div class="table-wrap"><table id="grid"><thead></thead><tbody></tbody></table></div>
 <section><h2>Save draft revision</h2><p>Blue cells are editable. Native catalog IDs, sources and formula results are protected. Use the New Items, New Monsters and New Spells worksheets for additions. CSV contains saved or pending display values, not Excel formulas.</p>
 <div class="toolbar"><label>Revision note <input id="note" maxlength="300" placeholder="Describe the change"></label><button id="save" disabled>Save revision</button><button id="discard" disabled>Discard pending edits</button></div>
-</section><section><h2>Revision history</h2><p>Restoring a prior revision creates a new revision. Review and test drafts before separately applying changes to the MUD.</p><div id="history"></div></section></main></body></html>
+</section><section><h2>Revision history</h2><p>Restoring a prior revision creates a new revision. Review and test drafts before separately applying changes to the MUD.</p><div id="history"></div></section><?php endif; ?></main></body></html>
