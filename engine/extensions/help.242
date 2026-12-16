@@ -4,5 +4,8 @@ Usage: report (or repo)
 
 Show your current and maximum hit points and magic points, armor class,
 and the experience still needed for your next level on one line. The
-report is private. Zero XP remaining means you meet the experience
-requirement. For training costs and location, see HELP HCLASS.
+report is private. Positive XP means experience is still needed. Zero
+means you are exactly at the next training threshold. Negative XP shows
+experience earned beyond that threshold (for example, -488 XP means
+488 extra XP). This display never removes experience or trains a level.
+For training costs and location, see HELP HCLASS.
