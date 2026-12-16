@@ -16,13 +16,15 @@ def limit(layout,kind):
 
 def checked_ids(doc,layout,now=None):
     now=int(time.time()) if now is None else now
-    if not isinstance(doc,dict) or set(doc)!={'schema','generated_at','layout_sha256','ids'} or doc['schema']!=SCHEMA or doc['layout_sha256']!=layout_fingerprint(layout):
+    if not isinstance(doc,dict) or set(doc)!={'schema','generated_at','layout_sha256','ids','skipped_files'} or doc['schema']!=SCHEMA or doc['layout_sha256']!=layout_fingerprint(layout):
         raise ValueError('Catalog schema or ABI differs')
     generated=doc['generated_at']
     if type(generated) is not int or not now-TTL<=generated<=now+30:
         raise ValueError('Catalog is stale or future-dated')
     if not isinstance(doc['ids'],dict) or set(doc['ids'])!=set(KINDS):
         raise ValueError('Catalog sections differ')
+    if not isinstance(doc['skipped_files'],dict) or set(doc['skipped_files'])!=set(KINDS) or any(type(n) is not int or not 0<=n<=40000 for n in doc['skipped_files'].values()):
+        raise ValueError('Invalid skipped-file counts')
     for k,ids in doc['ids'].items():
         if not isinstance(ids,list) or len(ids)>limit(layout,k) or any(type(n) is not int or not 1<=n<=limit(layout,k) for n in ids):
             raise ValueError('Invalid catalog ID list')
@@ -39,9 +41,10 @@ def read_record(dfd,name,read,size_min,size_max):
     fd=os.open(name,os.O_RDONLY|os.O_NONBLOCK|os.O_NOFOLLOW|os.O_CLOEXEC,dir_fd=dfd)
     try:
         a=os.fstat(fd)
-        if not stat.S_ISREG(a.st_mode) or a.st_nlink!=1 or not size_min<=a.st_size<=size_max:
-            raise ValueError('Unexpected native catalog record type or size')
-        b=read(fd)
+        if not stat.S_ISREG(a.st_mode) or a.st_nlink!=1:
+            raise ValueError('Unexpected native catalog record type or link')
+        # Do not read out-of-format files. Retain their identity as a skipped entry.
+        b=read(fd) if size_min<=a.st_size<=size_max else None
         if identity(os.fstat(fd))!=identity(a) or identity(os.stat(name,dir_fd=dfd,follow_symlinks=False))!=identity(a):
             raise ValueError('Native record changed during catalog scan')
         return b,identity(a)
@@ -54,7 +57,7 @@ def pread(fd,n,offset):
 
 def scan(rooms,objmon,layout,now=None):
     """Inspect only numeric room headers and fixed monster/item table occupancy/type."""
-    ids={k:set() for k in KINDS}
+    ids={k:set() for k in KINDS};skipped={k:0 for k in KINDS}
     observed={}
     for directory,kind in ((rooms,'rooms'),(objmon,'tables')):
         dfd=open_dir(directory)
@@ -69,10 +72,11 @@ def scan(rooms,objmon,layout,now=None):
                     def room(fd):
                         # Read only two-byte ID; no room text or player data.
                         if struct.unpack('<h',pread(fd,2,0))[0]!=n:
-                            raise ValueError('Room header ID differs from filename')
+                            return None
                         return n
                     number,key=read_record(dfd,name,room,504,2*1024*1024)
-                    ids['rooms'].add(number)
+                    if number is None:skipped['rooms']+=1
+                    else:ids['rooms'].add(number)
                 else:
                     if not re.fullmatch(r'[mo][0-9]{2}',name):continue
                     group=int(name[1:]);record='monster' if name[0]=='m' else 'item'
@@ -92,7 +96,8 @@ def scan(rooms,objmon,layout,now=None):
                             found.append(n)
                         return found
                     values,key=read_record(dfd,name,table,100*width,100*width)
-                    ids[k].update(values)
+                    if values is None:skipped[k]+=1
+                    else:ids[k].update(values)
                 chosen.append(name);observed[(kind,name)]=key
             # Verify the set and identities once more before publishing a snapshot.
             # New acquisitions after this scan are unknown until refresh.
@@ -102,7 +107,7 @@ def scan(rooms,objmon,layout,now=None):
                     raise ValueError('Native record changed during catalog scan')
         finally:os.close(dfd)
     generated=int(time.time()) if now is None else now
-    return checked_ids({'schema':SCHEMA,'generated_at':generated,'layout_sha256':layout_fingerprint(layout),'ids':{k:sorted(v) for k,v in ids.items()}},layout,generated)
+    return checked_ids({'schema':SCHEMA,'generated_at':generated,'layout_sha256':layout_fingerprint(layout),'ids':{k:sorted(v) for k,v in ids.items()},'skipped_files':skipped},layout,generated)
 
 def load(path,layout,now=None):
     """Fail closed to offline warnings if the private snapshot is unavailable or stale."""
@@ -154,5 +159,5 @@ def main():
     layout=module.validate_layout(json.loads(a.layout.read_text()))
     doc=scan(a.rooms,a.objmon,layout)
     write(a.output,doc)
-    print('Native ID catalog refreshed: '+', '.join(f'{k}={len(v)}' for k,v in doc['ids'].items()))
+    print('Native ID catalog refreshed: '+', '.join(f'{k}={len(v)}' for k,v in doc['ids'].items())+'; skipped files='+str(sum(doc['skipped_files'].values())))
 if __name__=='__main__':main()

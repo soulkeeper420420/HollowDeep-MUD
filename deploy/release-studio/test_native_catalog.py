@@ -41,10 +41,14 @@ class CatalogTests(unittest.TestCase):
         with self.assertRaises(ValueError):self.snapshot()
     def test_corrupt_room_id_and_table_size(self):
         (self.rooms/'r00003').write_bytes(fixtures.room(2))
-        with self.assertRaises(ValueError):self.snapshot()
-        (self.rooms/'r00003').write_bytes(fixtures.room(3))
+        (self.rooms/'r00004').write_bytes(b'unsupported short file')
         (self.tables/'m00').write_bytes(b'broken')
-        with self.assertRaises(ValueError):self.snapshot()
+        cat=self.snapshot()
+        self.assertEqual(cat['ids'],{'rooms':[],'monsters':[],'items':[5]})
+        self.assertEqual(cat['skipped_files'],{'rooms':2,'monsters':1,'items':0})
+        result=validate(fixtures.room(destination=3),'native-room','r00002',self.layout,cat,self.now)
+        self.assertEqual(result['catalog_skipped_files'],cat['skipped_files'])
+        self.assertEqual(result['reference_counts']['missing_catalog'],1)
     def test_reference_classification_and_stale_fallback(self):
         cat=self.snapshot()
         x=validate(fixtures.room(destination=3),'native-room','r00002',self.layout,cat,self.now)

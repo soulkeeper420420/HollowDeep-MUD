@@ -21,7 +21,7 @@ class ControllerTests(unittest.TestCase):
         local_snapshot=private/'fixture-catalog.json'
         catalog_module=private/'native_catalog.py'
         catalog_module.write_text(catalog_module.read_text().replace("'/var/lib/hollowdeep-native-catalog/catalog.json'",repr(str(local_snapshot))))
-        write(local_snapshot,{'schema':SCHEMA,'generated_at':int(time.time()),'layout_sha256':layout_fingerprint(fixture_layout()),'ids':{'rooms':[3],'monsters':[],'items':[]}})
+        write(local_snapshot,{'schema':SCHEMA,'generated_at':int(time.time()),'layout_sha256':layout_fingerprint(fixture_layout()),'ids':{'rooms':[3],'monsters':[],'items':[]},'skipped_files':{'rooms':1,'monsters':0,'items':0}})
         with socket.socket() as s:s.bind(('127.0.0.1',0));port=s.getsockname()[1]
         proc=subprocess.Popen(['php','-S',f'127.0.0.1:{port}','-t',str(web)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         cookie='';token=''
@@ -128,7 +128,7 @@ class ControllerTests(unittest.TestCase):
             self.assertTrue(matched['valid']);self.assertEqual(matched['publication_class'],'review-only')
             self.assertEqual(publish({**f,'id':matched['id']})[0],400)
             native=request('?view=native')[2];self.assertIn(b'Matched recent live ID catalog',native)
-            self.assertIn(b'Private ID catalog checked at',native)
+            self.assertIn(b'Private ID catalog checked at',native);self.assertIn(b'Partial catalog',native)
             self.assertEqual(request('?view=native',role='mod')[0],303)
             local_snapshot.unlink()
             self.assertEqual(upload(room(destination=3),kind='native-room',target='r00002')[0],303)
