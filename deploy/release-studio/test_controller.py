@@ -60,7 +60,7 @@ class ControllerTests(unittest.TestCase):
             (private/'results/catalog.json').write_text(json.dumps({'enabled':True,'updated_at':1,'targets':{'help.242':oldsha}}))
             self.assertEqual(publish(f)[0],409)
             run(cfg,os.getuid(),os.getgid())
-            self.assertIn(b'Request publication',request('?view=publishing')[2]);self.assertNotIn(b'Request publication',request('?view=uploads')[2]);self.assertNotIn(b'Rejected:',request('?view=publishing')[2]);self.assertIn(b'Rejected:',request('?view=uploads')[2])
+            self.assertIn(b'Approved live targets',request('?view=publishing')[2]);self.assertIn(b'Request publication',request('?view=publishing')[2]);self.assertNotIn(b'Request publication',request('?view=uploads')[2]);self.assertNotIn(b'Rejected:',request('?view=publishing')[2]);self.assertIn(b'Rejected:',request('?view=uploads')[2])
             self.assertEqual(publish({**f,'confirm':'wrong'})[0],400)
             self.assertEqual(publish({**f,'id':bad['id']})[0],400)
             pub=publish(f);self.assertEqual(pub[0],303);self.assertTrue(pub[1]['Location'].endswith('?view=publishing'))
