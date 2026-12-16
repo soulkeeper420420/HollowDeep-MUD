@@ -2,6 +2,7 @@ import http.client,json,os,re,socket,subprocess,tempfile,time,unittest,urllib.pa
 from pathlib import Path
 from publish_help import digest,rollback_id
 from worker import run
+from test_native_validator import fixture_layout,room
 HERE=Path(__file__).resolve().parent
 class ControllerTests(unittest.TestCase):
  def test_upload_and_gate(self):
@@ -14,7 +15,8 @@ class ControllerTests(unittest.TestCase):
         fixture=root/'bootstrap.php';fixture.write_text("""<?php session_start(); function require_admin(){if(($_SERVER['HTTP_X_TEST_ROLE']??'')!=='admin'){header('Location: /login',true,303);exit;}}""")
         src=(HERE/'release-studio.php').read_text().replace("'/var/www/hollowdeep/app/hollowdeep_v2/bootstrap.php'",repr(str(fixture))).replace("'/var/www/hollowdeep/app/hollowdeep-release-studio/'",repr(str(private)+'/'))
         (web/'release-studio.php').write_text(src)
-        for n in ('validator.py','studio.css'):(private/n).write_bytes((HERE/n).read_bytes())
+        for n in ('validator.py','studio.css','native_validator.py','world-review-template.json'):(private/n).write_bytes((HERE/n).read_bytes())
+        (private/'native-layout.json').write_text(json.dumps(fixture_layout()))
         with socket.socket() as s:s.bind(('127.0.0.1',0));port=s.getsockname()[1]
         proc=subprocess.Popen(['php','-S',f'127.0.0.1:{port}','-t',str(web)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         cookie='';token=''
@@ -43,7 +45,7 @@ class ControllerTests(unittest.TestCase):
                 except OSError:time.sleep(.05)
             else:self.fail('Fixture did not start')
             for role in ('player','mod','implementor'):
-                for q in ('','?view=uploads','?view=editor','?view=publishing','?asset=css','?download='+'a'*32):self.assertEqual(request(q,role=role)[0],303)
+                for q in ('','?view=uploads','?view=editor','?view=publishing','?view=native','?template=world-review','?asset=css','?download='+'a'*32):self.assertEqual(request(q,role=role)[0],303)
             code,h,html=request();self.assertEqual(code,200);self.assertIn(b'Uploads &amp; Validation</a>',html);self.assertIn(b'name="action" value="upload"',html);self.assertNotIn(b'Publication status',html)
             pub=request('?view=publishing')[2];self.assertIn(b'Live publishing is disabled',pub);self.assertNotIn(b'name="action" value="upload"',pub);self.assertEqual(request('?view=other')[0],404);self.assertEqual(request('?view[]=uploads')[0],404);self.assertEqual(request('?view=uploads&a=1')[0],404)
             token=re.search(rb'name="csrf" value="([a-f0-9]+)"',html).group(1).decode()
@@ -109,6 +111,17 @@ class ControllerTests(unittest.TestCase):
             self.assertEqual(request('?download='+revision['id'])[2],updated['text'].encode())
             self.assertEqual(target.read_bytes(),b'Old help\n')
             self.assertIn(b'Revision of',request('?view=uploads')[2])
+            native=request('?view=native')[2];self.assertIn(b'Native game file validator',native)
+            self.assertEqual(request('?template=world-review')[0],200)
+            self.assertEqual(upload(room(),kind='native-room',target='r00002',role='mod')[0],303)
+            result=upload(room(),kind='native-room',target='r00002');self.assertEqual(result[0],303);self.assertTrue(result[1]['Location'].endswith('?view=native'))
+            native_meta=next(m for m in metas() if m.get('kind')=='native-room')
+            self.assertTrue(native_meta['valid']);self.assertEqual(native_meta['publication_class'],'review-only')
+            self.assertEqual(publish({**f,'id':native_meta['id']})[0],400)
+            self.assertEqual(upload(room()[:-1],kind='native-room',target='r00002')[0],303)
+            native=request('?view=native')[2];self.assertIn(b'Truncated record',native);self.assertNotIn(b'Request publication',native)
+            self.assertNotIn(b'native-room',request('?view=publishing')[2])
+            self.assertEqual(target.read_bytes(),b'Old help\n')
 
 
         finally:proc.terminate();proc.wait(timeout=5)
