@@ -2,6 +2,7 @@
 """Install the staging/validation page only. Does NOT enable the publisher."""
 import argparse, fcntl, grp, json, os, pwd, stat, subprocess, tempfile
 from pathlib import Path
+from native_validator import validate_layout
 
 HERE=Path(__file__).resolve().parent
 REPO=HERE.parents[1]
@@ -38,6 +39,37 @@ def atomic(p,data,gid,mode):
     try:os.chown(tmp,0,gid);tmp.chmod(mode);tmp.replace(p)
     finally:tmp.unlink(missing_ok=True)
 
+def isolated_native_layout(source):
+    """Copy only native headers and run the trusted probe as an unprivileged user.
+    Mask the production MUD and website trees and isolate networking while compiling.
+    Failure is fail-closed: never compile or execute these headers as root.
+    """
+    source=Path(source)
+    if source.is_symlink() or not source.is_dir():raise RuntimeError('Native source directory unavailable')
+    account=pwd.getpwnam('nobody')
+    headers={}
+    for name in ('mstruct.h','mtype.h'):
+        path=source/name;s=path.lstat()
+        if not stat.S_ISREG(s.st_mode) or s.st_size>1024*1024:raise RuntimeError('Invalid native header')
+        headers[name]=path.read_bytes()
+    with tempfile.TemporaryDirectory(prefix='hd-native-probe-') as tmp:
+        stage=Path(tmp);stage.chmod(0o755)
+        for name,data in headers.items():
+            (stage/name).write_bytes(data);(stage/name).chmod(0o644)
+        for name in ('native_layout.c','native_layout.py'):
+            (stage/name).write_bytes((HERE/name).read_bytes());(stage/name).chmod(0o644)
+        work=stage/'scratch';work.mkdir(mode=0o700);os.chown(work,account.pw_uid,account.pw_gid)
+        script="""set -eu
+mount -t tmpfs -o mode=000 tmpfs /srv/hollowdeep
+mount -t tmpfs -o mode=000 tmpfs /var/www/hollowdeep
+cd "$1"
+exec runuser -u nobody -- env -i PATH=/usr/bin:/bin TMPDIR="$1/scratch" python3 -B -c 'import json;from native_layout import probe;print(json.dumps(probe(".")))'
+"""
+        raw=subprocess.check_output(['unshare','--mount','--net','--fork','--propagation','private','/bin/sh','-c',script,'probe',str(stage)],timeout=60)
+        layout=validate_layout(json.loads(raw))
+    if any((source/name).read_bytes()!=data for name,data in headers.items()):raise RuntimeError('Native headers changed during ABI probe')
+    return layout
+
 def install(commit):
     if os.geteuid()!=0 or '172.233.176.81/' not in run('ip','-o','addr','show'):raise RuntimeError('Authorized HollowDeep host only')
     if run('git','-C',REPO,'rev-parse','HEAD')!=commit or run('git','-C',REPO,'status','--porcelain'):raise RuntimeError('Use clean reviewed checkout')
@@ -47,7 +79,9 @@ def install(commit):
     for n in ('staging','requests'):setup_dir(PRIVATE/n,uid,gid,0o700)
     setup_dir(PRIVATE/'results',0,gid,0o750)
     # Root-controlled publisher config and worker are intentionally not installed here.
-    files={PRIVATE/n:((HERE/n).read_bytes(),gid,0o640) for n in ('validator.py','studio.css')}
+    files={PRIVATE/n:((HERE/n).read_bytes(),gid,0o640) for n in ('validator.py','studio.css','native_validator.py','world-review-template.json')}
+    layout=isolated_native_layout('/srv/hollowdeep/world/src_3.00')
+    files[PRIVATE/'native-layout.json']=(json.dumps(layout).encode(),gid,0o640)
     files[ADMIN/'release-studio.php']=((HERE/'release-studio.php').read_bytes(),0,0o644)
     dash=snapshot(ADMIN/'dashboard.php')
     if dash is None:raise RuntimeError('Dashboard unavailable')
@@ -67,7 +101,7 @@ def install(commit):
             if before[p] and before[p][0]==v[0]:continue
             atomic(p,*v);changed.append(p)
         for host in ('hollowdeepmud.com','www.hollowdeepmud.com'):
-            for suffix in ('','?view=uploads','?view=editor','?view=publishing','?asset=css','?download='+'0'*32):
+            for suffix in ('','?view=uploads','?view=editor','?view=publishing','?view=native','?template=world-review','?asset=css','?download='+'0'*32):
                 code=run('curl','-sS','--max-time','8','--resolve',host+':443:127.0.0.1','-o','/dev/null','-w','%{http_code}','https://'+host+'/admin/release-studio.php'+suffix)
                 if code!='303':raise RuntimeError('Unauthenticated route not protected')
         if run('systemctl','show','-p','MainPID','--value','hollowdeep.service')!=pid:raise RuntimeError('Native PID changed')
