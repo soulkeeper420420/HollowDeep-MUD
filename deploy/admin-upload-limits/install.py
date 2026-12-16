@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Scoped, reviewed admin upload limit update. No native game changes."""
-import argparse,fcntl,os,re,stat,subprocess,tempfile
+import argparse,fcntl,os,re,stat,subprocess,tempfile,time
 from pathlib import Path
 HERE=Path(__file__).resolve().parent;REPO=HERE.parents[1]
 VHOST=Path('/etc/nginx/sites-enabled/hollowdeep')
@@ -59,7 +59,13 @@ def install(commit):
             if snapshot(x)!=before[x]:raise RuntimeError('Config changed during review')
             if before[x] and before[x][0]==v[0]:continue
             atomic(x,*v);changed.append(x)
-        run('nginx','-t');run('systemctl','reload','nginx');smoke()
+        run('nginx','-t');run('systemctl','reload','nginx')
+        # A graceful reload can briefly leave the old workers accepting requests.
+        for attempt in range(6):
+            try:smoke();break
+            except RuntimeError as exc:
+                if attempt==5 or not str(exc).endswith(' 413'):raise
+                time.sleep(2)
         if run('systemctl','show','-p','MainPID','--value','hollowdeep.service')!=pid:raise RuntimeError('Native PID changed')
         print('Scoped admin upload routes verified; MUD process unchanged.')
     except BaseException:
