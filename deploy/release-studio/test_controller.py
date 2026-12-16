@@ -11,12 +11,13 @@ class ControllerTests(unittest.TestCase):
  def test_upload_and_gate(self):
     with tempfile.TemporaryDirectory() as tmp:
         root=Path(tmp);web=root/'web';web.mkdir();private=root/'private';private.mkdir()
-        for n in ('staging','requests','results','help','backups'):(private/n).mkdir()
+        for n in ('staging','requests','results','help','backups','sandbox-inbox','sandbox-state'):(private/n).mkdir()
         target=private/'help/help.242';target.write_bytes(b'Old help\n')
         oldsha=digest(target.read_bytes());newsha=digest(b'good\n')
         cfg={**{k:private/n for k,n in [('help_directory','help'),('staging_directory','staging'),('requests_directory','requests'),('results_directory','results'),('backup_directory','backups')]},'enabled':True,'allowlist':['help.242']}
         fixture=root/'bootstrap.php';fixture.write_text("""<?php session_start(); function require_admin(){if(($_SERVER['HTTP_X_TEST_ROLE']??'')!=='admin'){header('Location: /login',true,303);exit;}}""")
         src=(HERE/'release-studio.php').read_text().replace("'/var/www/hollowdeep/app/hollowdeep_v2/bootstrap.php'",repr(str(fixture))).replace("'/var/www/hollowdeep/app/hollowdeep-release-studio/'",repr(str(private)+'/'))
+        src=src.replace("'/var/lib/hollowdeep-worldtest-inbox'",repr(str(private/'sandbox-inbox'))).replace("'/var/lib/hollowdeep-worldtest'",repr(str(private/'sandbox-state')))
         (web/'release-studio.php').write_text(src)
         for n in ('validator.py','studio.css','native_validator.py','native_catalog.py','world_baseline.py','world_preview.py','world-review-template.json'):(private/n).write_bytes((HERE/n).read_bytes())
         (private/'native-layout.json').write_text(json.dumps(fixture_layout()))
@@ -142,6 +143,24 @@ class ControllerTests(unittest.TestCase):
             self.assertIn(b'Comparison result',html);self.assertIn(b'Live baseline',html);self.assertIn(b'Proposed removals',html)
             self.assertIn(b'Rooms #2',html);self.assertIn(b'changed',html)
             self.assertNotIn(b'Request publication',html)
+            # Fresh synthetic worker heartbeat and strict independent queue.
+            sandbox_catalog={'schema':'hollowdeep-world-test-v1','updated_at':int(time.time()),'probe_sha256':'e'*64,'layout_sha256':'d'*64,'engine_commit':'a'*40,'max_checks':128}
+            (private/'sandbox-state/catalog.json').write_text(json.dumps(sandbox_catalog))
+            def sandbox(id,role='admin',csrf=None):
+                return request('?view=sandbox',method='POST',role=role,body=urllib.parse.urlencode({'action':'sandbox_test','id':id,'csrf':token if csrf is None else csrf}),ctype='application/x-www-form-urlencoded')
+            self.assertIn(b'World Testing Sandbox',request('?view=sandbox')[2])
+            self.assertEqual(request('?view=sandbox',role='mod')[0],303)
+            self.assertEqual(sandbox(native_meta['id'],'mod')[0],303)
+            self.assertEqual(sandbox(native_meta['id'],csrf='bad')[0],403)
+            self.assertEqual(sandbox('../bad')[0],400)
+            self.assertEqual(sandbox(good['id'])[0],400)
+            self.assertEqual(sandbox(native_meta['id'])[0],303)
+            self.assertEqual(sandbox(native_meta['id'])[0],409)
+            job=private/'sandbox-inbox'/native_meta['id'];self.assertEqual((job/'payload').read_bytes(),room())
+            self.assertIn(b'Queued',request('?view=sandbox')[2])
+            receipt={'status':'passed','sha256':native_meta['sha256'],'passed':1,'required':1,'attempted':1,'empty_tables':0,'validation_warnings':0,'probe_sha256':'e'*64,'checks':[{'kind':'r','id':2,'status':'passed'}]}
+            (private/'sandbox-state'/(native_meta['id']+'.json')).write_text(json.dumps(receipt))
+            html=request('?view=sandbox')[2];self.assertIn(b'1 passed / 1 required',html);self.assertNotIn(b'Request publication',html)
             baseline.unlink()
             self.assertIn(b'No fresh, compatible private preview baseline',preview(native_meta['id'])[2])
 
