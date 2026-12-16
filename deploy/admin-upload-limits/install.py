@@ -37,7 +37,8 @@ def smoke():
                 for body in ([],['--data-binary','@'+f.name]):
                     code=run('curl','-sS','--max-time','12','--resolve',host+':443:127.0.0.1','-o','/dev/null','-w','%{http_code}',*body,'https://'+host+path)
                     if code!='303':raise RuntimeError('Admin guard/route check failed: '+path+' '+code)
-            if run('curl','-sS','--max-time','8','--resolve',host+':443:127.0.0.1','-o','/dev/null','-w','%{http_code}','https://'+host+'/')!='200':raise RuntimeError('Homepage health check failed')
+            if run('curl','-sS','--max-time','8','--resolve',host+':443:127.0.0.1','-o','/dev/null','-w','%{http_code} %{redirect_url}','https://'+host+'/')!='302 https://'+host+'/hollowdeep-site/index.php':raise RuntimeError('Homepage redirect health check failed')
+            if run('curl','-sS','--max-time','8','--resolve',host+':443:127.0.0.1','-o','/dev/null','-w','%{http_code}','https://'+host+'/hollowdeep-site/index.php')!='200':raise RuntimeError('Homepage health check failed')
 def install(commit):
     if os.geteuid()!=0 or '172.233.176.81/' not in run('ip','-o','addr','show'):raise RuntimeError('Authorized HollowDeep host only')
     if run('git','-C',REPO,'rev-parse','HEAD')!=commit or run('git','-C',REPO,'status','--porcelain'):raise RuntimeError('Reviewed clean checkout required')
