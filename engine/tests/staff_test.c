@@ -120,7 +120,10 @@ int main(int argc, char **argv)
     command(&admin, "hstaff grant Modhero mod", 0); contains("now has the mod role");
     command(&moderator, "hstaff grant Visitor mod", 0); contains("permission required");
     command(&admin, "hstaff grant Visitor owner", 0); contains("Only an owner");
-    command(&admin, "hstaff grant Visitor admin", 0); contains("Only an owner");
+    command(&admin, "hstaff grant Visitor admin", 0); contains("now has the admin role");
+    check(hd_staff_role(&visitor)==HD_ROLE_ADMIN);
+    command(&admin, "hstaff revoke Visitor", 0); contains("Only an owner");
+    command(&founder, "hstaff revoke Visitor", 0); contains("now has the player role");
     command(&founder, "hstaff grant Ownerhero owner", 0); contains("now has the owner role");
     command(&admin, "hstaff revoke Ownerhero", 0); contains("Only an owner");
     command(&second_owner, "hstaff revoke Realmkeeper", 0); contains("protected");
@@ -177,7 +180,7 @@ int main(int argc, char **argv)
     disconnected = -1;
     command(&moderator, "hmoderate kick Adminhero", 1); contains("below your own"); check(disconnected == -1);
     visitor.class = CARETAKER;
-    command(&moderator, "hmoderate kick Visitor", 1); contains("Only an owner"); check(disconnected == -1);
+    command(&moderator, "hmoderate kick Visitor", 1); contains("Only an admin or owner"); check(disconnected == -1);
     visitor.class = MAGE;
     command(&founder, "hstaff revoke Adminhero", 0); contains("now has the player role");
     check(hd_staff_role(&admin) == HD_ROLE_PLAYER);
