@@ -35,6 +35,13 @@ def safe_directory(p):
     s=p.lstat()
     if not stat.S_ISDIR(s.st_mode) or s.st_uid!=0 or s.st_mode&0o022: raise RuntimeError('Unexpected directory: '+str(p))
 
+def configure_private(p,gid):
+    p.mkdir(mode=0o750,exist_ok=True)
+    safe_directory(p)
+    os.chown(p,0,gid)
+    p.chmod(0o750)
+
+
 def smoke():
     for host in ('hollowdeepmud.com','www.hollowdeepmud.com'):
         for suffix in ('','?api=sheets','?api=sheet&name=Items','?api=history','?asset=js','?asset=css','?download=baseline','?api=initialize'):
@@ -46,12 +53,12 @@ def install(commit):
     if run('git','-C',REPO,'rev-parse','HEAD')!=commit or run('git','-C',REPO,'status','--porcelain'): raise RuntimeError('Use reviewed clean checkout')
     safe_directory(ADMIN);safe_directory(PRIVATE.parent)
     gid=grp.getgrnam('www-data').gr_gid
-    PRIVATE.mkdir(mode=0o755,exist_ok=True);safe_directory(PRIVATE)
+    configure_private(PRIVATE,gid)
     import pwd
     uid=pwd.getpwnam('www-data').pw_uid
     for directory in (PRIVATE/'revisions',PRIVATE/'incoming'):
         if not directory.exists() and not directory.is_symlink():
-            directory.mkdir(mode=0o700);os.chown(directory,uid,gid)
+            directory.mkdir(mode=0o700);os.chown(directory,uid,gid);directory.chmod(0o700)
         st=directory.lstat()
         if not stat.S_ISDIR(st.st_mode) or st.st_uid!=uid or st.st_gid!=gid or stat.S_IMODE(st.st_mode)!=0o700:
             raise RuntimeError('Unexpected private writable directory')
