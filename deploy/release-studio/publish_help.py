@@ -56,6 +56,8 @@ def publish_one(help_dir,staging_dir,backup_dir,request,allowlist):
         backupfd=os.open(backup,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600,dir_fd=bf)
         with os.fdopen(backupfd,'wb') as f:f.write(before);f.flush();os.fsync(f.fileno())
         os.fsync(bf)
+        checked_backup,_=regular_bytes(bf,backup,65536)
+        if digest(checked_backup)!=expected:raise RuntimeError("Backup checksum mismatch; publication stopped")
         try:
             latest,t=regular_bytes(hf,target,65536)
             if digest(latest)!=expected or (t.st_dev,t.st_ino)!=(s.st_dev,s.st_ino):raise ValueError('Live file changed during publication')
@@ -69,7 +71,7 @@ def publish_one(help_dir,staging_dir,backup_dir,request,allowlist):
                 if digest(after)==sha:atomic_write(hf,target,before,stat.S_IMODE(s.st_mode),s.st_uid,s.st_gid)
             except OSError:pass
             raise
-        return {'status':'published','target':target,'sha256':sha,'previous_sha256':expected,'backup':backup}
+        return {'status':'published','target':target,'sha256':sha,'previous_sha256':expected,'backup':backup,'backup_verified':True}
     finally:os.close(hf);os.close(sf);os.close(bf)
 
 def main():
