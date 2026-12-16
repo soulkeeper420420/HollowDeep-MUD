@@ -35,7 +35,8 @@ if(isset($_GET['download'])){
     header('Content-Type: application/octet-stream');header('Content-Disposition: attachment; filename="staged-'.$id.'.bin"');header('Content-Length: '.filesize($p));
     if($method==='GET')readfile($p);exit;
 }
-if($_GET!==[])fail(404,'Unknown request');
+$view=$_GET['view']??'uploads';
+if(($_GET!==[] && count($_GET)!==1)||!is_string($view)||!in_array($view,['uploads','publishing'],true)||($_GET!==[]&&!isset($_GET['view'])))fail(404,'Unknown request');
 $catalog=read_meta($base.'results/catalog.json');
 $kinds=['help'=>'Command help text','spell-help'=>'Spell help text','json'=>'JSON draft / manifest','csv'=>'CSV draft','xlsx'=>'Excel workbook','zip'=>'ZIP package','source-text'=>'Source text (review only)'];
 if($method==='POST'){
@@ -77,7 +78,7 @@ if($method==='POST'){
         if(is_file($q)||is_link($q))fail(409,'Already requested');
         put_meta($q,['id'=>$id,'target'=>$target,'sha256'=>$sha,'expected_sha256'=>$expected,'note'=>trim($note),'requested'=>gmdate('c')]);
     }else fail(400,'Unknown action');
-    header('Location: /admin/release-studio.php',true,303);exit;
+    header('Location: /admin/release-studio.php?view='.($action==='publish'?'publishing':'uploads'),true,303);exit;
 }
 header('Content-Type: text/html; charset=utf-8');if($method==='HEAD')exit;
 $rows=[];foreach(glob($base.'staging/*',GLOB_ONLYDIR)?:[] as $path){$id=basename($path);if(preg_match('/\A[a-f0-9]{32}\z/',$id)&&!is_link($path)){$m=read_meta($path.'/meta.json');if($m)$rows[]=$m;}}
@@ -85,13 +86,15 @@ usort($rows,fn($a,$b)=>strcmp((string)$b['uploaded'],(string)$a['uploaded']));$r
 ?>
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Release Studio | HollowDeep MUD</title><link rel="stylesheet" href="?asset=css"></head><body>
 <header><nav><a href="/admin/dashboard.php">Admin Control Center</a><a href="/admin/content-workbench.php">Content Workbench</a><a href="/admin/staff-tools.php">Staff Operations</a></nav><h1>Release Studio</h1><p>Private staging, validation and controlled publishing. Uploaded files never execute.</p></header>
-<main><section><h2>Upload and validate</h2><p>Only numbered help text can become a direct publication candidate. Other uploads need content-specific review, tests or builds before release.</p>
+<main><nav class="studio-tabs" aria-label="Release Studio sections"><a href="?view=uploads"<?=($view==='uploads'?' aria-current="page"':'')?>>Uploads &amp; Validation</a><a href="?view=publishing"<?=($view==='publishing'?' aria-current="page"':'')?>>Publishing</a></nav>
+<?php if($view==='uploads'):?><section><h2>Upload and validate</h2><p>Only numbered help text can become a direct publication candidate. Other uploads need content-specific review, tests or builds before release.</p>
 <form method="post" enctype="multipart/form-data"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="upload">
 <label>File type<select name="kind"><?php foreach($kinds as $k=>$v):?><option value="<?=h($k)?>"><?=h($v)?></option><?php endforeach;?></select></label>
 <label>Numbered help target (help / spell files only)<input name="target" placeholder="help.242 or spell.67" maxlength="20"></label>
 <label>File (up to 15 MB)<input type="file" name="file" required></label><button type="submit">Upload and validate</button></form></section>
-<section><h2>Publication status</h2><p><?=!empty($catalog['enabled'])?'Controlled help publishing is enabled for the operator-approved targets.':'Live publishing is disabled until a separately reviewed server worker and target allowlist are configured.'?></p></section>
-<section><h2>Staged files</h2><div class="cards"><?php foreach($rows as $m):$id=(string)$m['id'];$result=read_meta($base.'results/'.$id.'.json');$q=read_meta($base.'requests/'.$id.'.json');$target=(string)($m['target']??'');$expected=$catalog['targets'][$target]??null;?>
+<?php else:?><section><h2>Publication status</h2><p><?=!empty($catalog['enabled'])?'Controlled help publishing is enabled for the operator-approved targets.':'Live publishing is disabled until a separately reviewed server worker and target allowlist are configured.'?></p><p><a href="?view=uploads">Upload and validate a file</a> before requesting publication.</p></section><?php endif;?>
+<?php if($view==='publishing')$rows=array_values(array_filter($rows,fn($m)=>!empty($m['valid'])&&($m['publication_class']??'')==='existing-help-text'));?>
+<section><h2><?=$view==='uploads'?'Staged files':'Publication candidates'?></h2><div class="cards"><?php foreach($rows as $m):$id=(string)$m['id'];$result=read_meta($base.'results/'.$id.'.json');$q=read_meta($base.'requests/'.$id.'.json');$target=(string)($m['target']??'');$expected=$catalog['targets'][$target]??null;?>
 <article><h3><?=h((string)$m['filename'])?></h3><p><?=h((string)$m['kind'])?> · <?=h((string)$m['uploaded'])?></p>
 <p><a href="?download=<?=h($id)?>">Download staged file</a></p>
 <p class="<?=empty($m['valid'])?'error':'ok'?>"><?=empty($m['valid'])?'Rejected: '.h((string)($m['error']??'Validation failed')):'Validated for '.h((string)$m['publication_class'])?></p>
@@ -99,7 +102,7 @@ usort($rows,fn($a,$b)=>strcmp((string)$b['uploaded'],(string)$a['uploaded']));$r
 <?php if(!empty($m['valid'])&&($m['publication_class']??'')==='existing-help-text'):
 $preview=$base.'staging/'.$id.'/payload';if(is_file($preview)&&!is_link($preview)&&filesize($preview)<=65536):?>
 <details><summary>Preview proposed help text</summary><pre><?=h((string)file_get_contents($preview))?></pre></details><?php endif;endif;?>
-<?php if($result):?><p>Publication: <?=h((string)($result['status']??'Unknown'))?></p><?php elseif($q):?><p>Publication requested; awaiting independent worker validation.</p>
+<?php if($view==='publishing'):?><?php if($result):?><p>Publication: <?=h((string)($result['status']??'Unknown'))?></p><?php elseif($q):?><p>Publication requested; awaiting independent worker validation.</p>
 <?php elseif(!empty($m['valid'])&&($m['publication_class']??'')==='existing-help-text'&&is_string($expected)&&!empty($catalog['enabled'])):?>
 <form method="post"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="publish"><input type="hidden" name="id" value="<?=h($id)?>"><input type="hidden" name="expected" value="<?=h($expected)?>"><p>Live baseline SHA-256: <code><?=h($expected)?></code></p><label>Approval note<input name="note" maxlength="300" required></label><label>Type PUBLISH <?=h($target)?> to confirm<input name="confirm" autocomplete="off" required></label><button>Request publication</button></form>
-<?php endif;?></article><?php endforeach;?><?php if(!$rows):?><p>No uploads yet.</p><?php endif;?></div></section></main></body></html>
+<?php endif;?><?php elseif(!empty($m['valid'])&&($m['publication_class']??'')==='existing-help-text'):?><p><a href="?view=publishing">Review in Publishing</a></p><?php endif;?></article><?php endforeach;?><?php if(!$rows):?><p><?=$view==='uploads'?'No uploads yet.':'No validated help publication candidates yet.'?></p><?php endif;?></div></section></main></body></html>
