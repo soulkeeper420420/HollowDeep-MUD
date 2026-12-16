@@ -5,6 +5,7 @@ class UploadTests(unittest.TestCase):
     def test_exact_scope(self):
         base='server { '+ANCHOR+'\n location ~ \\.php$ { fastcgi_pass unix:/run/php/php8.3-fpm.sock; } }'
         result=patch_config(base)
+        wrapped=base.replace('fastcgi_pass unix:', 'fastcgi_pass\n unix:');self.assertIn(INCLUDE,patch_config(wrapped))
         self.assertEqual(result.count(INCLUDE),1);self.assertEqual(patch_config(result),result)
         for bad in ('server {}',base+base,base+' location = /admin/release-studio.php {}'):
             with self.assertRaises(RuntimeError):patch_config(bad)
