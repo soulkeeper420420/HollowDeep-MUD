@@ -21,7 +21,18 @@ def regular_bytes(directory,name,limit):
     finally:os.close(fd)
 
 def dirfd(path):
-    return os.open(path,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+    # Walk and pin every component; never follow a symlink in a privileged path.
+    if isinstance(path,int):return os.dup(path)
+    p=Path(path)
+    if not p.is_absolute() or '..' in p.parts:raise ValueError('Absolute directory required')
+    flags=os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW
+    fd=os.open('/',flags)
+    try:
+        for part in p.parts[1:]:
+            child=os.open(part,flags,dir_fd=fd);os.close(fd);fd=child
+        return fd
+    except BaseException:
+        os.close(fd);raise
 
 def atomic_write(directory,name,data,mode,uid,gid):
     temp='.release-'+os.urandom(16).hex()
@@ -44,9 +55,9 @@ def trusted_backup(bf,name,expected):
         raise RuntimeError('Backup identity, permissions or checksum mismatch')
     return data
 
-def replace_verified(hf,bf,ident,target,data,sha,expected,status):
+def replace_verified(hf,bf,ident,target,data,sha,expected,status,owner=None):
     before,s=regular_bytes(hf,target,65536)
-    if s.st_mode&0o7022 or s.st_nlink!=1:raise ValueError('Unsafe live file permissions or links')
+    if s.st_mode&0o7022 or s.st_nlink!=1 or (owner is not None and (s.st_uid,s.st_gid)!=owner):raise ValueError('Unsafe live file permissions, owner or links')
     if digest(before)!=expected:raise ValueError('Live baseline changed; review again')
     if digest(data)!=sha:raise ValueError('Replacement checksum mismatch')
     if data==before:return {'status':'unchanged','target':target,'sha256':sha}
@@ -74,7 +85,7 @@ def replace_verified(hf,bf,ident,target,data,sha,expected,status):
         raise
     return {'status':status,'target':target,'sha256':sha,'previous_sha256':expected,'backup':backup,'backup_verified':True}
 
-def publish_one(help_dir,staging_dir,backup_dir,request,allowlist):
+def publish_one(help_dir,staging_dir,backup_dir,request,allowlist,owner=None):
     """Every argument other than request comes from root-owned installation configuration."""
     if not isinstance(request,dict) or set(request)!={'id','target','sha256','expected_sha256'}:raise ValueError('Invalid request schema')
     ident,target,sha,expected=[request[k] for k in ('id','target','sha256','expected_sha256')]
@@ -86,13 +97,13 @@ def publish_one(help_dir,staging_dir,backup_dir,request,allowlist):
         finally:os.close(bundle)
         classification=validate(data,'help' if target.startswith('help.') else 'spell-help',target)
         if classification['sha256']!=sha:raise ValueError('Staged artifact checksum mismatch')
-        return replace_verified(hf,bf,ident,target,data,sha,expected,'published')
+        return replace_verified(hf,bf,ident,target,data,sha,expected,'published',owner)
     finally:os.close(hf);os.close(sf);os.close(bf)
 
 def rollback_id(release_id):
     return digest(('rollback:'+release_id).encode())[:32]
 
-def rollback_one(help_dir,backup_dir,request,receipt,allowlist):
+def rollback_one(help_dir,backup_dir,request,receipt,allowlist,owner=None):
     """Receipt comes ONLY from the operator-protected results directory."""
     if not isinstance(request,dict) or set(request)!={'id','release_id','target','sha256','expected_sha256'}:raise ValueError('Invalid rollback schema')
     ident,release_id,target,sha,expected=[request[k] for k in ('id','release_id','target','sha256','expected_sha256')]
@@ -107,7 +118,7 @@ def rollback_one(help_dir,backup_dir,request,receipt,allowlist):
     try:
         # Original bytes are restored exactly; never read backup paths supplied by the browser.
         data=trusted_backup(bf,original_backup,sha)
-        result=replace_verified(hf,bf,ident,target,data,sha,expected,'rolled-back')
+        result=replace_verified(hf,bf,ident,target,data,sha,expected,'rolled-back',owner)
         return {**result,'release_id':release_id}
     finally:os.close(hf);os.close(bf)
 
