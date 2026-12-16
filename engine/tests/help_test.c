@@ -82,7 +82,8 @@ static void catalog_check(creature *player)
         if (seen) continue;
         snprintf(needle, sizeof(needle), "  %s\n", cmdlist[i].cmdstr);
         if (((cmdlist[i].cmdno == 92 || cmdlist[i].cmdno == 93) &&
-             hd_staff_rank(hd_staff_role(player)) < hd_staff_rank(HD_ROLE_ADMIN)) ||
+             hd_staff_rank(hd_staff_role(player)) < hd_staff_rank(HD_ROLE_ADMIN) &&
+             !(hd_staff_role(player)==HD_ROLE_IMPLEMENTOR && !strcmp(cmdlist[i].cmdstr,"hbuild"))) ||
             (cmdlist[i].cmdno == HD_LOG_COMMAND && !hd_staff_can_read_game_log(player)) ||
             (cmdlist[i].cmdstr[0] == '*' && !hd_native_command_allowed(player, cmdlist[i].cmdno))) {
             check(!strstr(all, needle)); continue;
@@ -152,7 +153,7 @@ int main(int argc, char **argv)
     run(owner, "hstaff grant Adminhero admin", hstaff); has(1, "now has the admin role");
     run(admin, "hstaff grant Modhero mod", hstaff); has(2, "now has the mod role");
     run(admin, "hstaff grant Implhero implementor", hstaff); has(2, "now has the implementor role");
-    catalog_check(visitor); catalog_check(owner);
+    catalog_check(visitor); catalog_check(owner); catalog_check(admin); catalog_check(mod); catalog_check(impl);
     run(visitor,"*mrefs 901 100",dmcommands); has(4,"Native DM required");
     run(admin,"*orefs 912 rooms 100",dmcommands); has(2,"Native DM required");
     run(owner,"*mrefs 901 100",dmcommands);
@@ -503,7 +504,9 @@ int main(int argc, char **argv)
     }
     run(visitor, "help log", help); check(!viewed[0]);
     run(mod, "help log", help); check(strstr(viewed, "help.246") != NULL);
-    run(impl, "help log", help); check(!viewed[0]);
+    run(impl, "help log", help); check(strstr(viewed,"help.246")!=NULL);
+    run(impl, "help hbuild", help); check(strstr(viewed,"help.92")!=NULL);
+    run(impl, "help hdm", help); check(!viewed[0]);
     run(visitor, "help hbuild", help); check(!viewed[0]);
     run(admin, "help hbuild", help); check(strstr(viewed, "help.92") != NULL);
     run(visitor, "help wave", help); check(strstr(viewed, "help.100") != NULL);
@@ -526,8 +529,8 @@ int main(int argc, char **argv)
     run(visitor, "dmcommands", dmcommands); has(4, "x1-x20"); has(4, "Native * commands require");
     run(owner, "hstaff revoke Visitor", hstaff);
     run(visitor, "dmcommands", dmcommands); has(4, "No staff or DM powers assigned");
-    run(impl, "dmcommands", dmcommands); has(5, "x1-x5, 1-60"); check(!strstr(output[5], "hstaff audit"));
-    run(admin, "dmcommands", dmcommands); has(2, "x1-x10, 1-1440"); check(!strstr(output[2], "hbuild assign"));
+    run(impl, "dmcommands", dmcommands); has(5, "x1-x5, 1-60"); has(5,"hstaff audit"); has(5,"hbuild assign"); has(5,"log [sessions|deaths]"); check(!strstr(output[5],"hdm bring"));
+    run(admin, "dmcommands", dmcommands); has(2, "x1-x20, 1-1440"); has(2,"hbuild assign"); has(2,"hdm bring");
     F_SET(owner, PANSIC);
     run(owner, "dmcommands native", dmcommands); has(1, "NATIVE DM COMMANDS");
     has(1, "Total DM commands:"); has(1, "*goldbonus"); has(1, "*expbonus"); has(1, "\033[36m");
@@ -535,6 +538,12 @@ int main(int argc, char **argv)
     check(hd_native_command_allowed(owner,261)); check(!hd_native_command_allowed(admin,261));
     check(hd_native_command_allowed(owner,262)); check(!hd_native_command_allowed(admin,262));
     check(hd_native_command_allowed(owner,263)); check(!hd_native_command_allowed(admin,263));
+    admin->class=DM;
+    check(hd_native_command_allowed(admin,262) && hd_native_command_allowed(admin,263));
+    run(admin,"*mset 910 strength 15",dmcommands); has(2,"PREVIEW ONLY");
+    run(admin,"*mset 910 strength 15 apply",dmcommands); has(2,"Template stat saved");
+    run(admin,"*mtemplate 910",dmcommands); has(2,"STR 15");
+    admin->class=FIGHTER;
     run(owner,"*dmhelp mset",dmcommands); check(strstr(viewed,"help.262")!=NULL);
     check(hd_native_command_allowed(admin,92)); check(!hd_native_command_allowed(mod,92));
     check(hd_native_command_allowed(mod,89)); check(!hd_native_command_allowed(visitor,89));
