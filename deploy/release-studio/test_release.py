@@ -5,6 +5,7 @@ from validator import validate
 from publish_help import publish_one,rollback_one,rollback_id,digest
 from worker import run,now
 from install import dashboard_update,LINK
+from news_update import insert_news,ANCHOR,MARK
 
 class ReleaseTests(unittest.TestCase):
     def test_validation(self):
@@ -97,6 +98,12 @@ class ReleaseTests(unittest.TestCase):
             self.assertEqual(json.loads((r/('b'*32+'.json')).read_text())['status'],'rejected')
             self.assertEqual(json.loads((r/('d'*32+'.json')).read_text())['status'],'rejected')
             run(c,os.getuid(),os.getgid());self.assertEqual(target.read_bytes(),b'old')
+    def test_public_news(self):
+        a='<section>'+ANCHOR+'<h2>Original item</h2></article></section>'
+        updated=insert_news(a)
+        self.assertIn(MARK,updated);self.assertIn('Original item',updated);self.assertEqual(insert_news(updated),updated)
+        for bad in ('<section></section>',a+a,'<article '+MARK+'>wrong</article>'+a):
+            with self.assertRaises(RuntimeError):insert_news(bad)
     def test_dashboard(self):
         a='<?php require_admin(); page_end();'
         b=dashboard_update(a);self.assertIn(LINK,b);self.assertEqual(dashboard_update(b),b)
