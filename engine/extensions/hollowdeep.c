@@ -374,7 +374,7 @@ int hd_report(creature *player, cmd *command)
 {
     const char *label = F_ISSET(player, PANSIC) ? "\033[32mStatus:\033[0m" : "Status:";
     char status[128];
-    char xp[16] = "unavailable";
+    char xp[32] = "unavailable";
     long long required = training_xp_required(player);
 
     if (command->num > 1) {
@@ -384,11 +384,15 @@ int hd_report(creature *player, cmd *command)
     if (required >= 0 && required <= 2147483647L && player->experience >= 0) {
         char digits[sizeof(xp)];
         char *out = xp;
-        unsigned int remaining = required > player->experience ?
-            (unsigned int)(required - player->experience) : 0;
+        /* Display the signed distance from the next training threshold.
+         * XP is cumulative; surplus must remain visible until training. */
+        long long remaining = required - (long long)player->experience;
+        unsigned long long magnitude = (unsigned long long)
+            (remaining < 0 ? -remaining : remaining);
         size_t i, length;
 
-        snprintf(digits, sizeof(digits), "%u", remaining);
+        if (remaining < 0) *out++ = '-';
+        snprintf(digits, sizeof(digits), "%llu", magnitude);
         length = strlen(digits);
         for (i = 0; i < length; i++) {
             if (i && (length - i) % 3 == 0) *out++ = ',';

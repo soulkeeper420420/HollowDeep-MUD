@@ -1,5 +1,6 @@
 /* Searchable help from the registered command table, with role-aware guides. */
 #include "mstruct.h"
+#include "hd_dm_templates.h"
 #include "hollowdeep_help.h"
 #include "hollowdeep_game.h"
 #include "hollowdeep_staff.h"
@@ -14,6 +15,10 @@ extern void print(int fd, const char *format, ...);
 extern void view_file(int fd, int param, char *path);
 extern struct { char *cmdstr; int cmdno; int (*cmdfn)(); } cmdlist[];
 extern struct { char *splstr; int splno; int (*splfn)(); } spllist[];
+#include "hd_dm_edit.h"
+#include "hd_dm_create.h"
+#include "hd_dm_detail.h"
+#include "hd_dm_refs.h"
 #define PAGE_SIZE 30
 
 /* Native DM class checks are separate from HollowDeep staff roles. The one
@@ -26,7 +31,8 @@ int hd_native_command_allowed(creature *player, int number)
     if (number == 95) return player->class >= CARETAKER || hd_staff_rank(hd_staff_role(player)) >= 1;
     if (number == 89) return hd_staff_rank(hd_staff_role(player)) >= hd_staff_rank(HD_ROLE_MOD);
     if (number == 92) return hd_staff_rank(hd_staff_role(player)) >= hd_staff_rank(HD_ROLE_ADMIN);
-    if (number == 261) return player->class >= DM;
+    if (number == 261 || number == 264) return player->class >= DM;
+    if (number == 262 || number == 263) return player->class >= DM && hd_staff_rank(hd_staff_role(player))>=hd_staff_rank(HD_ROLE_ADMIN);
     if (player->class < CARETAKER) return 0;
     switch (number) {
     case 113:
@@ -82,7 +88,8 @@ static void catalog(creature *player, int mode, const char *query, int page)
     for (i = 0; i < total; i++) {
         int native = cmdlist[i].cmdstr[0] == '*';
         if ((cmdlist[i].cmdno == 92 || cmdlist[i].cmdno == 93) &&
-            hd_staff_rank(hd_staff_role(player)) < hd_staff_rank(HD_ROLE_ADMIN)) continue;
+            hd_staff_rank(hd_staff_role(player)) < hd_staff_rank(HD_ROLE_ADMIN) &&
+            !(hd_staff_role(player)==HD_ROLE_IMPLEMENTOR && !strcmp(cmdlist[i].cmdstr,"hbuild"))) continue;
         if (cmdlist[i].cmdno == HD_LOG_COMMAND && !hd_staff_can_read_game_log(player)) continue;
         if (native && !hd_native_command_allowed(player, cmdlist[i].cmdno)) continue;
         if ((mode == 1 && cmdlist[i].cmdno != 100) || (mode >= 2 && !native)) continue;
@@ -165,7 +172,8 @@ int help(creature *player, cmd *command)
     }
     for (i = 0; cmdlist[i].cmdno; i++) {
         if ((cmdlist[i].cmdno == 92 || cmdlist[i].cmdno == 93) &&
-            hd_staff_rank(hd_staff_role(player)) < hd_staff_rank(HD_ROLE_ADMIN)) continue;
+            hd_staff_rank(hd_staff_role(player)) < hd_staff_rank(HD_ROLE_ADMIN) &&
+            !(hd_staff_role(player)==HD_ROLE_IMPLEMENTOR && !strcmp(cmdlist[i].cmdstr,"hbuild"))) continue;
         if (cmdlist[i].cmdno == HD_LOG_COMMAND && !hd_staff_can_read_game_log(player)) continue;
         if (cmdlist[i].cmdstr[0] == '*' && !hd_native_command_allowed(player, cmdlist[i].cmdno)) continue;
         if (!strcmp(token[1], cmdlist[i].cmdstr)) { number = cmdlist[i].cmdno; found = exact = 1; break; }
@@ -199,7 +207,7 @@ usage:
 static int is_inspection(const char *verb)
 {
     return !strcmp(verb,"*rcheck") || !strcmp(verb,"*mcheck") ||
-           !strcmp(verb,"*ocheck") || !strcmp(verb,"*activec") || !strcmp(verb,"*activeo");
+           !strcmp(verb,"*ocheck") || !strcmp(verb,"*activec") || !strcmp(verb,"*activeo") || !strcmp(verb,"*rspawns");
 }
 
 static void inspect_monster(creature *p,const creature *m)
@@ -209,6 +217,8 @@ static void inspect_monster(creature *p,const creature *m)
     print(p->fd,"HP %d/%d | MP %d/%d | AC %d | THAC0 %d\n",m->hpcur,m->hpmax,m->mpcur,m->mpmax,m->armor,m->thaco);
     print(p->fd,"Damage %dd%d | XP %ld | Gold %ld | Pack %d\n",
           m->ndice,m->sdice,(long)m->experience,(long)m->gold,(int)m->numwander);
+    print(p->fd,"STR %d | DEX %d | CON %d | INT %d | PIE %d\n",
+          m->strength,m->dexterity,m->constitution,m->intelligence,m->piety);
 }
 
 static void inspect_object(creature *p,const object *o,const char *where)
@@ -232,6 +242,7 @@ static int inspect_world(creature *p,int count,char token[5][32])
     int nm=0,no=0,np=0,ne=0,i,j,page=1,seen=0,selected=0,ordinal=0,truncated=0;
     int creature_list=!strcmp(token[0],"*activec"),object_list=!strcmp(token[0],"*activeo");
     int creature_check=!strcmp(token[0],"*mcheck"),object_check=!strcmp(token[0],"*ocheck");
+    int spawn_check=!strcmp(token[0],"*rspawns");
     if (!hd_native_command_allowed(p,261)) { print(p->fd,"Native DM required for world inspections.\n"); return 0; }
     if (!r || r->rom_num<1 || r->rom_num>=RMAX) { print(p->fd,"No current room available.\n"); return 0; }
     if ((creature_list || object_list) && (count>2 || (count==2 && !(page=page_number(token[1]))))) goto usage;
@@ -239,6 +250,7 @@ static int inspect_world(creature *p,int count,char token[5][32])
             (count==3 && !(ordinal=page_number(token[2]))))) goto usage;
     if (!creature_list && !object_list && !creature_check && !object_check &&
         (count>2 || (count==2 && strcmp(token[1],"here")))) goto usage;
+    if (spawn_check) goto spawn_details;
     for (m=r->first_mon;m && nm<DM_INSPECT_MAX;m=m->next_tag) {
         monsters[nm++]=m->crt;
     }
@@ -294,16 +306,22 @@ static int inspect_world(creature *p,int count,char token[5][32])
     for (x=r->first_ext;x && ne<DM_INSPECT_MAX;x=x->next_tag,ne++)
         if (x->ext) print(p->fd,"Exit %.19s -> %d\n",x->ext->name,x->ext->room);
     if (x) print(p->fd,"Exit list truncated.\n");
+spawn_details:
+    if (spawn_check) print(p->fd,"SPAWN CHECK #%d: %.79s | Traffic %u%%\n",r->rom_num,r->name,(unsigned)(unsigned char)r->traffic);
     print(p->fd,"Random monster slots:");
     for (i=0;i<(int)(sizeof r->random/sizeof r->random[0]);i++) if (r->random[i]>0) print(p->fd," %d",r->random[i]);
     print(p->fd,"\nPermanent templates:\n");
     for (i=0;i<(int)(sizeof r->perm_mon/sizeof r->perm_mon[0]);i++) if (r->perm_mon[i].misc>0)
         print(p->fd,"  slot %d: template %d | interval %ld seconds | last timer %ld\n",
               i+1,r->perm_mon[i].misc,(long)r->perm_mon[i].interval,(long)r->perm_mon[i].ltime);
-    print(p->fd,"Flags: *rflags here | Monsters: *activec | Objects: *activeo\n");
+    print(p->fd,"Permanent object templates:\n");
+    for (i=0;i<10;i++) if (r->perm_obj[i].misc>0)
+        print(p->fd,"  object slot %d: template %d | interval %ld seconds | last timer %ld\n",
+              i+1,r->perm_obj[i].misc,(long)r->perm_obj[i].interval,(long)r->perm_obj[i].ltime);
+    print(p->fd,"Flags: *rflags here | Monsters: *activec | Objects: *activeo | Spawns: *rspawns\n");
     return 0;
 usage:
-    print(p->fd,"Use *rcheck [here] | *activec [page] | *activeo [page] | *mcheck <keyword> [number] | *ocheck <keyword> [number].\n");
+    print(p->fd,"Use *rcheck [here] | *rspawns [here] | *activec [page] | *activeo [page] | *mcheck <keyword> [number] | *ocheck <keyword> [number].\n");
     return 0;
 }
 
@@ -311,6 +329,12 @@ int dmcommands(creature *player, cmd *command)
 {
     char token[5][32];
     int count = words(command, token), rank = hd_staff_rank(hd_staff_role(player)), build = hd_build_access(player, -1), page = 1;
+    if (hd_dm_description_command(command)) return hd_dm_description(player,command);
+    if (count > 0 && !strcmp(token[0],"*mloot")) return hd_dm_loot(player,count,token);
+    if (count > 0 && (!strcmp(token[0],"*mrefs") || !strcmp(token[0],"*orefs")))
+        return hd_dm_refs(player,count,token);
+    if (count > 0 && !strcmp(token[0],"*mbehavior")) return hd_dm_behavior(player,count,token);
+    if (count > 0 && !strcmp(token[0],"*owearslot")) return hd_dm_wearslot(player,count,token);
     if (count > 0 && !strcmp(token[0],"*cflags")) {
         char mapped[5][32]={{0}};
         if (!hd_native_command_allowed(player,95)) return 0;
@@ -328,6 +352,43 @@ int dmcommands(creature *player, cmd *command)
         print(player->fd,"Use *cflags player [page] | *cflags monster [keyword|page] [page].\n"); return 0;
     }
     if (count > 0 && token[0][0] == '*' && strstr(token[0], "flags")) return hd_flags(player, count, token);
+    if (count > 0 && !strcmp(token[0],"*mtemplate")) {
+        unsigned id;
+        creature record;
+        if (!hd_native_command_allowed(player,261)) {
+            print(player->fd,"Native DM required for template inspection.\n"); return 0;
+        }
+        if (count!=2 || !hd_dm_number(token[1],CMAX-1,&id) || !id || id>32767u) {
+            print(player->fd,"Use *mtemplate <monster template id>.\n"); return 0;
+        }
+        if (!hd_dm_monster_template(id,&record)) {
+            print(player->fd,"Monster template unavailable or invalid.\n"); return 0;
+        }
+        print(player->fd,"MONSTER TEMPLATE #%u (saved base record; no live spawn)\n",id);
+        inspect_monster(player,&record);
+        return 0;
+    }
+    if (count > 0 && !strcmp(token[0],"*otemplate")) {
+        unsigned id;
+        object record;
+        if (!hd_native_command_allowed(player,261)) {
+            print(player->fd,"Native DM required for template inspection.\n"); return 0;
+        }
+        if (count!=2 || !hd_dm_number(token[1],OMAX-1,&id) || !id) {
+            print(player->fd,"Use *otemplate <object template id>.\n"); return 0;
+        }
+        if (!hd_dm_object_template(id,&record)) {
+            print(player->fd,"Object template unavailable or invalid.\n"); return 0;
+        }
+        print(player->fd,"OBJECT TEMPLATE #%u (saved base record; no live object)\n",id);
+        inspect_object(player,&record,"template");
+        return 0;
+    }
+    if (count > 0 && (!strcmp(token[0],"*mset") || !strcmp(token[0],"*oset")))
+        return hd_dm_edit_template(player,count,token);
+    if (count > 0 && (!strcmp(token[0],"*mcreate") || !strcmp(token[0],"*ocreate") ||
+                      !strcmp(token[0],"*mcopy") || !strcmp(token[0],"*ocopy")))
+        return hd_dm_create_template(player,count,token);
     if (count > 0 && is_inspection(token[0])) return inspect_world(player,count,token);
     if (count>0 && (!strcmp(token[0],"*dm") || !strcmp(token[0],"*dmhelp") || !strcmp(token[0],"*dmcommands"))) {
         if (!hd_native_command_allowed(player,95)) return 0;
@@ -357,14 +418,17 @@ int dmcommands(creature *player, cmd *command)
         print(player->fd, "%s\nhstaff whoami | list\nhmoderate review <name> | announce | mute | unmute | kick\nstaffclan who | say <message>\n", hd_staff_badge(player));
         print(player->fd, "hbonus presets | start <preset> | start <xp|gold|both> <multiplier> <minutes> | stop\n");
         print(player->fd, "*expbonus <multiplier> <minutes> | *goldbonus <multiplier> <minutes>\n");
-        print(player->fd, "Your event limits: x1-x%d, 1-%d minutes.\n", rank == 3 ? 20 : rank == 2 ? 10 : 5, rank >= 2 ? 1440 : 60);
+        print(player->fd, "Your event limits: x1-x%d, 1-%d minutes.\n", rank >= 2 ? 20 : 5, rank >= 2 ? 1440 : 60);
     }
     if (hd_staff_can_read_game_log(player)) print(player->fd, "log [sessions|deaths] [1-30]\n");
-    if (rank >= 2) print(player->fd, "hstaff audit [name] | grant <name> <role> | revoke <name>\nhbuild info | hdm goto <room> | restore\n");
-    if (rank == 3) print(player->fd, "hbuild assign <name> <start> [count] | unassign <name> | ranges\nhdm bring <name> | restore <name>\n");
-    if (build == 1) print(player->fd, "BUILDING: hbuild mine | info | create | name | describe | link | unlink\nAliases: *rbuild | *rset | *rdescribe | *link | *blist\nOwners have full-world editing access\n");
+    if (hd_staff_can_audit(player)) print(player->fd,"hstaff audit [name]\n");
+    if (hd_staff_can_manage_ranges(player)) print(player->fd,"hbuild assign <name> <start> [count] | unassign <name> | ranges | mine\n");
+    if (rank >= 2) print(player->fd,"hstaff grant <name> <role> | revoke <name>\nhbuild info | hdm goto <room> | restore\nhdm bring <name> | restore <name>\n");
+    if (build == 1) print(player->fd, "BUILDING: hbuild mine | info | create | name | describe | link | unlink\nAliases: *rbuild | *rset | *rdescribe | *link | *blist | *rname | *runlink | *rtraffic | *rspawn | *rperm | *rrespawn | *rpermobj | *rorespawn | *rlevels | *rflagset | *xdoor | *xflagset\nAdmins and owners have full-world editing access\n");
     else if (build < 0) print(player->fd, "Builder assignments could not be verified. No editing powers are listed.\n");
-    if (player->class >= DM) print(player->fd,"LOCAL WORLD INSPECTION: *rcheck | *mcheck | *ocheck | *activec | *activeo\n");
+    if (player->class >= DM) print(player->fd,"LOCAL WORLD INSPECTION: *rcheck | *mcheck | *ocheck | *activec | *activeo | *rspawns | *mtemplate | *otemplate\n");
+    if (hd_native_command_allowed(player,264)) print(player->fd,"SAVED REFERENCE SEARCH: *mrefs | *orefs (50 records per page)\n");
+    if (hd_native_command_allowed(player,262)) print(player->fd,"TEMPLATE STATS: *mset | *oset (preview before apply)\nTEMPLATE CREATION: *mcreate | *ocreate | *mcopy | *ocopy\nTEMPLATE DETAILS: *mloot | *mdescribe | *odescribe | *mbehavior | *owearslot\n");
     if (player->class >= CARETAKER) print(player->fd, "NATIVE CLASS POWERS: dmcommands native [page]; help *<command>.\nLegacy target and named-operator restrictions still apply.\n");
     else print(player->fd, "Native * commands require the original caretaker/DM class. A staff role does not grant that class.\n");
     if (player->class >= CARETAKER || rank >= 1) catalog(player, 2, NULL, 0);

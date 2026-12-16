@@ -13,8 +13,8 @@
 extern void print(int fd, const char *format, ...);
 
 #define HD_LONG_MAX 2147483647L
-struct bonus_timer { int factor, role, warned; unsigned long until; };
-struct bonus_state { struct bonus_timer xp, gold; };
+struct bonus_timer { int factor, role, last_minutes; unsigned long until; };
+struct bonus_state { struct bonus_timer xp, gold; int upgrade; };
 static const struct bonus_timer idle = {1, 0, 0, 0};
 struct bonus_preset { const char *key, *title; int xp, gold, minutes; };
 static const struct bonus_preset presets[] = {
@@ -27,8 +27,7 @@ static int factor_limit(int role)
 {
     switch (role) {
     case HD_ROLE_MOD: case HD_ROLE_IMPLEMENTOR: return 5;
-    case HD_ROLE_ADMIN: return 10;
-    case HD_ROLE_OWNER: return 20;
+    case HD_ROLE_ADMIN: case HD_ROLE_OWNER: return 20;
     default: return 0;
     }
 }
@@ -56,20 +55,41 @@ static unsigned long event_time(void)
 extern int Tablesize;
 extern struct { creature *ply; iobuf *io; extra *extr; } Ply[PMAX];
 
-static int valid_timer(const struct bonus_timer *t)
+/* V1/V2 stored only a final-minute warning bit. V3 persists the lowest
+ * remaining-minute count already announced, for each independent timer. */
+static int valid_timer(const struct bonus_timer *t,int version)
 {
     return t->until ? t->until <= HD_LONG_MAX && t->factor >= 1 &&
-        t->factor <= factor_limit(t->role) && (t->warned == 0 || t->warned == 1)
-        : t->factor == 1 && !t->role && !t->warned;
+        t->factor <= factor_limit(t->role) &&
+        (version < 3 ? (t->last_minutes == 0 || t->last_minutes == 1) :
+            (t->last_minutes >= 1 && t->last_minutes <= 1440))
+        : t->factor == 1 && !t->role && !t->last_minutes;
+}
+static unsigned long minutes_left(const struct bonus_timer *t,unsigned long now)
+{
+    return t->until > now ? (t->until-now+59)/60 : 0;
+}
+static void upgrade_timer(struct bonus_timer *t,unsigned long now)
+{
+    unsigned long left;
+    int warned;
+    if (!t->until) return;
+    left=minutes_left(t,now);
+    warned=t->last_minutes;
+    if (!left) t->last_minutes=1;
+    else if (left==1 && !warned) t->last_minutes=2;
+    else if (warned) t->last_minutes=1;
+    else t->last_minutes=(int)(left>1440?1440:left);
 }
 
-static int load_bonus(struct bonus_state *s)
+static int load_bonus(struct bonus_state *s,unsigned long now)
 {
     int fd, version, ok = 0;
     FILE *file;
     char magic[24], extra;
     struct bonus_timer *x = &s->xp, *g = &s->gold;
     *x = *g = idle;
+    s->upgrade=0;
     fd = hd_staff_open_data("bonus.db");
     if (fd < 0) return fd == -1;
     file = fdopen(fd, "r");
@@ -78,16 +98,22 @@ static int load_bonus(struct bonus_state *s)
         if (version == 1 && fscanf(file, "%d %d %lu %d", &x->factor, &g->factor, &x->until, &x->role) == 4) {
             g->until = x->until;
             g->role = x->role;
-            ok = valid_timer(x) && valid_timer(g);
+            ok = valid_timer(x,version) && valid_timer(g,version);
             if (g->factor == 1) *g = idle;
             else if (x->factor == 1) *x = idle;
-        } else if (version == 2 && fscanf(file, "%d %lu %d %d %d %lu %d %d",
-                   &x->factor, &x->until, &x->role, &x->warned,
-                   &g->factor, &g->until, &g->role, &g->warned) == 8)
-            ok = valid_timer(x) && valid_timer(g);
+        } else if ((version == 2 || version == 3) && fscanf(file, "%d %lu %d %d %d %lu %d %d",
+                   &x->factor, &x->until, &x->role, &x->last_minutes,
+                   &g->factor, &g->until, &g->role, &g->last_minutes) == 8)
+            ok = valid_timer(x,version) && valid_timer(g,version);
     }
     ok = ok && fscanf(file, " %c", &extra) == EOF && !ferror(file);
-    return fclose(file) == 0 && ok;
+    ok = fclose(file) == 0 && ok;
+    if (ok && version < 3 && (x->until || g->until)) {
+        upgrade_timer(x,now);
+        upgrade_timer(g,now);
+        s->upgrade=1;
+    }
+    return ok;
 }
 
 static int save_bonus(const struct bonus_state *s)
@@ -97,13 +123,13 @@ static int save_bonus(const struct bonus_state *s)
     int size;
     if (!x->until && !g->until)
         size = snprintf(data, sizeof data, "HOLLOWDEEP_BONUS 1 1 1 0 0\n");
-    else size = snprintf(data, sizeof data, "HOLLOWDEEP_BONUS 2 %d %lu %d %d %d %lu %d %d\n",
-                         x->factor, x->until, x->role, x->warned,
-                         g->factor, g->until, g->role, g->warned);
+    else size = snprintf(data, sizeof data, "HOLLOWDEEP_BONUS 3 %d %lu %d %d %d %lu %d %d\n",
+                         x->factor, x->until, x->role, x->last_minutes,
+                         g->factor, g->until, g->role, g->last_minutes);
     return size > 0 && size < (int)sizeof data && hd_staff_write_data("bonus.db", data, (unsigned long)size);
 }
 
-enum notice { START, WARNING, END };
+enum notice { START, WARNING, END, COUNTDOWN };
 static void announce(int xp, enum notice type, int factor, int minutes)
 {
     int i;
@@ -113,10 +139,13 @@ static void announce(int xp, enum notice type, int factor, int minutes)
                  xp ? "bonus experience" : "goldbonus", minutes, minutes == 1 ? "" : "s");
     else if (type == WARNING)
         snprintf(text, sizeof text, "### Last minute of %s! ###", xp ? "experience bonus" : "goldbonus");
+    else if (type == COUNTDOWN)
+        snprintf(text, sizeof text, "### %dx %s: %d minutes remaining! ###",
+                 factor, xp ? "experience bonus" : "goldbonus", minutes);
     else snprintf(text, sizeof text, "### %s has ended. ###", xp ? "Experience bonus" : "Goldbonus");
     memset(border, '#', strlen(text));
     border[strlen(text)] = 0;
-    if (type == WARNING) snprintf(message, sizeof message, "%s", text);
+    if (type == WARNING || type == COUNTDOWN) snprintf(message, sizeof message, "%s", text);
     else snprintf(message, sizeof message, "%s\n%s\n%s", border, text, border);
     for (i = 0; i < Tablesize && i < PMAX; i++) {
         creature *who = Ply[i].ply;
@@ -131,13 +160,18 @@ static void announce(int xp, enum notice type, int factor, int minutes)
     }
 }
 
-/* Commit transitions before broadcasting so a restart cannot repeat a warning. */
+/* Commit transitions before broadcasting so reconnects and restarts do
+ * not repeat a minute. If a heartbeat is late, report only the current
+ * count, never a burst of stale notices. */
 static int advance(struct bonus_timer *t, unsigned long now)
 {
+    unsigned long left;
     if (!t->until) return 0;
-    if (now >= t->until) { *t = idle; return END; }
-    if (!t->warned && t->until - now <= 60) { t->warned = 1; return WARNING; }
-    return 0;
+    left=minutes_left(t,now);
+    if (!left) { *t = idle; return END; }
+    if (left >= (unsigned long)t->last_minutes) return 0;
+    t->last_minutes=(int)left;
+    return left==1 ? WARNING : COUNTDOWN;
 }
 
 void hd_bonus_tick(void)
@@ -145,24 +179,21 @@ void hd_bonus_tick(void)
     struct bonus_state s;
     unsigned long now = event_time();
     static int initialized;
-    int xp, gold;
-    if (!now || !load_bonus(&s)) return;
+    int xp, gold, changed;
+    if (!now || !load_bonus(&s,now)) return;
+    changed=s.upgrade;
     if (!initialized) {
-        initialized = 1;
-        /* Do not announce a historical event that ended while offline. */
-        if (s.xp.until <= now && s.gold.until <= now) {
-            if (s.xp.until || s.gold.until) {
-                s.xp = s.gold = idle;
-                save_bonus(&s);
-            }
-            return;
-        }
+        /* Clear expired offline timers individually, without announcing
+         * a historical end even when the other timer is still active. */
+        if (s.xp.until && s.xp.until<=now) { s.xp=idle; changed=1; }
+        if (s.gold.until && s.gold.until<=now) { s.gold=idle; changed=1; }
     }
     xp = advance(&s.xp, now);
     gold = advance(&s.gold, now);
-    if ((!xp && !gold) || !save_bonus(&s)) return;
-    if (gold) announce(0, gold, 0, 0);
-    if (xp) announce(1, xp, 0, 0);
+    if ((changed || xp || gold) && !save_bonus(&s)) return;
+    initialized=1;
+    if (gold) announce(0, gold, s.gold.factor, s.gold.last_minutes);
+    if (xp) announce(1, xp, s.xp.factor, s.xp.last_minutes);
 }
 
 static int integer(const char *text)
@@ -199,7 +230,7 @@ int hbonus(creature *player, cmd *command)
               F_ISSET(player, PNOBRD) ? " All broadcasts muted. Use clear nobroad to resume." : "");
         return 0;
     }
-    if (!now || !load_bonus(&state)) {
+    if (!now || !load_bonus(&state,now)) {
         print(player->fd, "Bonus event data is unavailable. Normal rewards remain in effect.\n"); return 0;
     }
     if (state.xp.until <= now) state.xp = idle;
@@ -230,8 +261,9 @@ int hbonus(creature *player, cmd *command)
     if (stop) {
         xp = (both || xp) && state.xp.until;
         gold = (both || gold) && state.gold.until;
-        if ((xp && hd_staff_rank(role) < hd_staff_rank(state.xp.role)) ||
-            (gold && hd_staff_rank(role) < hd_staff_rank(state.gold.role))) {
+        if (hd_staff_rank(role)<hd_staff_rank(HD_ROLE_ADMIN) &&
+            ((xp && hd_staff_rank(role) < hd_staff_rank(state.xp.role)) ||
+             (gold && hd_staff_rank(role) < hd_staff_rank(state.gold.role)))) {
             print(player->fd, "Only staff of the event creator's rank or higher may stop this event.\n"); return 0;
         }
         snprintf(value, sizeof value, "%s", both ? "stop" : !strcmp(verb, "*expbonus") ? "stopxp" : "stopgold");
@@ -262,7 +294,7 @@ int hbonus(creature *player, cmd *command)
     }
     if (!hd_staff_authorize_action(player, role, "eventtry", player->name, value)) return 0;
     {
-        struct bonus_timer t = {factor, role, minutes == 1, now + (unsigned long)minutes * 60};
+        struct bonus_timer t = {factor, role, minutes, now + (unsigned long)minutes * 60};
         if (xp) state.xp = stop ? idle : t;
         if (gold) state.gold = stop ? idle : t;
     }
@@ -273,7 +305,7 @@ int hbonus(creature *player, cmd *command)
     else if (!quick) print(player->fd, "Bonus event started: XP x%d, gold x%d, %d minutes.\n", state.xp.factor, state.gold.factor, minutes);
     return 0;
 usage:
-    print(player->fd, "*expbonus <multiplier> <minutes> | *goldbonus <multiplier> <minutes>\nhbonus [status] | presets | start <preset> | start <xp|gold|both> <multiplier> <minutes> | stop\nModerators/Implementors: x1-x5, 1-60 minutes.\nAdmins: x1-x10, 1-1440 minutes. Owners: x1-x20, 1-1440 minutes.\n");
+    print(player->fd, "*expbonus <multiplier> <minutes> | *goldbonus <multiplier> <minutes>\nhbonus [status] | presets | start <preset> | start <xp|gold|both> <multiplier> <minutes> | stop\nModerators/Implementors: x1-x5, 1-60 minutes.\nAdmins/Owners: x1-x20, 1-1440 minutes.\n");
     return 0;
 }
 
@@ -283,7 +315,7 @@ static long reward(long base, long current, int xp)
     unsigned long now = event_time();
     long factor = 1, available;
     if (base <= 0 || current < 0 || current >= HD_LONG_MAX) return 0;
-    if (now && load_bonus(&state)) {
+    if (now && load_bonus(&state,now)) {
         const struct bonus_timer *t = xp ? &state.xp : &state.gold;
         if (t->until > now) factor = t->factor;
     }

@@ -22,7 +22,10 @@ commands = [(name, number) for name, number in commands if number != '0']
 spells = re.findall(r'\{\s*"([^"]+)"\s*,\s*(S[A-Z0-9_]+)\s*,', global_c.split('spllist[] = {', 1)[1].split('};', 1)[0])
 assert commands and spells
 for name, number in commands:
-    assert (source.parent / 'help' / f'help.{number}').is_file(), f'Missing help for {name}'
+    page = source.parent / 'help' / f'help.{number}'
+    assert page.is_file() and page.stat().st_size, f'Missing or empty help for {name}'
+    if name.startswith('*') and number in {'89','92','94','95','261','262','263','264'}:
+        assert re.search(r'(?<![\w*])' + re.escape(name) + r'(?![\w-])', page.read_text()), f'Missing command-level help for {name}'
 with tempfile.TemporaryDirectory(prefix='hollowdeep-help-test-') as temporary:
     work = Path(temporary)
     shutil.copytree(source.parent / 'help', work / 'help')
