@@ -53,7 +53,7 @@ def run(c,receipt_uid=0,receipt_gid=None):
             for target in c['allowlist']:
                 try:
                     data,s=regular_bytes(hf,target,65536)
-                    if not s.st_mode&0o7022 and s.st_nlink==1:targets[target]=digest(data)
+                    if not s.st_mode&0o7022 and s.st_nlink==1 and (c.get('live_owner') is None or (s.st_uid,s.st_gid)==c['live_owner']):targets[target]=digest(data)
                 except (OSError,ValueError):continue
         write('catalog.json',{'enabled':c.get('enabled') is True,'updated_at':int(time.time()),'targets':targets})
     try:
@@ -94,9 +94,9 @@ def run(c,receipt_uid=0,receipt_gid=None):
                     receipt=json.loads(raw)
                 write(pending,context)
                 if action=='publish':
-                    result=publish_one(c['help_directory'],c['staging_directory'],c['backup_directory'],request,set(c['allowlist']))
+                    result=publish_one(c['help_directory'],c['staging_directory'],c['backup_directory'],request,set(c['allowlist']),c.get('live_owner'))
                 else:
-                    result=rollback_one(c['help_directory'],c['backup_directory'],request,receipt,set(c['allowlist']))
+                    result=rollback_one(c['help_directory'],c['backup_directory'],request,receipt,set(c['allowlist']),c.get('live_owner'))
             except (ValueError,KeyError,TypeError,UnicodeError,FileNotFoundError):result={'status':'rejected','message':'Independent validation, approval binding or live baseline check failed.'}
             except (OSError,RuntimeError):result={'status':'needs-review','message':'Protected file operation failed. Operator must inspect live checksum and backup.'}
             write(name,{**context,**result,'completed':now()})
