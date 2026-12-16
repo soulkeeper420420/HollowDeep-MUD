@@ -11,13 +11,14 @@ class ControllerTests(unittest.TestCase):
  def test_upload_and_gate(self):
     with tempfile.TemporaryDirectory() as tmp:
         root=Path(tmp);web=root/'web';web.mkdir();private=root/'private';private.mkdir()
-        for n in ('staging','requests','results','help','backups','sandbox-inbox','sandbox-state'):(private/n).mkdir()
+        for n in ('staging','requests','results','help','backups','sandbox-inbox','sandbox-state','recovery-inbox','recovery-state'):(private/n).mkdir()
         target=private/'help/help.242';target.write_bytes(b'Old help\n')
         oldsha=digest(target.read_bytes());newsha=digest(b'good\n')
         cfg={**{k:private/n for k,n in [('help_directory','help'),('staging_directory','staging'),('requests_directory','requests'),('results_directory','results'),('backup_directory','backups')]},'enabled':True,'allowlist':['help.242']}
         fixture=root/'bootstrap.php';fixture.write_text("""<?php session_start(); function require_admin(){if(($_SERVER['HTTP_X_TEST_ROLE']??'')!=='admin'){header('Location: /login',true,303);exit;}}""")
         src=(HERE/'release-studio.php').read_text().replace("'/var/www/hollowdeep/app/hollowdeep_v2/bootstrap.php'",repr(str(fixture))).replace("'/var/www/hollowdeep/app/hollowdeep-release-studio/'",repr(str(private)+'/'))
         src=src.replace("'/var/lib/hollowdeep-worldtest-inbox'",repr(str(private/'sandbox-inbox'))).replace("'/var/lib/hollowdeep-worldtest'",repr(str(private/'sandbox-state')))
+        src=src.replace("'/var/lib/hollowdeep-recovery-inbox'",repr(str(private/'recovery-inbox'))).replace("'/var/lib/hollowdeep-recovery'",repr(str(private/'recovery-state')))
         (web/'release-studio.php').write_text(src)
         for n in ('validator.py','studio.css','native_validator.py','native_catalog.py','world_baseline.py','world_preview.py','world-review-template.json'):(private/n).write_bytes((HERE/n).read_bytes())
         (private/'native-layout.json').write_text(json.dumps(fixture_layout()))
@@ -59,7 +60,7 @@ class ControllerTests(unittest.TestCase):
                 except OSError:time.sleep(.05)
             else:self.fail('Fixture did not start')
             for role in ('player','mod','implementor'):
-                for q in ('','?view=uploads','?view=editor','?view=publishing','?view=native','?view=preview','?template=world-review','?asset=css','?download='+'a'*32):self.assertEqual(request(q,role=role)[0],303)
+                for q in ('','?view=uploads','?view=editor','?view=publishing','?view=native','?view=preview','?view=recovery','?template=world-review','?asset=css','?download='+'a'*32):self.assertEqual(request(q,role=role)[0],303)
             code,h,html=request();self.assertEqual(code,200);self.assertIn(b'Uploads &amp; Validation</a>',html);self.assertIn(b'name="action" value="upload"',html);self.assertNotIn(b'Publication status',html)
             pub=request('?view=publishing')[2];self.assertIn(b'Live publishing is disabled',pub);self.assertNotIn(b'name="action" value="upload"',pub);self.assertEqual(request('?view=other')[0],404);self.assertEqual(request('?view[]=uploads')[0],404);self.assertEqual(request('?view=uploads&a=1')[0],404)
             token=re.search(rb'name="csrf" value="([a-f0-9]+)"',html).group(1).decode()
@@ -161,6 +162,36 @@ class ControllerTests(unittest.TestCase):
             receipt={'status':'passed','sha256':native_meta['sha256'],'passed':1,'required':1,'attempted':1,'empty_tables':0,'validation_warnings':0,'probe_sha256':'e'*64,'checks':[{'kind':'r','id':2,'status':'passed'}]}
             (private/'sandbox-state'/(native_meta['id']+'.json')).write_text(json.dumps(receipt))
             html=request('?view=sandbox')[2];self.assertIn(b'1 passed / 1 required',html);self.assertNotIn(b'Request publication',html)
+            # Recovery gate: private, Admin/CSRF guarded, checksum-bound and no restore action.
+            def recovery(fields,role='admin'):
+                return request('?view=recovery',method='POST',role=role,body=urllib.parse.urlencode({'csrf':token,'id':native_meta['id'],**fields}),ctype='application/x-www-form-urlencoded')
+            plan_req={'action':'recovery_plan'}
+            self.assertIn(b'Recovery worker offline',request('?view=recovery')[2])
+            self.assertEqual(recovery(plan_req)[0],503)
+            recovery_catalog={**sandbox_catalog,'schema':'hollowdeep-world-recovery-v1'}
+            (private/'recovery-state/catalog.json').write_text(json.dumps(recovery_catalog))
+            self.assertEqual(recovery(plan_req)[0],409)
+            receipt.update(schema='hollowdeep-world-test-receipt-v1',publication_class='review-only',id=native_meta['id'],engine_commit='a'*40,layout_sha256='d'*64)
+            (private/'sandbox-state'/(native_meta['id']+'.json')).write_text(json.dumps(receipt))
+            self.assertEqual(recovery(plan_req,'mod')[0],303)
+            self.assertEqual(recovery({**plan_req,'csrf':'bad'})[0],403)
+            self.assertEqual(recovery({**plan_req,'id':'../players'})[0],400)
+            self.assertEqual(recovery(plan_req)[0],303)
+            self.assertEqual(recovery(plan_req)[0],409)
+            rq=next((private/'recovery-inbox').glob('*.json'));rqdoc=json.loads(rq.read_text());pid=rqdoc['id']
+            self.assertEqual(rqdoc['sha256'],native_meta['sha256'])
+            plan={'artifact':native_meta['id'],'sha256':native_meta['sha256'],'expires_at':int(time.time())+120,'rows':[{'path':'rooms/r00002','operation':'new','live_sha256':None,'candidate_sha256':native_meta['sha256']}]}
+            rr={'schema':'hollowdeep-world-recovery-receipt-v1','id':pid,'status':'planned','plan':plan,'plan_sha256':'f'*64}
+            rp=private/'recovery-state'/(pid+'.json');rp.write_text(json.dumps(rr))
+            recovery_html=request('?view=recovery')[2];self.assertIn(b'Approve private backup and rehearsal',recovery_html);self.assertIn(b'rooms/r00002',recovery_html);self.assertNotIn(b'Request publication',recovery_html)
+            backup={'action':'recovery_backup','plan_id':pid,'plan_sha256':'f'*64,'confirm':'BACKUP '+pid[:8]}
+            self.assertEqual(recovery({**backup,'confirm':'wrong'})[0],400)
+            self.assertEqual(recovery({**backup,'plan_sha256':'c'*64})[0],409)
+            rr['plan']['expires_at']=1;rp.write_text(json.dumps(rr));self.assertEqual(recovery(backup)[0],409)
+            rr['plan']['expires_at']=int(time.time())+120;rp.write_text(json.dumps(rr))
+            self.assertEqual(recovery(backup,'mod')[0],303)
+            self.assertEqual(recovery(backup)[0],303);self.assertEqual(recovery(backup)[0],409)
+            self.assertEqual(recovery({'action':'restore'})[0],400)
             baseline.unlink()
             self.assertIn(b'No fresh, compatible private preview baseline',preview(native_meta['id'])[2])
 
