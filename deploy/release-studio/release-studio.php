@@ -58,6 +58,23 @@ function help_draft(string $base,string $id):array{
     return [$m,$data];
 }
 function native_kind(string $kind):bool{return in_array($kind,['native-room','native-monsters','native-items','native-bundle','world-review'],true);}
+function preview_kind($kind):bool{return is_string($kind)&&in_array($kind,['native-room','native-monsters','native-items','native-bundle'],true);}
+function world_preview(string $base,string $id):array{
+    if(!is_id($id))fail(400,'Invalid staged artifact');
+    $dir=$base.'staging/'.$id;$payload=$dir.'/payload';$m=read_meta($dir.'/meta.json');
+    if(is_link($dir)||is_link($payload)||!is_file($payload)||filesize($payload)>15000000||
+       ($m['id']??null)!==$id||($m['valid']??null)!==true||($m['publication_class']??null)!=='review-only'||
+       !preview_kind($m['kind']??null)||!is_digest($m['sha256']??null)||!is_string($m['target']??null)||strlen($m['target'])>20)fail(400,'Choose a validated native binary or bundle');
+    if(!function_exists('proc_open'))fail(503,'World preview unavailable');
+    $proc=proc_open(['/usr/bin/timeout','30s','/usr/bin/python3','-I','-B',$base.'world_preview.py',$m['kind'],$payload,'--target='.$m['target'],'--sha256='.$m['sha256']],
+        [0=>['file','/dev/null','r'],1=>['pipe','w'],2=>['file','/dev/null','w']],$pipes);
+    if(!is_resource($proc))fail(503,'World preview unavailable');
+    $raw=stream_get_contents($pipes[1],200001);fclose($pipes[1]);$exit=proc_close($proc);
+    $r=is_string($raw)&&strlen($raw)<=200000?json_decode($raw,true,64):null;
+    if(!is_array($r)||($r['publication_class']??null)!=='review-only')return ['valid'=>false,'error'=>'World preview unavailable'];
+    if($exit!==0&&($r['valid']??null)!==false)return ['valid'=>false,'error'=>'World preview unavailable'];
+    return $r;
+}
 function stage_artifact(string $base,string $kind,string $target,string $filename,int $size,?string $upload,?string $text,?string $parent=null):string{
     if(!function_exists('proc_open'))fail(503,'Validator unavailable');
     $lock=fopen($base.'staging/lock','c');
@@ -102,9 +119,9 @@ if(isset($_GET['download'])){
     if($method==='GET')readfile($p);exit;
 }
 $view=$_GET['view']??'uploads';$draft=$_GET['draft']??null;
-if(!is_string($view)||!in_array($view,['uploads','editor','publishing','native'],true)||array_diff(array_keys($_GET),['view','draft'])||
+if(!is_string($view)||!in_array($view,['uploads','editor','publishing','native','preview'],true)||array_diff(array_keys($_GET),['view','draft'])||
    ($_GET!==[]&&!isset($_GET['view']))||(array_key_exists('draft',$_GET)&&($view!=='editor'||!is_id($draft)||$method==='POST')))fail(404,'Unknown request');
-$editMeta=[];$editText='';
+$editMeta=[];$editText='';$previewResult=null;$previewId='';
 if($draft!==null)[$editMeta,$editText]=help_draft($base,$draft);
 $catalog=read_meta($base.'results/catalog.json');$active=catalog_active($catalog);
 $kinds=['help'=>'Command help text','spell-help'=>'Spell help text','json'=>'JSON draft / manifest','csv'=>'CSV draft','xlsx'=>'Excel workbook','zip'=>'ZIP package','source-text'=>'Source text (review only)'];
@@ -112,7 +129,10 @@ $nativeKinds=['native-room'=>'Native room record','native-monsters'=>'Native mon
 if($method==='POST'){
     if(!is_string($_POST['csrf']??null)||!hash_equals($csrf,$_POST['csrf']))fail(403,'Invalid request token');
     $action=$_POST['action']??null;
-    if($action==='upload'){
+    if($action==='world_preview'){
+        if($view!=='preview'||!is_id($_POST['id']??null))fail(400,'Choose a validated native artifact');
+        $previewId=$_POST['id'];$previewResult=world_preview($base,$previewId);
+    }elseif($action==='upload'){
         $kind=$_POST['kind']??null;$target=$_POST['target']??'';$f=$_FILES['file']??null;
         if(!is_string($kind)||!isset($kinds[$kind])&&!isset($nativeKinds[$kind])||!is_string($target)||strlen($target)>20||!is_array($f)||($f['error']??1)!==UPLOAD_ERR_OK||
            !is_string($f['tmp_name']??null)||!is_uploaded_file($f['tmp_name'])||($f['size']??0)<=0||$f['size']>15000000)fail(400,'Choose a supported file up to 15 MB');
@@ -144,7 +164,7 @@ if($method==='POST'){
         if($confirm!=='ROLLBACK '.$r['target'])fail(400,'Type the exact rollback confirmation');
         queue_release($base,['action'=>'rollback','id'=>rollback_id($release),'release_id'=>$release,'target'=>$r['target'],'sha256'=>$r['previous_sha256'],'expected_sha256'=>$expected,'note'=>trim($note),'requested'=>gmdate('c')]);
     }else fail(400,'Unknown action');
-    header('Location: /admin/release-studio.php?view='.(in_array($action,['upload','save_help'],true)?'uploads':'publishing'),true,303);exit;
+    if($action!=='world_preview'){header('Location: /admin/release-studio.php?view='.(in_array($action,['upload','save_help'],true)?'uploads':'publishing'),true,303);exit;}
 }
 header('Content-Type: text/html; charset=utf-8');if($method==='HEAD')exit;
 $rows=[];foreach(glob($base.'staging/*',GLOB_ONLYDIR)?:[] as $path){$id=basename($path);if(preg_match('/\A[a-f0-9]{32}\z/',$id)&&!is_link($path)){$m=read_meta($path.'/meta.json');if($m)$rows[]=$m;}}
@@ -152,7 +172,7 @@ usort($rows,fn($a,$b)=>strcmp((string)$b['uploaded'],(string)$a['uploaded']));$r
 ?>
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Release Studio | HollowDeep MUD</title><link rel="stylesheet" href="?asset=css"></head><body>
 <header><nav><a href="/admin/dashboard.php">Admin Control Center</a><a href="/admin/content-workbench.php">Content Workbench</a><a href="/admin/staff-tools.php">Staff Operations</a></nav><h1>Release Studio</h1><p>Private staging, validation and controlled publishing. Uploaded files never execute.</p></header>
-<main><nav class="studio-tabs" aria-label="Release Studio sections"><a href="?view=uploads"<?=($view==='uploads'?' aria-current="page"':'')?>>Uploads &amp; Validation</a><a href="?view=native"<?=($view==='native'?' aria-current="page"':'')?>>Native Game Files</a><a href="?view=editor"<?=($view==='editor'?' aria-current="page"':'')?>>Help Editor</a><a href="?view=publishing"<?=($view==='publishing'?' aria-current="page"':'')?>>Publishing</a></nav>
+<main><nav class="studio-tabs" aria-label="Release Studio sections"><a href="?view=uploads"<?=($view==='uploads'?' aria-current="page"':'')?>>Uploads &amp; Validation</a><a href="?view=native"<?=($view==='native'?' aria-current="page"':'')?>>Native Game Files</a><a href="?view=preview"<?=($view==='preview'?' aria-current="page"':'')?>>World Change Preview</a><a href="?view=editor"<?=($view==='editor'?' aria-current="page"':'')?>>Help Editor</a><a href="?view=publishing"<?=($view==='publishing'?' aria-current="page"':'')?>>Publishing</a></nav>
 <?php if($view==='uploads'):?><section><h2>Upload and validate</h2><p>Only numbered help text can become a direct publication candidate. Other uploads need content-specific review, tests or builds before release.</p>
 <form method="post" enctype="multipart/form-data"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="upload">
 <label>File type<select name="kind"><?php foreach($kinds as $k=>$v):?><option value="<?=h($k)?>"><?=h($v)?></option><?php endforeach;?></select></label>
@@ -164,6 +184,20 @@ usort($rows,fn($a,$b)=>strcmp((string)$b['uploaded'],(string)$a['uploaded']));$r
 <label>Record target (single binary records only)<input name="target" placeholder="r02034, m08, or o08" maxlength="20"></label>
 <label>File (up to 15 MB)<input type="file" name="file" required></label><button type="submit">Validate native file</button></form>
 <details><summary>Supported formats and planning schema</summary><p>ZIP members: rooms/rNNNNN, objmon/mNN, objmon/oNN and world-review.json. No extraction, scripts, directories or nested archives.</p><p>JSON: schema hollowdeep-world-review-v1; arrays for rooms, monsters, items, spells, spawns, loot, quests and merchants; each row has a numeric ID. Spell status: live, planned or unlocated; acquisition references use room_id, scroll_id, merchant_id, quest_id or monster_id. External IDs are declarations; only supplied records or recent catalog matches are confirmed. Spell, quest and merchant IDs are not covered by the live ID catalog.</p><p><a href="?template=world-review">Download world review JSON template</a></p></details></section>
+<?php elseif($view==='preview'):?><section><h2>World Change Preview</h2><p>Compare a validated native file with the recent private selected-field baseline. Only numeric exits, spawn IDs, monster statistics, carry IDs, item statistics and scroll references are compared. Unchanged selected fields do not imply identical binary files. This is review-only.</p>
+<form method="post" action="?view=preview"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="world_preview"><label>Validated native artifact<select name="id" required><option value="">Select staged native file</option><?php foreach($rows as $m):if(($m['valid']??null)!==true||($m['publication_class']??null)!=='review-only'||!preview_kind($m['kind']??null)||!is_id($m['id']??null))continue;?><option value="<?=h($m['id'])?>"<?=$previewId===$m['id']?' selected':''?>><?=h((string)($m['filename']??'Native package'))?> · <?=h((string)($m['target']??''))?> · <?=h((string)($m['uploaded']??''))?></option><?php endforeach;?></select></label><button type="submit">Compare staged with live baseline</button></form>
+<p>Omitted rooms are never treated as deletions. A replacement table can omit existing occupied slots; those are proposed removals, not live changes. Planning JSON is never treated as a binary change.</p></section>
+<?php if(is_array($previewResult)):?><section><h2>Comparison result</h2><?php if(empty($previewResult['valid'])):?><p class="error"><?=h((string)($previewResult['error']??'World preview unavailable'))?></p><?php foreach(($previewResult['errors']??[]) as $err):?><p><?=h((string)$err)?></p><?php endforeach;?><?php else:?>
+<p>Review only · Baseline time <?=h(gmdate('Y-m-d H:i:s',(int)$previewResult['baseline_generated_at']))?> UTC · No publishing approval</p>
+<?php $skips=array_sum($previewResult['skipped_files']??[]);$unknown=array_sum($previewResult['unknown_slots']??[]);if($skips||$unknown):?><p class="error">Partial baseline: <?=h((string)$skips)?> unsupported files, <?=h((string)$unknown)?> unsupported occupied slots. Reverse-dependency coverage is incomplete. Missing records are not proof of absence.</p><?php endif;?>
+<div class="table-wrap"><table><thead><tr><th>Records</th><th>Added candidates</th><th>Changed</th><th>Proposed removals</th><th>Unverified</th><th>Same selected fields</th></tr></thead><tbody><?php foreach(['rooms','monsters','items'] as $k):$sum=$previewResult['summary'][$k]??[];?><tr><th><?=h(ucfirst($k))?></th><?php foreach(['added','changed','removed','unverified','same_selected'] as $status):?><td><?=h((string)($sum[$status]??0))?></td><?php endforeach;?></tr><?php endforeach;?></tbody></table></div>
+<?php if(!empty($previewResult['unverified_groups'])):?><p class="error"><?=h((string)$previewResult['unverified_groups'])?> supplied table groups have an unsupported live baseline; removals cannot be determined for those groups.</p><?php endif;?>
+<h3>Selected field changes</h3><p>Showing <?=h((string)$previewResult['detail_shown'])?> of <?=h((string)$previewResult['detail_total'])?> differing or unverified records. Lists longer than 20 entries are abbreviated.</p>
+<?php foreach(($previewResult['rows']??[]) as $row):?><details><summary><?=h(ucfirst((string)$row['section']))?> #<?=h((string)$row['id'])?> · <?=h(str_replace('_',' ',(string)$row['status']))?></summary><?php if(!$row['fields']):?><p>No comparable selected fields.</p><?php else:?><div class="table-wrap"><table><thead><tr><th>Selected field</th><th>Live baseline</th><th>Staged</th></tr></thead><tbody><?php foreach($row['fields'] as $f):?><tr><th><?=h(str_replace('_',' ',(string)$f['field']))?></th><td><?=h((string)$f['before'])?></td><td><?=h((string)$f['after'])?></td></tr><?php endforeach;?></tbody></table></div><?php endif;?></details><?php endforeach;?>
+<h3>Reverse dependency warnings</h3><p><?=h((string)$previewResult['impact_total'])?> known references would point to proposed removed IDs if these tables replaced live files. This checks selected exits, room spawn references, monster carry, and item scroll references, not complete quest, merchant, loot or player data.</p><?php if(!empty($previewResult['impacts'])):?><ul><?php foreach($previewResult['impacts'] as $impact):?><li><?=h((string)$impact['from_section'])?> #<?=h((string)$impact['from_id'])?> · <?=h(str_replace('_',' ',(string)$impact['field']))?> → <?=h((string)$impact['to_section'])?> #<?=h((string)$impact['to_id'])?></li><?php endforeach;?></ul><?php endif;?>
+<?php if(!empty($previewResult['manifest_planning_only'])):?><p>The bundle includes planning JSON; those declarations do not count as binary additions or removals.</p><?php endif;?>
+<?php if(!empty($previewResult['warnings'])):?><details><summary>Native validation reference warnings</summary><ul><?php foreach($previewResult['warnings'] as $warning):?><li><?=h((string)$warning)?></li><?php endforeach;?></ul></details><?php endif;?>
+<?php endif;?></section><?php endif;?>
 <?php elseif($view==='editor'):?><section><h2><?=$draft===null?'Create help draft':'Revise staged help draft'?></h2>
 <p>Write command or spell help directly in your browser. Saving creates a new private staged file and runs the same validator as an upload. It does not publish anything.</p>
 <?php if($draft!==null):?><p>Based on draft <code><?=h($draft)?></code>. The original stays unchanged. <a href="?view=editor">Create a new draft instead</a></p><?php endif;?>
@@ -174,13 +208,13 @@ usort($rows,fn($a,$b)=>strcmp((string)$b['uploaded'],(string)$a['uploaded']));$r
 <?=h($editText)?></textarea></label>
 <button type="submit">Save draft &amp; validate</button></form></section>
 <?php else:?><section><h2>Publication status</h2><p><?=$active?'Controlled help publishing is enabled for the operator-approved targets.':'Live publishing is disabled or the operator-controlled worker is offline. A fresh worker catalog and allowlist are required.'?></p><?php if($active):?><h3>Approved live targets</h3><dl><?php foreach($catalog['targets'] as $t=>$hash):if(!is_target($t)||!is_digest($hash))continue;?><dt><?=h($t)?></dt><dd><code><?=h($hash)?></code></dd><?php endforeach;?></dl><?php endif;?><p><a href="?view=uploads">Upload and validate a file</a> before requesting publication.</p></section><?php endif;?>
-<?php if($view!=='editor'):?>
+<?php if(!in_array($view,['editor','preview'],true)):?>
 <?php if($view==='native')$rows=array_values(array_filter($rows,fn($m)=>native_kind((string)($m['kind']??''))));
 if($view==='uploads')$rows=array_values(array_filter($rows,fn($m)=>!native_kind((string)($m['kind']??''))));
 if($view==='publishing')$rows=array_values(array_filter($rows,fn($m)=>!empty($m['valid'])&&($m['publication_class']??'')==='existing-help-text'));?>
 <section><h2><?=$view==='uploads'?'Staged files':($view==='native'?'Native validation results':'Publication candidates')?></h2><div class="cards"><?php foreach($rows as $m):$id=(string)$m['id'];$result=read_meta($base.'results/'.$id.'.json');$q=read_meta($base.'requests/'.$id.'.json');$target=(string)($m['target']??'');$expected=$catalog['targets'][$target]??null;?>
 <article><h3><?=h((string)$m['filename'])?></h3><p><?=h((string)$m['kind'])?> · <?=h((string)$m['uploaded'])?></p>
-<p><a href="?download=<?=h($id)?>">Download staged file</a><?php if(!empty($m['valid'])&&($m['publication_class']??'')==='existing-help-text'):?> · <a href="?view=editor&amp;draft=<?=h($id)?>">Edit as new draft</a><?php endif;?></p>
+<p><a href="?download=<?=h($id)?>">Download staged file</a><?php if(!empty($m['valid'])&&($m['publication_class']??'')==='review-only'&&preview_kind($m['kind']??null)):?> · <a href="?view=preview">Compare world changes</a><?php endif;?><?php if(!empty($m['valid'])&&($m['publication_class']??'')==='existing-help-text'):?> · <a href="?view=editor&amp;draft=<?=h($id)?>">Edit as new draft</a><?php endif;?></p>
 <?php if(is_id($m['parent_id']??null)):?><p>Revision of <a href="?view=editor&amp;draft=<?=h($m['parent_id'])?>"><?=h($m['parent_id'])?></a></p><?php endif;?>
 <p class="<?=empty($m['valid'])?'error':'ok'?>"><?=empty($m['valid'])?'Rejected: '.h((string)($m['error']??'Validation failed')):'Validated for '.h((string)$m['publication_class'])?></p>
 <?php if($view==='native'):?><p>Review only. Errors: <?=h((string)($m['error_count']??0))?> · Warnings: <?=h((string)($m['warning_count']??0))?></p>

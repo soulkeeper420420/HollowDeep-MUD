@@ -1,0 +1,40 @@
+[Unit]
+Description=Refresh private HollowDeep selected-field world preview baseline
+ConditionPathIsDirectory=/srv/hollowdeep/world/rooms
+ConditionPathIsDirectory=/srv/hollowdeep/world/objmon
+[Service]
+Type=oneshot
+User=hollowdeep
+Group=www-data
+SupplementaryGroups=hollowdeep
+UMask=0027
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/hollowdeep-world-preview/world_baseline.py --rooms /srv/hollowdeep/world/rooms --objmon /srv/hollowdeep/world/objmon --layout /usr/local/lib/hollowdeep-world-preview/native-layout.json --output /var/lib/hollowdeep-world-preview/baseline.json
+# Mount an empty private filesystem over the production root, then expose only the two read-only native directories.
+TemporaryFileSystem=/srv/hollowdeep:ro
+BindReadOnlyPaths=/srv/hollowdeep/world/rooms
+BindReadOnlyPaths=/srv/hollowdeep/world/objmon
+InaccessiblePaths=/var/www/hollowdeep
+StateDirectory=hollowdeep-world-preview
+StateDirectoryMode=0750
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+PrivateNetwork=true
+NoNewPrivileges=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ProtectKernelLogs=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+LockPersonality=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_UNIX
+TimeoutStartSec=60
+Nice=10
+IOSchedulingClass=idle
+MemoryMax=128M
+TasksMax=16
