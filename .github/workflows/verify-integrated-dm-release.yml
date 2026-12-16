@@ -27,8 +27,8 @@ jobs:
         run: |
           set -euo pipefail
           cd "$GITHUB_WORKSPACE"
-          git merge-base --is-ancestor "ad4c4d52f64b180713a1e64338a98aecb71c7888" HEAD
-          test -z "$(git diff --name-only ad4c4d52f64b180713a1e64338a98aecb71c7888 HEAD -- engine server deploy private)"
+          git merge-base --is-ancestor "220e1b762e9682768d7dab50b3eeb6fa6b9fcbf1" HEAD
+          test -z "$(git diff --name-only 220e1b762e9682768d7dab50b3eeb6fa6b9fcbf1 HEAD -- engine server deploy private)"
           test -z "$(git status --porcelain)"
           kit=private/workshop-files/hollowdeep-server-kit.tar.gz
           old_sha=43a9637550615557c968450021489bc81cd1154a824ec9a4522fd662d45fb935
@@ -192,13 +192,14 @@ jobs:
           python3 -B deploy/test_fatal_hit.py
           PYTHONPATH=deploy python3 -B -c 'import fatal_hit, pathlib, sys; fatal_hit.regression(pathlib.Path(sys.argv[1]).read_text(encoding="latin1"), flags=("-m32",))' "$RUNNER_TEMP/hollowdeep-world/src_3.00/combat.c"
           python3 engine/manage.py build --work "$RUNNER_TEMP/hollowdeep-world"
+      - name: Verify signed XP report on portable and private-native interfaces
+        run: CC="$RUNNER_TEMP/gcc32" python3 engine/tests/test_extensions.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
       - name: Exercise native behavior with 32-bit types
         run: |
           CC="$RUNNER_TEMP/gcc32" python3 engine/tests/test_game_commands.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
           CC="$RUNNER_TEMP/gcc32" python3 engine/tests/test_artifact_night.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
           CC="$RUNNER_TEMP/gcc32" python3 engine/tests/test_bounty.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
           CC="$RUNNER_TEMP/gcc32" python3 engine/tests/test_journal.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
-          CC="$RUNNER_TEMP/gcc32" python3 engine/tests/test_extensions.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
           CC="$RUNNER_TEMP/gcc32" python3 engine/tests/test_learning.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
           CC="$RUNNER_TEMP/gcc32" python3 engine/tests/test_remort.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
           CC="$RUNNER_TEMP/gcc32" python3 engine/tests/test_remort_store.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
