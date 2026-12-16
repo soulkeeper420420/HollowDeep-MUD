@@ -15,7 +15,9 @@ Start independent timers with *expbonus 2 2 and *goldbonus 2 2.
 The first number is the multiplier and the second is minutes.
 Use *expbonus stop or *goldbonus stop to end just one timer.
 Use hbonus stop to end both. Presets require both timers to be idle.
-Red means XP and yellow means gold. Watch for the last-minute warning.
+Red means XP and yellow means gold. Every minute, a short announcement
+shows the remaining time of each active bonus. The final minute and the
+end have their own notices. Independent timers count down separately.
 Example: hbonus start both 2 60
 Presets: lantern (double monster XP, 30 minutes), payday (double monster
 gold, 30 minutes), festival (double both, 20 minutes).
@@ -26,6 +28,8 @@ bank transfers, existing coins or manually assigned rewards. Coin piles
 already dropped keep their value after the event ends. Bonuses never stack.
 
 Events survive restarts and expire automatically using the saved end time.
+Countdown progress is saved before announcing. Restarts and delayed ticks
+skip old notices rather than repeating a backlog.
 Starting and stopping are announced and audited. Corrupt event storage uses
 normal rewards and refuses management until repaired; it never boosts them.
 Use ordinary save/quit to retain earned rewards. Training rules still apply.
