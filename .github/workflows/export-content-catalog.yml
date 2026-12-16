@@ -1,0 +1,31 @@
+name: Export editable game content workbench
+on:
+  push:
+    branches: [tools/editable-content-catalog]
+    paths: ['tools/export-content-catalog.py', '.github/workflows/export-content-catalog.yml']
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install spreadsheet writer
+        run: python -m pip install openpyxl==3.1.5
+      - name: Extract public stock templates and committed custom definitions
+        run: |
+          python tools/export-content-catalog.py 726e9e643530625b3c4c29938633a42342699e25 catalog-output
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HollowDeep-Content-Workbench
+          path: |
+            catalog-output/HollowDeep_Content_Workbench.xlsx
+            catalog-output/catalog-data.json
+          retention-days: 30
+          if-no-files-found: error
