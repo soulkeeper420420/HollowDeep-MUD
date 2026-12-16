@@ -213,7 +213,7 @@ int hd_game_log(creature *player, cmd *command)
     char verb[25], filter[25], count_text[25], extra, stamp[32];
     int words, count, i, printed = 0, limit = LOG_DEFAULT, mode = 0;
     if (!hd_staff_can_read_game_log(player)) {
-        print(player->fd, "Admin or moderator permission required.\n");
+        print(player->fd, "Staff permission required for game log review.\n");
         return 0;
     }
     if (strnlen(command->fullstr, sizeof(command->fullstr)) == sizeof(command->fullstr)) goto usage;
