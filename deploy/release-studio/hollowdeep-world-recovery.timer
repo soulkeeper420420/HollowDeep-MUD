@@ -1,0 +1,9 @@
+[Unit]
+Description=Check private HollowDeep recovery queue
+[Timer]
+OnBootSec=30s
+OnUnitInactiveSec=30s
+AccuracySec=5s
+Unit=hollowdeep-world-recovery.service
+[Install]
+WantedBy=timers.target

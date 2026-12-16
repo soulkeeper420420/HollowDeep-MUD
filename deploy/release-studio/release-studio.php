@@ -8,6 +8,7 @@ header('Referrer-Policy: same-origin');
 header("Content-Security-Policy: default-src 'none'; style-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
 $base='/var/www/hollowdeep/app/hollowdeep-release-studio/';
 $sandboxInbox='/var/lib/hollowdeep-worldtest-inbox';$sandboxState='/var/lib/hollowdeep-worldtest';
+$recoveryInbox='/var/lib/hollowdeep-recovery-inbox';$recoveryState='/var/lib/hollowdeep-recovery';
 $method=$_SERVER['REQUEST_METHOD']??'';
 if(!in_array($method,['GET','POST','HEAD'],true)){http_response_code(405);exit;}
 if(!isset($_SESSION['release_studio_csrf']))$_SESSION['release_studio_csrf']=bin2hex(random_bytes(32));
@@ -109,6 +110,52 @@ function sandbox_request(string $base,string $inbox,string $state,string $id):vo
     }catch(Throwable $e){if($tmp!==null){@unlink($tmp.'/payload');@unlink($tmp.'/request.json');@rmdir($tmp);}fail(503,'Could not create private test request');}
     finally{flock($lock,LOCK_UN);fclose($lock);}
 }
+function recovery_active(array $c,array $test):bool{
+    $t=$c['updated_at']??null;
+    return sandbox_active($test)&&($c['schema']??null)==='hollowdeep-world-recovery-v1'&&is_int($t)&&$t>=time()-180&&$t<=time()+30&&
+      ($c['probe_sha256']??null)===$test['probe_sha256']&&($c['layout_sha256']??null)===$test['layout_sha256']&&($c['engine_commit']??null)===$test['engine_commit'];
+}
+function recovery_eligible(array $m,array $test,array $r):bool{
+    return sandbox_active($test)&&is_id($m['id']??null)&&($m['valid']??null)===true&&($m['publication_class']??null)==='review-only'&&preview_kind($m['kind']??null)&&is_digest($m['sha256']??null)&&
+      ($r['schema']??null)==='hollowdeep-world-test-receipt-v1'&&($r['publication_class']??null)==='review-only'&&($r['id']??null)===$m['id']&&($r['status']??null)==='passed'&&($r['sha256']??null)===$m['sha256']&&
+      is_int($r['required']??null)&&$r['required']>=1&&$r['required']<=128&&($r['passed']??null)===$r['required']&&($r['attempted']??null)===$r['required']&&
+      ($r['probe_sha256']??null)===$test['probe_sha256']&&($r['layout_sha256']??null)===$test['layout_sha256']&&($r['engine_commit']??null)===$test['engine_commit'];
+}
+function recovery_queue(string $base,string $inbox,string $state,string $testState,string $action):void{
+    $id=$_POST['id']??null;if(!is_id($id))fail(400,'Invalid artifact');
+    $test=read_meta($testState.'/catalog.json');
+    if(!recovery_active(read_meta($state.'/catalog.json'),$test)||!is_dir($inbox)||is_link($inbox))fail(503,'Recovery Studio is offline');
+    $dir=$base.'staging/'.$id;$m=read_meta($dir.'/meta.json');$p=$dir.'/payload';
+    if(is_link($dir)||is_link($p)||!is_file($p)||filesize($p)<1||filesize($p)>15000000||($m['id']??null)!==$id||
+       !recovery_eligible($m,$test,read_meta($testState.'/'.$id.'.json'))||hash_file('sha256',$p)!==$m['sha256'])fail(409,'A matching passed native test and staged checksum are required');
+    $job=bin2hex(random_bytes(16));$q=['schema'=>'hollowdeep-world-recovery-v1','id'=>$job,'action'=>$action,'artifact'=>$id,'sha256'=>$m['sha256'],'submitted'=>time()];
+    if($action==='backup'){
+        $pid=$_POST['plan_id']??null;$sha=$_POST['plan_sha256']??null;$confirm=$_POST['confirm']??null;
+        if(!is_id($pid)||!is_digest($sha)||$confirm!=='BACKUP '.substr($pid,0,8))fail(400,'Type the exact backup confirmation');
+        $r=read_meta($state.'/'.$pid.'.json');$plan=$r['plan']??[];
+        if(($r['schema']??null)!=='hollowdeep-world-recovery-receipt-v1'||($r['status']??null)!=='planned'||($r['id']??null)!==$pid||($r['plan_sha256']??null)!==$sha||
+           ($plan['artifact']??null)!==$id||($plan['sha256']??null)!==$m['sha256']||!is_int($plan['expires_at']??null)||$plan['expires_at']<time())fail(409,'Recovery plan changed or expired');
+        $q+=['plan_id'=>$pid,'plan_sha256'=>$sha,'confirmation'=>$confirm];
+    }
+    $lock=fopen($inbox.'/lock','c');if(!$lock||!flock($lock,LOCK_EX))fail(503,'Recovery queue unavailable');
+    $tmp=null;
+    try{
+        $jobs=glob($inbox.'/*.json')?:[];if(count($jobs)>=64)fail(507,'Recovery history limit reached; operator archive required');
+        $pending=0;foreach($jobs as $path){
+            $old=read_meta($path);$oldId=$old['id']??null;if(!is_id($oldId))continue;
+            $receipt=read_meta($state.'/'.$oldId.'.json');$status=$receipt['status']??'queued';
+            if(in_array($status,['queued','processing'],true)){
+                $pending++;if(($old['artifact']??null)===$id)fail(409,'Recovery request already pending for this artifact');
+            }
+            if($action==='backup'&&($old['plan_id']??null)===$q['plan_id']&&in_array($status,['queued','processing','backed-up','interrupted'],true))fail(409,'Plan already used');
+        }
+        if($pending>=4)fail(507,'Recovery queue full');
+        $tmp=tempnam($inbox,'.request-');$raw=json_encode($q,JSON_THROW_ON_ERROR);
+        if($tmp===false||file_put_contents($tmp,$raw)!==strlen($raw)||!chmod($tmp,0640)||!rename($tmp,$inbox.'/'.$job.'.json'))throw new RuntimeException('Queue unavailable');
+        $tmp=null;
+    }catch(Throwable $e){if(is_string($tmp))@unlink($tmp);fail(503,'Could not create recovery request');}
+    finally{flock($lock,LOCK_UN);fclose($lock);}
+}
 function stage_artifact(string $base,string $kind,string $target,string $filename,int $size,?string $upload,?string $text,?string $parent=null):string{
     if(!function_exists('proc_open'))fail(503,'Validator unavailable');
     $lock=fopen($base.'staging/lock','c');
@@ -153,7 +200,7 @@ if(isset($_GET['download'])){
     if($method==='GET')readfile($p);exit;
 }
 $view=$_GET['view']??'uploads';$draft=$_GET['draft']??null;
-if(!is_string($view)||!in_array($view,['uploads','editor','publishing','native','preview','sandbox'],true)||array_diff(array_keys($_GET),['view','draft'])||
+if(!is_string($view)||!in_array($view,['uploads','editor','publishing','native','preview','sandbox','recovery'],true)||array_diff(array_keys($_GET),['view','draft'])||
    ($_GET!==[]&&!isset($_GET['view']))||(array_key_exists('draft',$_GET)&&($view!=='editor'||!is_id($draft)||$method==='POST')))fail(404,'Unknown request');
 $editMeta=[];$editText='';$previewResult=null;$previewId='';
 if($draft!==null)[$editMeta,$editText]=help_draft($base,$draft);
@@ -163,7 +210,10 @@ $nativeKinds=['native-room'=>'Native room record','native-monsters'=>'Native mon
 if($method==='POST'){
     if(!is_string($_POST['csrf']??null)||!hash_equals($csrf,$_POST['csrf']))fail(403,'Invalid request token');
     $action=$_POST['action']??null;
-    if($action==='sandbox_test'){
+    if(in_array($action,['recovery_plan','recovery_backup'],true)){
+        if($view!=='recovery')fail(400,'Use Recovery Studio');
+        recovery_queue($base,$recoveryInbox,$recoveryState,$sandboxState,$action==='recovery_plan'?'plan':'backup');header('Location: /admin/release-studio.php?view=recovery',true,303);exit;
+    }elseif($action==='sandbox_test'){
         if($view!=='sandbox'||!is_id($_POST['id']??null))fail(400,'Choose a validated native artifact');
         sandbox_request($base,$sandboxInbox,$sandboxState,$_POST['id']);header('Location: /admin/release-studio.php?view=sandbox',true,303);exit;
     }elseif($action==='world_preview'){
@@ -209,7 +259,7 @@ usort($rows,fn($a,$b)=>strcmp((string)$b['uploaded'],(string)$a['uploaded']));$r
 ?>
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Release Studio | HollowDeep MUD</title><link rel="stylesheet" href="?asset=css"></head><body>
 <header><nav><a href="/admin/dashboard.php">Admin Control Center</a><a href="/admin/content-workbench.php">Content Workbench</a><a href="/admin/staff-tools.php">Staff Operations</a></nav><h1>Release Studio</h1><p>Private staging, validation and controlled publishing. Uploaded files never execute.</p></header>
-<main><nav class="studio-tabs" aria-label="Release Studio sections"><a href="?view=uploads"<?=($view==='uploads'?' aria-current="page"':'')?>>Uploads &amp; Validation</a><a href="?view=native"<?=($view==='native'?' aria-current="page"':'')?>>Native Game Files</a><a href="?view=preview"<?=($view==='preview'?' aria-current="page"':'')?>>World Change Preview</a><a href="?view=sandbox"<?=($view==='sandbox'?' aria-current="page"':'')?>>World Testing Sandbox</a><a href="?view=editor"<?=($view==='editor'?' aria-current="page"':'')?>>Help Editor</a><a href="?view=publishing"<?=($view==='publishing'?' aria-current="page"':'')?>>Publishing</a></nav>
+<main><nav class="studio-tabs" aria-label="Release Studio sections"><a href="?view=uploads"<?=($view==='uploads'?' aria-current="page"':'')?>>Uploads &amp; Validation</a><a href="?view=native"<?=($view==='native'?' aria-current="page"':'')?>>Native Game Files</a><a href="?view=preview"<?=($view==='preview'?' aria-current="page"':'')?>>World Change Preview</a><a href="?view=sandbox"<?=($view==='sandbox'?' aria-current="page"':'')?>>World Testing Sandbox</a><a href="?view=recovery"<?=($view==='recovery'?' aria-current="page"':'')?>>Backup &amp; Recovery</a><a href="?view=editor"<?=($view==='editor'?' aria-current="page"':'')?>>Help Editor</a><a href="?view=publishing"<?=($view==='publishing'?' aria-current="page"':'')?>>Publishing</a></nav>
 <?php if($view==='uploads'):?><section><h2>Upload and validate</h2><p>Only numbered help text can become a direct publication candidate. Other uploads need content-specific review, tests or builds before release.</p>
 <form method="post" enctype="multipart/form-data"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="upload">
 <label>File type<select name="kind"><?php foreach($kinds as $k=>$v):?><option value="<?=h($k)?>"><?=h($v)?></option><?php endforeach;?></select></label>
@@ -247,6 +297,28 @@ usort($rows,fn($a,$b)=>strcmp((string)$b['uploaded'],(string)$a['uploaded']));$r
 <?php if(in_array($status,['passed','failed'],true)):?><p><?=h((string)($r['passed']??0))?> passed / <?=h((string)($r['required']??0))?> required · <?=h((string)($r['attempted']??0))?> attempted · <?=h((string)($r['empty_tables']??0))?> empty tables (not loaded) · <?=h((string)($r['validation_warnings']??0))?> offline validation warnings</p>
 <p>Loader build <code><?=h((string)($r['probe_sha256']??''))?></code></p><details><summary>Individual native loader checks</summary><ul><?php foreach(($r['checks']??[]) as $row):?><li><?=h((string)($row['kind']??''))?> #<?=h((string)($row['id']??''))?> · <?=h((string)($row['status']??''))?></li><?php endforeach;?></ul></details><?php endif;?>
 <?php if($status==='rejected'&&!empty($r['error'])):?><p class="error"><?=h((string)$r['error'])?></p><?php endif;?></article><?php endforeach;if(!$shown):?><p>No test requests yet.</p><?php endif;?></section>
+<?php elseif($view==='recovery'):
+$test=read_meta($sandboxState.'/catalog.json');$recoveryOnline=recovery_active(read_meta($recoveryState.'/catalog.json'),$test);?>
+<section><h2>Backup &amp; Recovery Studio</h2>
+<p>Generate an exact-file recovery plan for a staged native package that passed the World Testing Sandbox. Approve a separate private backup and checksum rehearsal before a future publication. No live restore or world publishing is available.</p>
+<p class="<?=$recoveryOnline?'ok':'error'?>"><?=$recoveryOnline?'Recovery worker online':'Recovery worker offline or awaiting commissioning'?></p>
+<?php if($recoveryOnline):?><form method="post" action="?view=recovery"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="recovery_plan">
+<label>Passed native artifact<select name="id" required><option value="">Select tested native package</option><?php foreach($rows as $m):if(!is_id($m['id']??null)||!recovery_eligible($m,$test,read_meta($sandboxState.'/'.$m['id'].'.json')))continue;?><option value="<?=h($m['id'])?>"><?=h((string)($m['filename']??'Native package'))?> · <?=h((string)($m['target']??''))?></option><?php endforeach;?></select></label>
+<button type="submit">Generate recovery plan</button></form><?php endif;?>
+<p><a href="?view=recovery">Refresh recovery status</a> · Plans expire after 30 minutes. Backups stay private on the server; there is no download or restore action.</p></section>
+<section><h2>Recovery plans and receipts</h2>
+<?php $jobs=glob($recoveryInbox.'/*.json')?:[];rsort($jobs);$usedPlans=[];foreach($jobs as $path){$q=read_meta($path);if(!is_id($q['id']??null)||!is_id($q['plan_id']??null))continue;$rr=read_meta($recoveryState.'/'.$q['id'].'.json');if(in_array($rr['status']??'queued',['queued','processing','backed-up','interrupted'],true))$usedPlans[$q['plan_id']]=true;}
+foreach($jobs as $path):$q=read_meta($path);$job=$q['id']??null;if(!is_id($job)||!is_id($q['artifact']??null))continue;$r=read_meta($recoveryState.'/'.$job.'.json');$status=$r['status']??'queued';$plan=$r['plan']??[];?>
+<article><h3><?=h(($q['action']??'')==='backup'?'Private backup':'Recovery plan')?> · <?=h(substr($job,0,8))?></h3>
+<p class="<?=$status==='backed-up'?'ok':(in_array($status,['rejected','interrupted'],true)?'error':'')?>"><?=h(ucfirst((string)$status))?> · Review only</p>
+<p>Artifact <code><?=h($q['artifact'])?></code> · SHA-256 <code><?=h((string)($q['sha256']??''))?></code></p>
+<?php if($status==='planned'&&is_array($plan['rows']??null)):?><p>Expires <?=h(gmdate('Y-m-d H:i:s',(int)($plan['expires_at']??0)))?> UTC · Plan SHA-256 <code><?=h((string)($r['plan_sha256']??''))?></code></p>
+<div class="table-scroll"><table><thead><tr><th>Native file</th><th>Change</th><th>Live SHA-256</th><th>Candidate SHA-256</th></tr></thead><tbody><?php foreach($plan['rows'] as $row):?><tr><td><code><?=h((string)($row['path']??''))?></code></td><td><?=h((string)($row['operation']??''))?></td><td><code><?=h((string)($row['live_sha256']??'Absent'))?></code></td><td><code><?=h((string)($row['candidate_sha256']??''))?></code></td></tr><?php endforeach;?></tbody></table></div>
+<?php if($recoveryOnline&&($plan['expires_at']??0)>=time()&&!isset($usedPlans[$job])&&array_filter($plan['rows'],fn($x)=>($x['operation']??null)!=='unchanged')):?>
+<form method="post" action="?view=recovery"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="recovery_backup"><input type="hidden" name="id" value="<?=h($q['artifact'])?>"><input type="hidden" name="plan_id" value="<?=h($job)?>"><input type="hidden" name="plan_sha256" value="<?=h((string)$r['plan_sha256'])?>"><label>Type BACKUP <?=h(substr($job,0,8))?><input name="confirm" required maxlength="15" autocomplete="off"></label><button type="submit">Approve private backup and rehearsal</button></form><?php endif;?>
+<?php elseif($status==='backed-up'):?><p>Backup verified: <?=($r['backup_verified']??false)===true?'Yes':'No'?> · Disposable rehearsal verified: <?=($r['rehearsal_verified']??false)===true?'Yes':'No'?> · <?=h((string)($r['backup_bytes']??0))?> bytes copied. Live files were not written.</p>
+<?php elseif($status==='rejected'):?><p><?=h((string)($r['error']??'Request rejected'))?></p><?php endif;?></article><?php endforeach;?>
+<?php if(!$jobs):?><p>No recovery requests yet.</p><?php endif;?></section>
 <?php elseif($view==='editor'):?><section><h2><?=$draft===null?'Create help draft':'Revise staged help draft'?></h2>
 <p>Write command or spell help directly in your browser. Saving creates a new private staged file and runs the same validator as an upload. It does not publish anything.</p>
 <?php if($draft!==null):?><p>Based on draft <code><?=h($draft)?></code>. The original stays unchanged. <a href="?view=editor">Create a new draft instead</a></p><?php endif;?>
@@ -257,7 +329,7 @@ usort($rows,fn($a,$b)=>strcmp((string)$b['uploaded'],(string)$a['uploaded']));$r
 <?=h($editText)?></textarea></label>
 <button type="submit">Save draft &amp; validate</button></form></section>
 <?php else:?><section><h2>Publication status</h2><p><?=$active?'Controlled help publishing is enabled for the operator-approved targets.':'Live publishing is disabled or the operator-controlled worker is offline. A fresh worker catalog and allowlist are required.'?></p><?php if($active):?><h3>Approved live targets</h3><dl><?php foreach($catalog['targets'] as $t=>$hash):if(!is_target($t)||!is_digest($hash))continue;?><dt><?=h($t)?></dt><dd><code><?=h($hash)?></code></dd><?php endforeach;?></dl><?php endif;?><p><a href="?view=uploads">Upload and validate a file</a> before requesting publication.</p></section><?php endif;?>
-<?php if(!in_array($view,['editor','preview','sandbox'],true)):?>
+<?php if(!in_array($view,['editor','preview','sandbox','recovery'],true)):?>
 <?php if($view==='native')$rows=array_values(array_filter($rows,fn($m)=>native_kind((string)($m['kind']??''))));
 if($view==='uploads')$rows=array_values(array_filter($rows,fn($m)=>!native_kind((string)($m['kind']??''))));
 if($view==='publishing')$rows=array_values(array_filter($rows,fn($m)=>!empty($m['valid'])&&($m['publication_class']??'')==='existing-help-text'));?>
