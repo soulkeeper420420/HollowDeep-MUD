@@ -34,45 +34,82 @@ def atomic_write(directory,name,data,mode,uid,gid):
         try:os.unlink(temp,dir_fd=directory)
         except FileNotFoundError:pass
 
+def check_binding(ident,target,sha,expected,allowlist):
+    if not all(isinstance(x,str) for x in (ident,target,sha,expected)) or not ID.fullmatch(ident) or not HELP_TARGET.fullmatch(target) or target not in allowlist or not DIGEST.fullmatch(sha) or not DIGEST.fullmatch(expected):
+        raise ValueError('Unapproved target or invalid checksum')
+
+def trusted_backup(bf,name,expected):
+    data,s=regular_bytes(bf,name,65536)
+    if s.st_uid!=os.fstat(bf).st_uid or stat.S_IMODE(s.st_mode)!=0o600 or s.st_nlink!=1 or digest(data)!=expected:
+        raise RuntimeError('Backup identity, permissions or checksum mismatch')
+    return data
+
+def replace_verified(hf,bf,ident,target,data,sha,expected,status):
+    before,s=regular_bytes(hf,target,65536)
+    if s.st_mode&0o7022 or s.st_nlink!=1:raise ValueError('Unsafe live file permissions or links')
+    if digest(before)!=expected:raise ValueError('Live baseline changed; review again')
+    if digest(data)!=sha:raise ValueError('Replacement checksum mismatch')
+    if data==before:return {'status':'unchanged','target':target,'sha256':sha}
+    backup=ident+'-'+target+'.bak'
+    # Never reuse a backup or overwrite an earlier receipt's recovery bytes.
+    backupfd=os.open(backup,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600,dir_fd=bf)
+    with os.fdopen(backupfd,'wb') as f:
+        f.write(before);f.flush();os.fchmod(f.fileno(),0o600);os.fsync(f.fileno())
+    os.fsync(bf)
+    trusted_backup(bf,backup,expected)
+    try:
+        latest,t=regular_bytes(hf,target,65536)
+        if digest(latest)!=expected or (t.st_dev,t.st_ino,t.st_mode,t.st_uid,t.st_gid,t.st_nlink)!=(s.st_dev,s.st_ino,s.st_mode,s.st_uid,s.st_gid,s.st_nlink):raise ValueError('Live file changed during publication')
+        atomic_write(hf,target,data,stat.S_IMODE(s.st_mode),s.st_uid,s.st_gid)
+        after,_=regular_bytes(hf,target,65536)
+        if digest(after)!=sha:raise RuntimeError('Post-write checksum mismatch')
+    except BaseException:
+        # Restore only if this transaction's bytes are still installed.
+        try:
+            after,_=regular_bytes(hf,target,65536)
+            if digest(after)==sha:
+                atomic_write(hf,target,before,stat.S_IMODE(s.st_mode),s.st_uid,s.st_gid)
+                if digest(regular_bytes(hf,target,65536)[0])!=expected:raise RuntimeError('Automatic recovery requires operator review')
+        except OSError:raise RuntimeError('Automatic recovery requires operator review')
+        raise
+    return {'status':status,'target':target,'sha256':sha,'previous_sha256':expected,'backup':backup,'backup_verified':True}
+
 def publish_one(help_dir,staging_dir,backup_dir,request,allowlist):
     """Every argument other than request comes from root-owned installation configuration."""
     if not isinstance(request,dict) or set(request)!={'id','target','sha256','expected_sha256'}:raise ValueError('Invalid request schema')
     ident,target,sha,expected=[request[k] for k in ('id','target','sha256','expected_sha256')]
-    if not all(isinstance(x,str) for x in (ident,target,sha,expected)) or not ID.fullmatch(ident) or not HELP_TARGET.fullmatch(target) or target not in allowlist or not DIGEST.fullmatch(sha) or not DIGEST.fullmatch(expected):
-        raise ValueError('Unapproved target or invalid checksum')
+    check_binding(ident,target,sha,expected,allowlist)
     hf=dirfd(help_dir); sf=dirfd(staging_dir); bf=dirfd(backup_dir)
     try:
         bundle=os.open(ident,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW,dir_fd=sf)
-        try: data,_=regular_bytes(bundle,'payload',65536)
+        try:data,_=regular_bytes(bundle,'payload',65536)
         finally:os.close(bundle)
         classification=validate(data,'help' if target.startswith('help.') else 'spell-help',target)
         if classification['sha256']!=sha:raise ValueError('Staged artifact checksum mismatch')
-        before,s=regular_bytes(hf,target,65536)
-        if s.st_mode&0o022:raise ValueError('Live file is writable by group or others')
-        if digest(before)!=expected:raise ValueError('Live baseline changed; review again')
-        if data==before:return {'status':'unchanged','target':target,'sha256':sha}
-        backup=ident+'-'+target+'.bak'
-        # Refuse duplicate backup ID; never overwrite an earlier copy.
-        backupfd=os.open(backup,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600,dir_fd=bf)
-        with os.fdopen(backupfd,'wb') as f:f.write(before);f.flush();os.fsync(f.fileno())
-        os.fsync(bf)
-        checked_backup,_=regular_bytes(bf,backup,65536)
-        if digest(checked_backup)!=expected:raise RuntimeError("Backup checksum mismatch; publication stopped")
-        try:
-            latest,t=regular_bytes(hf,target,65536)
-            if digest(latest)!=expected or (t.st_dev,t.st_ino)!=(s.st_dev,s.st_ino):raise ValueError('Live file changed during publication')
-            atomic_write(hf,target,data,stat.S_IMODE(s.st_mode),s.st_uid,s.st_gid)
-            after,_=regular_bytes(hf,target,65536)
-            if digest(after)!=sha:raise RuntimeError('Post-publication checksum mismatch')
-        except BaseException:
-            # Restore only if this publisher's bytes are still installed.
-            try:
-                after,_=regular_bytes(hf,target,65536)
-                if digest(after)==sha:atomic_write(hf,target,before,stat.S_IMODE(s.st_mode),s.st_uid,s.st_gid)
-            except OSError:pass
-            raise
-        return {'status':'published','target':target,'sha256':sha,'previous_sha256':expected,'backup':backup,'backup_verified':True}
+        return replace_verified(hf,bf,ident,target,data,sha,expected,'published')
     finally:os.close(hf);os.close(sf);os.close(bf)
+
+def rollback_id(release_id):
+    return digest(('rollback:'+release_id).encode())[:32]
+
+def rollback_one(help_dir,backup_dir,request,receipt,allowlist):
+    """Receipt comes ONLY from the operator-protected results directory."""
+    if not isinstance(request,dict) or set(request)!={'id','release_id','target','sha256','expected_sha256'}:raise ValueError('Invalid rollback schema')
+    ident,release_id,target,sha,expected=[request[k] for k in ('id','release_id','target','sha256','expected_sha256')]
+    check_binding(ident,target,sha,expected,allowlist)
+    if not isinstance(release_id,str) or not ID.fullmatch(release_id) or ident!=rollback_id(release_id):raise ValueError('Invalid release reference')
+    original_backup=release_id+'-'+target+'.bak'
+    if (not isinstance(receipt,dict) or receipt.get('id')!=release_id or receipt.get('status')!='published'
+        or receipt.get('target')!=target or receipt.get('sha256')!=expected or receipt.get('previous_sha256')!=sha
+        or receipt.get('backup')!=original_backup or receipt.get('backup_verified') is not True):
+        raise ValueError('Rollback requires a verified publication receipt')
+    hf=dirfd(help_dir);bf=dirfd(backup_dir)
+    try:
+        # Original bytes are restored exactly; never read backup paths supplied by the browser.
+        data=trusted_backup(bf,original_backup,sha)
+        result=replace_verified(hf,bf,ident,target,data,sha,expected,'rolled-back')
+        return {**result,'release_id':release_id}
+    finally:os.close(hf);os.close(bf)
 
 def main():
     p=argparse.ArgumentParser();p.add_argument('--config',required=True,type=Path);p.add_argument('--request',required=True,type=Path);a=p.parse_args()

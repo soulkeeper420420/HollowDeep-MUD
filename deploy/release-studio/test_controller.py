@@ -1,11 +1,16 @@
-import http.client,json,re,socket,subprocess,tempfile,time,unittest,urllib.parse
+import http.client,json,os,re,socket,subprocess,tempfile,time,unittest,urllib.parse
 from pathlib import Path
+from publish_help import digest,rollback_id
+from worker import run
 HERE=Path(__file__).resolve().parent
 class ControllerTests(unittest.TestCase):
  def test_upload_and_gate(self):
     with tempfile.TemporaryDirectory() as tmp:
         root=Path(tmp);web=root/'web';web.mkdir();private=root/'private';private.mkdir()
-        for n in ('staging','requests','results'):(private/n).mkdir()
+        for n in ('staging','requests','results','help','backups'):(private/n).mkdir()
+        target=private/'help/help.242';target.write_bytes(b'Old help\n')
+        oldsha=digest(target.read_bytes());newsha=digest(b'good\n')
+        cfg={**{k:private/n for k,n in [('help_directory','help'),('staging_directory','staging'),('requests_directory','requests'),('results_directory','results'),('backup_directory','backups')]},'enabled':True,'allowlist':['help.242']}
         fixture=root/'bootstrap.php';fixture.write_text("""<?php session_start(); function require_admin(){if(($_SERVER['HTTP_X_TEST_ROLE']??'')!=='admin'){header('Location: /login',true,303);exit;}}""")
         src=(HERE/'release-studio.php').read_text().replace("'/var/www/hollowdeep/app/hollowdeep_v2/bootstrap.php'",repr(str(fixture))).replace("'/var/www/hollowdeep/app/hollowdeep-release-studio/'",repr(str(private)+'/'))
         (web/'release-studio.php').write_text(src)
@@ -31,7 +36,7 @@ class ControllerTests(unittest.TestCase):
                 parts.append(f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode())
             parts.append(f'--{b}\r\nContent-Disposition: form-data; name="file"; filename="help.txt"\r\nContent-Type: application/octet-stream\r\n\r\n'.encode()+data+b'\r\n')
             return request(method='POST',role=role,body=b''.join(parts)+f'--{b}--\r\n'.encode(),ctype='multipart/form-data; boundary='+b)
-        def publish(fields):return request(method='POST',body=urllib.parse.urlencode({'action':'publish','csrf':token,**fields}),ctype='application/x-www-form-urlencoded')
+        def publish(fields,role='admin'):return request(method='POST',role=role,body=urllib.parse.urlencode({'action':'publish','csrf':token,**fields}),ctype='application/x-www-form-urlencoded')
         try:
             for i in range(80):
                 try:request(role='mod');break
@@ -50,14 +55,36 @@ class ControllerTests(unittest.TestCase):
             meta=[json.loads((p/'meta.json').read_text()) for p in dirs];good=next(x for x in meta if x['valid']);bad=next(x for x in meta if not x['valid'])
             self.assertEqual(request('?download='+good['id'])[2],b'good\n')
             self.assertEqual(request('?download=../../bootstrap.php')[0],404)
-            f={'id':good['id'],'expected':'a'*64,'note':'reviewed','confirm':'PUBLISH help.242'}
+            f={'id':good['id'],'expected':oldsha,'note':'reviewed','confirm':'PUBLISH help.242'}
             self.assertEqual(publish(f)[0],409)
-            (private/'results/catalog.json').write_text(json.dumps({'enabled':True,'targets':{'help.242':'a'*64}}))
+            (private/'results/catalog.json').write_text(json.dumps({'enabled':True,'updated_at':1,'targets':{'help.242':oldsha}}))
+            self.assertEqual(publish(f)[0],409)
+            run(cfg,os.getuid(),os.getgid())
             self.assertIn(b'Request publication',request('?view=publishing')[2]);self.assertNotIn(b'Request publication',request('?view=uploads')[2]);self.assertNotIn(b'Rejected:',request('?view=publishing')[2]);self.assertIn(b'Rejected:',request('?view=uploads')[2])
             self.assertEqual(publish({**f,'confirm':'wrong'})[0],400)
             self.assertEqual(publish({**f,'id':bad['id']})[0],400)
             pub=publish(f);self.assertEqual(pub[0],303);self.assertTrue(pub[1]['Location'].endswith('?view=publishing'))
             self.assertEqual(publish(f)[0],409)
-            q=json.loads((private/'requests'/(good['id']+'.json')).read_text());self.assertEqual(q['expected_sha256'],'a'*64)
+            q=json.loads((private/'requests'/(good['id']+'.json')).read_text());self.assertEqual(q['expected_sha256'],oldsha)
+            self.assertIn('Publish · queued'.encode(),request('?view=publishing')[2])
+            run(cfg,os.getuid(),os.getgid())
+            self.assertEqual(target.read_bytes(),b'good\n')
+            pub=request('?view=publishing')[2];self.assertIn(b'Release history &amp; recovery',pub);self.assertIn(b'Verified before write',pub);self.assertIn(b'Request rollback',pub)
+            undo={'action':'rollback','release_id':good['id'],'expected':newsha,'note':'restore original','confirm':'ROLLBACK help.242'}
+            self.assertEqual(publish(undo,role='mod')[0],303)
+            self.assertEqual(publish({**undo,'csrf':'wrong'})[0],403)
+            self.assertEqual(publish({**undo,'confirm':'wrong'})[0],400)
+            self.assertEqual(publish({**undo,'release_id':'../outside'})[0],400)
+            self.assertEqual(publish({**undo,'expected':oldsha})[0],409)
+            self.assertEqual(publish(undo)[0],303)
+            self.assertEqual(publish(undo)[0],409)
+            self.assertIn(b'Rollback requested; awaiting worker',request('?view=publishing')[2])
+            run(cfg,os.getuid(),os.getgid())
+            self.assertEqual(target.read_bytes(),b'Old help\n')
+            receipt=json.loads((private/'results'/(rollback_id(good['id'])+'.json')).read_text())
+            self.assertEqual(receipt['status'],'rolled-back');self.assertTrue(receipt['backup_verified'])
+            self.assertEqual((private/'backups'/receipt['backup']).read_bytes(),b'good\n')
+            self.assertIn(b'rolled-back',request('?view=publishing')[2]);self.assertNotIn(b'Request rollback',request('?view=publishing')[2])
+
         finally:proc.terminate();proc.wait(timeout=5)
 if __name__=='__main__':unittest.main()

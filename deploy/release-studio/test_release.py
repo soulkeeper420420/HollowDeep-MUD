@@ -2,7 +2,8 @@ import io,json,os,tempfile,unittest,zipfile
 from pathlib import Path
 from unittest.mock import patch
 from validator import validate
-from publish_help import publish_one,digest
+from publish_help import publish_one,rollback_one,rollback_id,digest
+from worker import run,now
 from install import dashboard_update,LINK
 
 class ReleaseTests(unittest.TestCase):
@@ -51,6 +52,51 @@ class ReleaseTests(unittest.TestCase):
             with patch('publish_help.regular_bytes',side_effect=corrupt):
                 with self.assertRaises(RuntimeError):publish_one(h,s,b,q,{'help.242'})
             self.assertEqual((h/'help.242').read_bytes(),b'Old')
+    def test_rollback_safety(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);h=root/'help';s=root/'stage';b=root/'backup'
+            for p in (h,s,b):p.mkdir()
+            ident='c'*32;rid=rollback_id(ident);(s/ident).mkdir()
+            target=h/'help.242';target.write_bytes(b'Original');(s/ident/'payload').write_bytes(b'Revised')
+            q={'id':ident,'target':target.name,'sha256':digest(b'Revised'),'expected_sha256':digest(b'Original')}
+            result={'id':ident,**publish_one(h,s,b,q,{target.name})}
+            undo={'id':rid,'release_id':ident,'target':target.name,'sha256':q['expected_sha256'],'expected_sha256':q['sha256']}
+            for forged in ({**result,'backup_verified':False},{**result,'backup':'../outside'},{**result,'status':'rejected'},{**result,'id':'d'*32}):
+                with self.assertRaises(ValueError):rollback_one(h,b,undo,forged,{target.name})
+            with self.assertRaises(ValueError):rollback_one(h,b,undo,result,set())
+            target.write_bytes(b'Later edit')
+            with self.assertRaises(ValueError):rollback_one(h,b,undo,result,{target.name})
+            self.assertEqual(target.read_bytes(),b'Later edit')
+            target.write_bytes(b'Revised')
+            backup=b/result['backup'];backup.write_bytes(b'Tampered')
+            with self.assertRaises(RuntimeError):rollback_one(h,b,undo,result,{target.name})
+            backup.unlink();outside=root/'outside';outside.write_bytes(b'Original');backup.symlink_to(outside)
+            with self.assertRaises(OSError):rollback_one(h,b,undo,result,{target.name})
+            backup.unlink();backup.write_bytes(b'Original');backup.chmod(0o600)
+            restored=rollback_one(h,b,undo,result,{target.name})
+            self.assertEqual(restored['status'],'rolled-back');self.assertEqual(target.read_bytes(),b'Original')
+            self.assertTrue(restored['backup_verified']);self.assertEqual((b/restored['backup']).read_bytes(),b'Revised')
+            self.assertEqual(backup.read_bytes(),b'Original');self.assertEqual(outside.read_bytes(),b'Original')
+            with self.assertRaises(ValueError):rollback_one(h,b,undo,result,{target.name})
+    def test_worker_interrupt_and_disabled(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);c={k:root/k for k in ('help_directory','staging_directory','requests_directory','results_directory','backup_directory')}
+            for p in c.values():p.mkdir()
+            c.update(enabled=False,allowlist=['help.1']);h=c['help_directory'];q=c['requests_directory'];r=c['results_directory'];s=c['staging_directory']
+            target=h/'help.1';target.write_bytes(b'old')
+            ident='a'*32;(s/ident).mkdir();(s/ident/'payload').write_bytes(b'new')
+            approved={'id':ident,'action':'publish','target':'help.1','sha256':digest(b'new'),'expected_sha256':digest(b'old'),'note':'reviewed','requested':now()}
+            (q/(ident+'.json')).write_text(json.dumps(approved))
+            run(c,os.getuid(),os.getgid());self.assertEqual(target.read_bytes(),b'old');self.assertFalse(json.loads((r/'catalog.json').read_text())['enabled'])
+            c['enabled']=True
+            (r/('pending-'+ident+'.json')).write_text(json.dumps({'action':'publish','target':'help.1'}))
+            (q/('b'*32+'.json')).write_text('[]')
+            (q/('d'*32+'.json')).write_text(json.dumps({**approved,'id':'d'*32,'requested':'2000-01-01T00:00:00+00:00'}))
+            run(c,os.getuid(),os.getgid());self.assertEqual(target.read_bytes(),b'old')
+            self.assertEqual(json.loads((r/(ident+'.json')).read_text())['status'],'needs-review')
+            self.assertEqual(json.loads((r/('b'*32+'.json')).read_text())['status'],'rejected')
+            self.assertEqual(json.loads((r/('d'*32+'.json')).read_text())['status'],'rejected')
+            run(c,os.getuid(),os.getgid());self.assertEqual(target.read_bytes(),b'old')
     def test_dashboard(self):
         a='<?php require_admin(); page_end();'
         b=dashboard_update(a);self.assertIn(LINK,b);self.assertEqual(dashboard_update(b),b)
