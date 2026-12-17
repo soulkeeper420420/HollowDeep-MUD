@@ -202,6 +202,9 @@ function world_review_evidence(string $base,string $state,string $testState,stri
        ($checkPayload&&hash_file('sha256',$file)!==$b['sha256']))return [];
     return ['backup'=>$b,'plan'=>$plan,'meta'=>$m,'changed'=>$changed];
 }
+function world_pilot_shape(array $plan):bool{
+    $rows=$plan['rows']??null;return is_array($rows)&&array_is_list($rows)&&count($rows)===1&&($rows[0]['operation']??null)==='replace';
+}
 function world_review_window($value,$duration):array{
     if(!is_string($value)||!preg_match('/\A[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}\z/',$value)||!is_string($duration)||!in_array($duration,['15','30','60','120'],true))return [];
     $start=DateTimeImmutable::createFromFormat('!Y-m-d\TH:i',$value,new DateTimeZone('UTC'));
@@ -410,6 +413,7 @@ $reviewDir=$base.'world-approvals';$test=read_meta($sandboxState.'/catalog.json'
 <p>Prepare a release review with the validated upload, passed native test, exact recovery plan and verified backup rehearsal. This tab records review intent only. It cannot publish, restart, shut down, log out players or restore the live world.</p>
 <p class="<?=$online?'ok':'error'?>"><?=$online?'Testing and recovery workers online':'Waiting for testing and recovery workers'?></p>
 <ul><li>Native content: current test and staged checksum required.</li><li>Recovery: exact-file backup and rehearsal required.</li><li>Live player count and connection fence: not verified by this tab.</li><li>Live publication and rollback: disabled until separate operator commissioning.</li></ul>
+<p>First publishing pilot scope: replacement of one existing room or exactly one occupied monster/item record in a single table. Additions, removals and multi-file changes remain review-only. The isolated transaction proof is not a live publisher.</p>
 <p>The staged checksum is rechecked when recording a review. The maintenance time is a proposed UTC window, not a scheduled server action. Recheck all files and verify the realm is empty at that time.</p></section>
 <section><h2>Packages ready for review</h2>
 <?php $available=0;if($online):foreach(glob($recoveryState.'/*.json')?:[] as $path):
@@ -417,6 +421,7 @@ $bid=basename($path,'.json');if(!is_id($bid)||file_exists($reviewDir.'/'.$bid.'.
 $e=world_review_evidence($base,$recoveryState,$sandboxState,$bid,false);if(!$e)continue;$available++;$b=$e['backup'];$plan=$e['plan'];?>
 <article><h3><?=h((string)($e['meta']['filename']??'Native package'))?></h3><p class="ok">Validated · Loader passed · Backup and rehearsal verified</p>
 <p><?=h((string)$e['changed'])?> changed files · <?=h((string)$b['backup_bytes'])?> bytes backed up</p>
+<p><?=world_pilot_shape($plan)?'Single-file replacement shape — independent record-level verification still required.':'Outside first publishing pilot scope — review only.'?></p>
 <p>Artifact <code><?=h($b['artifact'])?></code> · SHA-256 <code><?=h($b['sha256'])?></code></p>
 <p>Plan SHA-256 <code><?=h($b['plan_sha256'])?></code> · Evidence expires <?=h(gmdate('Y-m-d H:i',$plan['expires_at']))?> UTC</p>
 <div class="table-scroll"><table><thead><tr><th>Native record</th><th>Change</th><th>Live SHA-256</th><th>Candidate SHA-256</th></tr></thead><tbody><?php foreach($plan['rows'] as $row):?><tr><td><code><?=h($row['path'])?></code></td><td><?=h($row['operation'])?></td><td><code><?=h((string)($row['live_sha256']??'Absent'))?></code></td><td><code><?=h($row['candidate_sha256'])?></code></td></tr><?php endforeach;?></tbody></table></div>
