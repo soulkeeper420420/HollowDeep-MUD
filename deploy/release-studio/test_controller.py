@@ -11,7 +11,7 @@ class ControllerTests(unittest.TestCase):
  def test_upload_and_gate(self):
     with tempfile.TemporaryDirectory() as tmp:
         root=Path(tmp);web=root/'web';web.mkdir();private=root/'private';private.mkdir()
-        for n in ('staging','requests','results','help','backups','sandbox-inbox','sandbox-state','recovery-inbox','recovery-state','world-approvals'):(private/n).mkdir()
+        for n in ('staging','requests','results','help','backups','sandbox-inbox','sandbox-state','recovery-inbox','recovery-state','world-approvals','maintenance-status'):(private/n).mkdir()
         target=private/'help/help.242';target.write_bytes(b'Old help\n')
         oldsha=digest(target.read_bytes());newsha=digest(b'good\n')
         cfg={**{k:private/n for k,n in [('help_directory','help'),('staging_directory','staging'),('requests_directory','requests'),('results_directory','results'),('backup_directory','backups')]},'enabled':True,'allowlist':['help.242']}
@@ -19,6 +19,7 @@ class ControllerTests(unittest.TestCase):
         src=(HERE/'release-studio.php').read_text().replace("'/var/www/hollowdeep/app/hollowdeep_v2/bootstrap.php'",repr(str(fixture))).replace("'/var/www/hollowdeep/app/hollowdeep-release-studio/'",repr(str(private)+'/'))
         src=src.replace("'/var/lib/hollowdeep-worldtest-inbox'",repr(str(private/'sandbox-inbox'))).replace("'/var/lib/hollowdeep-worldtest'",repr(str(private/'sandbox-state')))
         src=src.replace("'/var/lib/hollowdeep-recovery-inbox'",repr(str(private/'recovery-inbox'))).replace("'/var/lib/hollowdeep-recovery'",repr(str(private/'recovery-state')))
+        src=src.replace("'/var/lib/hollowdeep-world-publish-status/status.json'",repr(str(private/'maintenance-status/status.json'))).replace('$maintenanceStatusOwner=0;',f'$maintenanceStatusOwner={os.getuid()};')
         (web/'release-studio.php').write_text(src)
         for n in ('validator.py','studio.css','native_validator.py','native_catalog.py','world_baseline.py','world_preview.py','world-review-template.json'):(private/n).write_bytes((HERE/n).read_bytes())
         (private/'native-layout.json').write_text(json.dumps(fixture_layout()))
@@ -60,10 +61,26 @@ class ControllerTests(unittest.TestCase):
                 except OSError:time.sleep(.05)
             else:self.fail('Fixture did not start')
             for role in ('player','mod','implementor'):
-                for q in ('','?view=uploads','?view=editor','?view=publishing','?view=native','?view=preview','?view=recovery','?view=world-publishing','?template=world-review','?asset=css','?download='+'a'*32):self.assertEqual(request(q,role=role)[0],303)
+                for q in ('','?view=uploads','?view=editor','?view=publishing','?view=native','?view=preview','?view=recovery','?view=world-publishing','?view=maintenance','?template=world-review','?asset=css','?download='+'a'*32):self.assertEqual(request(q,role=role)[0],303)
             code,h,html=request();self.assertEqual(code,200);self.assertIn(b'Uploads &amp; Validation</a>',html);self.assertIn(b'name="action" value="upload"',html);self.assertNotIn(b'Publication status',html)
             pub=request('?view=publishing')[2];self.assertIn(b'Live publishing is disabled',pub);self.assertNotIn(b'name="action" value="upload"',pub);self.assertEqual(request('?view=other')[0],404);self.assertEqual(request('?view[]=uploads')[0],404);self.assertEqual(request('?view=uploads&a=1')[0],404)
             token=re.search(rb'name="csrf" value="([a-f0-9]+)"',html).group(1).decode()
+            maintenance=request('?view=maintenance')[2]
+            self.assertIn(b'Maintenance Monitor',maintenance);self.assertIn(b'Operator status unavailable',maintenance);self.assertNotIn(b'Request publication',maintenance)
+            self.assertEqual(request('?view=maintenance',method='POST',body=urllib.parse.urlencode({'csrf':token,'action':'publish'}),ctype='application/x-www-form-urlencoded')[0],405)
+            status_file=private/'maintenance-status/status.json'
+            status={'schema':'hollowdeep-world-maintenance-status-v1','id':'7'*32,'action':'publish','target':'rooms/r00002','status':'needs-operator','updated_at':int(time.time())}
+            status_file.write_text(json.dumps(status));status_file.chmod(0o640)
+            maintenance=request('?view=maintenance')[2]
+            self.assertIn(b'Operator reconciliation required',maintenance);self.assertIn(b'rooms/r00002',maintenance);self.assertNotIn(b'<form',maintenance)
+            status_file.chmod(0o666)
+            self.assertIn(b'Operator status unavailable',request('?view=maintenance')[2]);status_file.chmod(0o640)
+            status_file.write_text(json.dumps({**status,'target':'../player'}))
+            self.assertIn(b'Operator status unavailable',request('?view=maintenance')[2])
+            status_file.write_text(json.dumps({**status,'updated_at':int(time.time())-400}))
+            self.assertIn(b'Historical operator receipt',request('?view=maintenance')[2])
+            status_file.unlink()
+
             self.assertEqual(upload(b'good\n',role='mod')[0],303)
             self.assertEqual(upload(b'good\n',csrf='bad')[0],403)
             up=upload(b'good\n');self.assertEqual(up[0],303);self.assertTrue(up[1]['Location'].endswith('?view=uploads'))
