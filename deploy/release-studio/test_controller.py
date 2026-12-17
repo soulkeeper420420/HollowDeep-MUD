@@ -204,7 +204,7 @@ class ControllerTests(unittest.TestCase):
             def world_review(fields,role='admin',route='?view=world-publishing'):
                 return request(route,method='POST',role=role,body=urllib.parse.urlencode({'csrf':token,**fields}),ctype='application/x-www-form-urlencoded')
             review={'action':'world_review_record','backup_id':bid,'plan_sha256':checksum,'confirm':'REVIEW '+bid[:8],'window':time.strftime('%Y-%m-%dT%H:%M',time.gmtime(now+120)),'duration':'30','note':'Test <private> review'}
-            html=request('?view=world-publishing')[2];self.assertIn(b'Record Admin release review',html);self.assertIn(b'not verified by this tab',html);self.assertNotIn(b'Request publication',html)
+            html=request('?view=world-publishing')[2];self.assertIn(b'Record Admin release review',html);self.assertIn(b'not verified by this tab',html);self.assertNotIn(b'Request publication',html);self.assertIn(b'Outside first publishing pilot scope',html);self.assertIn(b'isolated transaction proof is not a live publisher',html)
             self.assertEqual(request('?view=world-publishing',role='mod')[0],303)
             self.assertEqual(world_review(review,'mod')[0],303)
             self.assertEqual(world_review({**review,'csrf':'bad'})[0],403)
