@@ -1,0 +1,11 @@
+# World Publishing Studio — review and maintenance planning
+
+Phase 1 is deliberately **review-only**. The admin tab accepts no arbitrary paths, live operation, shell command, or native restore request.
+
+- An eligible package has a current passed native loader receipt, matching staged artifact, fresh recovery worker pin, unexpired exact-file recovery plan, checksum-verified private backup and disposable restoration rehearsal. The UI rechecks the protected plan's canonical SHA-256 and exact receipt bindings. The staged payload hash is checked on submit. A recorded review does not confer native authority.
+- Reviewers choose a proposed UTC start within seven days and a duration of 15, 30, 60 or 120 minutes, type the backup-specific REVIEW confirmation, and record a note. A private separate review packet records artifact and plan digests, test pins, evidence expiration and the proposed maintenance window. It does not schedule any command or grant permission to publish.
+- Cancellation records a separate private receipt; the original review remains for history. An expired review is historical only. Repeat recovery checks with fresh evidence before any future publishing. The files can change after review even before the displayed expiry.
+- The website has no raw vault access and cannot determine the native connection fence from this tab. A separately commissioned service must check the authenticated player count **and** all established native connections at the actual maintenance window, block new connections, independently revalidate current file hashes and backup bytes, and prove the world is quiescent before any native writes.
+- Do not permit native world changes until the Recovery Studio systemd isolation proof and an isolated publisher/rollback transaction replay have passed, the exact native targets and runtime interaction are reviewed, and an Admin with native authorization explicitly confirms the live release. Never use a web-owned review packet as a privileged authorization token. No native directories, game runtime permissions, or player saves are modified by this feature.
+
+Install the reviewed website using the existing Release Studio website installer; it creates a private world-approvals directory and verifies unauthenticated access to the new tab redirects. Existing help publishing remains unchanged.
