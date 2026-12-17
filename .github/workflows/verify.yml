@@ -102,6 +102,8 @@ jobs:
           python3 engine/tests/test_runtime_client.py
       - name: Exercise disposable multiplayer world and persistence
         run: python3 engine/tests/test_runtime.py --archive "$MORDOR_ARCHIVE"
+      - name: Verify live login-screen player count in disposable native world
+        run: python3 -B deploy/test_login_player_count.py --archive "$MORDOR_ARCHIVE"
       - name: Verify home framing, commands, and reserved world geometry
         # Exact private HDTR3 codec/store transforms and the native ownership
         # replay remain pinned host gates; public CI must not substitute for them.

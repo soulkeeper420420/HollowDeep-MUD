@@ -76,7 +76,7 @@ def install(commit):
     safe_dir(ADMIN);safe_dir(PRIVATE.parent)
     uid=pwd.getpwnam('www-data').pw_uid;gid=grp.getgrnam('www-data').gr_gid
     setup_dir(PRIVATE,0,gid,0o750)
-    for n in ('staging','requests'):setup_dir(PRIVATE/n,uid,gid,0o700)
+    for n in ('staging','requests','world-approvals'):setup_dir(PRIVATE/n,uid,gid,0o700)
     setup_dir(PRIVATE/'results',0,gid,0o750)
     # Root-controlled publisher config and worker are intentionally not installed here.
     files={PRIVATE/n:((HERE/n).read_bytes(),gid,0o640) for n in ('validator.py','studio.css','native_validator.py','native_catalog.py','world_baseline.py','world_preview.py','world-review-template.json')}
@@ -101,7 +101,7 @@ def install(commit):
             if before[p] and before[p][0]==v[0]:continue
             atomic(p,*v);changed.append(p)
         for host in ('hollowdeepmud.com','www.hollowdeepmud.com'):
-            for suffix in ('','?view=uploads','?view=editor','?view=publishing','?view=native','?view=preview','?view=sandbox','?view=recovery','?template=world-review','?asset=css','?download='+'0'*32):
+            for suffix in ('','?view=uploads','?view=editor','?view=publishing','?view=native','?view=preview','?view=sandbox','?view=recovery','?view=world-publishing','?template=world-review','?asset=css','?download='+'0'*32):
                 code=run('curl','-sS','--max-time','8','--resolve',host+':443:127.0.0.1','-o','/dev/null','-w','%{http_code}','https://'+host+'/admin/release-studio.php'+suffix)
                 if code!='303':raise RuntimeError('Unauthenticated route not protected')
         if run('systemctl','show','-p','MainPID','--value','hollowdeep.service')!=pid:raise RuntimeError('Native PID changed')

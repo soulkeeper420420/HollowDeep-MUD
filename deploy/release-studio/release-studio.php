@@ -156,6 +156,88 @@ function recovery_queue(string $base,string $inbox,string $state,string $testSta
     }catch(Throwable $e){if(is_string($tmp))@unlink($tmp);fail(503,'Could not create recovery request');}
     finally{flock($lock,LOCK_UN);fclose($lock);}
 }
+function world_review_canonical($v){
+    if(is_array($v)){
+        if(!array_is_list($v))ksort($v,SORT_STRING);
+        foreach($v as $k=>$x)$v[$k]=world_review_canonical($x);
+    }
+    return $v;
+}
+function world_review_digest(array $doc):string{
+    return hash('sha256',json_encode(world_review_canonical($doc),JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));
+}
+function world_review_evidence(string $base,string $state,string $testState,string $backupId,bool $checkPayload):array{
+    if(!is_id($backupId))return [];
+    $test=read_meta($testState.'/catalog.json');
+    if(!recovery_active(read_meta($state.'/catalog.json'),$test))return [];
+    $b=read_meta($state.'/'.$backupId.'.json');$pid=$b['plan_id']??null;$id=$b['artifact']??null;
+    if(($b['schema']??null)!=='hollowdeep-world-recovery-receipt-v1'||($b['id']??null)!==$backupId||
+       ($b['status']??null)!=='backed-up'||($b['publication_class']??null)!=='review-only'||($b['action']??null)!=='backup'||
+       ($b['backup_verified']??null)!==true||($b['rehearsal_verified']??null)!==true||!is_id($pid)||!is_id($id)||!is_digest($b['sha256']??null)||!is_digest($b['plan_sha256']??null))return [];
+    $p=read_meta($state.'/'.$pid.'.json');$plan=$p['plan']??null;
+    if(($p['schema']??null)!=='hollowdeep-world-recovery-receipt-v1'||($p['id']??null)!==$pid||($p['status']??null)!=='planned'||($p['publication_class']??null)!=='review-only'||($p['action']??null)!=='plan'||
+       ($p['artifact']??null)!==$id||($p['sha256']??null)!==$b['sha256']||($p['plan_sha256']??null)!==$b['plan_sha256']||!is_array($plan)||
+       world_review_digest($plan)!==$b['plan_sha256']||($plan['artifact']??null)!==$id||($plan['sha256']??null)!==$b['sha256']||
+       !is_int($plan['created_at']??null)||!is_int($plan['expires_at']??null)||$plan['expires_at']-$plan['created_at']!==1800||
+       $plan['created_at']>time()+30||$plan['expires_at']<time()||!is_int($b['finished_at']??null)||$b['finished_at']<$plan['created_at']||$b['finished_at']>min(time()+30,$plan['expires_at']))return [];
+    foreach(['probe_sha256','layout_sha256','engine_commit'] as $pin)if(($plan['pins'][$pin]??null)!==($test[$pin]??null))return [];
+    $rows=$plan['rows']??null;if(!is_array($rows)||!array_is_list($rows)||count($rows)<1||count($rows)>64)return [];
+    $seen=[];$changed=0;$copyBytes=0;
+    foreach($rows as $r){
+        if(!is_array($r)||!is_string($r['path']??null)||!preg_match('/\A(?:rooms\/r[0-9]{5}|objmon\/[mo][0-9]{2})\z/',$r['path'])||isset($seen[$r['path']])||
+           !in_array($r['operation']??null,['new','replace','unchanged'],true)||!is_digest($r['candidate_sha256']??null)||
+           !is_int($r['candidate_bytes']??null)||$r['candidate_bytes']<1||!is_int($r['live_bytes']??null)||$r['live_bytes']<0)return [];
+        $seen[$r['path']]=true;
+        if($r['operation']==='new'){if(($r['live_sha256']??null)!==null||$r['live_bytes']!==0)return []; $changed++;}
+        else{
+            if(!is_digest($r['live_sha256']??null)||$r['live_bytes']<1)return [];
+            if($r['operation']==='replace'){if($r['live_sha256']===$r['candidate_sha256'])return [];$changed++;$copyBytes+=$r['live_bytes'];}
+            elseif($r['live_sha256']!==$r['candidate_sha256']||$r['live_bytes']!==$r['candidate_bytes'])return [];
+        }
+    }
+    if(!$changed||($b['backup_bytes']??null)!==$copyBytes)return [];
+    $dir=$base.'staging/'.$id;$m=read_meta($dir.'/meta.json');$file=$dir.'/payload';
+    if(is_link($dir)||is_link($file)||!is_file($file)||filesize($file)<1||filesize($file)>15000000||
+       ($m['id']??null)!==$id||($m['sha256']??null)!==$b['sha256']||!recovery_eligible($m,$test,read_meta($testState.'/'.$id.'.json'))||
+       ($checkPayload&&hash_file('sha256',$file)!==$b['sha256']))return [];
+    return ['backup'=>$b,'plan'=>$plan,'meta'=>$m,'changed'=>$changed];
+}
+function world_review_window($value,$duration):array{
+    if(!is_string($value)||!preg_match('/\A[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}\z/',$value)||!is_string($duration)||!in_array($duration,['15','30','60','120'],true))return [];
+    $start=DateTimeImmutable::createFromFormat('!Y-m-d\TH:i',$value,new DateTimeZone('UTC'));
+    if(!$start||$start->format('Y-m-d\TH:i')!==$value)return [];
+    $when=$start->getTimestamp();if($when<time()-60||$when>time()+604800)return [];
+    return ['window_start'=>$when,'window_end'=>$when+60*(int)$duration];
+}
+function world_review_request(string $base,string $state,string $testState,string $action):void{
+    $bid=$_POST['backup_id']??null;$confirm=$_POST['confirm']??null;
+    if(!is_id($bid)||$confirm!==($action==='world_review_record'?'REVIEW ':'CANCEL ').substr($bid,0,8))fail(400,'Type the exact review confirmation');
+    $dir=$base.'world-approvals';if(!is_dir($dir)||is_link($dir))fail(503,'Review store unavailable');
+    $path=$dir.'/'.$bid.'.json';$cancel=$dir.'/'.$bid.'.cancel.json';
+    $q=null;
+    if($action==='world_review_record'){
+        $e=world_review_evidence($base,$state,$testState,$bid,true);
+        $sha=$_POST['plan_sha256']??null;$note=$_POST['note']??null;$window=world_review_window($_POST['window']??null,$_POST['duration']??null);
+        if(!is_digest($sha)||!is_string($note)||strlen(trim($note))<1||strlen($note)>300||!$window)fail(400,'Supply a valid UTC maintenance window and review note');
+        if(!$e||$sha!==$e['backup']['plan_sha256'])fail(409,'Verified recovery evidence is missing, stale or changed');
+        $q=['schema'=>'hollowdeep-world-release-review-v1','status'=>'review-only','backup_id'=>$bid,'plan_id'=>$e['backup']['plan_id'],'artifact'=>$e['backup']['artifact'],
+            'sha256'=>$e['backup']['sha256'],'plan_sha256'=>$sha,'pins'=>$e['plan']['pins'],'evidence_expires_at'=>$e['plan']['expires_at'],
+            'requested_at'=>time(),'note'=>trim($note),'live_publication_authorized'=>false]+$window;
+    }
+    $lock=fopen($dir.'/lock','c');if(!$lock||!flock($lock,LOCK_EX))fail(503,'Review store unavailable');
+    try{
+        if($action==='world_review_record'){
+            if(file_exists($path)||is_link($path)||file_exists($cancel)||is_link($cancel))fail(409,'Review already recorded; use a fresh recovery plan and backup');
+            if(count(glob($dir.'/*.json')?:[])>=128)fail(507,'Review history limit reached; operator archive required');
+            put_meta($path,$q);
+        }else{
+            $old=read_meta($path);
+            if(($old['schema']??null)!=='hollowdeep-world-release-review-v1'||($old['backup_id']??null)!==$bid||file_exists($cancel)||is_link($cancel))fail(409,'Review unavailable or already cancelled');
+            put_meta($cancel,['schema'=>'hollowdeep-world-release-review-cancellation-v1','backup_id'=>$bid,'cancelled_at'=>time()]);
+        }
+    }catch(Throwable $e){fail(503,'Could not save review');}
+    finally{flock($lock,LOCK_UN);fclose($lock);}
+}
 function stage_artifact(string $base,string $kind,string $target,string $filename,int $size,?string $upload,?string $text,?string $parent=null):string{
     if(!function_exists('proc_open'))fail(503,'Validator unavailable');
     $lock=fopen($base.'staging/lock','c');
@@ -200,7 +282,7 @@ if(isset($_GET['download'])){
     if($method==='GET')readfile($p);exit;
 }
 $view=$_GET['view']??'uploads';$draft=$_GET['draft']??null;
-if(!is_string($view)||!in_array($view,['uploads','editor','publishing','native','preview','sandbox','recovery'],true)||array_diff(array_keys($_GET),['view','draft'])||
+if(!is_string($view)||!in_array($view,['uploads','editor','publishing','native','preview','sandbox','recovery','world-publishing'],true)||array_diff(array_keys($_GET),['view','draft'])||
    ($_GET!==[]&&!isset($_GET['view']))||(array_key_exists('draft',$_GET)&&($view!=='editor'||!is_id($draft)||$method==='POST')))fail(404,'Unknown request');
 $editMeta=[];$editText='';$previewResult=null;$previewId='';
 if($draft!==null)[$editMeta,$editText]=help_draft($base,$draft);
@@ -210,7 +292,10 @@ $nativeKinds=['native-room'=>'Native room record','native-monsters'=>'Native mon
 if($method==='POST'){
     if(!is_string($_POST['csrf']??null)||!hash_equals($csrf,$_POST['csrf']))fail(403,'Invalid request token');
     $action=$_POST['action']??null;
-    if(in_array($action,['recovery_plan','recovery_backup'],true)){
+    if(in_array($action,['world_review_record','world_review_cancel'],true)){
+        if($view!=='world-publishing')fail(400,'Use World Publishing Studio');
+        world_review_request($base,$recoveryState,$sandboxState,$action);header('Location: /admin/release-studio.php?view=world-publishing',true,303);exit;
+    }elseif(in_array($action,['recovery_plan','recovery_backup'],true)){
         if($view!=='recovery')fail(400,'Use Recovery Studio');
         recovery_queue($base,$recoveryInbox,$recoveryState,$sandboxState,$action==='recovery_plan'?'plan':'backup');header('Location: /admin/release-studio.php?view=recovery',true,303);exit;
     }elseif($action==='sandbox_test'){
@@ -259,7 +344,7 @@ usort($rows,fn($a,$b)=>strcmp((string)$b['uploaded'],(string)$a['uploaded']));$r
 ?>
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Release Studio | HollowDeep MUD</title><link rel="stylesheet" href="?asset=css"></head><body>
 <header><nav><a href="/admin/dashboard.php">Admin Control Center</a><a href="/admin/content-workbench.php">Content Workbench</a><a href="/admin/staff-tools.php">Staff Operations</a></nav><h1>Release Studio</h1><p>Private staging, validation and controlled publishing. Uploaded files never execute.</p></header>
-<main><nav class="studio-tabs" aria-label="Release Studio sections"><a href="?view=uploads"<?=($view==='uploads'?' aria-current="page"':'')?>>Uploads &amp; Validation</a><a href="?view=native"<?=($view==='native'?' aria-current="page"':'')?>>Native Game Files</a><a href="?view=preview"<?=($view==='preview'?' aria-current="page"':'')?>>World Change Preview</a><a href="?view=sandbox"<?=($view==='sandbox'?' aria-current="page"':'')?>>World Testing Sandbox</a><a href="?view=recovery"<?=($view==='recovery'?' aria-current="page"':'')?>>Backup &amp; Recovery</a><a href="?view=editor"<?=($view==='editor'?' aria-current="page"':'')?>>Help Editor</a><a href="?view=publishing"<?=($view==='publishing'?' aria-current="page"':'')?>>Publishing</a></nav>
+<main><nav class="studio-tabs" aria-label="Release Studio sections"><a href="?view=uploads"<?=($view==='uploads'?' aria-current="page"':'')?>>Uploads &amp; Validation</a><a href="?view=native"<?=($view==='native'?' aria-current="page"':'')?>>Native Game Files</a><a href="?view=preview"<?=($view==='preview'?' aria-current="page"':'')?>>World Change Preview</a><a href="?view=sandbox"<?=($view==='sandbox'?' aria-current="page"':'')?>>World Testing Sandbox</a><a href="?view=recovery"<?=($view==='recovery'?' aria-current="page"':'')?>>Backup &amp; Recovery</a><a href="?view=world-publishing"<?=($view==='world-publishing'?' aria-current="page"':'')?>>World Publishing</a><a href="?view=editor"<?=($view==='editor'?' aria-current="page"':'')?>>Help Editor</a><a href="?view=publishing"<?=($view==='publishing'?' aria-current="page"':'')?>>Publishing</a></nav>
 <?php if($view==='uploads'):?><section><h2>Upload and validate</h2><p>Only numbered help text can become a direct publication candidate. Other uploads need content-specific review, tests or builds before release.</p>
 <form method="post" enctype="multipart/form-data"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="upload">
 <label>File type<select name="kind"><?php foreach($kinds as $k=>$v):?><option value="<?=h($k)?>"><?=h($v)?></option><?php endforeach;?></select></label>
@@ -319,6 +404,38 @@ foreach($jobs as $path):$q=read_meta($path);$job=$q['id']??null;if(!is_id($job)|
 <?php elseif($status==='backed-up'):?><p>Backup verified: <?=($r['backup_verified']??false)===true?'Yes':'No'?> · Disposable rehearsal verified: <?=($r['rehearsal_verified']??false)===true?'Yes':'No'?> · <?=h((string)($r['backup_bytes']??0))?> bytes copied. Live files were not written.</p>
 <?php elseif($status==='rejected'):?><p><?=h((string)($r['error']??'Request rejected'))?></p><?php endif;?></article><?php endforeach;?>
 <?php if(!$jobs):?><p>No recovery requests yet.</p><?php endif;?></section>
+<?php elseif($view==='world-publishing'):
+$reviewDir=$base.'world-approvals';$test=read_meta($sandboxState.'/catalog.json');$online=recovery_active(read_meta($recoveryState.'/catalog.json'),$test);?>
+<section><h2>World Publishing Studio</h2>
+<p>Prepare a release review with the validated upload, passed native test, exact recovery plan and verified backup rehearsal. This tab records review intent only. It cannot publish, restart, shut down, log out players or restore the live world.</p>
+<p class="<?=$online?'ok':'error'?>"><?=$online?'Testing and recovery workers online':'Waiting for testing and recovery workers'?></p>
+<ul><li>Native content: current test and staged checksum required.</li><li>Recovery: exact-file backup and rehearsal required.</li><li>Live player count and connection fence: not verified by this tab.</li><li>Live publication and rollback: disabled until separate operator commissioning.</li></ul>
+<p>The staged checksum is rechecked when recording a review. The maintenance time is a proposed UTC window, not a scheduled server action. Recheck all files and verify the realm is empty at that time.</p></section>
+<section><h2>Packages ready for review</h2>
+<?php $available=0;if($online):foreach(glob($recoveryState.'/*.json')?:[] as $path):
+$bid=basename($path,'.json');if(!is_id($bid)||file_exists($reviewDir.'/'.$bid.'.json'))continue;
+$e=world_review_evidence($base,$recoveryState,$sandboxState,$bid,false);if(!$e)continue;$available++;$b=$e['backup'];$plan=$e['plan'];?>
+<article><h3><?=h((string)($e['meta']['filename']??'Native package'))?></h3><p class="ok">Validated · Loader passed · Backup and rehearsal verified</p>
+<p><?=h((string)$e['changed'])?> changed files · <?=h((string)$b['backup_bytes'])?> bytes backed up</p>
+<p>Artifact <code><?=h($b['artifact'])?></code> · SHA-256 <code><?=h($b['sha256'])?></code></p>
+<p>Plan SHA-256 <code><?=h($b['plan_sha256'])?></code> · Evidence expires <?=h(gmdate('Y-m-d H:i',$plan['expires_at']))?> UTC</p>
+<div class="table-scroll"><table><thead><tr><th>Native record</th><th>Change</th><th>Live SHA-256</th><th>Candidate SHA-256</th></tr></thead><tbody><?php foreach($plan['rows'] as $row):?><tr><td><code><?=h($row['path'])?></code></td><td><?=h($row['operation'])?></td><td><code><?=h((string)($row['live_sha256']??'Absent'))?></code></td><td><code><?=h($row['candidate_sha256'])?></code></td></tr><?php endforeach;?></tbody></table></div>
+<form method="post" action="?view=world-publishing"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="world_review_record"><input type="hidden" name="backup_id" value="<?=h($bid)?>"><input type="hidden" name="plan_sha256" value="<?=h($b['plan_sha256'])?>">
+<label>Proposed maintenance start (UTC)<input type="datetime-local" name="window" required min="<?=h(gmdate('Y-m-d\TH:i'))?>" max="<?=h(gmdate('Y-m-d\TH:i',time()+604800))?>"></label>
+<label>Proposed duration<select name="duration"><option value="15">15 minutes</option><option value="30" selected>30 minutes</option><option value="60">60 minutes</option><option value="120">120 minutes</option></select></label>
+<label>Review note<textarea name="note" required maxlength="300" rows="3"></textarea></label>
+<label>Type REVIEW <?=h(substr($bid,0,8))?><input name="confirm" required maxlength="15" autocomplete="off"></label><button type="submit">Record Admin release review</button></form>
+</article><?php endforeach;endif;if(!$available):?><p>No packages currently have fresh matching test, plan and backup evidence. <a href="?view=recovery">Open Backup &amp; Recovery</a>.</p><?php endif;?></section>
+<section><h2>Release review history</h2>
+<?php $shown=0;foreach(array_reverse(glob($reviewDir.'/*.json')?:[]) as $path):$bid=basename($path,'.json');if(!is_id($bid))continue;$q=read_meta($path);if(($q['schema']??null)!=='hollowdeep-world-release-review-v1'||($q['backup_id']??null)!==$bid)continue;$shown++;
+$cancelled=read_meta($reviewDir.'/'.$bid.'.cancel.json');$isCancelled=($cancelled['backup_id']??null)===$bid;
+$expired=($q['evidence_expires_at']??0)<time();?>
+<article><h3>Release review <?=h(substr($bid,0,8))?></h3><p><?=h($isCancelled?'Cancelled':($expired?'Evidence expired — repeat recovery review':'Recorded — not authorized for live publishing'))?></p>
+<p>Proposed window <?=h(gmdate('Y-m-d H:i',(int)($q['window_start']??0)))?> – <?=h(gmdate('Y-m-d H:i',(int)($q['window_end']??0)))?> UTC</p>
+<p>Artifact SHA-256 <code><?=h((string)($q['sha256']??''))?></code> · Plan SHA-256 <code><?=h((string)($q['plan_sha256']??''))?></code></p>
+<p><?=h((string)($q['note']??''))?></p>
+<?php if(!$isCancelled):?><form method="post" action="?view=world-publishing"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="world_review_cancel"><input type="hidden" name="backup_id" value="<?=h($bid)?>"><label>Type CANCEL <?=h(substr($bid,0,8))?><input required name="confirm" maxlength="15" autocomplete="off"></label><button type="submit">Cancel review</button></form><?php endif;?></article>
+<?php endforeach;if(!$shown):?><p>No release reviews recorded.</p><?php endif;?></section>
 <?php elseif($view==='editor'):?><section><h2><?=$draft===null?'Create help draft':'Revise staged help draft'?></h2>
 <p>Write command or spell help directly in your browser. Saving creates a new private staged file and runs the same validator as an upload. It does not publish anything.</p>
 <?php if($draft!==null):?><p>Based on draft <code><?=h($draft)?></code>. The original stays unchanged. <a href="?view=editor">Create a new draft instead</a></p><?php endif;?>
@@ -329,7 +446,7 @@ foreach($jobs as $path):$q=read_meta($path);$job=$q['id']??null;if(!is_id($job)|
 <?=h($editText)?></textarea></label>
 <button type="submit">Save draft &amp; validate</button></form></section>
 <?php else:?><section><h2>Publication status</h2><p><?=$active?'Controlled help publishing is enabled for the operator-approved targets.':'Live publishing is disabled or the operator-controlled worker is offline. A fresh worker catalog and allowlist are required.'?></p><?php if($active):?><h3>Approved live targets</h3><dl><?php foreach($catalog['targets'] as $t=>$hash):if(!is_target($t)||!is_digest($hash))continue;?><dt><?=h($t)?></dt><dd><code><?=h($hash)?></code></dd><?php endforeach;?></dl><?php endif;?><p><a href="?view=uploads">Upload and validate a file</a> before requesting publication.</p></section><?php endif;?>
-<?php if(!in_array($view,['editor','preview','sandbox','recovery'],true)):?>
+<?php if(!in_array($view,['editor','preview','sandbox','recovery','world-publishing'],true)):?>
 <?php if($view==='native')$rows=array_values(array_filter($rows,fn($m)=>native_kind((string)($m['kind']??''))));
 if($view==='uploads')$rows=array_values(array_filter($rows,fn($m)=>!native_kind((string)($m['kind']??''))));
 if($view==='publishing')$rows=array_values(array_filter($rows,fn($m)=>!empty($m['valid'])&&($m['publication_class']??'')==='existing-help-text'));?>
