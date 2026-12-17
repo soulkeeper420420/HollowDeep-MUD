@@ -9,6 +9,7 @@ header("Content-Security-Policy: default-src 'none'; style-src 'self'; form-acti
 $base='/var/www/hollowdeep/app/hollowdeep-release-studio/';
 $sandboxInbox='/var/lib/hollowdeep-worldtest-inbox';$sandboxState='/var/lib/hollowdeep-worldtest';
 $recoveryInbox='/var/lib/hollowdeep-recovery-inbox';$recoveryState='/var/lib/hollowdeep-recovery';
+$maintenanceStatus='/var/lib/hollowdeep-world-publish-status/status.json';$maintenanceStatusOwner=0;
 $method=$_SERVER['REQUEST_METHOD']??'';
 if(!in_array($method,['GET','POST','HEAD'],true)){http_response_code(405);exit;}
 if(!isset($_SESSION['release_studio_csrf']))$_SESSION['release_studio_csrf']=bin2hex(random_bytes(32));
@@ -202,6 +203,20 @@ function world_review_evidence(string $base,string $state,string $testState,stri
        ($checkPayload&&hash_file('sha256',$file)!==$b['sha256']))return [];
     return ['backup'=>$b,'plan'=>$plan,'meta'=>$m,'changed'=>$changed];
 }
+function maintenance_status(string $path,int $owner):array{
+    $dir=dirname($path);
+    if(is_link($dir)||!is_dir($dir)||is_link($path)||!is_file($path)||
+       fileowner($dir)!==$owner||fileowner($path)!==$owner||
+       (fileperms($dir)&0022)!==0||(fileperms($path)&0022)!==0||filesize($path)>4096)return [];
+    $m=read_meta($path);$keys=array_keys($m);sort($keys);
+    if($keys!==['action','id','schema','status','target','updated_at']||
+       ($m['schema']??null)!=='hollowdeep-world-maintenance-status-v1'||!is_id($m['id']??null)||
+       !in_array($m['action']??null,['publish','rollback'],true)||
+       !is_string($m['target']??null)||!preg_match('/\A(?:rooms\/r[0-9]{5}|objmon\/[mo][0-9]{2})\z/',$m['target'])||
+       !in_array($m['status']??null,['intent','backup-verified','fenced','deferred-ready','quiescent','candidate-written','candidate-verified','compensating','original-verified','ready-to-reopen','needs-operator','complete','deferred-active','compensated'],true)||
+       !is_int($m['updated_at']??null)||$m['updated_at']<1||$m['updated_at']>time()+30)return [];
+    return $m;
+}
 function world_pilot_shape(array $plan):bool{
     $rows=$plan['rows']??null;return is_array($rows)&&array_is_list($rows)&&count($rows)===1&&($rows[0]['operation']??null)==='replace';
 }
@@ -285,7 +300,7 @@ if(isset($_GET['download'])){
     if($method==='GET')readfile($p);exit;
 }
 $view=$_GET['view']??'uploads';$draft=$_GET['draft']??null;
-if(!is_string($view)||!in_array($view,['uploads','editor','publishing','native','preview','sandbox','recovery','world-publishing'],true)||array_diff(array_keys($_GET),['view','draft'])||
+if(!is_string($view)||!in_array($view,['uploads','editor','publishing','native','preview','sandbox','recovery','world-publishing','maintenance'],true)||array_diff(array_keys($_GET),['view','draft'])||
    ($_GET!==[]&&!isset($_GET['view']))||(array_key_exists('draft',$_GET)&&($view!=='editor'||!is_id($draft)||$method==='POST')))fail(404,'Unknown request');
 $editMeta=[];$editText='';$previewResult=null;$previewId='';
 if($draft!==null)[$editMeta,$editText]=help_draft($base,$draft);
@@ -293,6 +308,7 @@ $catalog=read_meta($base.'results/catalog.json');$active=catalog_active($catalog
 $kinds=['help'=>'Command help text','spell-help'=>'Spell help text','json'=>'JSON draft / manifest','csv'=>'CSV draft','xlsx'=>'Excel workbook','zip'=>'ZIP package','source-text'=>'Source text (review only)'];
 $nativeKinds=['native-room'=>'Native room record','native-monsters'=>'Native monster table','native-items'=>'Native item table','native-bundle'=>'Native world bundle ZIP','world-review'=>'World review JSON (planning)'];
 if($method==='POST'){
+    if($view==='maintenance')fail(405,'Maintenance Monitor is read only');
     if(!is_string($_POST['csrf']??null)||!hash_equals($csrf,$_POST['csrf']))fail(403,'Invalid request token');
     $action=$_POST['action']??null;
     if(in_array($action,['world_review_record','world_review_cancel'],true)){
@@ -347,7 +363,7 @@ usort($rows,fn($a,$b)=>strcmp((string)$b['uploaded'],(string)$a['uploaded']));$r
 ?>
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Release Studio | HollowDeep MUD</title><link rel="stylesheet" href="?asset=css"></head><body>
 <header><nav><a href="/admin/dashboard.php">Admin Control Center</a><a href="/admin/content-workbench.php">Content Workbench</a><a href="/admin/staff-tools.php">Staff Operations</a></nav><h1>Release Studio</h1><p>Private staging, validation and controlled publishing. Uploaded files never execute.</p></header>
-<main><nav class="studio-tabs" aria-label="Release Studio sections"><a href="?view=uploads"<?=($view==='uploads'?' aria-current="page"':'')?>>Uploads &amp; Validation</a><a href="?view=native"<?=($view==='native'?' aria-current="page"':'')?>>Native Game Files</a><a href="?view=preview"<?=($view==='preview'?' aria-current="page"':'')?>>World Change Preview</a><a href="?view=sandbox"<?=($view==='sandbox'?' aria-current="page"':'')?>>World Testing Sandbox</a><a href="?view=recovery"<?=($view==='recovery'?' aria-current="page"':'')?>>Backup &amp; Recovery</a><a href="?view=world-publishing"<?=($view==='world-publishing'?' aria-current="page"':'')?>>World Publishing</a><a href="?view=editor"<?=($view==='editor'?' aria-current="page"':'')?>>Help Editor</a><a href="?view=publishing"<?=($view==='publishing'?' aria-current="page"':'')?>>Publishing</a></nav>
+<main><nav class="studio-tabs" aria-label="Release Studio sections"><a href="?view=uploads"<?=($view==='uploads'?' aria-current="page"':'')?>>Uploads &amp; Validation</a><a href="?view=native"<?=($view==='native'?' aria-current="page"':'')?>>Native Game Files</a><a href="?view=preview"<?=($view==='preview'?' aria-current="page"':'')?>>World Change Preview</a><a href="?view=sandbox"<?=($view==='sandbox'?' aria-current="page"':'')?>>World Testing Sandbox</a><a href="?view=recovery"<?=($view==='recovery'?' aria-current="page"':'')?>>Backup &amp; Recovery</a><a href="?view=world-publishing"<?=($view==='world-publishing'?' aria-current="page"':'')?>>World Publishing</a><a href="?view=maintenance"<?=($view==='maintenance'?' aria-current="page"':'')?>>Maintenance Monitor</a><a href="?view=editor"<?=($view==='editor'?' aria-current="page"':'')?>>Help Editor</a><a href="?view=publishing"<?=($view==='publishing'?' aria-current="page"':'')?>>Publishing</a></nav>
 <?php if($view==='uploads'):?><section><h2>Upload and validate</h2><p>Only numbered help text can become a direct publication candidate. Other uploads need content-specific review, tests or builds before release.</p>
 <form method="post" enctype="multipart/form-data"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="upload">
 <label>File type<select name="kind"><?php foreach($kinds as $k=>$v):?><option value="<?=h($k)?>"><?=h($v)?></option><?php endforeach;?></select></label>
@@ -441,6 +457,18 @@ $expired=($q['evidence_expires_at']??0)<time();?>
 <p><?=h((string)($q['note']??''))?></p>
 <?php if(!$isCancelled):?><form method="post" action="?view=world-publishing"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="world_review_cancel"><input type="hidden" name="backup_id" value="<?=h($bid)?>"><label>Type CANCEL <?=h(substr($bid,0,8))?><input required name="confirm" maxlength="15" autocomplete="off"></label><button type="submit">Cancel review</button></form><?php endif;?></article>
 <?php endforeach;if(!$shown):?><p>No release reviews recorded.</p><?php endif;?></section>
+<?php elseif($view==='maintenance'):
+$m=maintenance_status($maintenanceStatus,$maintenanceStatusOwner);?>
+<section><h2>Maintenance Monitor</h2>
+<p>Read-only status for the separately commissioned native world publishing coordinator. This tab cannot start or stop the MUD, write world files, authorize publication, disconnect players or restore backups.</p>
+<?php if(!$m):?><p class="error">Operator status unavailable — native publication is not confirmed as commissioned.</p>
+<?php else:$historical=$m['updated_at']<time()-300;?>
+<p class="<?=(in_array($m['status'],['needs-operator'],true)?'error':'')?>"><?=h($historical?'Historical operator receipt': 'Latest operator receipt')?>: <strong><?=h($m['status'])?></strong></p>
+<dl><dt>Operation</dt><dd><?=h($m['action'])?></dd><dt>Release</dt><dd><code><?=h($m['id'])?></code></dd><dt>Exact native target</dt><dd><code><?=h($m['target'])?></code></dd><dt>Recorded UTC</dt><dd><?=h(gmdate('Y-m-d H:i:s',$m['updated_at']))?></dd></dl>
+<?php if($m['status']==='needs-operator'):?><p class="error">Operator reconciliation required; do not retry or reopen manually without verifying the durable journal and native state.</p><?php endif;?>
+<?php endif;?>
+<p>A recorded status does not establish current connection count, service availability, or authorization. Live maintenance must verify the connection fence and zero established native connections independently.</p>
+<p><a href="?view=world-publishing">Open World Publishing reviews</a></p></section>
 <?php elseif($view==='editor'):?><section><h2><?=$draft===null?'Create help draft':'Revise staged help draft'?></h2>
 <p>Write command or spell help directly in your browser. Saving creates a new private staged file and runs the same validator as an upload. It does not publish anything.</p>
 <?php if($draft!==null):?><p>Based on draft <code><?=h($draft)?></code>. The original stays unchanged. <a href="?view=editor">Create a new draft instead</a></p><?php endif;?>
@@ -451,7 +479,7 @@ $expired=($q['evidence_expires_at']??0)<time();?>
 <?=h($editText)?></textarea></label>
 <button type="submit">Save draft &amp; validate</button></form></section>
 <?php else:?><section><h2>Publication status</h2><p><?=$active?'Controlled help publishing is enabled for the operator-approved targets.':'Live publishing is disabled or the operator-controlled worker is offline. A fresh worker catalog and allowlist are required.'?></p><?php if($active):?><h3>Approved live targets</h3><dl><?php foreach($catalog['targets'] as $t=>$hash):if(!is_target($t)||!is_digest($hash))continue;?><dt><?=h($t)?></dt><dd><code><?=h($hash)?></code></dd><?php endforeach;?></dl><?php endif;?><p><a href="?view=uploads">Upload and validate a file</a> before requesting publication.</p></section><?php endif;?>
-<?php if(!in_array($view,['editor','preview','sandbox','recovery','world-publishing'],true)):?>
+<?php if(!in_array($view,['editor','preview','sandbox','recovery','world-publishing','maintenance'],true)):?>
 <?php if($view==='native')$rows=array_values(array_filter($rows,fn($m)=>native_kind((string)($m['kind']??''))));
 if($view==='uploads')$rows=array_values(array_filter($rows,fn($m)=>!native_kind((string)($m['kind']??''))));
 if($view==='publishing')$rows=array_values(array_filter($rows,fn($m)=>!empty($m['valid'])&&($m['publication_class']??'')==='existing-help-text'));?>
