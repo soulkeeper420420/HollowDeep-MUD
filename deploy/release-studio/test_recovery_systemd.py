@@ -12,7 +12,7 @@ def proof():
             p=base/n;p.mkdir();os.chown(p,account.pw_uid,group.gr_gid);p.chmod(0o700)
         for n in ('rooms','objmon','inbox','test-inbox','test-state'):
             p=base/n/'sentinel';p.write_bytes(b'synthetic only');os.chown(p,account.pw_uid,group.gr_gid);p.chmod(0o600)
-        for n in ('native_catalog.py','native_validator.py','world_sandbox.py','world_recovery.py','test_native_validator.py','test_world_sandbox.py','test_world_recovery.py'):
+        for n in ('native_catalog.py','native_layout.py','native_layout.c','native_validator.py','world_sandbox.py','world_recovery.py','test_native_validator.py','test_world_sandbox.py','test_world_recovery.py'):
             shutil.copyfile(HERE/n,code/n);(code/n).chmod(0o644)
         script=code/'proof.py'
         script.write_text("""import os,sys,socket,unittest
