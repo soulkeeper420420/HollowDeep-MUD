@@ -22,6 +22,7 @@ jobs:
           python3 -B deploy/release-studio/test_world_preview.py
           python3 -B deploy/release-studio/test_world_sandbox.py
           python3 -B deploy/release-studio/test_world_recovery.py
+          python3 -B deploy/release-studio/test_world_publish_proof.py
           python3 -B deploy/release-studio/test_report_pilot.py
       - name: Verify website authorization, upload and publication gate
         run: |
