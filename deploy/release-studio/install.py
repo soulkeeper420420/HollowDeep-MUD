@@ -101,7 +101,7 @@ def install(commit):
             if before[p] and before[p][0]==v[0]:continue
             atomic(p,*v);changed.append(p)
         for host in ('hollowdeepmud.com','www.hollowdeepmud.com'):
-            for suffix in ('','?view=uploads','?view=editor','?view=publishing','?view=native','?view=preview','?view=sandbox','?view=recovery','?view=world-publishing','?template=world-review','?asset=css','?download='+'0'*32):
+            for suffix in ('','?view=uploads','?view=editor','?view=publishing','?view=native','?view=preview','?view=sandbox','?view=recovery','?view=world-publishing','?view=maintenance','?template=world-review','?asset=css','?download='+'0'*32):
                 code=run('curl','-sS','--max-time','8','--resolve',host+':443:127.0.0.1','-o','/dev/null','-w','%{http_code}','https://'+host+'/admin/release-studio.php'+suffix)
                 if code!='303':raise RuntimeError('Unauthenticated route not protected')
         if run('systemctl','show','-p','MainPID','--value','hollowdeep.service')!=pid:raise RuntimeError('Native PID changed')
