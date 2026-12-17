@@ -11,7 +11,7 @@ class ControllerTests(unittest.TestCase):
  def test_upload_and_gate(self):
     with tempfile.TemporaryDirectory() as tmp:
         root=Path(tmp);web=root/'web';web.mkdir();private=root/'private';private.mkdir()
-        for n in ('staging','requests','results','help','backups','sandbox-inbox','sandbox-state','recovery-inbox','recovery-state'):(private/n).mkdir()
+        for n in ('staging','requests','results','help','backups','sandbox-inbox','sandbox-state','recovery-inbox','recovery-state','world-approvals'):(private/n).mkdir()
         target=private/'help/help.242';target.write_bytes(b'Old help\n')
         oldsha=digest(target.read_bytes());newsha=digest(b'good\n')
         cfg={**{k:private/n for k,n in [('help_directory','help'),('staging_directory','staging'),('requests_directory','requests'),('results_directory','results'),('backup_directory','backups')]},'enabled':True,'allowlist':['help.242']}
@@ -60,7 +60,7 @@ class ControllerTests(unittest.TestCase):
                 except OSError:time.sleep(.05)
             else:self.fail('Fixture did not start')
             for role in ('player','mod','implementor'):
-                for q in ('','?view=uploads','?view=editor','?view=publishing','?view=native','?view=preview','?view=recovery','?template=world-review','?asset=css','?download='+'a'*32):self.assertEqual(request(q,role=role)[0],303)
+                for q in ('','?view=uploads','?view=editor','?view=publishing','?view=native','?view=preview','?view=recovery','?view=world-publishing','?template=world-review','?asset=css','?download='+'a'*32):self.assertEqual(request(q,role=role)[0],303)
             code,h,html=request();self.assertEqual(code,200);self.assertIn(b'Uploads &amp; Validation</a>',html);self.assertIn(b'name="action" value="upload"',html);self.assertNotIn(b'Publication status',html)
             pub=request('?view=publishing')[2];self.assertIn(b'Live publishing is disabled',pub);self.assertNotIn(b'name="action" value="upload"',pub);self.assertEqual(request('?view=other')[0],404);self.assertEqual(request('?view[]=uploads')[0],404);self.assertEqual(request('?view=uploads&a=1')[0],404)
             token=re.search(rb'name="csrf" value="([a-f0-9]+)"',html).group(1).decode()
@@ -192,6 +192,46 @@ class ControllerTests(unittest.TestCase):
             self.assertEqual(recovery(backup,'mod')[0],303)
             self.assertEqual(recovery(backup)[0],303);self.assertEqual(recovery(backup)[0],409)
             self.assertEqual(recovery({'action':'restore'})[0],400)
+            # A release review is a separate, explicitly confirmed private intent packet.
+            from world_recovery import make_plan
+            now=int(time.time());pins={k:sandbox_catalog[k] for k in ('probe_sha256','layout_sha256','engine_commit')}
+            plan,checksum=make_plan(native_meta['id'],native_meta['sha256'],pins,[{'path':'rooms/r00002','operation':'new','live_sha256':None,'live_bytes':0,'candidate_sha256':native_meta['sha256'],'candidate_bytes':len(room())}],now)
+            rr.update(action='plan',publication_class='review-only',artifact=native_meta['id'],sha256=native_meta['sha256'],plan=plan,plan_sha256=checksum)
+            rp.write_text(json.dumps(rr))
+            bid=next(json.loads(p.read_text())['id'] for p in (private/'recovery-inbox').glob('*.json') if json.loads(p.read_text()).get('action')=='backup')
+            b={'schema':'hollowdeep-world-recovery-receipt-v1','id':bid,'status':'backed-up','action':'backup','publication_class':'review-only','artifact':native_meta['id'],'sha256':native_meta['sha256'],'plan_id':pid,'plan_sha256':checksum,'backup_bytes':0,'backup_verified':True,'rehearsal_verified':True,'finished_at':now}
+            bp=private/'recovery-state'/(bid+'.json');bp.write_text(json.dumps(b))
+            def world_review(fields,role='admin',route='?view=world-publishing'):
+                return request(route,method='POST',role=role,body=urllib.parse.urlencode({'csrf':token,**fields}),ctype='application/x-www-form-urlencoded')
+            review={'action':'world_review_record','backup_id':bid,'plan_sha256':checksum,'confirm':'REVIEW '+bid[:8],'window':time.strftime('%Y-%m-%dT%H:%M',time.gmtime(now+120)),'duration':'30','note':'Test <private> review'}
+            html=request('?view=world-publishing')[2];self.assertIn(b'Record Admin release review',html);self.assertIn(b'not verified by this tab',html);self.assertNotIn(b'Request publication',html)
+            self.assertEqual(request('?view=world-publishing',role='mod')[0],303)
+            self.assertEqual(world_review(review,'mod')[0],303)
+            self.assertEqual(world_review({**review,'csrf':'bad'})[0],403)
+            self.assertEqual(world_review({**review,'confirm':'wrong'})[0],400)
+            self.assertEqual(world_review({**review,'window':'2026-02-30T04:00'})[0],400)
+            self.assertEqual(world_review({**review,'duration':'999'})[0],400)
+            self.assertEqual(world_review({**review,'plan_sha256':'0'*64})[0],409)
+            self.assertEqual(world_review(review,route='?view=recovery')[0],400)
+            bp.write_text(json.dumps({**b,'rehearsal_verified':False}));self.assertEqual(world_review(review)[0],409)
+            bp.write_text(json.dumps(b))
+            # Altering a trusted plan without the matching canonical hash is rejected.
+            rp.write_text(json.dumps({**rr,'plan':{**plan,'rows':[{**plan['rows'][0],'path':'rooms/r00003'}]}}));self.assertEqual(world_review(review)[0],409)
+            rp.write_text(json.dumps(rr))
+            payload=private/'staging'/native_meta['id']/'payload';payload.write_bytes(b'changed')
+            self.assertEqual(world_review(review)[0],409);payload.write_bytes(room())
+            self.assertEqual(world_review(review)[0],303)
+            self.assertEqual(world_review(review)[0],409)
+            packet=json.loads((private/'world-approvals'/(bid+'.json')).read_text())
+            self.assertEqual(packet['plan_sha256'],checksum);self.assertFalse(packet['live_publication_authorized'])
+            self.assertEqual(packet['status'],'review-only')
+            self.assertIn(b'Test &lt;private&gt; review',request('?view=world-publishing')[2])
+            cancel={'action':'world_review_cancel','backup_id':bid,'confirm':'CANCEL '+bid[:8]}
+            self.assertEqual(world_review(cancel,'mod')[0],303)
+            self.assertEqual(world_review(cancel)[0],303);self.assertEqual(world_review(cancel)[0],409)
+            self.assertIn(b'Cancelled',request('?view=world-publishing')[2])
+            self.assertEqual(world_review({'action':'world_publish','backup_id':bid})[0],400)
+            self.assertEqual(world_review({'action':'world_restore','backup_id':bid})[0],400)
             baseline.unlink()
             self.assertIn(b'No fresh, compatible private preview baseline',preview(native_meta['id'])[2])
 
