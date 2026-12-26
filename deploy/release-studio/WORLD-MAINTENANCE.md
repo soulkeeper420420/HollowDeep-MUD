@@ -86,3 +86,44 @@ publication, review the protected host adapter and systemd isolation proof,
 select one exact existing native record, obtain a specific Admin authorization,
 test using a disposable service and synthetic data, and never disrupt an
 occupied realm.
+
+## Operator permit and isolated Linux lifecycle proof
+
+`world_publish_operator.py` adds two operator-only library functions, with no
+command-line or web entrypoint. An independently authorized operator confirms
+all of: action, exact target, full current SHA-256, and full replacement
+SHA-256. The function re-collects the protected evidence and checks the exact
+bytes again before writing an exclusive short-lived permit (maximum five
+minutes). It cannot mint an authorization from a website request. The separate
+monitor writer reads only a protected journal and atomically writes the
+six-field redacted receipt as mode 0640 in a mode 0750 operator-owned directory.
+No journal, backup, permit or raw hash is copied to the web-readable directory.
+The site's Maintenance Monitor now includes the release prerequisites and
+rejects hard-linked status files as well.
+
+`test_world_publish_linux.py` exercises the real nftables SYN fence, IPv4 and
+IPv6 external peer connections, non-root loopback browser-style connections,
+root runtime probes, actual owned subprocess stop/start, correct native-shaped
+synthetic fixture bytes, active-client deferral, failed verification compensation,
+separate rollback, protected status and unrelated port access. It refuses
+execution outside a fresh root mount/network namespace with both production
+trees masked by empty tmpfs mounts, only the loopback interface, no default
+routes, and no firewall tables. Run only with separate host operator
+authorization and the reviewed test files, for example:
+
+```sh
+unshare --mount --net --fork --propagation private /bin/sh -eu -c '
+    mount -t tmpfs -o mode=000 tmpfs /srv/hollowdeep
+    mount -t tmpfs -o mode=000 tmpfs /var/www/hollowdeep
+    python3 -B ./test_world_publish_linux.py
+'
+```
+
+This is a synthetic process and real Linux ingress proof, **not** a production
+systemd service controller or native runtime loader test. The existing isolated
+native engine loader test is a separate prerequisite. No production firewall
+rule, root daemon, live filesystem writer or operator permit is commissioned.
+Before real-world publication, the host adapter must bind the approved exact
+target, native service and browser bridge, reviewed current executable, shared
+release lock and actual world loader verification. Run the authorized
+disposable systemd/bridge proof before a separately approved live pilot.

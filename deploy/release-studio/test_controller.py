@@ -67,6 +67,7 @@ class ControllerTests(unittest.TestCase):
             token=re.search(rb'name="csrf" value="([a-f0-9]+)"',html).group(1).decode()
             maintenance=request('?view=maintenance')[2]
             self.assertIn(b'Maintenance Monitor',maintenance);self.assertIn(b'Operator status unavailable',maintenance);self.assertNotIn(b'Request publication',maintenance)
+            self.assertIn(b'full before/after SHA-256 digests',maintenance);self.assertIn(b'Native world writes remain disabled',maintenance)
             self.assertEqual(request('?view=maintenance',method='POST',body=urllib.parse.urlencode({'csrf':token,'action':'publish'}),ctype='application/x-www-form-urlencoded')[0],405)
             status_file=private/'maintenance-status/status.json'
             status={'schema':'hollowdeep-world-maintenance-status-v1','id':'7'*32,'action':'publish','target':'rooms/r00002','status':'needs-operator','updated_at':int(time.time())}
@@ -79,6 +80,8 @@ class ControllerTests(unittest.TestCase):
             self.assertIn(b'Operator status unavailable',request('?view=maintenance')[2])
             status_file.write_text(json.dumps({**status,'updated_at':int(time.time())-400}))
             self.assertIn(b'Historical operator receipt',request('?view=maintenance')[2])
+            link=private/'maintenance-status/linked.json';os.link(status_file,link)
+            self.assertIn(b'Operator status unavailable',request('?view=maintenance')[2]);link.unlink()
             status_file.unlink()
 
             self.assertEqual(upload(b'good\n',role='mod')[0],303)
