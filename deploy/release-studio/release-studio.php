@@ -208,6 +208,7 @@ function maintenance_status(string $path,int $owner):array{
     if(is_link($dir)||!is_dir($dir)||is_link($path)||!is_file($path)||
        fileowner($dir)!==$owner||fileowner($path)!==$owner||
        (fileperms($dir)&0022)!==0||(fileperms($path)&0022)!==0||filesize($path)>4096)return [];
+    $st=lstat($path);if(!$st||($st['nlink']??0)!==1)return [];
     $m=read_meta($path);$keys=array_keys($m);sort($keys);
     if($keys!==['action','id','schema','status','target','updated_at']||
        ($m['schema']??null)!=='hollowdeep-world-maintenance-status-v1'||!is_id($m['id']??null)||
@@ -468,7 +469,9 @@ $m=maintenance_status($maintenanceStatus,$maintenanceStatusOwner);?>
 <?php if($m['status']==='needs-operator'):?><p class="error">Operator reconciliation required; do not retry or reopen manually without verifying the durable journal and native state.</p><?php endif;?>
 <?php endif;?>
 <p>A recorded status does not establish current connection count, service availability, or authorization. Live maintenance must verify the connection fence and zero established native connections independently.</p>
-<p><a href="?view=world-publishing">Open World Publishing reviews</a></p></section>
+<h3>Before a native release</h3>
+<ol><li><a href="?view=native">Validate the exact native file</a> and <a href="?view=preview">review its changes</a>.</li><li><a href="?view=sandbox">Run the isolated native engine test</a> and <a href="?view=recovery">create a verified backup</a>.</li><li><a href="?view=world-publishing">Record an Admin release review</a> for one existing record and its maintenance window.</li><li>A separate operator must confirm the exact target and full before/after SHA-256 digests and issue a short-lived protected permit. The website review does not grant that permit.</li><li>The commissioned operator must verify empty ingress, the installed bytes and runtime before reopening. Rollback requires its own independent approval.</li></ol>
+<p>Native world writes remain disabled from this website. The REPORT help-file pilot is separate.</p></section>
 <?php elseif($view==='editor'):?><section><h2><?=$draft===null?'Create help draft':'Revise staged help draft'?></h2>
 <p>Write command or spell help directly in your browser. Saving creates a new private staged file and runs the same validator as an upload. It does not publish anything.</p>
 <?php if($draft!==null):?><p>Based on draft <code><?=h($draft)?></code>. The original stays unchanged. <a href="?view=editor">Create a new draft instead</a></p><?php endif;?>
