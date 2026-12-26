@@ -104,7 +104,10 @@ def isolated():
 
 def ready(proc,expected):
     need(select.select([proc.stdout],[],[],8)[0], 'Synthetic process readiness timed out')
-    need(proc.stdout.readline().strip()==expected,'Synthetic process readiness failed')
+    line=proc.stdout.readline().strip()
+    if line!=expected:
+        diagnostic=proc.stderr.read(4096) if proc.poll() is not None else ''
+        raise RuntimeError('Synthetic process readiness failed: '+diagnostic)
 
 
 def wait_for(fn, message):
@@ -129,7 +132,7 @@ class LinuxTestGate:
     def start(self):
         need(self.proc is None or self.proc.poll() is not None,'Synthetic service already running')
         self.proc=sp.Popen([sys.executable,'-I','-B','-c',SERVICE,str(self.target)],
-                            stdout=sp.PIPE,stderr=sp.PIPE,text=True,env=ENV,
+                            stdout=sp.PIPE,stderr=sp.PIPE,text=True,env=ENV,cwd=self.target.parent,
                             user=self.uid,group=self.gid,extra_groups=[])
         ready(self.proc,'READY')
         need(self.is_serving(),'Synthetic service did not bind both address families')
@@ -224,11 +227,15 @@ def main():
             return sp.run(command,stdout=sp.PIPE,stderr=sp.PIPE,timeout=5,env=ENV).returncode
         with tempfile.TemporaryDirectory(prefix='hd-world-gate-') as temp:
             root=Path(temp);root.chmod(0o755)
-            world=root/'world';world.mkdir(mode=0o755);(world/'rooms').mkdir(mode=0o755);(world/'objmon').mkdir(mode=0o755)
+            world=root/'world'
+            for d in (world,world/'rooms',world/'objmon'):
+                d.mkdir(mode=0o755);d.chmod(0o755)
             target=world/'rooms/r00002';old=fixtures.room(2);new=fixtures.room(2,destination=4)
             target.write_bytes(old);target.chmod(0o644)
             sentinel=world/'rooms/r00004';sentinel.write_bytes(fixtures.room(4))
-            for name in ('permits','state','shared','status'):(root/name).mkdir(mode=0o750 if name=='status' else 0o700)
+            for name in ('permits','state','shared','status'):
+                mode=0o750 if name=='status' else 0o700
+                (root/name).mkdir(mode=mode);(root/name).chmod(mode)
             gate=LinuxTestGate(target,nobody.pw_uid,nobody.pw_gid);gate.start()
             unrelated=socket.socket();unrelated.bind(('0.0.0.0',4041));unrelated.listen(5)
             now=int(time.time())
