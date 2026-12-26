@@ -38,9 +38,10 @@ class AcademyTests(unittest.TestCase):
         path.write_bytes(data)
         return path
 
-    def edges(self,raw):
+    def edges(self,raw,*,require_plain=True):
         records,end=academy.native._exits(None,raw)
-        self.assertTrue(all(not any(r[22:]) for r in records))
+        if require_plain:
+            self.assertTrue(all(not any(r[22:]) for r in records))
         return {academy.native._name(r[:20]):struct.unpack_from("<h",r,20)[0] for r in records},end
 
     def test_every_core_class_and_mage_backed_archetype(self):
@@ -54,9 +55,11 @@ class AcademyTests(unittest.TestCase):
         old,old_end=academy.native._exits(1000,self.fountain)
         new,new_end=academy.native._exits(1000,entrance)
         self.assertEqual(new[:-1],old)
+        self.assertEqual(new[-1],academy.native._exit('academy',8971))
+        self.assertEqual(new[-1][22:],bytes(22))
         self.assertEqual(entrance[:480],self.fountain[:480])
         self.assertEqual(entrance[new_end:],self.fountain[old_end:])
-        self.assertEqual(self.edges(entrance)[0]["academy"],8971)
+        self.assertEqual(self.edges(entrance,require_plain=False)[0]["academy"],8971)
         lobby=files["rooms/r08971"]
         self.assertEqual(self.edges(lobby)[0]["out"],1000)
         self.assertEqual(len(self.edges(lobby)[0]),11)
@@ -83,9 +86,13 @@ class AcademyTests(unittest.TestCase):
         self.entry.write_bytes(raw)
         files,_=academy.plan_world_update(self.world,expected_sha256=academy.native.digest(raw))
         updated=files["rooms/r01000"]
-        self.assertEqual(self.edges(updated)[0]["hunttrail"],8920)
-        _,end0=academy.native._exits(1000,raw)
-        _,end1=academy.native._exits(1000,updated)
+        self.assertEqual(self.edges(updated,require_plain=False)[0]["hunttrail"],8920)
+        existing,end0=academy.native._exits(1000,raw)
+        proposed,end1=academy.native._exits(1000,updated)
+        self.assertEqual(proposed[:-1],existing)
+        self.assertEqual(proposed[-1],academy.native._exit("academy",8971))
+        self.assertEqual(proposed[-1][22:],bytes(22))
+        self.assertEqual(raw[:480],updated[:480])
         self.assertEqual(raw[end0:],updated[end1:])
         self.assertEqual(self.entry.read_bytes(),raw)
 
