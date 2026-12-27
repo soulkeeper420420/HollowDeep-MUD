@@ -38,7 +38,7 @@
     "github_release_url": "https://github.com/soulkeeper420420/HollowDeep-MUD/releases/tag/kista-player-homes",
     "discord_workflow_run": 48694779460
   },
-  "artifact_use": "Oceancrest Training Academy public-source portable candidate; historical installer predecessors remain pinned. Do not run generic installers over the private realm. Native successor activation requires separately reviewed empty-realm maintenance.",
+  "artifact_use": "Room-wide REPORT portable public-source candidate; historical installer predecessor pins unchanged. Separate guarded activation required for private realm.",
   "native_predecessors": {
     "hollowdeep-native-update.py": "6b7331917578a7963453245ee2b64d5e3ab929cddbe64635aa5008fb46f734ee",
     "hollowdeep-native-update-from-repair.py": "5017286c11aeaba8b539a8c9be841c815db56f63561bf4ff976838657da7dccb",
@@ -47,18 +47,18 @@
   "artifacts": [
     {
       "file": "hollowdeep-native-update.py",
-      "sha256": "66a6c80b13b4e0817113c0b1f5f97bf4a2e84999ebd64ed7e0393251a7d3cae7",
-      "payload_sha256": "fd0c76ca859edd69a6db2010e79e50a399d0d81017bd284c72eeb9021f27f82d"
+      "sha256": "c9305bb2d3a0b817780a2ecc0d30736752c23fbc069eca301563ef575658abed",
+      "payload_sha256": "ad6b7240f3ef2a2db5eed13561a82b4f57c926af9f5145debdfa0844435eb85c"
     },
     {
       "file": "hollowdeep-native-update-from-repair.py",
-      "sha256": "99a78711cf148f20852f4ce72368ba6c3869dd1099dcb36a80ee0d3237b39d54",
-      "payload_sha256": "f258876f4a5c6c3f6c2ed56afa4c7fb35c5d38cd19046a6d822560ca39d051d5"
+      "sha256": "286ade3e0385b8e9c9c5057410898fa7abb82fab67790aa6035d05c99d9f4019",
+      "payload_sha256": "1a355ad557af165ec7d2b8af9bffda086cbbb33baaeb51b0e6144877b9724d09"
     },
     {
       "file": "hollowdeep-native-update-from-legacy.py",
-      "sha256": "04df004caed74f702dba4f0301267cd6c9a1bffe295fe0d8b08201efcb9358d6",
-      "payload_sha256": "6406b45dd89f907fa88765cf67ceea1f62778e5e6b92c363b0ff3fac0e2befd6"
+      "sha256": "bbfae3964b164a27b36df2bbacd126f04de57dd2d49a64616055889ab266b25f",
+      "payload_sha256": "73c03c037b6f2e76dea4eb1e5269de75cdc0eab150ad0706165f7f6a40e9b8a0"
     },
     {
       "file": "hollowdeep-browser-setup.py",
@@ -67,18 +67,18 @@
     },
     {
       "file": "hollowdeep-update.py",
-      "sha256": "de2d7a73f1a2b17ebde565de28a26c3dd1520a289ba3e07eeb84191ddee5c61b",
+      "sha256": "ea62ebbc4475e39a42bac49542d61846ce2f16e915091f539c9e1917c594b2ad",
       "kind": "automatic selector with all three reviewed native installers"
     }
   ],
   "installer_publication": {
     "status": "release candidate; not published",
-    "release": "oceancrest-training-academy",
+    "release": "room-wide-report",
     "published": false,
     "workshop_index_files": 113,
-    "workshop_index_sha256": "33015f06f608e9f814d7c2cb6986e0a1445e28aa235d0c639716b2f5c2b479d7"
+    "workshop_index_sha256": "460f73fa86746da8975d089bed5c55406cf1953e2037e60f908e002be7b354e7"
   },
-  "source_kit_sha256": "f6e16d61ff889a3200df57329eddfc952bf520d0feb8cf85df050be78bbb8299",
+  "source_kit_sha256": "25f0aebe1646d30faea33e2e921f882c0e07358518237d2c77c4414b73734dc5",
   "oceancrest_guild_halls": {
     "reviewed_source_commit": "3cc3426b73925c32703275c92c0058c4c064d06f",
     "native_replay": {
@@ -255,6 +255,45 @@
         }
       ],
       "artifact_use": "DM command candidate artifacts contain the matching maintained engine source and tests, including Quest Journal, Bonus Banners, Flag Atlas, Hunter Services and DM commands. The generic native installers target only the named historical predecessors below. The current realm uses guarded native adapters; these generic installers must not be run over it. Portable journal views include Chronicle and Kista progress. The current realm's bounty integration and Hunter Services are activated through the guarded native adapters. Native remort and player homes require the reviewed native atomic store; portable home commands report that homes are unavailable and do not create properties or change a character."
+    },
+    {
+      "label": "Previous Oceancrest Training Academy candidate",
+      "source_kit_sha256": "f6e16d61ff889a3200df57329eddfc952bf520d0feb8cf85df050be78bbb8299",
+      "installer_publication": {
+        "status": "release candidate; not published",
+        "release": "oceancrest-training-academy",
+        "published": false,
+        "workshop_index_files": 113,
+        "workshop_index_sha256": "33015f06f608e9f814d7c2cb6986e0a1445e28aa235d0c639716b2f5c2b479d7"
+      },
+      "artifacts": [
+        {
+          "file": "hollowdeep-native-update.py",
+          "sha256": "66a6c80b13b4e0817113c0b1f5f97bf4a2e84999ebd64ed7e0393251a7d3cae7",
+          "payload_sha256": "fd0c76ca859edd69a6db2010e79e50a399d0d81017bd284c72eeb9021f27f82d"
+        },
+        {
+          "file": "hollowdeep-native-update-from-repair.py",
+          "sha256": "99a78711cf148f20852f4ce72368ba6c3869dd1099dcb36a80ee0d3237b39d54",
+          "payload_sha256": "f258876f4a5c6c3f6c2ed56afa4c7fb35c5d38cd19046a6d822560ca39d051d5"
+        },
+        {
+          "file": "hollowdeep-native-update-from-legacy.py",
+          "sha256": "04df004caed74f702dba4f0301267cd6c9a1bffe295fe0d8b08201efcb9358d6",
+          "payload_sha256": "6406b45dd89f907fa88765cf67ceea1f62778e5e6b92c363b0ff3fac0e2befd6"
+        },
+        {
+          "file": "hollowdeep-browser-setup.py",
+          "sha256": "376ab8780a5c903263eabf19267f765c89179c0f9f7e9de242af98d8535409c8",
+          "payload_sha256": "4c514b4e99a2b58f51fb8fd086c95827717768d620656f8cbb2ea053700436ed"
+        },
+        {
+          "file": "hollowdeep-update.py",
+          "sha256": "de2d7a73f1a2b17ebde565de28a26c3dd1520a289ba3e07eeb84191ddee5c61b",
+          "kind": "automatic selector with all three reviewed native installers"
+        }
+      ],
+      "artifact_use": "Oceancrest Training Academy public-source portable candidate; historical installer predecessors remain pinned. Do not run generic installers over the private realm. Native successor activation requires separately reviewed empty-realm maintenance."
     }
   ],
   "quest_journal": {
