@@ -12,6 +12,7 @@ canonical public lore mapping; domains confer no new bonus or favor reward.
 
 ## Scope
 
+- Room look should display multiple corpses in one bounded summary, grouping repeated monster names and retaining the total count. `loot corpses` is an explicit read-only list of every individual corpse ID. A single corpse retains its direct ID display. The list must not consume or touch corpses.
 - A confirmed **monster corpse** expires after 60 seconds of genuine inactivity.
 - On expiry, call the existing native corpse-loot/release operation; move the
   **already generated** gold and items to the ground exactly once. No reroll,
@@ -66,6 +67,7 @@ canonical public lore mapping; domains confer no new bonus or favor reward.
 
 ## Acceptance cases
 
+- Crowded room look occupies one summary line with two named groups and an optional count of remaining corpses; explicit listing exposes every ID. An ambiguous `loot corpse` request lists IDs and consumes nothing; viewing either list does not reset decay.
 - At 59 seconds an untouched corpse remains; at 60 it releases the
   original items and gold once. Their actual identities, quantities and
   metadata survive at 299 seconds after release and disappear at 300 if
