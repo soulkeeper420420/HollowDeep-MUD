@@ -69,6 +69,13 @@ def run(args):
                 peer = create("Finderpeer", passwords[1])
                 scout = create("Finderscout", passwords[2])
                 owner = create("Realmkeeper", passwords[3], runtime.PLAIN_PROMPT)
+                hero.command("firststeps", ("YOUR FIRST STEPS | Level 1", "No wielded item", "hclass progress", "Guidance only"))
+                peer.command("firststeps combat", ("YOUR FIRST STEPS", "help flee", "loot corpses"))
+                hero.command("firststeps magic", ("spells lists", "always name an enemy"))
+                hero.command("firststeps party", re.compile(r"hparty finder[\s\S]*RSVP does not join\s+a party\."))
+                hero.command("firststeps Finderpeer", "Use firststeps")
+                hero.command("help firststeps", "personal beginner guidance")
+                print("PASS: personal first steps, topic navigation, target rejection and help", flush=True)
                 guide = hero.command("huntguide", ("OCEANCREST HUNTING GUIDE", "Your level 1", "Hunting Trail | recommended L1-10", "Dunes | recommended L1-5", "Grain sparrow"))
                 if "Piers | recommended" in guide or "Ruins | recommended" in guide:
                     raise RuntimeError("Guide recommended areas outside the player's level")

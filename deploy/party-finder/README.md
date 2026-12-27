@@ -313,3 +313,40 @@ a stock disposable world that does not contain the private hunting
 entrances. Existing Oceancrest route replays independently test the public
 world candidates. No player or world changes, package rebuild or production
 installation are included in this stage.
+
+## Stage 10: First Steps (release candidate)
+
+A personal in-game onboarding checklist teaches beginners to use the
+existing game systems. It is also available after reconnect or remort.
+It never records a completion flag, creates gear, changes a timer, or
+awards experience, gold, spells or equipment.
+
+| Command | What it shows |
+| --- | --- |
+| `firststeps` | Current level, HP/MP, weapon-slot guidance, and shortcuts to the five lessons. |
+| `firststeps gear` | Wielded slot status, monk-specific guidance, inventory, identification and comparison. |
+| `firststeps combat` | Current health and signs of danger, the hunting guide, targeting, fleeing and corpse-loot guidance. |
+| `firststeps magic` | Spellbook, skills, cooldowns, active effects, learning from scrolls and safe Burn targeting. |
+| `firststeps progress` | Actual progression and trainer commands, quest goals, saving and quitting. |
+| `firststeps party` | Room chat/status, WHO, party roster, finder, events and ready checks. |
+| `help firststeps` | The lesson selector. |
+
+The status hints read the caller's existing HP/MP, poison/blindness flags,
+wielded and held slots, and native Vigor/Burn spell bits. The command
+distinguishes unusual values from ordinary health and an occupied slot
+from a combat-readiness guarantee; a clear cooldown, known spell or
+matching hunting level does not establish action eligibility. It does
+not display names of items, other characters, private rooms or enemies.
+It takes no actions and accepts no character target or free text.
+
+Staging reserves reviewed command number 265, rejects existing name/ID
+collisions and adds discoverable help without touching the existing Spy
+gameplay allowlist. No new Spy capture path is introduced. The public
+fixture checks every native adventurer class, unusual HP/MP, empty and
+spent wield slots, monk hands, poison, blindness, native spell flags,
+topic parsing, nonplayers and byte-identical caller/object/command state.
+The ELF32 replay verifies real dispatch, personal topics and help. Private
+integration must verify the command number, actual starter kit/class
+behavior and current corpse/party commands against the installed
+predecessor before any activation. No private replay, packaging, or live
+change is included here.
