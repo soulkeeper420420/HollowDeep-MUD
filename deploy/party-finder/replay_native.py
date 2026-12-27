@@ -72,7 +72,7 @@ def run(args):
                 hero.command("firststeps", ("YOUR FIRST STEPS | Level 1", "No wielded item", "hclass progress", "Guidance only"))
                 peer.command("firststeps combat", ("YOUR FIRST STEPS", "help flee", "loot corpses"))
                 hero.command("firststeps magic", ("spells lists", "always name an enemy"))
-                hero.command("firststeps party", ("hparty finder", "RSVP does not join a party"))
+                hero.command("firststeps party", re.compile(r"hparty finder[\s\S]*RSVP does not join\s+a party\."))
                 hero.command("firststeps Finderpeer", "Use firststeps")
                 hero.command("help firststeps", "personal beginner guidance")
                 print("PASS: personal first steps, topic navigation, target rejection and help", flush=True)
