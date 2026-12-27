@@ -21,3 +21,8 @@ mkdir "$tmp/world"
 "${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror ${CFLAGS:-} -ffunction-sections -fdata-sections \
   -I "$src" "$src/hollowdeep_game.c" test_native_showid.c -Wl,--gc-sections -o "$tmp/test-showid"
 "$tmp/test-showid"
+# Real staged skills dispatcher and view; deterministic native timer clock.
+"${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror ${CFLAGS:-} -ffunction-sections -fdata-sections \
+  -Dtime=hd_fixture_time -I "$src" "$src/hollowdeep_help.c" test_native_cooldowns.c \
+  -Wl,--gc-sections -o "$tmp/test-cooldowns"
+"$tmp/test-cooldowns"

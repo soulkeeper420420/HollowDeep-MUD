@@ -202,6 +202,7 @@ role. Listing those spells does not permanently teach them.
 | `info` | Your character record, followed by the spellbook when you press Return. |
 | `effect` or `effects` | Your active spell effects and remaining ward timers. |
 | `help effect` | A short guide to the effects display. |
+| `cooldowns` / `skills cooldowns` | Staged candidate: view verified native skill and combat reuse timers for your character. Not live yet. |
 
 Mirror Images includes both time remaining and the number of hits remaining
 out of five. Reflect Magic includes its remaining spell block. Spent or expired

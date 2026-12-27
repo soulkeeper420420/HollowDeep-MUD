@@ -178,3 +178,49 @@ characters, reconnect/slot reuse and clock rollback. The disposable native
 multiplayer replay checks actual game commands, host-only RSVP visibility,
 and no automatic party membership. This is not a live installation receipt;
 the exact private native engine still requires independent verification.
+
+## Stage 7: Native skill cooldowns (release candidate)
+
+Use `cooldowns` or `skills cooldowns` to see your own real native
+countdowns. `help cooldowns` and `skills` advertise the new view. For example:
+
+```text
+YOUR NATIVE COOLDOWNS
+  attack (shared physical): 5 seconds remaining
+  cast (shared magic): timer clear
+  read scroll: timer clear
+  hide: 2 seconds remaining
+  search: 6 seconds remaining
+  prepare: timer clear
+  track: timer clear
+  haste: 500 seconds remaining (effect active)
+```
+
+Everyone sees the shared physical/magic timers and read, hide, search and
+prepare gates. Rangers see track and haste; clerics and paladins see pray and
+turn; thieves see peek, steal and pick; monks see pick, meditate and touch
+(at level 10). Native caretaker/DM class eligibility follows the reviewed
+handlers. Haste, pray and touch use their actual 600-second reuse gates, not
+the stored effect interval. Haste, pray and prepare separately indicate
+their active flags. A failed attempt can therefore have a shorter wait; an
+active buff may still prevent reuse even when the timer is clear.
+
+The command reads the requesting player's existing timers and clock, never
+resets a timer, advances a spell, consumes an action, changes a flag, writes a
+save, sends a party message, or accepts another player as its target. It
+prints only audited timer gates. Daily quotas, conditions, equipment, class
+abilities without dedicated timers, private extensions, item abilities and
+artifact cooldowns are not inferred. "Timer clear" is deliberately not
+"ready to use"; existing native handlers are authoritative. Invalid timer
+arithmetic or clock failures produce unavailable status, not false readiness.
+
+The source-only transform verifies reviewed public handler checksums before
+adding the read-only view. The exact private predecessor may use different
+reuse gates and must be re-audited before activation, preserving all existing
+corpse/loot and native XP-banking changes. Unit tests link the actual staged
+skills dispatcher with a deterministic clock: cover class/level visibility,
+failure/success intervals, effect-vs-reuse timing, exact expiry, overflow,
+invalid clock, argument refusal and unchanged character/command bytes.
+The isolated ELF32 replay also invokes native search and checks the actual
+countdown, another player's independent timer, commands and help. No Workshop
+archive or production files were modified by this source stage.

@@ -81,6 +81,15 @@ class StageTests(unittest.TestCase):
         self.assertIn(b'event_command(p, command->fullstr', result["native_bridge.c"])
         self.assertIn(b'Event Board: hparty events', result["hollowdeep_help.c"])
         self.assertIn(b'native_event.inc', result["Makefile"])
+    def test_cooldowns_registration_and_review(self):
+        result = transform(self.raw)
+        self.assertIn(b'"cooldowns", 97, skills', result["global.c"])
+        self.assertIn(b'#include "native_cooldowns.inc"', result["hollowdeep_help.c"])
+        self.assertIn(b'Native cooldowns: cooldowns', result["hollowdeep_help.c"])
+        self.assertIn(b'hollowdeep_help.o: native_cooldowns.inc', result["Makefile"])
+        self.reject("command9.c", b"600L", b"601L")
+        self.reject("command12.c", b"600L", b"601L")
+        self.reject("command5.c", b"LT_SERCH", b"LT_HIDES")
     def test_spy_changed_gameplay_handler(self):
         self.reject("global.c", b'"inventory", 6, inventory', b'"inventory", 6, psend')
     def test_unknown_legacy_spy_hook(self):
