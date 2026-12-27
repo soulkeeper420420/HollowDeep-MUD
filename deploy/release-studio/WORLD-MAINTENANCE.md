@@ -235,3 +235,37 @@ Run `python3 -B -m unittest test_world_room_preflight` locally with synthetic
 fixtures. It covers occupied/half-open connections, exact baseline mismatch,
 replacement of an identical file, changed request, stale proof/offer,
 unprotected offer, inconsistent host evidence and no permit or write.
+
+## Read-only native lifecycle observations
+
+`world_publish_lifecycle_observer.LifecycleObserver` supplies a separate
+observation layer for a future independently commissioned systemd adapter.
+It pins the fixed native and browser services using their executable,
+service identity, cgroup, account and Linux process birth time, not merely
+a reusable PID. Native listener bindings and reviewed executable hashes must
+remain consistent across the stop/start transition. It treats half-open,
+closing and established sockets as occupied; terminal socket records alone
+do not prevent a stopped-state observation.
+
+A stopped-state observation requires a loaded but inactive/dead native unit,
+zero MainPID, empty native cgroup (including descendants through
+`cgroup.events`), drained native port and unchanged browser process. The next
+running observation requires a new native process incarnation with the
+same account, cgroup, reviewed binary and listener bindings. The previous
+stop must have been observed; repeated stop/start sequences can cover a
+future compensation replay without treating an old observation as a new one.
+
+These checks are deliberately **read-only**, with no systemd control,
+firewall rule, native runtime probe, operator permit or write. Native unit
+quiescence does not prove that every other possible world writer is excluded;
+a restarted process does not prove that it loaded the expected world
+description. The final production adapter still must independently verify
+those conditions while the real ingress fence is held and under the
+protected common release lock. Recheck the actual host's units and explicit
+service accounts before commissioning. No private process command lines,
+environment, player data or live world content are read.
+
+Run `python3 -B -m unittest test_world_publish_lifecycle_observer` against
+the synthetic unit, socket and cgroup fixtures. It includes PID reuse,
+bridge changes, populated cgroups, nonterminal sockets, unexpected native
+listener bindings, multiple stop/start cycles and the non-authority flags.
