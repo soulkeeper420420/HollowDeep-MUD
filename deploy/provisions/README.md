@@ -1,4 +1,4 @@
-# HollowDeep adventurer provisions — portable policy candidate
+# HollowDeep adventurer provisions — draft candidate
 
 Follow [AtlasMUD's public help](https://www.atlasmud.com/) as a gameplay reference when considering
 future HollowDeep features, while implementing original world content,
@@ -34,13 +34,10 @@ transitions, and support repeated online ticks without allocating new
 receipt slots. The independently tested ephemeral session clock charges only complete online
 minutes, resets on each authenticated session, rejects discontinuities and
 does not advance its committed timestamp until the native save succeeds.
-An uncertain save stops the clock until recovery. The native gameplay hooks,
-atomic inventory consumption and actual provision item registration must
-still be integrated.
-
-This directory is an independently tested portable policy, not a native
-implementation or live update. Native integration and world content must
-be reviewed and tested before activation. These are fictional adventure-game mechanics.
+An uncertain save stops the clock until recovery. The independently
+tested portable policy supports the separately gated native gameplay
+module below. The complete candidate is not installed on the live realm.
+These are fictional adventure-game mechanics.
 
 Run `sh deploy/provisions/test.sh`.
 
@@ -50,8 +47,29 @@ The staged station design uses free, personal single-use trail rations and
 sealed waterskins, at safe starter/settlement/respawn locations. The portable
 ledger permits a revision-only supply-pack operation so the complete native
 inventory snapshot can be committed once without altering the reserve totals.
-Actual item identity, supply station availability and native consumption
-remain release gates. The tick-damage helper evaluates the state **before**
+The private isolated native fixture validated item identity, supply station
+availability, and atomic native consumption. Combined release checks and
+guarded deployment remain release gates. The tick-damage helper evaluates the state **before**
 a batched online tick, counts complete minutes after grace, and never adds two
 critical penalties. Natural-regeneration scaling is separate from spells,
 potions and environmental damage.
+
+## Native gameplay module (draft)
+ 
+`native/provision_native.c`, `provision_native.h` and the independent
+`provision_fence.inc` are the original module prepared for the reviewed
+private engine. They depend on its native creature, save, staff and world
+APIs and are not a standalone engine. The explicitly selected
+`HD_PROVISIONS_PILOT` and `HD_PROVISIONS_EFFECTS` builds require separate
+operator integration, isolated tests and guarded deployment. The fallback
+reader uses neither gameplay selector, preserving the new records.
+Help files are staged separately and the existing drink help must be
+extended, not replaced. No live release is represented by this draft.
+
+Native tests on the survival candidate passed physical supply consumption,
+failure retry, uncertain-save fencing and restart recovery, authenticated
+online ticks and offline pause, grace, lethal native death and access to
+food/water after respawn. The disabled reader preserved the new map and
+provisions state while normal saves continued. Real world records for
+the three provision stations were validated in a disposable instance;
+the existing native vigor potion restored missing HP while depleted.
