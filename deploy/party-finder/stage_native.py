@@ -12,9 +12,10 @@ from pathlib import Path
 import re
 import tempfile
 import shutil
+from huntguide_catalog import check as check_huntguide_catalog
 
 HERE = Path(__file__).resolve().parent
-SUPPORT = ("finder.c", "finder.h", "adapter.c", "adapter.h", "native_bridge.c", "native_bridge.h", "native_ready.inc", "native_event.inc", "native_showid.inc", "native_compare.inc", "native_cooldowns.inc", "native_spy.c", "native_spy.h")
+SUPPORT = ("finder.c", "finder.h", "adapter.c", "adapter.h", "native_bridge.c", "native_bridge.h", "native_ready.inc", "native_event.inc", "native_showid.inc", "native_compare.inc", "native_cooldowns.inc", "native_huntguide.inc", "native_huntguide_data.inc", "native_spy.c", "native_spy.h")
 NATIVE = ("command1.c", "io.c", "creature.c", "dm1.c", "dm2.c", "dm4.c", "magic3.c",
           "hollowdeep_social.c", "hollowdeep_staff.c", "hollowdeep_game.c", "hollowdeep_help.c", "global.c", "update.c", "Makefile")
 INCLUDE = '#include "native_bridge.h"\n#include "native_spy.h"'
@@ -71,6 +72,7 @@ COMPARE_HANDLERS = {
 }
 
 def transform(sources):
+    check_huntguide_catalog()
     for name, digest in COMPARE_HANDLERS.items():
         if name not in sources or sha(sources[name]) != digest:
             raise ValueError(f"Equipment compare predecessor changed: {name}; review slots and dice")
@@ -270,7 +272,16 @@ def transform(sources):
     helptext = once(helptext, 'help policy | dmcommands | skills\\n', 'help policy | dmcommands | skills | cooldowns\\n', "help discovery")
     helptext = once(helptext, 'snprintf(file, sizeof(file), "help.%d", number);',
         'if (number == 97) print(player->fd, "cooldowns | skills cooldowns: view your native timer gates. No resets or readiness guarantees.\\n");\n        snprintf(file, sizeof(file), "help.%d", number);', "cooldown help")
+    helptext = once(helptext, 'int skills(creature *player, cmd *command)',
+        '#include "native_huntguide.inc"\n\nint skills(creature *player, cmd *command)', "hunting guide adapter")
+    helptext = once(helptext, 'help policy | dmcommands | skills | cooldowns\\n', 'help policy | dmcommands | skills | cooldowns | huntguide\\n', "huntguide discovery")
+    helptext = once(helptext, 'snprintf(file, sizeof(file), "help.%d", number);',
+        'if (number == 84) print(player->fd, "huntguide [all|here|streets|trail|dunes|piers|marsh|ruins]: Oceancrest route guide.\\n");\n        snprintf(file, sizeof(file), "help.%d", number);', "huntguide help")
     texts["hollowdeep_help.c"] = helptext
+    texts["global.c"] = once(texts["global.c"], 'extern int hd_compare(creature *, cmd *);',
+        'extern int hd_compare(creature *, cmd *);\nextern int hd_huntguide(creature *, cmd *);', "huntguide declaration")
+    texts["global.c"] = once(texts["global.c"], '{ "hcommands", 84, hcommands },',
+        '{ "hcommands", 84, hcommands },\n    { "huntguide", 84, hd_huntguide },', "huntguide registration")
     texts["global.c"] = once(texts["global.c"], '{ "skills", 97, skills },',
         '{ "skills", 97, skills },\n    { "cooldowns", 97, skills },', "cooldown command registration")
     social = "int hparty(creature *player, cmd *command)\n{\n    return party_view(player, command, 1);\n}"
@@ -308,7 +319,7 @@ def transform(sources):
     makefile, count = re.subn(r"^(OBJECTS\s*=.*)$", r"\1 finder.o adapter.o native_bridge.o native_spy.o", makefile, flags=re.MULTILINE)
     if count != 1:
         raise ValueError("Unexpected Makefile object line count")
-    makefile += "\n# Party Finder staging dependencies\nfinder.o adapter.o native_bridge.o native_spy.o: finder.h adapter.h native_bridge.h native_ready.inc native_event.inc native_spy.h\nhollowdeep_game.o: native_showid.inc native_compare.inc\nhollowdeep_help.o: native_cooldowns.inc\n"
+    makefile += "\n# Party Finder staging dependencies\nfinder.o adapter.o native_bridge.o native_spy.o: finder.h adapter.h native_bridge.h native_ready.inc native_event.inc native_spy.h\nhollowdeep_game.o: native_showid.inc native_compare.inc\nhollowdeep_help.o: native_cooldowns.inc native_huntguide.inc native_huntguide_data.inc\n"
     for file in NATIVE:
         if file.endswith(".c"):
             makefile += f"{file[:-2]}.o: native_bridge.h native_spy.h\n"

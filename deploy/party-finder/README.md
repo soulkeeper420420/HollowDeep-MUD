@@ -269,3 +269,47 @@ the other without swapping, plus another player's access denial and help.
 Before real activation, verify the private slot mapping and full identify
 fields in the post-corpse predecessor. This source stage does not rebuild
 the Workshop archive or install anything on the realm.
+
+## Stage 9: Oceancrest hunting guide (release candidate)
+
+A new level-based, personal in-game route guide makes the documented
+Oceancrest hunting districts and ordinary street encounters easier to find.
+
+| Command | What it shows |
+|---|---|
+| `huntguide` | District level bands covering your saved level and documented street encounters at that level. |
+| `huntguide all` | All five district/trail bands and directions from the Memorial Fountain. |
+| `huntguide trail`, `huntguide dunes`, `huntguide piers`, `huntguide marsh`, `huntguide ruins` | A single route, recommended levels, public encounter reference, public room IDs and travel commands. |
+| `huntguide streets` | Fifteen documented ordinary street encounters, sorted by level. |
+| `huntguide here` | A current-room guide match, if the loaded room's ID and name match the documented location. |
+| `help huntguide` | Command syntax. |
+
+The documented level ranges are trail 1–10, dunes 1–5, piers 2–6,
+marsh 5–9 and ruins 10–15. The guide covers 46 publicly documented
+encounter locations, using the existing content sources rather than
+creating new monsters or rooms. When no band covers the current level it
+suggests existing progression, journal, bounty and party tools, not a
+made-up level 16+ route. Recommended levels are guidance, not access gates.
+
+Directions are descriptive walks from the Memorial Fountain, not a
+path from the caller or an automatic navigation action. Only if the caller
+is at a documented entrance with matching room ID/name and exactly one
+visible matching live exit to the expected first room can the guide say
+the entrance is visible here. Secret, invisible, no-see, duplicate,
+wrong-destination or malformed lists do not qualify; blind characters
+receive public reference guidance but no current-room identification.
+A guide reference is never a claim about current spawn availability,
+combat safety or accessibility. The exact private content must be checked
+before commissioning.
+
+`huntguide_catalog.py --check` regenerates and compares the source-only
+catalog from the existing beginner JSON, outskirts literal route constants
+and city street literal data without importing the world writers or reading
+live data. CI rejects data drift rather than publishing a stale guide.
+Fixtures cover level boundaries, all routes, named street/room matches,
+missing/hidden/duplicate/mismatched exits, blindness and unchanged bytes.
+The native multiplayer replay exercises the real command and help against
+a stock disposable world that does not contain the private hunting
+entrances. Existing Oceancrest route replays independently test the public
+world candidates. No player or world changes, package rebuild or production
+installation are included in this stage.
