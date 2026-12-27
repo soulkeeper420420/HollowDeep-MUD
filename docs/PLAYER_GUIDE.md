@@ -116,7 +116,7 @@ Wear two different pieces from one row for **+1 AC** or all three for **+2 AC to
 | Stormwatch | Stormfang hood, coral mantle, squall pendant | Stormfang wolves, level 5–6 wanderers for the mantle and level 9–10 wanderers for the pendant |
 | Tidewarden | Drowned mail, moonpool band, Saltwater Warden crown | Drowned marauders, level 1–2 wanderers for the band and the Saltwater Warden |
 
-Try `id shellguard` before and after wearing it. The set line lists the keywords and how many pieces you have equipped. The best bonus line shows the strongest set bonus across your outfit. Earlier Oceancrest drops and pieces with magical prefixes both count.
+The staged `compare shellguard` command (not live yet) will show raw differences from your actual body armor without equipping or removing anything. Try `id shellguard` before and after wearing it. The set line lists the keywords and how many pieces you have equipped. The best bonus line shows the strongest set bonus across your outfit. Earlier Oceancrest drops and pieces with magical prefixes both count.
 
 ### Equipment rarity
 

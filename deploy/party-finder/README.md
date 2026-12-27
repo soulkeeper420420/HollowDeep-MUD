@@ -224,3 +224,48 @@ invalid clock, argument refusal and unchanged character/command bytes.
 The isolated ELF32 replay also invokes native search and checks the actual
 countdown, another player's independent timer, commands and help. No Workshop
 archive or production files were modified by this source stage.
+
+## Stage 8: Equipment comparison (release candidate)
+
+`compare <item keyword> [number]` shows a visible item you already carry or
+wear beside the actual currently equipped item(s) in its native slot. Use
+`help compare` for syntax. The item selection uses the same visible owned
+inventory/equipment ordering as `id`.
+
+```text
+EQUIPMENT COMPARISON (read-only)
+Candidate: silver mail [body]
+  Protection: 8 | Modifier: +2 | Weight: 3 lb
+  Condition: 15/20
+Slot body: dented bronze mail
+  Protection: 3 | Modifier: +0 | Weight: 5 lb
+  Condition: 10/20
+  Change: protection +5 | modifier +2 | weight -2 lb
+  Condition change: current +5 | maximum +0
+```
+
+Each neck (2) or finger (8) slot is shown individually, including empty
+slots, so the command does not guess which jewelry should be removed.
+Already-equipped items are marked; invisible gear that the caller cannot
+see is shown as occupied with no details. Only canonical native equip slots
+are accepted. Weapon dice and base roll ranges (before combat modifiers), protection, modifier, weight, condition
+and held-item uses come from the actual native objects, not a template.
+Cursed equipped items are flagged because removal may be blocked; broken
+weapon/armor condition is identified. No claim is made about final
+character AC, damage, proficiency, set effects, level/class/size restrictions
+or whether equip will succeed. Use the existing full `id` for restrictions.
+
+This read-only command performs no equip/remove/bind operation, saves,
+inventory transfers, broadcasts, stat computations or world edits. It does
+not inspect another player's belongings, ground objects or container
+contents. It reuses native visible item selection and safe display names;
+unknown slots/types, blind players and invalid/overflowing selectors are
+handled without side effects. Native fixtures test raw differences,
+duplicate ordinals, weapons, rings, neck slots, empty/cursed/broken and
+invisible slots, malformed arguments and byte-identical character and object
+state. The disposable ELF32 multiplayer replay creates two ordinary
+synthetic armor templates, wears one and verifies the actual comparison to
+the other without swapping, plus another player's access denial and help.
+Before real activation, verify the private slot mapping and full identify
+fields in the post-corpse predecessor. This source stage does not rebuild
+the Workshop archive or install anything on the realm.

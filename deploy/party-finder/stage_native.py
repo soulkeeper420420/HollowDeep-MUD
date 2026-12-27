@@ -14,7 +14,7 @@ import tempfile
 import shutil
 
 HERE = Path(__file__).resolve().parent
-SUPPORT = ("finder.c", "finder.h", "adapter.c", "adapter.h", "native_bridge.c", "native_bridge.h", "native_ready.inc", "native_event.inc", "native_showid.inc", "native_cooldowns.inc", "native_spy.c", "native_spy.h")
+SUPPORT = ("finder.c", "finder.h", "adapter.c", "adapter.h", "native_bridge.c", "native_bridge.h", "native_ready.inc", "native_event.inc", "native_showid.inc", "native_compare.inc", "native_cooldowns.inc", "native_spy.c", "native_spy.h")
 NATIVE = ("command1.c", "io.c", "creature.c", "dm1.c", "dm2.c", "dm4.c", "magic3.c",
           "hollowdeep_social.c", "hollowdeep_staff.c", "hollowdeep_game.c", "hollowdeep_help.c", "global.c", "update.c", "Makefile")
 INCLUDE = '#include "native_bridge.h"\n#include "native_spy.h"'
@@ -55,7 +55,16 @@ COOLDOWN_HANDLERS = {
     "magic3.c": "a044f83e1d82fe5ebfc41b609c78d4a982062934822d3e00f9fa4aa9c044ca65",
 }
 
+# Native equipment dispatch and dice bounds are also version-specific.
+COMPARE_HANDLERS = {
+    "command3.c": "c8c5ce78e2485f54f0d33ad533a09d6c34095c54bf6eed16cfa8dfd9d733e212",
+    "misc.c": "23dafb30c5b0fa46847af6356cc8b0de822f9fdd325893a94bc908e80caacf7f",
+}
+
 def transform(sources):
+    for name, digest in COMPARE_HANDLERS.items():
+        if name not in sources or sha(sources[name]) != digest:
+            raise ValueError(f"Equipment compare predecessor changed: {name}; review slots and dice")
     for name, digest in COOLDOWN_HANDLERS.items():
         if name not in sources or sha(sources[name]) != digest:
             raise ValueError(f"Cooldown handler changed: {name}; review native gates")
@@ -202,12 +211,12 @@ def transform(sources):
     if seen != set(safe_handlers.items()): raise ValueError("Spy gameplay command mappings changed")
     texts["global.c"] = once(texts["global.c"], '{ "*spy", 122, dm_spy },', '{ "*spy", 122, dm_spy },\n    { "spy", 122, dm_spy },', "spy alias")
     texts["global.c"] = once(texts["global.c"], '#include "hollowdeep_game.h"',
-        '#include "hollowdeep_game.h"\nextern int hd_showid(creature *, cmd *);', "ShowID declaration")
+        '#include "hollowdeep_game.h"\nextern int hd_showid(creature *, cmd *);\nextern int hd_compare(creature *, cmd *);', "ShowID declaration")
     texts["global.c"] = once(texts["global.c"], '{ "id", 245, hd_identify },',
-        '{ "id", 245, hd_identify },\n    { "showid", 245, hd_showid },', "ShowID registration")
+        '{ "id", 245, hd_identify },\n    { "showid", 245, hd_showid },\n    { "compare", 245, hd_compare },', "ShowID and comparison registration")
     # Reuse this predecessor's exact identify lookup, slot and marks helpers.
     texts["hollowdeep_game.c"] = once(texts["hollowdeep_game.c"], 'static int valid_name(const char *name)',
-        '#include "native_showid.inc"\n\nstatic int valid_name(const char *name)', "ShowID identify adapter")
+        '#include "native_showid.inc"\n#include "native_compare.inc"\n\nstatic int valid_name(const char *name)', "ShowID identify adapter")
     helptext = texts["hollowdeep_help.c"]
     helptext = once(helptext, 'if (number == 94)', 'if (number == 122) return hd_staff_rank(hd_staff_role(player)) >= hd_staff_rank(HD_ROLE_ADMIN);\n    if (number == 94)', 'role-scoped legacy alias')
     helptext = once(helptext, 'snprintf(file, sizeof(file), "help.%d", number);', 'if (number == 122) { print(player->fd, "spy <name> | spy status | spy off: Admin/Owner only; notified, audited, 10-minute gameplay observation. Private content excluded.\\n"); return 0; }\n        snprintf(file, sizeof(file), "help.%d", number);', 'regular spy help')
@@ -221,6 +230,9 @@ def transform(sources):
     helptext = once(helptext, 'snprintf(file, sizeof(file), "help.%d", number);',
         'if (number == 245) print(player->fd, "Share an item: showid <say|broadcast|gtalk> <keyword> [number]. Normal channel restrictions apply.\\n");\n        snprintf(file, sizeof(file), "help.%d", number);',
         "ShowID help")
+    helptext = once(helptext, 'snprintf(file, sizeof(file), "help.%d", number);',
+        'if (number == 245) print(player->fd, "compare <item keyword> [number]: compare raw stats with your equipped slot(s); no changes.\\n");\n        snprintf(file, sizeof(file), "help.%d", number);',
+        "equipment comparison help")
     helptext = once(helptext, 'snprintf(file, sizeof(file), "help.%d", number);',
         'if (number == 241) print(player->fd, "Event Board: hparty events | schedule <activity> <region> <5-60 minutes> | rsvp <host> | unrsvp | eventstatus | eventcancel.\\n");\n        snprintf(file, sizeof(file), "help.%d", number);',
         "Adventurer's Event Board help")
@@ -271,7 +283,7 @@ def transform(sources):
     makefile, count = re.subn(r"^(OBJECTS\s*=.*)$", r"\1 finder.o adapter.o native_bridge.o native_spy.o", makefile, flags=re.MULTILINE)
     if count != 1:
         raise ValueError("Unexpected Makefile object line count")
-    makefile += "\n# Party Finder staging dependencies\nfinder.o adapter.o native_bridge.o native_spy.o: finder.h adapter.h native_bridge.h native_ready.inc native_event.inc native_spy.h\nhollowdeep_game.o: native_showid.inc\nhollowdeep_help.o: native_cooldowns.inc\n"
+    makefile += "\n# Party Finder staging dependencies\nfinder.o adapter.o native_bridge.o native_spy.o: finder.h adapter.h native_bridge.h native_ready.inc native_event.inc native_spy.h\nhollowdeep_game.o: native_showid.inc native_compare.inc\nhollowdeep_help.o: native_cooldowns.inc\n"
     for file in NATIVE:
         if file.endswith(".c"):
             makefile += f"{file[:-2]}.o: native_bridge.h native_spy.h\n"
