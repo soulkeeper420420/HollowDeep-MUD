@@ -1,0 +1,29 @@
+name: Room 1005 gated request proof
+on:
+  pull_request:
+    paths:
+      - 'deploy/release-studio/**'
+      - '.github/workflows/verify-room1005-pilot.yml'
+  push:
+    branches: ['feature/room1005-pilot-intake']
+    paths:
+      - 'deploy/release-studio/**'
+      - '.github/workflows/verify-room1005-pilot.yml'
+permissions:
+  contents: read
+jobs:
+  room-pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: deploy/release-studio
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify exact review, request, permit and isolated transaction
+        run: python3 -B -m unittest test_world_room_pilot test_world_publish_transaction test_world_publish_operator test_world_publish_proof test_world_publish_host_readiness test_native_validator
+      - name: Verify PHP Admin request boundary
+        run: |
+          php -l release-studio.php
+          php -r 'if (!function_exists("posix_geteuid") || !function_exists("fsync")) exit(1);'
+          python3 -B -m unittest test_controller
