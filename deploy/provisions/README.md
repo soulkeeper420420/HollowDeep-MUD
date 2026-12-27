@@ -1,6 +1,6 @@
 # HollowDeep adventurer provisions — portable policy candidate
 
-Follow AtlasMUD's public help as a gameplay reference when considering
+Follow [AtlasMUD's public help](https://www.atlasmud.com/) as a gameplay reference when considering
 future HollowDeep features, while implementing original world content,
 commands and code. Its public food help describes hunger weakening
 adventurers. HollowDeep additionally introduces a distinct thirst meter
@@ -28,9 +28,14 @@ as requested. Existing potion effects must remain unchanged.
   unverified player timer fields or enable lethal damage without actual
   consumable availability and isolated restart/recovery tests.
 
+The separate reserved HDTR4 receipt and narrow compare-and-swap policy
+preserve all other records, reject unreviewed refill amounts and stale
+transitions, and support repeated online ticks without allocating new
+receipt slots. Native writer-lock reservation, atomic inventory consumption
+and actual provision item registration must still be integrated.
+
 This directory is an independently tested portable policy, not a native
 implementation or live update. Native integration and world content must
-be reviewed and tested before activation. No real-world dietary advice is
-involved; these are fictional adventure-game mechanics.
+be reviewed and tested before activation. These are fictional adventure-game mechanics.
 
 Run `sh deploy/provisions/test.sh`.
