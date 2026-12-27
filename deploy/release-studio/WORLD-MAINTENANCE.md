@@ -158,3 +158,52 @@ The next separately reviewed host adapter must bind the exact approved
 native target, real systemd units and actual loader; retain the common release
 lock, independent operator permit and recovery guarantees. Never run this test
 on the live realm.
+
+## Room 1005 exact request intake (not commissioned)
+
+The Room Publishing Pilot tab is a narrowly scoped Admin request intake for
+Main Street (rooms/r01005). It does not expose world bytes or a native permit,
+execute a command, commission a service, or accept uploaded replacement bytes.
+Without a current protected operator offer and a separate private web-owned
+request inbox, the tab is read-only/offline. Existing broad World Publishing
+review and the Maintenance Monitor remain review-only and read-only respectively.
+
+The root-side `world_room_pilot.py` library requires a separate 0700 root review
+directory with 0600 `review.json`, `before.bin`, `candidate.bin`, `loader.json`
+and `replay.log`. The manifest pins the target, exact both hashes, reviewed
+native executable hash, ABI, public engine source revision, proof hashes,
+review identity and bounded expiry. Record ID/name, two exit records, header,
+empty stored-entity counts, short/alternate descriptions and every other byte
+must remain identical: only the exact reviewed long-description append is
+accepted. The fresh live ID catalog must resolve both exits without warnings.
+The isolated loader and full display replay receipts must match the original
+and candidate exact hashes; neither receipt is publication authorization.
+
+An operator can project a single expiring offer into a 0750 root-owned directory
+as a mode 0640 `offer.json`; separate web account group read access is sufficient.
+The PHP controller validates that offer and permits a single exclusive request
+with an exact typed action, review digest, current and replacement hashes and
+note (Admin + CSRF). The request is stored in a separate 0700 web-owned inbox as
+a 0600 file. No raw records, native-path permission or privileged instruction
+channel is introduced. A modified or stale offer/request is refused. The
+operator library reads the untrusted request, checks its exact binding, requires
+independent full typed before/after hash confirmation, and re-reads the request
+and protected evidence while issuing the short-lived native permit. The
+revalidator refuses a request modified after independent review.
+
+The library has no CLI or production maintenance adapter. Commissioning still
+requires explicit Admin permission for the exact candidate, independently
+verified host executable/service/writer/lock and ingress boundaries, and real
+empty-realm maintenance and rollback procedures. The web request does not grant
+any of those permissions. The operator must review the prior successful journal
+before offering a separately approved rollback with reversed hashes; the
+transaction independently checks that journal and its original recovery bytes.
+Retire an old offer explicitly before projecting another; do not automatically
+retry or re-open an unresolved transaction.
+
+Run `python3 -B -m unittest test_world_room_pilot test_world_publish_transaction
+test_world_publish_operator test_world_publish_proof test_world_publish_host_readiness`
+from `deploy/release-studio`. The tests use only synthetic room bytes and
+simulated service state. The HTTP controller tests also cover role, CSRF,
+offline, expiry, checksum mismatch, target tamper, linked/writable offers,
+exclusive requests, and separate rollback request.
