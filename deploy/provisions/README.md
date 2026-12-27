@@ -1,0 +1,36 @@
+# HollowDeep adventurer provisions — portable policy candidate
+
+Follow AtlasMUD's public help as a gameplay reference when considering
+future HollowDeep features, while implementing original world content,
+commands and code. Its public food help describes hunger weakening
+adventurers. HollowDeep additionally introduces a distinct thirst meter
+as requested. Existing potion effects must remain unchanged.
+
+## Proposed original balancing (not installed)
+
+- A full food reserve lasts 120 minutes of online adventuring; a full water
+  reserve lasts 90 minutes. Existing/new characters start full.
+- At 25% remaining, natural HP/MP regeneration is reduced by half. At zero,
+  natural regeneration stops. Warnings precede the critical threshold.
+- After fifteen **online** minutes at zero, the user approved prolonged
+  starvation/dehydration eventually killing the in-game character. The
+  portable policy computes gradual damage at 2% maximum HP per full online
+  minute (at least 1 HP), not twice for simultaneous hunger and thirst.
+  Offline elapsed time does not count.
+- Food replenishes only food; water replenishes only water. Existing
+  potions remain their own consumables. Full meters reject unnecessary
+  consumption. Reserve capacities, transitions and serialization are
+  bounded and checked.
+- Native delivery must first guarantee obtainable food and water
+  (starter supplies, verified vendors and drinking sources), persistent
+  player state, atomic consumption, countdown/score status, warnings,
+  ordinary native damage/death handling and staff exemptions. Do not reuse
+  unverified player timer fields or enable lethal damage without actual
+  consumable availability and isolated restart/recovery tests.
+
+This directory is an independently tested portable policy, not a native
+implementation or live update. Native integration and world content must
+be reviewed and tested before activation. No real-world dietary advice is
+involved; these are fictional adventure-game mechanics.
+
+Run `sh deploy/provisions/test.sh`.
