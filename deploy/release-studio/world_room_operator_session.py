@@ -79,13 +79,14 @@ class OperatorSession:
             expires_at=offer['expires_at'])
         return reviewed, offer, evidence
 
-    def _preflight(self):
+    def _preflight(self, action='publish', state_dir=None):
         return preflight.inspect(
             private_dir=self.private_dir, offer_dir=self.offer_dir, inbox=self.inbox,
             world=self.world, operator_uid=self.operator_uid, reader_gid=self.reader_gid,
             web_uid=self.web_uid, target_uid=self.target_uid, target_gid=self.target_gid,
             target_mode=self.target_mode, layout=self.layout, catalog=self.catalog,
-            clock=self.clock, engine_sha=self.engine_sha, host_check=self.host_check)
+            clock=self.clock, engine_sha=self.engine_sha, host_check=self.host_check,
+            action=action,state_dir=state_dir)
 
     def review(self):
         """Return private request fingerprints and a non-authorizing observation.
@@ -109,7 +110,10 @@ class OperatorSession:
         """
         tx.require(type(reviewed) is ReviewedRequest and reviewed.target == pilot.TARGET,
                    'Independent exact request review required')
-        typed = f'PUBLISH {pilot.TARGET} {reviewed.before_sha256} {reviewed.after_sha256}'
+        return self._execute_confirmed(reviewed,confirmation,'publish',None,ttl)
+
+    def _execute_confirmed(self, reviewed, confirmation, action, original_job, ttl):
+        typed = f'{action.upper()} {pilot.TARGET} {reviewed.before_sha256} {reviewed.after_sha256}'
         tx.require(isinstance(confirmation,str) and confirmation == typed,
                    'Exact independent typed confirmation required')
         tx.require(type(ttl) is int and 1 <= ttl <= 300, 'Invalid permit lifetime')
@@ -121,7 +125,8 @@ class OperatorSession:
                     'native_nonterminal':report['native_nonterminal']}
 
         current, offer, evidence = self._capture()
-        tx.require(current == reviewed, 'Operator-reviewed request changed')
+        tx.require(current == reviewed and offer['action']==action and offer['original_job']==original_job,
+                   'Operator-reviewed request changed')
         binding = evidence[0]
 
         def fresh():
@@ -146,7 +151,7 @@ class OperatorSession:
         # journal history, original bytes and gate, and calls revalidate
         # before and after quiescence. Never retry automatically.
         return tx.execute(
-            job=reviewed.job, action='publish', original_job=None, evidence=evidence,
+            job=reviewed.job, action=action, original_job=original_job, evidence=evidence,
             operator_dir=self.operator_dir, state_dir=self.state_dir,
             native_lock_path=self.native_lock_path, world=self.world,
             operator_uid=self.operator_uid, target_uid=self.target_uid,
