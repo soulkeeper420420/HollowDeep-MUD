@@ -106,6 +106,23 @@ class StageTests(unittest.TestCase):
         self.assertIn(b'#include "native_huntguide.inc"', result["hollowdeep_help.c"])
         self.assertEqual(result["native_huntguide_data.inc"], render().encode())
         self.assertEqual(CATALOG.read_text(), render())
+    def test_spy_ignores_unrelated_registry(self):
+        changed = dict(self.raw)
+        # An independent registry may reuse a command ID without dispatching
+        # interpreter commands through that number.
+        extra = b'\nstruct { char *name; int id; int (*fn)(); } other_registry[] = { {"other", 1, unrelated_handler} };\n'
+        changed["global.c"] += extra
+        result = transform(changed)
+        self.assertTrue(result["global.c"].endswith(extra))
+    def test_spy_rejects_unparsed_command_table_entry(self):
+        self.reject("global.c", b'{ "north", 1, move },',
+                    b'{ "north", 1, (alternate_handler) },')
+    def test_spy_rejects_missing_or_duplicate_command_table(self):
+        self.reject("global.c", b'} cmdlist[] = {', b'} other_commands[] = {')
+        changed = dict(self.raw)
+        changed["global.c"] += b'\nstruct dummy cmdlist[] = { {"north", 1, move}\n};\n'
+        with self.assertRaisesRegex(ValueError, "Expected one native command table"):
+            transform(changed)
     def test_spy_changed_gameplay_handler(self):
         self.reject("global.c", b'"inventory", 6, inventory', b'"inventory", 6, psend')
     def test_reviewed_player_store_chain(self):

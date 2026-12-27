@@ -71,6 +71,19 @@ COMPARE_HANDLERS = {
     "misc.c": "23dafb30c5b0fa46847af6356cc8b0de822f9fdd325893a94bc908e80caacf7f",
 }
 
+def command_registrations(text):
+    """Read only the actual native interpreter table, not spell registries."""
+    tables = re.findall(r"(?ms)\bcmdlist[ \t]*\[[ \t]*\][ \t]*=[ \t]*\{(.*?)^[ \t]*\};", text)
+    if len(tables) != 1:
+        raise ValueError("Expected one native command table")
+    table = tables[0]
+    entry = r'\{\s*"(?:[^"\\]|\\.)*"\s*,\s*(-?\d+)\s*,\s*(\w+)\s*\}'
+    # Refuse unreviewed initializer shapes instead of dropping entries with
+    # a macro, cast, expression, or another unexpected dispatch form.
+    if re.sub(r"[\s,]", "", re.sub(entry, "", table)):
+        raise ValueError("Unexpected native command table initializer")
+    return re.findall(entry, table)
+
 def transform(sources):
     check_huntguide_catalog()
     for name, digest in COMPARE_HANDLERS.items():
@@ -233,7 +246,7 @@ def transform(sources):
         242: 'hd_report'}
     declared_safe = {int(n) for n in re.findall(r"case (\d+):", (HERE / "native_spy.c").read_text().split("static int gameplay",1)[1].split("default:",1)[0])}
     if declared_safe != set(safe_handlers): raise ValueError("Spy gameplay handler review mismatch")
-    registrations = re.findall(r'\{\s*"(?:[^"\\]|\\.)*"\s*,\s*(-?\d+)\s*,\s*(\w+)\s*\}', texts["global.c"])
+    registrations = command_registrations(texts["global.c"])
     seen = {(int(number), fn) for number, fn in registrations if int(number) in safe_handlers}
     if seen != set(safe_handlers.items()): raise ValueError("Spy gameplay command mappings changed")
     texts["global.c"] = once(texts["global.c"], '{ "*spy", 122, dm_spy },', '{ "*spy", 122, dm_spy },\n    { "spy", 122, dm_spy },', "spy alias")
