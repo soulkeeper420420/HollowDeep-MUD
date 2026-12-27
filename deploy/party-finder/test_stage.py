@@ -75,6 +75,12 @@ class StageTests(unittest.TestCase):
         self.assertIn(b'#include "native_showid.inc"', result["hollowdeep_game.c"])
         self.assertIn(b'normal channel restrictions'.lower(), result["hollowdeep_help.c"].lower())
         self.reject("global.c", b'{ "id", 245, hd_identify },', b'{ "id", 245, other },')
+    def test_event_board_dispatch_and_support(self):
+        result = transform(self.raw)
+        self.assertIn(b'#include "native_event.inc"', result["native_bridge.c"])
+        self.assertIn(b'event_command(p, command->fullstr', result["native_bridge.c"])
+        self.assertIn(b'Event Board: hparty events', result["hollowdeep_help.c"])
+        self.assertIn(b'native_event.inc', result["Makefile"])
     def test_spy_changed_gameplay_handler(self):
         self.reject("global.c", b'"inventory", 6, inventory', b'"inventory", 6, psend')
     def test_unknown_legacy_spy_hook(self):
