@@ -16,11 +16,12 @@ struct {
     extra *extr;
 } Ply[PMAX];
 
-static creature players[5];
-static room rooms[5];
-static iobuf ios[5];
-static extra extras[5];
-static int staff_ok[5];
+#define FIXTURE_SLOTS 24
+static creature players[FIXTURE_SLOTS];
+static room rooms[FIXTURE_SLOTS];
+static iobuf ios[FIXTURE_SLOTS];
+static extra extras[FIXTURE_SLOTS];
+static int staff_ok[FIXTURE_SLOTS];
 static char message[4096];
 static int expected_fd, output_fault, notification_fd = -1, notices;
 uint64_t hd_ready_test_now = 100;
@@ -28,7 +29,7 @@ static unsigned int checks;
 #define CHECK(x) do { ++checks; if (!(x)) { fprintf(stderr, "FAILED %d: %s\n", __LINE__, #x); return 1; } } while (0)
 int hd_staff_party_finder_eligible(creature *p)
 {
-    return p->fd >= 0 && p->fd < 5 ? staff_ok[p->fd] : 0;
+    return p->fd >= 0 && p->fd < FIXTURE_SLOTS ? staff_ok[p->fd] : 0;
 }
 void print(int fd, const char *format, ...)
 {
@@ -212,6 +213,99 @@ int main(void)
         CHECK(run(1, "hparty ready") && has("No active"));
         players[0].first_fol = NULL;
         players[1].following = NULL;
+    }
+    /* Event Board uses the same verified synthetic authenticated slots,
+     * but independent in-memory commitments and a deterministic clock. */
+    {
+        unsigned int i;
+        char name[20], command[100];
+        attach(0,"Viewer",4); attach(1,"Arden",8);
+        attach(2,"Briar",6); attach(3,"Doran",4);
+        hd_ready_test_now=1000;
+        CHECK(run(0,"hparty events") && has("No events"));
+        CHECK(run(0,"hparty schedule hunt kista 4") && has("5-60 minutes"));
+        CHECK(run(0,"hparty schedule hunt kista 61") && has("5-60 minutes"));
+        CHECK(run(0,"hparty schedule bogus kista 10") && has("5-60 minutes"));
+        CHECK(run(0,"hparty schedule hunt unknown 10") && has("5-60 minutes"));
+        CHECK(run(0,"hparty schedule hunt kista 10 extra") && has("5-60 minutes"));
+        CHECK(run(0,"hparty schedule hunt kista 10") && has("scheduled") && has("in 10 min") && has("1/8"));
+        CHECK(run(0,"hparty schedule bounty kista 5") && has("current event"));
+        CHECK(run(1,"hparty events") && has("Viewer") && has("1/8"));
+        CHECK(run(1,"hparty rsvp viewer") && has("RSVP reserved") && has("2/8"));
+        CHECK(run(1,"hparty rsvp viewer") && has("current event"));
+        CHECK(run(1,"hparty schedule hunt any 5") && has("current event"));
+        CHECK(run(2,"hparty rsvp Viewer") && has("3/8"));
+        CHECK(run(0,"hparty eventstatus") && has("Arden") && has("Briar"));
+        CHECK(run(1,"hparty eventstatus") && has("Guest names are host-only") && !has("Briar"));
+        CHECK(run(3,"hparty events") && has("3/8") && !has("Arden") && !has("Briar"));
+        CHECK(run(3,"hparty eventstatus") && has("no active event"));
+        CHECK(run(1,"hparty eventcancel") && has("Only the host"));
+        CHECK(run(0,"hparty unrsvp") && has("Hosts use"));
+        CHECK(run(1,"hparty unrsvp") && has("removed"));
+        CHECK(run(0,"hparty eventstatus") && !has("Arden") && has("Briar"));
+        CHECK(run(1,"hparty rsvp Viewer") && has("3/8"));
+        hd_finder_native_withdraw_name("Arden");
+        CHECK(run(0,"hparty eventstatus") && !has("Arden") && has("Briar") && has("2/8"));
+        CHECK(run(1,"hparty eventstatus") && has("no active event"));
+        F_SET(&players[2],PINVIS);
+        hd_finder_native_observe();
+        F_CLR(&players[2],PINVIS);
+        CHECK(run(0,"hparty eventstatus") && !has("Briar") && has("1/8"));
+        CHECK(run(0,"hparty eventcancel") && has("cancelled"));
+        CHECK(run(0,"hparty schedule hunt any 5") && has("Wait 60 seconds"));
+        hd_ready_test_now=1060;
+        CHECK(run(0,"hparty schedule hunt any 5") && has("scheduled"));
+        hd_ready_test_now=1359;
+        CHECK(run(1,"hparty rsvp Viewer") && has("in 1 min"));
+        hd_ready_test_now=1360;
+        CHECK(run(2,"hparty rsvp Viewer") && has("No open event"));
+        CHECK(run(1,"hparty eventstatus") && has("starting now"));
+        hd_ready_test_now=1959;
+        CHECK(run(0,"hparty eventstatus") && has("starting now"));
+        hd_ready_test_now=1960;
+        CHECK(run(0,"hparty eventstatus") && has("no active event"));
+        CHECK(run(1,"hparty eventstatus") && has("no active event"));
+        CHECK(run(0,"hparty schedule hunt any 5") && has("scheduled"));
+        CHECK(run(1,"hparty rsvp Viewer") && has("RSVP reserved"));
+        hd_finder_native_logout(0);
+        CHECK(run(1,"hparty eventstatus") && has("no active event"));
+        attach(0,"Viewer",4);
+        CHECK(run(0,"hparty eventstatus") && has("no active event"));
+        CHECK(run(0,"hparty schedule hunt any 5") && has("scheduled"));
+        CHECK(run(1,"hparty rsvp Viewer") && has("RSVP reserved"));
+        attach(1,"Arden",8);
+        CHECK(run(1,"hparty eventstatus") && has("no active event"));
+        CHECK(run(0,"hparty eventstatus") && has("1/8") && !has("Arden"));
+        CHECK(run(0,"hparty eventcancel") && has("cancelled"));
+        /* Fill all seven guest seats, reject the eighth, then free a seat. */
+        hd_ready_test_now=2020;
+        CHECK(run(0,"hparty schedule quest kista 60") && has("scheduled"));
+        for(i=1;i<=8;++i) {
+            snprintf(name,sizeof(name),"Event%c%c",'a'+i/26,'a'+i%26);
+            attach((int)i,name,5);
+            CHECK(run((int)i,"hparty rsvp Viewer") && (i<=7?has("RSVP reserved"):has("fully reserved")));
+        }
+        CHECK(run(0,"hparty eventstatus") && has("8/8"));
+        CHECK(run(2,"hparty unrsvp") && has("removed"));
+        CHECK(run(8,"hparty rsvp Viewer") && has("8/8"));
+        CHECK(run(0,"hparty eventcancel") && has("cancelled"));
+        /* Capacity and chronological pagination, using distinct online hosts. */
+        hd_ready_test_now=2080;
+        for(i=0;i<17;++i) {
+            snprintf(name,sizeof(name),"Host%c%c",'a'+i/26,'a'+i%26);
+            attach((int)i,name,6);
+            snprintf(command,sizeof(command),"hparty schedule hunt oceancrest %u",60-i);
+            CHECK(run((int)i,command) && (i<16?has("scheduled"):has("Board is full")));
+        }
+        CHECK(run(16,"hparty events") && has("Hostap") && !has("Hostaa") && has("16 active"));
+        CHECK(run(16,"hparty events 2") && has("Hostaa") && !has("Hostap"));
+        CHECK(run(16,"hparty events 3") && has("5-60 minutes"));
+        staff_ok[15]=0;
+        CHECK(run(16,"hparty events") && !has("Hostap") && has("15 active"));
+        staff_ok[15]=1;
+        CHECK(run(16,"hparty schedule explore any 5") && has("scheduled"));
+        hd_ready_test_now=2070; /* monotonic rollback invalidates all commitments */
+        CHECK(run(16,"hparty events") && has("No events"));
     }
     CHECK(!output_fault);
     printf("Native Finder bridge: %u checks passed\n", checks);

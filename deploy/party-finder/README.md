@@ -138,3 +138,43 @@ against the actual server implementation before activation; the public card
 reports only fields verified in the portable predecessor. The isolated
 multiplayer replay exercises real channels, ordinary permissions, the second
 item selector in native fixtures, and mute restrictions; production is unchanged.
+
+## Stage 6: Adventurer's Event Board (release candidate)
+
+Small populations benefit from arranging a hunt in advance rather than
+waiting for the right people to happen to log in and see a Finder listing.
+The Event Board lets eligible online adventurers schedule a short meetup
+and accept voluntary reservations independently of existing parties.
+
+| Command | Behavior |
+|---|---|
+| `hparty events [page]` | Browse up to eight entries per page, in chronological order. Host, activity, region, time until start and seat count are public. |
+| `hparty schedule hunt oceancrest 15` | Schedule a meetup 5–60 minutes from now. Six activities and four region choices match the Finder. |
+| `hparty rsvp <host>` | Reserve one of seven guest seats before start. |
+| `hparty eventstatus` | View your listing or reservation. Only the organizer can see RSVP names. |
+| `hparty unrsvp` | Release your guest seat. |
+| `hparty eventcancel` | Organizer cancels their listing and all reservations. |
+
+A character may host or RSVP to one event at a time; the board holds 16
+events, each with up to eight people including the organizer. Organizers may
+create a new listing once per 60 seconds. New RSVPs close at the start time;
+listings disappear ten minutes after the start. There is no automated invite,
+broadcast, join, teleport, combat or reward. Players meet and use normal
+group commands; a reservation is not party membership. This is an online-only
+board: logout, death, visibility or eligibility loss removes commitments
+immediately; an ineligible organizer cancels the event and all reservations.
+Nothing survives a process restart. The monotonic clock protects starts and
+expiry from wall-clock adjustments.
+
+The source-only native stage uses the same Finder authenticated session
+generations and current eligibility checks, with no additional player/world
+data writes. The command/tick observers remove stale commitments; staff
+mute/role changes and disconnect/character-replacement hooks also withdraw
+them. Full eligibility is revalidated before each command renders anything,
+and public viewers see only aggregate seat counts, never guest identities.
+Tests cover bounds, chronological pagination, duplicate commitments, seats,
+exact start/expiry, host/guest restrictions, cancellation, hidden/muted
+characters, reconnect/slot reuse and clock rollback. The disposable native
+multiplayer replay checks actual game commands, host-only RSVP visibility,
+and no automatic party membership. This is not a live installation receipt;
+the exact private native engine still requires independent verification.

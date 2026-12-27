@@ -77,6 +77,32 @@ def run(args):
                 scout.command("hparty find quest", "No active listings match.")
                 hero.command("hparty offer quest kista", "Wait 30 seconds")
                 peer.command("hparty find hunt", ("Finderhero", "oceancrest"))
+                # Online-only scheduled events. RSVP does not group or reveal
+                # guest names to anyone other than the organizer.
+                hero.command("hparty schedule hunt oceancrest 15", ("Your event is scheduled", "1/8 reserved"))
+                peer.command("hparty events", ("Finderhero", "hunt at oceancrest", "1/8 reserved"))
+                scout.command("hparty events", ("Finderhero | hunt at oceancrest", "1/8 reserved"))
+                peer.command("hparty rsvp Finderhero", ("RSVP reserved", "2/8 reserved"))
+                peer.command("hparty", "Party: Solo")
+                hero.command("hparty eventstatus", ("2/8 reserved", "Finderpeer"))
+                board = scout.command("hparty events", ("Finderhero | hunt at oceancrest", "2/8 reserved"))
+                if "  Finderpeer\n" in board or "RSVPs (visible to the host only)" in board:
+                    raise RuntimeError("Event Board disclosed guest roster to an unrelated player")
+                scout.command("hparty eventstatus", "no active event or RSVP")
+                peer.command("hparty eventcancel", "Only the host may cancel")
+                peer.command("hparty unrsvp", "reservation was removed")
+                hero.command("hparty eventstatus", ("1/8 reserved", "No reservations yet"))
+                hero.command("hparty eventcancel", "Your event was cancelled")
+                peer.command("hparty rsvp Finderhero", "No open event by that host")
+                hero.command("hparty schedule bounty kista 10", "Wait 60 seconds")
+                scout.command("hparty schedule training any 5", "Your event is scheduled")
+                peer.command("hparty rsvp Finderscout", "RSVP reserved")
+                owner.command("hmoderate mute Finderscout 1", "muted for 1")
+                peer.command("hparty eventstatus", "no active event or RSVP")
+                peer.command("hparty events", "No events on this page")
+                owner.command("hmoderate unmute Finderscout", "may chat again")
+                peer.command("hparty events", "No events on this page")
+                print("PASS: event scheduling, RSVP, no automatic grouping, cancellation, roster privacy and moderation withdrawal", flush=True)
                 peer.command("follow Finderhero", "You start following Finderhero.")
                 hero.command("group", ("Party: Leader", "Finderpeer"))
                 peer.command("party", ("Party: Member", "Finderhero"))
@@ -197,7 +223,7 @@ def run(args):
                 if "spystart" not in audit or "spystop" not in audit or "privategamecanary" in audit or "wrongcanary" in audit:
                     raise RuntimeError("Spy audit did not contain metadata only")
                 print("PASS: spy disconnect/reconnect cleanup, private prompt termination and metadata-only audit", flush=True)
-                if any("finder" in p.name.lower() for p in (world / "hollowdeep-data").iterdir()):
+                if any("finder" in p.name.lower() or "eventboard" in p.name.lower() for p in (world / "hollowdeep-data").iterdir()):
                     raise RuntimeError("Finder created a persistent gameplay file")
                 print("PASS: saved logout, fresh login generation, no persisted Finder data", flush=True)
             finally:
