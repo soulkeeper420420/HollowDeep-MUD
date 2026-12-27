@@ -90,6 +90,14 @@ class StageTests(unittest.TestCase):
         self.reject("command9.c", b"600L", b"601L")
         self.reject("command12.c", b"600L", b"601L")
         self.reject("command5.c", b"LT_SERCH", b"LT_HIDES")
+    def test_compare_registration_and_scope(self):
+        result = transform(self.raw)
+        self.assertIn(b'"compare", 245, hd_compare', result["global.c"])
+        self.assertIn(b'"id", 245, hd_identify', result["global.c"])
+        self.assertIn(b'#include "native_compare.inc"', result["hollowdeep_game.c"])
+        self.assertIn(b'compare <item keyword> [number]', result["hollowdeep_help.c"])
+        self.assertIn(b'hollowdeep_game.o: native_showid.inc native_compare.inc', result["Makefile"])
+        self.reject("command3.c", b"case NECK:", b"case NECK2:")
     def test_spy_changed_gameplay_handler(self):
         self.reject("global.c", b'"inventory", 6, inventory', b'"inventory", 6, psend')
     def test_unknown_legacy_spy_hook(self):

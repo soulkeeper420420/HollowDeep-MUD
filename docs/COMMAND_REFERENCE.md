@@ -10,6 +10,8 @@ The ordinary index includes class-specific and staff-role commands for reference
 
 Source-stage candidate: `cooldowns` / `skills cooldowns` will display personal native reuse timers; `help cooldowns` explains their limited scope. Timer clear does not guarantee skill usability. See [stage 7](../deploy/party-finder/README.md#stage-7-native-skill-cooldowns-release-candidate) for verification and deployment boundaries.
 
+Source-stage candidate: `compare <item keyword> [number]` compares the raw stats of your visible carried/worn gear with the actual equipped slot(s), with empty jewelry slots and cursed equipment noted. No automatic swap or final stat prediction. See [stage 8](../deploy/party-finder/README.md#stage-8-equipment-comparison-release-candidate).
+
 The live class-progression release extends existing commands without registering new
 top-level names. `hclass progress` reads the active training XP and fee;
 `hclass trainer` / `hclass trainers` list curated public halls and their entry

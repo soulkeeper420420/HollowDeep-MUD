@@ -26,3 +26,7 @@ mkdir "$tmp/world"
   -Dtime=hd_fixture_time -I "$src" "$src/hollowdeep_help.c" test_native_cooldowns.c \
   -Wl,--gc-sections -o "$tmp/test-cooldowns"
 "$tmp/test-cooldowns"
+# Link the real staged compare handler; no equip or mutation helpers needed.
+"${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror ${CFLAGS:-} -ffunction-sections -fdata-sections \
+  -I "$src" "$src/hollowdeep_game.c" test_native_compare.c -Wl,--gc-sections -o "$tmp/test-compare"
+"$tmp/test-compare"
