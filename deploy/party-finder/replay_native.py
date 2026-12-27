@@ -9,6 +9,7 @@ import secrets
 import subprocess
 import sys
 import tempfile
+import time
 
 from stage_native import stage
 
@@ -74,15 +75,54 @@ def run(args):
                 peer.command("party", ("Party: Member", "Finderhero"))
                 hero.command("hparty", ("PARTY LEADER: Finderhero", "Finderpeer"))
                 peer.command("hparty readycheck", "Only the party leader")
+                # Drain public room traffic (e.g. character login messages) before
+                # checking the outsider for ready-check-specific output.
+                scout.command("hparty readystatus", "No active ready check")
                 hero.command("hparty readycheck", ("1/2 ready", "Finderpeer: Pending"))
                 peer.read_until("Your party leader started a ready check")
                 isolated = scout.command("hparty readystatus", "No active ready check")
-                if "Finderpeer" in isolated or "started a ready check" in isolated:
-                    raise RuntimeError("Ready check leaked to an unrelated player")
+                # A same-room bystander may legitimately see normal player names.
+                # Require that no ready-check-specific notice, roster row, or
+                # status reaches them, including buffered asynchronous output.
+                if any(token in isolated for token in (
+                        "Ready check:", "Finderhero: Ready", "Finderpeer: Pending",
+                        "Finderpeer: Ready", "Finderpeer: Not ready",
+                        "started a ready check", "Everyone is ready")):
+                    raise RuntimeError(f"Ready check leaked to an unrelated player: {isolated!r}")
                 peer.command("hparty ready", ("2/2 ready", "Everyone is ready"))
                 hero.command("hparty readystatus", ("2/2 ready", "Finderpeer: Ready"))
                 peer.command("hparty notready", "Finderpeer: Not ready")
                 hero.command("hparty readystatus", ("1/2 ready", "Finderpeer: Not ready"))
+                # Create a known test object in the disposable world using the
+                # normal native DM template and inventory commands; no player
+                # save or private world is supplied to this runner.
+                owner.command("*ocreate 910 armor bronze-mail apply", "Template 910 created and saved")
+                owner.command("*create 910", "added to your inventory")
+                owner.command("give bronze Finderhero", "You give")
+                hero.command("id bronze", ("You identify", "bronze mail"))
+                hero.command("showid say bronze", ('You say, "[ID] bronze mail', "AC", "gold"))
+                peer.read_until('says, "[ID] bronze mail')
+                scout.read_until('says, "[ID] bronze mail')
+                hero.command("showid gtalk bronze", 'group mentioned, "[ID] bronze mail')
+                peer.read_until('group mentioned, "[ID] bronze mail')
+                outsider = scout.command("inventory", "You have:")
+                if 'group mentioned, "[ID]' in outsider:
+                    raise RuntimeError("ShowID group channel leaked outside the party")
+                # Honor actual native security approval. Retry only after a
+                # specific pending-security response; a successful send occurs once.
+                deadline = time.monotonic() + 45
+                while True:
+                    sent = hero.command("showid broadcast bronze", re.compile(r"Message broadcast\.|You may not do that yet\."))
+                    if "Message broadcast." in sent:
+                        break
+                    if time.monotonic() >= deadline:
+                        raise RuntimeError("Native broadcast security approval remained pending")
+                    time.sleep(1)
+                peer.read_until('broadcasted, "[ID] bronze mail')
+                scout.read_until('broadcasted, "[ID] bronze mail')
+                hero.command("showid say nonesuch", "visible item")
+                hero.command("showid tell bronze", "Use showid")
+                print("PASS: real ShowID identification, SAY, party chat, broadcast and invalid arguments", flush=True)
                 peer.command("follow Finderpeer", "You stop following Finderhero.")
                 hero.command("hparty readystatus", "No active ready check")
                 peer.command("hparty ready", "No active ready check")
@@ -95,6 +135,9 @@ def run(args):
                 owner.command("hmoderate mute Finderhero 1", "muted for 1")
                 peer.command("hparty find", "No active listings match.")
                 hero.command("hparty offer bounty any", "eligible online adventurers only")
+                hero.command("showid say bronze", "You are muted")
+                hero.command("showid broadcast bronze", "You are muted")
+                hero.command("showid gtalk bronze", "You are muted")
                 owner.command("hmoderate unmute Finderhero", "may chat again")
                 peer.command("hparty find", "No active listings match.")
                 hero.command("hparty offer explore any", "Your listing is active")

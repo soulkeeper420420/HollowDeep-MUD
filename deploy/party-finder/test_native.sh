@@ -17,3 +17,7 @@ mkdir "$tmp/world"
 "${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror ${CFLAGS:-} -DHOLLOWDEEP_SPY_TEST_TIME -I "$src" \
   "$src/native_spy.c" test_native_spy.c -o "$tmp/test-spy"
 "$tmp/test-spy"
+# Link the real staged identify adapter. Mock only the established chat channels.
+"${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror ${CFLAGS:-} -ffunction-sections -fdata-sections \
+  -I "$src" "$src/hollowdeep_game.c" test_native_showid.c -Wl,--gc-sections -o "$tmp/test-showid"
+"$tmp/test-showid"

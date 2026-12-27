@@ -14,9 +14,9 @@ import tempfile
 import shutil
 
 HERE = Path(__file__).resolve().parent
-SUPPORT = ("finder.c", "finder.h", "adapter.c", "adapter.h", "native_bridge.c", "native_bridge.h", "native_ready.inc", "native_spy.c", "native_spy.h")
+SUPPORT = ("finder.c", "finder.h", "adapter.c", "adapter.h", "native_bridge.c", "native_bridge.h", "native_ready.inc", "native_showid.inc", "native_spy.c", "native_spy.h")
 NATIVE = ("command1.c", "io.c", "creature.c", "dm1.c", "dm2.c", "dm4.c", "magic3.c",
-          "hollowdeep_social.c", "hollowdeep_staff.c", "hollowdeep_help.c", "global.c", "update.c", "Makefile")
+          "hollowdeep_social.c", "hollowdeep_staff.c", "hollowdeep_game.c", "hollowdeep_help.c", "global.c", "update.c", "Makefile")
 INCLUDE = '#include "native_bridge.h"\n#include "native_spy.h"'
 VISIBILITY = {
     "dm1.c": (("ply_ptr", "PDMINV"),),
@@ -187,6 +187,13 @@ def transform(sources):
     seen = {(int(number), fn) for number, fn in registrations if int(number) in safe_handlers}
     if seen != set(safe_handlers.items()): raise ValueError("Spy gameplay command mappings changed")
     texts["global.c"] = once(texts["global.c"], '{ "*spy", 122, dm_spy },', '{ "*spy", 122, dm_spy },\n    { "spy", 122, dm_spy },', "spy alias")
+    texts["global.c"] = once(texts["global.c"], '#include "hollowdeep_game.h"',
+        '#include "hollowdeep_game.h"\nextern int hd_showid(creature *, cmd *);', "ShowID declaration")
+    texts["global.c"] = once(texts["global.c"], '{ "id", 245, hd_identify },',
+        '{ "id", 245, hd_identify },\n    { "showid", 245, hd_showid },', "ShowID registration")
+    # Reuse this predecessor's exact identify lookup, slot and marks helpers.
+    texts["hollowdeep_game.c"] = once(texts["hollowdeep_game.c"], 'static int valid_name(const char *name)',
+        '#include "native_showid.inc"\n\nstatic int valid_name(const char *name)', "ShowID identify adapter")
     helptext = texts["hollowdeep_help.c"]
     helptext = once(helptext, 'if (number == 94)', 'if (number == 122) return hd_staff_rank(hd_staff_role(player)) >= hd_staff_rank(HD_ROLE_ADMIN);\n    if (number == 94)', 'role-scoped legacy alias')
     helptext = once(helptext, 'snprintf(file, sizeof(file), "help.%d", number);', 'if (number == 122) { print(player->fd, "spy <name> | spy status | spy off: Admin/Owner only; notified, audited, 10-minute gameplay observation. Private content excluded.\\n"); return 0; }\n        snprintf(file, sizeof(file), "help.%d", number);', 'regular spy help')
@@ -197,6 +204,9 @@ def transform(sources):
     helptext = once(helptext, 'snprintf(file, sizeof(file), "help.%d", number);',
         'if (number == 241) print(player->fd, "Ready checks: hparty readycheck | ready | notready | readystatus | readycancel. Same-room party of 2-8; expires in 60 seconds.\\n");\n        snprintf(file, sizeof(file), "help.%d", number);',
         "party ready help")
+    helptext = once(helptext, 'snprintf(file, sizeof(file), "help.%d", number);',
+        'if (number == 245) print(player->fd, "Share an item: showid <say|broadcast|gtalk> <keyword> [number]. Normal channel restrictions apply.\\n");\n        snprintf(file, sizeof(file), "help.%d", number);',
+        "ShowID help")
     texts["hollowdeep_help.c"] = helptext
     social = "int hparty(creature *player, cmd *command)\n{\n    return party_view(player, command, 1);\n}"
     texts["hollowdeep_social.c"] = once(texts["hollowdeep_social.c"], social,
@@ -233,7 +243,7 @@ def transform(sources):
     makefile, count = re.subn(r"^(OBJECTS\s*=.*)$", r"\1 finder.o adapter.o native_bridge.o native_spy.o", makefile, flags=re.MULTILINE)
     if count != 1:
         raise ValueError("Unexpected Makefile object line count")
-    makefile += "\n# Party Finder staging dependencies\nfinder.o adapter.o native_bridge.o native_spy.o: finder.h adapter.h native_bridge.h native_ready.inc native_spy.h\n"
+    makefile += "\n# Party Finder staging dependencies\nfinder.o adapter.o native_bridge.o native_spy.o: finder.h adapter.h native_bridge.h native_ready.inc native_spy.h\nhollowdeep_game.o: native_showid.inc\n"
     for file in NATIVE:
         if file.endswith(".c"):
             makefile += f"{file[:-2]}.o: native_bridge.h native_spy.h\n"

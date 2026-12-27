@@ -107,3 +107,34 @@ of duplicate alerts, cancellation, cooldown, movement, departure and login
 reuse. The existing isolated ELF32 multiplayer replay also exercises the new
 commands. Private native verification and guarded empty-realm approval remain
 required before actual deployment.
+
+## Stage 5: Share an item ID in chat (release candidate)
+
+Players can share their actual carried or equipped item's identification with
+other adventurers without copying text from their terminal:
+
+- `showid say blade` — room chat, with the ordinary SAY sender echo.
+- `showid broadcast blade 2` — game-wide broadcast of the second visible
+  matching item, subject to ordinary broadcast authorization and daily limits.
+- `showid gtalk blade` — existing party chat (the `group` channel name is an
+  alias). Channel-last forms such as `showid blade 2 say` also work.
+
+The compact `[ID]` card contains the item's actual name, type, equipment slot,
+adjustment, durability, applicable AC or damage/uses, gold value, weight and
+public item flags/marks that fit a single native chat message. The full private
+`id` / `identify` command remains available for class/size restrictions and
+details that do not fit. No object is copied, inspected from another player's
+inventory, transferred, edited, or re-rolled. No template number is invented:
+the original object structure does not provide a reliable numeric template ID,
+and its internal marker keys are not published.
+
+The stage calls the existing channel moderation gate and the exact native
+SAY, BROADCAST and GTALK handlers; those handlers retain all their existing
+visibility rules, ignore preferences, silence, authentication and quotas.
+Control characters and ambiguous quoting are sanitized and unsafe modem
+escape patterns or invalid items are refused. No arbitrary destination is
+accepted. Private native rarity and any additional ID fields must be checked
+against the actual server implementation before activation; the public card
+reports only fields verified in the portable predecessor. The isolated
+multiplayer replay exercises real channels, ordinary permissions, the second
+item selector in native fixtures, and mute restrictions; production is unchanged.
