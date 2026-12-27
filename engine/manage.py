@@ -58,7 +58,7 @@ COMMAND_TABLE = tuple((number, name, name) for number, name in enumerate(EXTENSI
 EXTENSION_SOURCES = tuple(f'{name}.{suffix}' for name in
                           ('hollowdeep', 'hollowdeep_net', 'hollowdeep_staff', 'hollowdeep_stance', 'hollowdeep_build', 'hollowdeep_ranges', 'hollowdeep_bonus', 'hollowdeep_help', 'hollowdeep_social', 'hollowdeep_learning', 'hollowdeep_remort', 'hollowdeep_home', 'hollowdeep_game')
                           for suffix in ('c', 'h')) + ('hd_home_store.h', 'hd_home_record.h', 'hollowdeep_journal.inc', 'hd_flags.h', 'hd_flag_catalog.inc', 'hd_item_flags.h', 'hd_item_commands.inc', 'hd_dm_templates.h', 'hd_dm_edit.h', 'hd_dm_create.h', 'hd_dm_detail.h', 'hd_dm_refs.h')
-EXTRA_HELP = tuple(f'help.{number}' for number in (14, 39, 46, 78, 81, 82, 83, 100, 109, 123, 147, 148, 149, -2))
+EXTRA_HELP = tuple(f'help.{number}' for number in (4, 8, 14, 20, 39, 46, 78, 81, 82, 83, 100, 109, 123, 147, 148, 149, -2))
 EXTENSION_HELP = tuple(dict.fromkeys(f'help.{number}' for number, _, _ in COMMAND_TABLE if number >= 84)) + EXTRA_HELP
 
 def replace_once(text, before, after, name):
@@ -310,7 +310,21 @@ def apply_compatibility(work, admin):
             'print(fd, "%s ", hd_staff_badge(Ply[i].ply));\n        print(fd, "%-20s%s  ", Ply[i].ply->name,', 'who staff badge')
         return replace_once(text, 'print(fd, "%-10s\\n", race_str[crt_ptr->race]);',
             'print(fd, "%-10s\\n", race_str[crt_ptr->race]);\n        if(*hd_staff_badge(crt_ptr)) print(fd, "Staff role: %s\\n", hd_staff_badge(crt_ptr));', 'whois staff badge')
-    edit('command5.c', staff_badges)
+    def who_progress(text):
+        text = staff_badges(text)
+        text = replace_once(text, '#include "hollowdeep_staff.h"',
+                           '#include "hollowdeep_staff.h"\n#include "hollowdeep.h"', 'WHO progression include')
+        text = replace_once(text, 'print(fd, "%-23s  %-20s     %-20s\\n", "Player", "Title", "Last command");',
+                            'print(fd, "%-23s  %-13s %-20s  %s\\n", "Player", "Level/Remort", "Title", "Last command");',
+                            'WHO staff headings')
+        text = replace_once(text, 'print(fd, "%-23s  %-20s     %-20s\\n", "Player", "Title", "Race");',
+                            'print(fd, "%-23s  %-13s %-20s  %s\\n", "Player", "Level/Remort", "Title", "Race");',
+                            'WHO player headings')
+        text = replace_once(text, 'print(fd, "%-20s     ", title_ply(Ply[i].ply));',
+                            'hd_who_progress(fd, Ply[i].ply);\n\t print(fd, "%-20s     ", title_ply(Ply[i].ply));',
+                            'WHO visible progression')
+        return text
+    edit('command5.c', who_progress)
     def physical_attacks(text, player_attack):
         text = replace_once(text, '#include "mstruct.h"',
                             '#include "mstruct.h"\n#include "hollowdeep_stance.h"', 'stance include')
@@ -366,6 +380,9 @@ def apply_compatibility(work, admin):
         text = replace_once(text, '#include "mstruct.h"',
                             '#include "mstruct.h"\n#include "hollowdeep.h"\n#include "hollowdeep_staff.h"\n#include "hollowdeep_stance.h"\n#include "hollowdeep_build.h"\n#include "hollowdeep_bonus.h"\n#include "hollowdeep_help.h"\n#include "hollowdeep_social.h"\n#include "hollowdeep_remort.h"\n#include "hollowdeep_home.h"\n#include "hollowdeep_game.h"',
                             'extension include')
+        # Use a shared, leader-and-member party view for both native aliases.
+        text = replace_once(text, '{ "group", 20, group }', '{ "group", 20, hd_group }', 'group roster')
+        text = replace_once(text, '{ "party", 20, group }', '{ "party", 20, hd_group }', 'party roster')
         # Preserve the original native help name, routing it through the
         # same role-aware command/help index instead of a second listing.
         text, count = re.subn(r'\{\s*"\*dmhelp"\s*,\s*\d+\s*,\s*[A-Za-z_]\w*\s*\}',
@@ -380,6 +397,14 @@ def apply_compatibility(work, admin):
             f'\t{{ "{command}", {number}, {handler} }},\n'
             for number, command, handler in COMMAND_TABLE) + '\n\t{ "spell", 91, spells },\n\t{ "dmhelp", 95, dmcommands },\n\t{ "hstaffclan", 96, staffclan },', 'command table')
     edit('global.c', globals_)
+    def party_prompt(text):
+        text = replace_once(text, '#include "mstruct.h"',
+                            '#include "mstruct.h"\n#include "hollowdeep_social.h"', 'party prompt include')
+        return replace_once(text, 'sprintf(prompt, "(%d H %d M): ", ply_ptr->hpcur,',
+                            'sprintf(prompt, "%s(%d H %d M): ", hd_party_grouped(ply_ptr) ? "[Party] " : "", ply_ptr->hpcur,',
+                            'party prompt indicator')
+    edit('player.c', party_prompt)
+
     def rewards(text):
         text = replace_once(text, '#include "mstruct.h"', '#include "mstruct.h"\n#include "hollowdeep_bonus.h"\n#include "hollowdeep_social.h"', 'bonus reward include')
         text = replace_once(text, '    if(crt_ptr->type == MONSTER) {\n\n        ep = crt_ptr->first_enm;',
@@ -391,6 +416,25 @@ def apply_compatibility(work, admin):
             '                expdiv = hd_party_base_xp(crt_ptr, ep);\n'
             '                expdiv = hd_party_xp(&party, ply_ptr, expdiv, hd_bonus_xp(ply_ptr, expdiv));',
             'party and event monster XP')
+        text = replace_once(text,
+            '                expdiv = hd_party_base_xp(crt_ptr, ep);\n'
+            '                expdiv = hd_party_xp(&party, ply_ptr, expdiv, hd_bonus_xp(ply_ptr, expdiv));\n'
+            '                print(ply_ptr->fd,\n'
+            '            "You gained %d experience for the death of %m.\\n",\n'
+            '                    expdiv, crt_ptr);\n'
+            '                ply_ptr->experience += expdiv;',
+            '                if (!hd_party_shared(&party, ply_ptr)) {\n'
+            '                    expdiv = hd_party_base_xp(crt_ptr, ep);\n'
+            '                    expdiv = hd_party_xp(&party, ply_ptr, expdiv, hd_bonus_xp(ply_ptr, expdiv));\n'
+            '                    print(ply_ptr->fd, "You gained %d experience for the death of %m.\\n", expdiv, crt_ptr);\n'
+            '                    ply_ptr->experience += expdiv;\n'
+            '                    hd_party_award_notice(crt_ptr, ply_ptr, expdiv);\n'
+            '                }', 'party XP visibility and pooled payout')
+        text = replace_once(text, '\tif(!F_ISSET(crt_ptr, MTRADE)){\n'
+            '        sprintf(str, "%s was carrying: ", crt_str(crt_ptr, 0,CAP|INV));',
+            '        hd_party_award_shared(&party, crt_ptr);\n'
+            '\tif(!F_ISSET(crt_ptr, MTRADE)){\n'
+            '        sprintf(str, "%s was carrying: ", crt_str(crt_ptr, 0,CAP|INV));', 'award party shares once')
         text = replace_once(text, '            sprintf(obj_ptr->name, "%d gold coins", crt_ptr->gold);',
             '            obj_ptr->value = hd_party_gold(&party, crt_ptr->gold, hd_bonus_gold(crt_ptr->gold));\n'
             '            sprintf(obj_ptr->name, "%ld gold coins", obj_ptr->value);', 'monster gold bonus')
@@ -402,7 +446,26 @@ def apply_compatibility(work, admin):
         if text.count(anchor) != 4:
             raise ValueError('Expected all four native coin pickup checks')
         return text.replace(anchor, 'if(!hd_bonus_can_take_gold(ply_ptr, obj_ptr) || weight_ply(ply_ptr) + weight_obj(obj_ptr) >')
-    edit('command2.c', gold_pickup)
+    def room_say(text):
+        # The legacy SAY echo preference only showed "Ok." to most senders.
+        # Make SAY (and its shorthand aliases) always echo the spoken text;
+        # keep the native room broadcast, visibility rules and silence checks.
+        before = ('\tif(F_ISSET(ply_ptr, PLECHO)){\n'
+                  '\t\tANSI(fd, CYAN);\n'
+                  '\t\tprint(fd, "You say, \\"%s\\"\\n", &cmnd->fullstr[index]);\n'
+                  '\t\tANSI(fd, NORMAL);\n'
+                  '\t}\n'
+                  '\telse\n'
+                  '\t\tprint(fd, "Ok.\\n");\n')
+        after = ('\t/* SAY always echoes to its sender. */\n'
+                 '\tANSI(fd, CYAN);\n'
+                 '\tprint(fd, "You say, \\"%s\\"\\n", &cmnd->fullstr[index]);\n'
+                 '\tANSI(fd, NORMAL);\n')
+        text = replace_once(text, before, after, 'room SAY sender echo')
+        return replace_once(text, 'broadcast_rom(fd, rom_ptr->rom_num, "%M says, \\"%s.\\""',
+                            'broadcast_rom(fd, rom_ptr->rom_num, "%M says, \\"%s\\""',
+                            'room SAY exact message')
+    edit('command2.c', lambda text: room_say(gold_pickup(text)))
     spec = importlib.util.spec_from_file_location('item_hooks', ROOT / 'item_hooks.py')
     hooks = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(hooks)
@@ -474,12 +537,17 @@ def sync_extensions(work):
             or 'cmnd.fullstr[sizeof(cmnd.fullstr) - 1] = 0;' not in dispatch
             or '#include "hollowdeep_remort.h"' not in table
             or '#include "hollowdeep_home.h"' not in table
+            or '{ "group", 20, hd_group }' not in table
+            or 'hd_party_grouped(ply_ptr)' not in (source_dir / 'player.c').read_text(encoding='latin-1')
+            or 'hd_who_progress(fd, Ply[i].ply)' not in (source_dir / 'command5.c').read_text(encoding='latin-1')
             or '#include "hollowdeep_game.h"' not in table
             or 'hollowdeep.o: hollowdeep_journal.inc' not in makefile
             or 'return hd_study(ply_ptr, cmnd);' not in (source_dir / 'magic1.c').read_text(encoding='latin-1')
             or 'hd_bonus_xp(ply_ptr, expdiv)' not in (source_dir / 'creature.c').read_text(encoding='latin-1')
+            or 'hd_party_award_shared(&party, crt_ptr)' not in (source_dir / 'creature.c').read_text(encoding='latin-1')
             or 'hd_bonus_gold(crt_ptr->gold)' not in (source_dir / 'creature.c').read_text(encoding='latin-1')
             or (source_dir / 'command2.c').read_text(encoding='latin-1').count('hd_bonus_can_take_gold(') != 4
+            or '/* SAY always echoes to its sender. */' not in (source_dir / 'command2.c').read_text(encoding='latin-1')
             or any(f'{{ "{command}", {number}, {handler} }}' not in table
                    for number, command, handler in COMMAND_TABLE)):
         raise ValueError('This checkout predates the current commands or staff/combat-stance hooks. Use the guarded '

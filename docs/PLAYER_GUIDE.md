@@ -451,15 +451,17 @@ A change requires 20 seconds since your previous change and 20 seconds beyond yo
 
 | Command | Purpose |
 | --- | --- |
-| `who` | Request the visible player list. |
-| `say <message>` | Talk in the current room. |
+| `who` | See visible players, level (`Lv`), completed remort count (`R`), title and race. A question mark means the remort count cannot be verified. |
+| `say <message>` | Talk to everyone in your current room, including players outside your party. You always see your own message, even when communication echo is disabled. |
 | `report` or `repo` | Show your HP, MP, AC and XP to level to yourself and every player in the current room. Roommates see your name; players elsewhere see nothing. |
 | `tell <name> <message>` | Send a direct message. |
 | `follow <name>` | Follow a character in your room. |
-| `group` or `party` | List characters following you. |
+| `group` or `party` | Show whether you are grouped, your leader, all visible party members and who is in your room. `hparty` adds reward rules. |
 | `gtalk <message>` | Talk with your leader and group. |
 | `lose` | Stop following your leader. |
 | `lose <name>` | Remove one of your followers. |
+
+The normal HP/MP prompt shows `[Party]` while you are grouped. `hprofile status` also shows your party role and leader. On a monster kill, the party’s damage-earned XP is split evenly between living eligible members in the same room, including non-damaging members. Two or more eligible members receive double their share, up to the existing combined 20× cap. Party members see their own and each other’s actual XP awards. Clan and bounty contribution requirements remain separate.
 
 The update adds `hcommands mobile` and `hcommands social` for these instructions inside the terminal. Role and mute rules are described in the [staff guide](STAFF_GUIDE.md).
 
@@ -480,11 +482,11 @@ After the builder/event update, `hbonus` shows the current monster XP/gold multi
 
 ## Party bonuses and player clans
 
-Use `follow <player>` to join a party and `hparty` to see your party leader. When at least two party members in the monster’s room earn kill XP, each qualifying member gets **double XP**. The combined XP reward stays within the existing 20× limit.
+Use `follow <player>` to join a party and `hparty` to see your party leader. When at least two living eligible party members are in the monster’s room, split the damage-earned party pool evenly, then award each member **double their share**. The combined XP reward stays within the existing 20× limit. For a 100-XP kill shared by two party members, each receives 100 XP before other bonuses.
 
 A saved level 5 character with no clan can buy a **Clan Deed for 100,000 gold** with `hclan deed buy`. The deed is bound to that character. Redeem it once with `hclan found <tag>`. Existing clans keep their status. Joining a clan by invitation still has no fee.
 
-Use `hclan rankings` for the current UTC month. Two clanmates earning XP together in the same party can score one point per monster, up to 20 per clan per UTC day. For those qualifying kills, first place adds 15% of base XP, second increases newly dropped monster gold by 10% of its base value, and third restores 3 HP to eligible clanmates. The rank before the kill determines the bonus.
+Use `hclan rankings` for the current UTC month. Two clanmates who personally contribute enough damage to earn base XP together in the same party can score one point per monster, up to 20 per clan per UTC day. For those qualifying kills, first place adds 15% of base XP, second increases newly dropped monster gold by 10% of its base value, and third restores 3 HP to eligible clanmates. The rank before the kill determines the bonus.
 
 See `help hclan` and `help hparty` for details, or the [clan roadmap](CLANS_AND_FEATURES.md) for later features.
 

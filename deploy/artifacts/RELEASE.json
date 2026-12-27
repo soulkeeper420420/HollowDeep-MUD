@@ -38,7 +38,7 @@
     "github_release_url": "https://github.com/soulkeeper420420/HollowDeep-MUD/releases/tag/kista-player-homes",
     "discord_workflow_run": 48694779460
   },
-  "artifact_use": "Room-wide REPORT portable public-source candidate; historical installer predecessor pins unchanged. Separate guarded activation required for private realm.",
+  "artifact_use": "Shared party XP, member visibility and WHO progression public-source candidate, including room-wide SAY and REPORT; historical installer predecessor pins unchanged. Separate guarded activation required for private realm.",
   "native_predecessors": {
     "hollowdeep-native-update.py": "6b7331917578a7963453245ee2b64d5e3ab929cddbe64635aa5008fb46f734ee",
     "hollowdeep-native-update-from-repair.py": "5017286c11aeaba8b539a8c9be841c815db56f63561bf4ff976838657da7dccb",
@@ -47,18 +47,18 @@
   "artifacts": [
     {
       "file": "hollowdeep-native-update.py",
-      "sha256": "c9305bb2d3a0b817780a2ecc0d30736752c23fbc069eca301563ef575658abed",
-      "payload_sha256": "ad6b7240f3ef2a2db5eed13561a82b4f57c926af9f5145debdfa0844435eb85c"
+      "sha256": "50bf5114035945ed2ee7d0e5aa2cb0805ea6bf1583901de3dc04335232731629",
+      "payload_sha256": "9ba95be99a9bde2de09d67b4e0ec3cc9324425b23371842c0bcf9bdda2ca4140"
     },
     {
       "file": "hollowdeep-native-update-from-repair.py",
-      "sha256": "286ade3e0385b8e9c9c5057410898fa7abb82fab67790aa6035d05c99d9f4019",
-      "payload_sha256": "1a355ad557af165ec7d2b8af9bffda086cbbb33baaeb51b0e6144877b9724d09"
+      "sha256": "a3f72d89c60d7213964ea2c5455efd80c5c248149b50da3a29bab00c76f9fa36",
+      "payload_sha256": "849eec9d7259e0ed165d771ff381002a96bb9298c21ca817440b642e15d16874"
     },
     {
       "file": "hollowdeep-native-update-from-legacy.py",
-      "sha256": "bbfae3964b164a27b36df2bbacd126f04de57dd2d49a64616055889ab266b25f",
-      "payload_sha256": "73c03c037b6f2e76dea4eb1e5269de75cdc0eab150ad0706165f7f6a40e9b8a0"
+      "sha256": "c870e139333822cec0cf60f890ad5ae779cd7f6e34570e35f486daaaf1bca9df",
+      "payload_sha256": "66f7ca07e3a8250a1510126895307ff373342265eb038e7f8dcf95293ba9ba6f"
     },
     {
       "file": "hollowdeep-browser-setup.py",
@@ -67,18 +67,18 @@
     },
     {
       "file": "hollowdeep-update.py",
-      "sha256": "ea62ebbc4475e39a42bac49542d61846ce2f16e915091f539c9e1917c594b2ad",
+      "sha256": "e5ac7d3198129fdda6d7bd9cb7c030d10e2e798e0e64d1b1001ebb7a037a127e",
       "kind": "automatic selector with all three reviewed native installers"
     }
   ],
   "installer_publication": {
     "status": "release candidate; not published",
-    "release": "room-wide-report",
+    "release": "party-shared-xp-and-who",
     "published": false,
-    "workshop_index_files": 113,
-    "workshop_index_sha256": "460f73fa86746da8975d089bed5c55406cf1953e2037e60f908e002be7b354e7"
+    "workshop_index_files": 116,
+    "workshop_index_sha256": "5c48a04870e97d4f3b3542fe49125ce5352842182a015615b51b6fbb29cbb0a5"
   },
-  "source_kit_sha256": "25f0aebe1646d30faea33e2e921f882c0e07358518237d2c77c4414b73734dc5",
+  "source_kit_sha256": "894c6b27e1c67f081f3af4fb3805b8dedf4fc30a1b245c816957ca5e28257d61",
   "oceancrest_guild_halls": {
     "reviewed_source_commit": "3cc3426b73925c32703275c92c0058c4c064d06f",
     "native_replay": {
@@ -294,6 +294,84 @@
         }
       ],
       "artifact_use": "Oceancrest Training Academy public-source portable candidate; historical installer predecessors remain pinned. Do not run generic installers over the private realm. Native successor activation requires separately reviewed empty-realm maintenance."
+    },
+    {
+      "label": "Previous room-wide REPORT candidate",
+      "source_kit_sha256": "25f0aebe1646d30faea33e2e921f882c0e07358518237d2c77c4414b73734dc5",
+      "installer_publication": {
+        "status": "release candidate; not published",
+        "release": "room-wide-report",
+        "published": false,
+        "workshop_index_files": 113,
+        "workshop_index_sha256": "460f73fa86746da8975d089bed5c55406cf1953e2037e60f908e002be7b354e7"
+      },
+      "artifacts": [
+        {
+          "file": "hollowdeep-native-update.py",
+          "sha256": "c9305bb2d3a0b817780a2ecc0d30736752c23fbc069eca301563ef575658abed",
+          "payload_sha256": "ad6b7240f3ef2a2db5eed13561a82b4f57c926af9f5145debdfa0844435eb85c"
+        },
+        {
+          "file": "hollowdeep-native-update-from-repair.py",
+          "sha256": "286ade3e0385b8e9c9c5057410898fa7abb82fab67790aa6035d05c99d9f4019",
+          "payload_sha256": "1a355ad557af165ec7d2b8af9bffda086cbbb33baaeb51b0e6144877b9724d09"
+        },
+        {
+          "file": "hollowdeep-native-update-from-legacy.py",
+          "sha256": "bbfae3964b164a27b36df2bbacd126f04de57dd2d49a64616055889ab266b25f",
+          "payload_sha256": "73c03c037b6f2e76dea4eb1e5269de75cdc0eab150ad0706165f7f6a40e9b8a0"
+        },
+        {
+          "file": "hollowdeep-browser-setup.py",
+          "sha256": "376ab8780a5c903263eabf19267f765c89179c0f9f7e9de242af98d8535409c8",
+          "payload_sha256": "4c514b4e99a2b58f51fb8fd086c95827717768d620656f8cbb2ea053700436ed"
+        },
+        {
+          "file": "hollowdeep-update.py",
+          "sha256": "ea62ebbc4475e39a42bac49542d61846ce2f16e915091f539c9e1917c594b2ad",
+          "kind": "automatic selector with all three reviewed native installers"
+        }
+      ],
+      "artifact_use": "Room-wide REPORT portable public-source candidate; historical installer predecessor pins unchanged. Separate guarded activation required for private realm."
+    },
+    {
+      "label": "Previous room-wide SAY candidate",
+      "source_kit_sha256": "ae13a178b173aa0113473fa04f2a70a0fe54a439af6aaaaa01bbb88bf68ba813",
+      "installer_publication": {
+        "status": "release candidate; not published",
+        "release": "room-wide-say",
+        "published": false,
+        "workshop_index_files": 114,
+        "workshop_index_sha256": "3fa1b9353e52730c20917294771e3119159b6ae42e7740b4d6a919acaf5842cf"
+      },
+      "artifacts": [
+        {
+          "file": "hollowdeep-native-update.py",
+          "sha256": "0608bb277b63973a93250b79ec909d1ba2114995431df89b7e1c2e6671348203",
+          "payload_sha256": "744a8bbec212f75324ec84584c1e8265f26f859d72a99f0aa26f7891c245a6ee"
+        },
+        {
+          "file": "hollowdeep-native-update-from-repair.py",
+          "sha256": "d3c1e3a55771497d7bb77168435d175faedf134ef549073c7a80711aadfc3900",
+          "payload_sha256": "96ec868a036cc79742554a70cf250f8e748e02c1c5f9dd7a46b51f6007ec9d67"
+        },
+        {
+          "file": "hollowdeep-native-update-from-legacy.py",
+          "sha256": "44e1b61b758a81ebe8c6a4516ea2f32a4075170cb512db249bf41335bd70eba4",
+          "payload_sha256": "8a6b279aed1d993119a336b057804a768bc91bb49712b900e5a897814e3be6d9"
+        },
+        {
+          "file": "hollowdeep-browser-setup.py",
+          "sha256": "376ab8780a5c903263eabf19267f765c89179c0f9f7e9de242af98d8535409c8",
+          "payload_sha256": "4c514b4e99a2b58f51fb8fd086c95827717768d620656f8cbb2ea053700436ed"
+        },
+        {
+          "file": "hollowdeep-update.py",
+          "sha256": "fa10a370127f5a3493e3b8082356dca9e65773f38c2b59ff8fff37bec512819c",
+          "kind": "automatic selector with all three reviewed native installers"
+        }
+      ],
+      "artifact_use": "Room-wide SAY and REPORT public-source candidate; historical installer predecessor pins unchanged. Separate guarded activation required for private realm."
     }
   ],
   "quest_journal": {

@@ -70,6 +70,10 @@ class PrepareTests(unittest.TestCase):
         self.assertNotIn('hd_home_store.inc', makefile)
         self.assertIn('#include "hollowdeep_remort.h"', table)
         self.assertIn('#include "hollowdeep_home.h"', table)
+        self.assertIn('{ "group", 20, hd_group }', table)
+        self.assertIn('{ "party", 20, hd_group }', table)
+        self.assertIn('hd_party_grouped(ply_ptr)', (source / "player.c").read_text(encoding="latin-1"))
+        self.assertIn('hd_who_progress(fd, Ply[i].ply)', (source / "command5.c").read_text(encoding="latin-1"))
         for number, command, handler in ((243, 'remort', 'hd_remort'),
                                          (243, 'rebirth', 'hd_remort'),
                                          (244, 'hhome', 'hd_home'),
@@ -86,12 +90,26 @@ class PrepareTests(unittest.TestCase):
         self.assertFalse((source / 'hd_home_store.inc').exists())
         self.assertFalse((self.world / 'rooms/r08500').exists())
         self.assertEqual((source / 'creature.c').read_text().count('hd_bonus_xp('), 1)
+        self.assertIn('hd_party_award_shared(&party, crt_ptr)', (source / 'creature.c').read_text())
         self.assertEqual((source / 'creature.c').read_text().count('hd_bonus_gold('), 1)
         self.assertEqual((source / 'command2.c').read_text().count('hd_bonus_can_take_gold('), 4)
         dispatch = (source / 'command1.c').read_text(encoding='latin-1')
         self.assertIn('hd_staff_blocks_command(Ply[fd].ply, cmdlist[cmdno].cmdno)', dispatch)
         self.assertEqual((source / 'command5.c').read_text(encoding='latin-1').count('hd_stance_threshold('), 1)
         self.assertEqual((source / 'combat.c').read_text(encoding='latin-1').count('hd_stance_threshold('), 2)
+
+    def test_say_echoes_once_and_preserves_room_and_silence_checks(self):
+        source = self.world / 'src_3.00'
+        command2 = (source / 'command2.c').read_text(encoding='latin-1')
+        say = command2[command2.index('int say('):]
+        say = say[:say.index('\n}\n')]
+        self.assertNotIn('PLECHO', say)
+        self.assertNotIn('Ok.', say)
+        self.assertEqual(say.count('You say,'), 1)
+        self.assertIn('broadcast_rom(fd, rom_ptr->rom_num, "%M says, \\"%s\\""'.replace('\\\\', '\\'), say)
+        self.assertLess(say.index('PSILNC'), say.index('You say,'))
+        self.assertLess(say.index('Say what?'), say.index('You say,'))
+        self.assertIn('You always see the message you sent', (self.world / 'help/help.4').read_text())
 
     def test_modern_compiler_declarations_and_message_lengths(self):
         source = self.world / 'src_3.00'

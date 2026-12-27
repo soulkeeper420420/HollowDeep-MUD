@@ -346,7 +346,10 @@ def run(args):
                 friend = connect(port, process, passwords)
                 clients.append(friend)
                 friend.create('Smokefriend', passwords[1])
-                hero.command('who', ('Smokehero', 'Smokefriend'))
+                who_view = hero.command('who', ('Smokehero', 'Smokefriend', 'Level/Remort'))
+                for name in ('Smokehero', 'Smokefriend'):
+                    if not re.search(re.escape(name) + r'[^\n]*Lv:1\s+R:\?', who_view):
+                        raise SmokeFailure('WHO omitted level or unverified remort marker for ' + name)
                 scout = connect(port, process, passwords)
                 clients.append(scout)
                 scout.create('Smokescout', passwords[2])
@@ -354,27 +357,78 @@ def run(args):
                 hero.command('report', report_line)
                 friend.read_until(named_report, prompt=True, label='same-room report delivery')
                 scout.read_until(named_report, prompt=True, label='second same-room report delivery')
+                hero.command('help say', 'You always see the message you sent')
+                hero.command('clear echo', 'Communications echo disabled.')
+                for command, message in (
+                    ('say hello companion', 'hello companion'),
+                    ("' ready to explore?", 'ready to explore?'),
+                    ('" meet by the fountain!', 'meet by the fountain!'),
+                ):
+                    own = f'You say, "{message}"'
+                    peer = f'Smokehero says, "{message}"'
+                    if hero.command(command, own).count(own) != 1:
+                        raise SmokeFailure('missing or repeated sender SAY echo')
+                    for recipient in (friend, scout):
+                        if recipient.read_until(peer, prompt=True, label='room SAY').count(peer) != 1:
+                            raise SmokeFailure('missing or repeated same-room SAY')
+                hero.command('set echo', 'Communications echo enabled.')
+                own = 'You say, "echo enabled"'
+                peer = 'Smokehero says, "echo enabled"'
+                if hero.command('say echo enabled', own).count(own) != 1:
+                    raise SmokeFailure('SAY repeats with communications echo enabled')
+                for recipient in (friend, scout):
+                    if recipient.read_until(peer, prompt=True, label='room SAY with echo enabled').count(peer) != 1:
+                        raise SmokeFailure('SAY repeats with communications echo enabled')
+                hero.command('clear echo', 'Communications echo disabled.')
                 # Two separate rooms share the same title. The scout moves
                 # down to room 1784; a room-name check would leak the report.
-                scout.command('down', 'The Tree of Life')
+                # New characters can still be in the native movement cooldown.
+                # Wait only for the server-reported cooldown, then really retry
+                # the move; never treat a blocked move as room isolation proof.
+                move_result = re.compile(r'The Tree of Life|Please wait ([1-9][0-9]*) more seconds?\.')
+                deadline = time.monotonic() + 15
+                while True:
+                    moved = move_result.search(scout.command('down', move_result))
+                    if moved.group(1) is None:
+                        break
+                    delay = int(moved.group(1)) + 0.1
+                    if delay >= deadline - time.monotonic():
+                        raise SmokeFailure('scout movement cooldown exceeds retry deadline')
+                    time.sleep(delay)
                 hero.command('repo', report_line)
                 friend.read_until(named_report, prompt=True, label='report alias room delivery')
                 if named_report.search(scout.command('who', ('Smokehero', 'Smokefriend', 'Smokescout'))):
                     raise SmokeFailure('report leaked to a different room')
+                hero.command('say room only message', 'You say, "room only message"')
+                friend.read_until('Smokehero says, "room only message"', prompt=True,
+                                  label='room chat delivery')
+                if 'room only message' in scout.command('who', ('Smokehero', 'Smokefriend', 'Smokescout')):
+                    raise SmokeFailure('SAY leaked to a separate room with the same name')
+                hero.command('say', 'Say what?')
                 scout.quit()
-                hero.command('say hello companion', 'Ok.')
-                friend.read_until('hello companion.', prompt=True, label='room chat delivery')
                 hero.command('tell Smokefriend private greeting', 'Message sent to Smokefriend.')
                 friend.read_until('private greeting', prompt=True, label='private message delivery')
+                hero.command('group', 'Party: Solo (not grouped).')
+                friend.command('party', 'Party: Solo (not grouped).')
                 friend.command('follow Smokehero', 'You start following Smokehero.')
-                hero.command('group', ('People in your group:', 'Smokefriend'))
+                leader_view = hero.command('group', ('Party: Leader', 'PARTY LEADER: Smokehero',
+                                                      'Smokehero (Leader) (You) - here', 'Smokefriend - here'))
+                member_view = friend.command('party', ('Party: Member', 'PARTY LEADER: Smokehero',
+                                                       'Smokehero (Leader) - here', 'Smokefriend (You) - here'))
+                party_prompt = re.compile(r'\[Party\] \(-?\d+ H -?\d+ M\): $')
+                if not party_prompt.search(leader_view) or not party_prompt.search(member_view):
+                    raise SmokeFailure('grouped player prompt is missing the party indicator')
                 hero.command('hparty', ('PARTY LEADER: Smokehero', 'Monster XP bonus'))
-                friend.command('hparty', 'PARTY LEADER: Smokehero')
+                friend.command('hparty', ('PARTY LEADER: Smokehero', 'Smokefriend (You)'))
+                friend.command('hprofile status', 'Party: Member | Leader: Smokehero | 2 members')
                 hero.command('hclan rankings', 'No clan has scored this month')
                 hero.command('hclan found beacon', 'Founding requires level 5')
                 hero.command('gtalk party greeting', 'party greeting')
                 friend.read_until('party greeting', prompt=True, label='group message delivery')
                 friend.command('follow Smokefriend', 'You stop following Smokehero.')
+                for member in (hero, friend):
+                    if party_prompt.search(member.command('group', 'Party: Solo (not grouped).')):
+                        raise SmokeFailure('party indicator remains after leaving group')
                 friend.command('save', 'Player saved.')
                 hero.command('save', 'Player saved.')
                 # The configured founder becomes a native DM during creation.
@@ -461,7 +515,7 @@ def run(args):
                 friend.command('say muted test', 'You are muted')
                 friend.command('staffclan say muted clan test', 'You are muted')
                 hero.command('hmoderate unmute Smokefriend', 'may chat again')
-                friend.command('say speaking again', 'Ok.')
+                friend.command('say speaking again', 'You say, "speaking again"')
                 owner.command('hstaff revoke Smokehero', 'now has the player role')
                 owner.command('hbuild unassign Smokehero', 'revoked immediately')
                 hero.command('staffclan', 'staff role is required')

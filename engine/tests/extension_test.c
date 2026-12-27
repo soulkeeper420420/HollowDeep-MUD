@@ -98,6 +98,9 @@ int hd_scrolls(creature *player, cmd *command)
     print(player->fd, "SCROLL DELEGATE\n");
     return 0;
 }
+/* The party roster is exercised by the dedicated reward integration tests. */
+void hd_party_status(creature *player) { print(player->fd, "Party: Solo (not grouped).\n"); }
+
 static void contains(const char *text)
 {
     if (!strstr(output, text)) { fprintf(stderr, "Expected %s in:\n%s\n", text, output); exit(1); }
@@ -226,6 +229,18 @@ static void player_views(creature *player, room *location)
     player->hpcur = 7; player->hpmax = 22;
     player->mpcur = 2; player->mpmax = 5;
     player->experience = 123; player->gold = 100;
+    output[0] = 0; hd_who_progress(player->fd, player);
+    contains("Lv:1");
+#ifdef HD74_PRIVATE_NATIVE
+    contains("R:2");
+    remorts = 0; output[0] = 0; hd_who_progress(player->fd, player); contains("R:0");
+    remorts = 7; output[0] = 0; hd_who_progress(player->fd, player); contains("R:7");
+    remorts = -1; output[0] = 0; hd_who_progress(player->fd, player); contains("R:?");
+    remorts = 2;
+#else
+    contains("R:?");
+#endif
+
     F_SET(player, PSECOK);
     training_room(location, FIGHTER);
 
@@ -291,7 +306,7 @@ static void player_views(creature *player, room *location)
     needed_exp[0] = 512;
 
     invoke(player, "hcommands mobile", hcommands); contains("MOBILE COMMANDS"); contains("ne nw se sw u d"); contains("Score: sc");
-    invoke(player, "hcommands social", hcommands); contains("SOCIAL COMMANDS"); contains("lose - stop following your leader"); contains("group - list the people following you");
+    invoke(player, "hcommands social", hcommands); contains("SOCIAL COMMANDS"); contains("lose - stop following your leader"); contains("group or party - show your group leader and all members");
     invoke(player, "hcommands unknown", hcommands); contains("Usage:");
     *player = original; *location = original_room;
 }

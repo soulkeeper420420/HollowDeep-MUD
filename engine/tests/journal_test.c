@@ -38,6 +38,8 @@ void print(int fd, const char *format, ...)
     va_end(args);
 }
 
+void hd_party_status(creature *player) { print(player->fd, "Party: Solo (not grouped).\n"); }
+
 int hd_scrolls(creature *player, cmd *command)
 {
     (void)player; (void)command;
