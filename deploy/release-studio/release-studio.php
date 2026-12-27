@@ -10,6 +10,7 @@ $base='/var/www/hollowdeep/app/hollowdeep-release-studio/';
 $sandboxInbox='/var/lib/hollowdeep-worldtest-inbox';$sandboxState='/var/lib/hollowdeep-worldtest';
 $recoveryInbox='/var/lib/hollowdeep-recovery-inbox';$recoveryState='/var/lib/hollowdeep-recovery';
 $maintenanceStatus='/var/lib/hollowdeep-world-publish-status/status.json';$maintenanceStatusOwner=0;
+$roomPilotOffer='/var/lib/hollowdeep-room1005-offer/offer.json';$roomPilotOwner=0;$roomPilotInbox='/var/lib/hollowdeep-room1005-requests';
 $method=$_SERVER['REQUEST_METHOD']??'';
 if(!in_array($method,['GET','POST','HEAD'],true)){http_response_code(405);exit;}
 if(!isset($_SESSION['release_studio_csrf']))$_SESSION['release_studio_csrf']=bin2hex(random_bytes(32));
@@ -218,6 +219,61 @@ function maintenance_status(string $path,int $owner):array{
        !is_int($m['updated_at']??null)||$m['updated_at']<1||$m['updated_at']>time()+30)return [];
     return $m;
 }
+function room_pilot_offer(string $path,int $owner):array{
+    $dir=dirname($path);clearstatcache(true,$path);
+    if(is_link($dir)||!is_dir($dir)||realpath($dir)!==$dir||is_link($path)||!is_file($path)||
+       fileowner($dir)!==$owner||fileowner($path)!==$owner||
+       (fileperms($dir)&0777)!==0750||(fileperms($path)&0777)!==0640||filesize($path)>4096)return [];
+    $st=lstat($path);if(!$st||($st['nlink']??0)!==1)return [];
+    $m=read_meta($path);$keys=array_keys($m);sort($keys);
+    if($keys!==['action','after_sha256','before_sha256','expires_at','id','issued_at','original_job','review_sha256','schema','target']||
+       ($m['schema']??null)!=='hollowdeep-room1005-operator-offer-v1'||($m['target']??null)!=='rooms/r01005'||
+       !is_id($m['id']??null)||!is_digest($m['review_sha256']??null)||!is_digest($m['before_sha256']??null)||
+       !is_digest($m['after_sha256']??null)||$m['before_sha256']===$m['after_sha256']||
+       !in_array($m['action']??null,['publish','rollback'],true)||
+       ($m['action']==='publish'?$m['original_job']!==null:(!is_id($m['original_job'])||$m['original_job']===$m['id']))||
+       !is_int($m['issued_at'])||!is_int($m['expires_at'])||$m['issued_at']<1||
+       $m['issued_at']>time()+30||$m['expires_at']<=time()||
+       $m['expires_at']-$m['issued_at']<1||$m['expires_at']-$m['issued_at']>3600)return [];
+    return $m;
+}
+function room_pilot_inbox(string $dir):bool{
+    return function_exists('posix_geteuid')&&function_exists('fsync')&&
+        !is_link($dir)&&is_dir($dir)&&realpath($dir)===$dir&&fileowner($dir)===posix_geteuid()&&
+        (fileperms($dir)&0777)===0700;
+}
+function room_pilot_request(string $path,int $owner,string $inbox):void{
+    $fields=array_keys($_POST);sort($fields);
+    if($fields!==['action','after_sha256','before_sha256','confirm','csrf','id','note','review_sha256']||
+       !is_id($_POST['id']??null)||!is_digest($_POST['review_sha256']??null)||
+       !is_digest($_POST['before_sha256']??null)||!is_digest($_POST['after_sha256']??null)||
+       !is_string($_POST['confirm']??null)||!is_string($_POST['note']??null)||
+       strlen(trim($_POST['note']))<1||strlen($_POST['note'])>300||preg_match('//u',$_POST['note'])!==1)
+       fail(400,'Invalid exact-room confirmation');
+    $offer=room_pilot_offer($path,$owner);
+    if(!$offer||!room_pilot_inbox($inbox))fail(503,'Room pilot request intake is offline');
+    foreach(['id','review_sha256','before_sha256','after_sha256'] as $k)
+        if(!hash_equals($offer[$k],$_POST[$k]))fail(409,'Protected room offer changed');
+    if($_POST['confirm']!==strtoupper($offer['action']).' ROOM 1005')fail(400,'Type the exact room confirmation');
+    $dest=$inbox.'/'.$offer['id'].'.json';
+    if(file_exists($dest)||is_link($dest))fail(409,'This operator offer already has a request');
+    if(count(glob($inbox.'/*.json')?:[])>=32)fail(507,'Private request history limit reached');
+    $q=$offer;$q['schema']='hollowdeep-room1005-admin-request-v1';$q['requested_at']=time();
+    $q['confirmation']=$_POST['confirm'];$q['note']=trim($_POST['note']);
+    if($q['requested_at']<$offer['issued_at']||$q['requested_at']>=$offer['expires_at'])fail(409,'Room offer not current');
+    $bytes=json_encode($q,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES);
+    $tmp=$inbox.'/.request-'.bin2hex(random_bytes(16));$fp=@fopen($tmp,'x');
+    if(!$fp)fail(503,'Room request store unavailable');
+    try{
+        if(!chmod($tmp,0600)||fwrite($fp,$bytes)!==strlen($bytes)||!fflush($fp)||!fsync($fp))
+            throw new RuntimeException('Room request save failed');
+        if(!fclose($fp))throw new RuntimeException('Room request close failed');$fp=null;
+        if(room_pilot_offer($path,$owner)!==$offer)throw new RuntimeException('Room offer changed');
+        // Exclusive link: no overwriting, even under two simultaneous POSTs.
+        if(!@link($tmp,$dest)){if(file_exists($dest)||is_link($dest)){unlink($tmp);fail(409,'This operator offer already has a request');}
+            throw new RuntimeException('Room request save failed');}
+    }finally{if(is_resource($fp))fclose($fp);if(is_file($tmp))unlink($tmp);}
+}
 function world_pilot_shape(array $plan):bool{
     $rows=$plan['rows']??null;return is_array($rows)&&array_is_list($rows)&&count($rows)===1&&($rows[0]['operation']??null)==='replace';
 }
@@ -301,7 +357,7 @@ if(isset($_GET['download'])){
     if($method==='GET')readfile($p);exit;
 }
 $view=$_GET['view']??'uploads';$draft=$_GET['draft']??null;
-if(!is_string($view)||!in_array($view,['uploads','editor','publishing','native','preview','sandbox','recovery','world-publishing','maintenance'],true)||array_diff(array_keys($_GET),['view','draft'])||
+if(!is_string($view)||!in_array($view,['uploads','editor','publishing','native','preview','sandbox','recovery','world-publishing','room-pilot','maintenance'],true)||array_diff(array_keys($_GET),['view','draft'])||
    ($_GET!==[]&&!isset($_GET['view']))||(array_key_exists('draft',$_GET)&&($view!=='editor'||!is_id($draft)||$method==='POST')))fail(404,'Unknown request');
 $editMeta=[];$editText='';$previewResult=null;$previewId='';
 if($draft!==null)[$editMeta,$editText]=help_draft($base,$draft);
@@ -312,7 +368,12 @@ if($method==='POST'){
     if($view==='maintenance')fail(405,'Maintenance Monitor is read only');
     if(!is_string($_POST['csrf']??null)||!hash_equals($csrf,$_POST['csrf']))fail(403,'Invalid request token');
     $action=$_POST['action']??null;
-    if(in_array($action,['world_review_record','world_review_cancel'],true)){
+    if($view==='room-pilot'&&$action!=='room_pilot_request')fail(400,'Only exact room pilot requests are accepted here');
+    if($action==='room_pilot_request'){
+        if($view!=='room-pilot')fail(400,'Use the Room Publishing Pilot');
+        room_pilot_request($roomPilotOffer,$roomPilotOwner,$roomPilotInbox);
+        header('Location: /admin/release-studio.php?view=room-pilot',true,303);exit;
+    }elseif(in_array($action,['world_review_record','world_review_cancel'],true)){
         if($view!=='world-publishing')fail(400,'Use World Publishing Studio');
         world_review_request($base,$recoveryState,$sandboxState,$action);header('Location: /admin/release-studio.php?view=world-publishing',true,303);exit;
     }elseif(in_array($action,['recovery_plan','recovery_backup'],true)){
@@ -364,7 +425,7 @@ usort($rows,fn($a,$b)=>strcmp((string)$b['uploaded'],(string)$a['uploaded']));$r
 ?>
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Release Studio | HollowDeep MUD</title><link rel="stylesheet" href="?asset=css"></head><body>
 <header><nav><a href="/admin/dashboard.php">Admin Control Center</a><a href="/admin/content-workbench.php">Content Workbench</a><a href="/admin/staff-tools.php">Staff Operations</a></nav><h1>Release Studio</h1><p>Private staging, validation and controlled publishing. Uploaded files never execute.</p></header>
-<main><nav class="studio-tabs" aria-label="Release Studio sections"><a href="?view=uploads"<?=($view==='uploads'?' aria-current="page"':'')?>>Uploads &amp; Validation</a><a href="?view=native"<?=($view==='native'?' aria-current="page"':'')?>>Native Game Files</a><a href="?view=preview"<?=($view==='preview'?' aria-current="page"':'')?>>World Change Preview</a><a href="?view=sandbox"<?=($view==='sandbox'?' aria-current="page"':'')?>>World Testing Sandbox</a><a href="?view=recovery"<?=($view==='recovery'?' aria-current="page"':'')?>>Backup &amp; Recovery</a><a href="?view=world-publishing"<?=($view==='world-publishing'?' aria-current="page"':'')?>>World Publishing</a><a href="?view=maintenance"<?=($view==='maintenance'?' aria-current="page"':'')?>>Maintenance Monitor</a><a href="?view=editor"<?=($view==='editor'?' aria-current="page"':'')?>>Help Editor</a><a href="?view=publishing"<?=($view==='publishing'?' aria-current="page"':'')?>>Publishing</a></nav>
+<main><nav class="studio-tabs" aria-label="Release Studio sections"><a href="?view=uploads"<?=($view==='uploads'?' aria-current="page"':'')?>>Uploads &amp; Validation</a><a href="?view=native"<?=($view==='native'?' aria-current="page"':'')?>>Native Game Files</a><a href="?view=preview"<?=($view==='preview'?' aria-current="page"':'')?>>World Change Preview</a><a href="?view=sandbox"<?=($view==='sandbox'?' aria-current="page"':'')?>>World Testing Sandbox</a><a href="?view=recovery"<?=($view==='recovery'?' aria-current="page"':'')?>>Backup &amp; Recovery</a><a href="?view=world-publishing"<?=($view==='world-publishing'?' aria-current="page"':'')?>>World Publishing</a><a href="?view=room-pilot"<?=($view==='room-pilot'?' aria-current="page"':'')?>>Room Publishing Pilot</a><a href="?view=maintenance"<?=($view==='maintenance'?' aria-current="page"':'')?>>Maintenance Monitor</a><a href="?view=editor"<?=($view==='editor'?' aria-current="page"':'')?>>Help Editor</a><a href="?view=publishing"<?=($view==='publishing'?' aria-current="page"':'')?>>Publishing</a></nav>
 <?php if($view==='uploads'):?><section><h2>Upload and validate</h2><p>Only numbered help text can become a direct publication candidate. Other uploads need content-specific review, tests or builds before release.</p>
 <form method="post" enctype="multipart/form-data"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="upload">
 <label>File type<select name="kind"><?php foreach($kinds as $k=>$v):?><option value="<?=h($k)?>"><?=h($v)?></option><?php endforeach;?></select></label>
@@ -458,6 +519,26 @@ $expired=($q['evidence_expires_at']??0)<time();?>
 <p><?=h((string)($q['note']??''))?></p>
 <?php if(!$isCancelled):?><form method="post" action="?view=world-publishing"><input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="world_review_cancel"><input type="hidden" name="backup_id" value="<?=h($bid)?>"><label>Type CANCEL <?=h(substr($bid,0,8))?><input required name="confirm" maxlength="15" autocomplete="off"></label><button type="submit">Cancel review</button></form><?php endif;?></article>
 <?php endforeach;if(!$shown):?><p>No release reviews recorded.</p><?php endif;?></section>
+<?php elseif($view==='room-pilot'):
+$o=room_pilot_offer($roomPilotOffer,$roomPilotOwner);$intake=room_pilot_inbox($roomPilotInbox);?>
+<section><h2>Room Publishing Pilot</h2>
+<p>One existing room only: Main Street, Oceancrest (#1005). The proposed change adds a sentence to the long description. Exits, flags, spawns, items and all other rooms remain unchanged.</p>
+<blockquote>The worn paving stones bear the marks of many footsteps.</blockquote>
+<p>The website records an exact Admin request only. It cannot issue a native permit, restart the game, write a world record, or restore a backup. An independently authorized operator must approve the exact before/after SHA-256 values, verify a backup, and use the empty-realm maintenance gate.</p>
+<?php if(!$o||!$intake):?><p class="error">Room pilot intake offline — no current protected operator offer.</p>
+<?php else:$queued=file_exists($roomPilotInbox.'/'.$o['id'].'.json')||is_link($roomPilotInbox.'/'.$o['id'].'.json');?>
+<dl><dt>Offered action</dt><dd><?=h(ucfirst($o['action']))?> (request only)</dd><dt>Exact target</dt><dd><code><?=h($o['target'])?></code></dd>
+<dt>Current checksum</dt><dd><code><?=h($o['before_sha256'])?></code></dd><dt>Replacement checksum</dt><dd><code><?=h($o['after_sha256'])?></code></dd>
+<dt>Request deadline (UTC)</dt><dd><?=h(gmdate('Y-m-d H:i:s',$o['expires_at']))?></dd></dl>
+<?php if($queued):?><p class="ok">Admin request recorded. Awaiting independent operator review; no native permit issued by this website.</p>
+<?php else:?><form method="post" action="?view=room-pilot">
+<input type="hidden" name="csrf" value="<?=h($csrf)?>"><input type="hidden" name="action" value="room_pilot_request">
+<?php foreach(['id','review_sha256','before_sha256','after_sha256'] as $k):?><input type="hidden" name="<?=h($k)?>" value="<?=h($o[$k])?>"><?php endforeach;?>
+<label>Approval note<input name="note" maxlength="300" required></label>
+<label>Type <?=h(strtoupper($o['action']).' ROOM 1005')?> to confirm<input name="confirm" maxlength="32" required autocomplete="off"></label>
+<button type="submit">Record <?=h($o['action'])?> request</button></form><?php endif;?>
+<?php endif;?>
+<p><a href="?view=maintenance">Maintenance Monitor</a> shows separately verified operator receipts. Rollback will require its own fresh operator offer and Admin request.</p></section>
 <?php elseif($view==='maintenance'):
 $m=maintenance_status($maintenanceStatus,$maintenanceStatusOwner);?>
 <section><h2>Maintenance Monitor</h2>
@@ -485,7 +566,7 @@ $m=maintenance_status($maintenanceStatus,$maintenanceStatusOwner);?>
 <?=h($editText)?></textarea></label>
 <button type="submit">Save draft &amp; validate</button></form></section>
 <?php else:?><section><h2>Publication status</h2><p><?=$active?'Controlled help publishing is enabled for the operator-approved targets.':'Live publishing is disabled or the operator-controlled worker is offline. A fresh worker catalog and allowlist are required.'?></p><?php if($active):?><h3>Approved live targets</h3><dl><?php foreach($catalog['targets'] as $t=>$hash):if(!is_target($t)||!is_digest($hash))continue;?><dt><?=h($t)?></dt><dd><code><?=h($hash)?></code></dd><?php endforeach;?></dl><?php endif;?><p><a href="?view=uploads">Upload and validate a file</a> before requesting publication.</p></section><?php endif;?>
-<?php if(!in_array($view,['editor','preview','sandbox','recovery','world-publishing','maintenance'],true)):?>
+<?php if(!in_array($view,['editor','preview','sandbox','recovery','world-publishing','room-pilot','maintenance'],true)):?>
 <?php if($view==='native')$rows=array_values(array_filter($rows,fn($m)=>native_kind((string)($m['kind']??''))));
 if($view==='uploads')$rows=array_values(array_filter($rows,fn($m)=>!native_kind((string)($m['kind']??''))));
 if($view==='publishing')$rows=array_values(array_filter($rows,fn($m)=>!empty($m['valid'])&&($m['publication_class']??'')==='existing-help-text'));?>
