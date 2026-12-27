@@ -183,6 +183,21 @@ class LifecycleObserver:
         self.initial_listeners = self._listener_bindings(sockets)
         return count
 
+    def observe_current(self):
+        """Recheck the current pinned running service and unchanged bridge."""
+        h.require(self.current_native is not None and self.bridge is not None,
+                  'Lifecycle not pinned')
+        native = self._native()
+        h.require(native == self.current_native and self._pin(h.BRIDGE) == self.bridge,
+                  'Pinned native or browser service changed')
+        sockets = self._rows(True)
+        count = h.socket_inventory(sockets, native.process.pid)
+        h.require(self._listener_bindings(sockets) == self.initial_listeners,
+                  'Native listener bindings changed')
+        h.require(self._native() == native and self._pin(h.BRIDGE) == self.bridge,
+                  'Service changed during running observation')
+        return count
+
     def observe_stopped(self):
         """Require native unit dead, empty cgroup and drained port; bridge unchanged."""
         h.require(self.initial is not None and self.bridge is not None, 'Lifecycle not pinned')

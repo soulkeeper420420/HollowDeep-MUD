@@ -269,3 +269,40 @@ Run `python3 -B -m unittest test_world_publish_lifecycle_observer` against
 the synthetic unit, socket and cgroup fixtures. It includes PID reuse,
 bridge changes, populated cgroups, nonterminal sockets, unexpected native
 listener bindings, multiple stop/start cycles and the non-authority flags.
+
+## Composed Room 1005 transaction gate (offline proof only)
+
+`world_room_gate.RoomGate` connects the existing authorized transaction
+coordinator to the lifecycle observer and four independently commissioned
+operator callbacks: all-ingress fence, fixed native service control, independent
+writer-boundary proof, and private real-engine Room 1005 content verification.
+The observer's new `observe_current` method rechecks the pinned native
+process, bridge and listener bindings whenever the gate needs current serving
+or connection evidence. The gate restricts runtime verification to Room 1005
+and the exact before/after reviewed hashes.
+
+The gate never assumes a stopped unit excludes other writers. It repeats
+fence and empty-realm checks around lifecycle operations, refuses stop while
+occupied or unverified, and requires a successful private content probe
+before reopening after any stop attempt. Initial occupied-realm deferral may
+reopen without a probe only if the native service was never stopped. After
+ingress reopening is attempted, the same gate will not stop, verify, start
+or reopen again; re-fencing is allowed for operator reconciliation only.
+Unknown connection counts are errors, not zero. The coordinator retains its
+independent permit, common lock, journal, backup and exact byte checks.
+
+This library has **no production defaults or host commands**. The callbacks
+must remain protected from PHP and must be independently commissioned on the
+actual host. In particular, the runtime callback must observe the expected
+in-game description and drain its private connection, not just check a file
+hash. An isolated fixture joins the actual coordinator, proof/permit functions
+and lifecycle observer with synthetic control/fence/marker probes. It covers
+publish, separately authorized rollback, active and half-open deferral,
+candidate verification failure, lost service responses, false writer/fence
+proof, bridge drift, ambiguous reopening and scope checks. It does not
+commission a native writer, install a firewall or prove production gameplay.
+
+Run `python3 -B -m unittest test_world_room_gate` and the Room 1005 CI before
+integration. The next production gate still requires the exact host adapter,
+protected private native evidence, live operator approval and an empty fenced
+realm. No command in this module connects to Linode or changes a service.
