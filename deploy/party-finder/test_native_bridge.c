@@ -3,6 +3,7 @@
 #include "mstruct.h"
 #include "native_bridge.h"
 #include <stdarg.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -21,7 +22,8 @@ static iobuf ios[5];
 static extra extras[5];
 static int staff_ok[5];
 static char message[4096];
-static int expected_fd, output_fault;
+static int expected_fd, output_fault, notification_fd = -1, notices;
+uint64_t hd_ready_test_now = 100;
 static unsigned int checks;
 #define CHECK(x) do { ++checks; if (!(x)) { fprintf(stderr, "FAILED %d: %s\n", __LINE__, #x); return 1; } } while (0)
 int hd_staff_party_finder_eligible(creature *p)
@@ -32,6 +34,13 @@ void print(int fd, const char *format, ...)
 {
     va_list ap;
     size_t used = strlen(message);
+    if (fd == notification_fd && fd != expected_fd && !strcmp(format, "%s")) {
+        const char *text;
+        va_start(ap, format);
+        text = va_arg(ap, const char *);
+        va_end(ap);
+        if (strstr(text, "ready check")) { ++notices; return; }
+    }
     if (fd != expected_fd || strcmp(format, "%s")) output_fault = 1;
     va_start(ap, format);
     vsnprintf(message + used, sizeof(message) - used, format, ap);
@@ -134,6 +143,76 @@ int main(void)
     CHECK(run(0, "hparty find") && has("Doran"));
     Ply[3].ply = NULL;
     CHECK(run(0, "hparty find") && !has("Doran"));
+    /* Ready checks: authoritative direct-follow roster; exact membership and
+     * session generations; no unrelated player receives a notification. */
+    {
+        ctag follower = {0};
+        attach(0, "Viewer", 4);
+        attach(1, "Arden", 8);
+        follower.crt = &players[1];
+        players[0].first_fol = &follower;
+        players[1].following = &players[0];
+        CHECK(run(0, "hparty readycheck") && has("same room"));
+        players[1].parent_rom = players[0].parent_rom;
+        CHECK(run(1, "hparty readycheck") && has("Only the party leader"));
+        CHECK(run(0, "hparty readycheck extra") && has("Use hparty"));
+        F_SET(&players[1], PDMINV);
+        CHECK(run(0, "hparty readycheck") && has("eligible") && !has("Arden"));
+        F_CLR(&players[1], PDMINV);
+        notification_fd = 1;
+        CHECK(run(0, "hparty readycheck") && has("1/2 ready") && has("Arden: Pending"));
+        CHECK(notices == 1);
+        notification_fd = -1;
+        CHECK(run(2, "hparty readystatus") && has("No active") && !has("Arden"));
+        CHECK(run(1, "hparty ready") && has("2/2 ready") && has("Everyone is ready"));
+        CHECK(run(0, "hparty readystatus") && has("2/2 ready"));
+        CHECK(run(1, "hparty notready") && has("Arden: Not ready"));
+        CHECK(run(1, "hparty readycancel") && has("Only the party leader"));
+        CHECK(run(0, "hparty readycheck") && has("1/2 ready"));
+        hd_ready_test_now = 159;
+        CHECK(run(1, "hparty readystatus") && has("1 seconds left"));
+        hd_ready_test_now = 160;
+        CHECK(run(1, "hparty readystatus") && has("No active"));
+        notification_fd = 1;
+        CHECK(run(0, "hparty readycheck") && has("1/2 ready"));
+        notification_fd = -1;
+        CHECK(run(0, "hparty readycancel") && has("cancelled"));
+        CHECK(run(0, "hparty readycheck") && has("Wait 60 seconds"));
+        hd_ready_test_now = 220;
+        notification_fd = 1;
+        CHECK(run(0, "hparty readycheck") && has("1/2 ready"));
+        notification_fd = -1;
+        players[1].parent_rom = &rooms[1];
+        hd_finder_native_observe();
+        players[1].parent_rom = players[0].parent_rom;
+        CHECK(run(0, "hparty readystatus") && has("No active"));
+        hd_ready_test_now = 280;
+        notification_fd = 1;
+        CHECK(run(0, "hparty readycheck") && has("1/2 ready"));
+        notification_fd = -1;
+        hd_finder_native_withdraw_name("Arden");
+        CHECK(run(0, "hparty readystatus") && has("No active"));
+        hd_ready_test_now = 340;
+        notification_fd = 1;
+        CHECK(run(0, "hparty readycheck") && has("1/2 ready"));
+        notification_fd = -1;
+        hd_finder_native_logout(1);
+        CHECK(run(0, "hparty readystatus") && has("No active"));
+        attach(1, "Arden", 8);
+        players[1].following = &players[0];
+        players[1].parent_rom = players[0].parent_rom;
+        CHECK(run(1, "hparty ready") && has("No active"));
+        hd_ready_test_now = 400;
+        notification_fd = 1;
+        CHECK(run(0, "hparty readycheck") && has("1/2 ready"));
+        notification_fd = -1;
+        players[1].following = NULL;
+        hd_finder_native_observe();
+        players[1].following = &players[0];
+        CHECK(run(1, "hparty ready") && has("No active"));
+        players[0].first_fol = NULL;
+        players[1].following = NULL;
+    }
     CHECK(!output_fault);
     printf("Native Finder bridge: %u checks passed\n", checks);
     return 0;

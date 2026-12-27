@@ -68,3 +68,73 @@ The portable bridge and staging unit tests are separate from the full replay. Th
 * The observer receives recognized gameplay command input and synchronous rendered replies (e.g. move, look, inventory, equipment, attack/cast), plus reviewed gameplay activity from nearby players and the active-monster combat update. Other resolved commands are name-only, unknown/ambiguous input is omitted, and private tells, chat, mail, password changes, login/create input, other prompts and arbitrary socket/background bytes are not mirrored. This is not a byte-for-byte remote terminal. It deliberately does not capture private communications or passwords. A private/paging prompt, either disconnect, loss of role or ten-minute monotonic expiry ends observation; no resume on reconnect.
 * The original raw `Spy[]` input forwarding and duplicate socket write are removed. The exact legacy handler and hook shapes are checked; a changed private predecessor requires review. Both help aliases and the role-specific DM command list describe the new behavior.
 * `test_native.sh` exercises synthetic slots, roles, notification and audit denial, gameplay output, private redaction, recursion, timeout, private prompt, role changes and FD reuse; `replay_native.py` adds synthetic network clients to verify real command and view delivery, private inputs/outputs, start/stop, and reconnect cleanup. No deployment is authorized by the public replay.
+
+## Stage 4: Party Ready Check (release candidate)
+
+A ready check helps a hunting party coordinate before travel, elite encounters,
+or bounties. It does not change group membership, XP distribution, combat,
+movement, or quest rewards.
+
+| Command | Behavior |
+|---|---|
+| `hparty readycheck` | Leader starts a 60-second check for 2–8 eligible same-room party members, with the leader marked ready. |
+| `hparty ready` | Explicitly mark yourself ready. |
+| `hparty notready` | Explicitly mark yourself not ready or withdraw a ready response. |
+| `hparty readystatus` | Show the current check and each participating member's response. |
+| `hparty readycancel` | Leader cancels the current check. |
+
+The check is shared only with the authenticated party members at start. The
+leader receives the status on each request and other players receive a single
+start notice. Responses are voluntary; nobody is marked ready merely by
+being present. All responses can be changed before the deadline. A new check
+may not start until 60 seconds after the previous start. Repeating the start
+command while active displays status rather than creating new notifications.
+If even one member leaves the room, changes the roster, dies, logs out, becomes
+hidden or otherwise ineligible, the entire check is invalidated. New logins
+never inherit a previous check. No hidden names, arbitrary text, passwords,
+private messages, player records, or ready-check history are stored. Readiness
+does not automatically begin combat, move players, or authorize another action.
+
+The native bridge uses the existing authenticated session generations, verified
+direct-follow relations, room identity and silent staff eligibility checks.
+The normal post-command/tick observer expires or invalidates checks using
+monotonic time and current body state; committed mute/role changes and logout
+or death hooks also invalidate participation. The source staging transform
+adds discoverable help to the staged engine only; no Workshop archive or live
+world is changed. Native fixture tests cover leader authorization, remote and
+hidden members, unrelated users, explicit responses, exact expiry, suppression
+of duplicate alerts, cancellation, cooldown, movement, departure and login
+reuse. The existing isolated ELF32 multiplayer replay also exercises the new
+commands. Private native verification and guarded empty-realm approval remain
+required before actual deployment.
+
+## Stage 5: Share an item ID in chat (release candidate)
+
+Players can share their actual carried or equipped item's identification with
+other adventurers without copying text from their terminal:
+
+- `showid say blade` — room chat, with the ordinary SAY sender echo.
+- `showid broadcast blade 2` — game-wide broadcast of the second visible
+  matching item, subject to ordinary broadcast authorization and daily limits.
+- `showid gtalk blade` — existing party chat (the `group` channel name is an
+  alias). Channel-last forms such as `showid blade 2 say` also work.
+
+The compact `[ID]` card contains the item's actual name, type, equipment slot,
+adjustment, durability, applicable AC or damage/uses, gold value, weight and
+public item flags/marks that fit a single native chat message. The full private
+`id` / `identify` command remains available for class/size restrictions and
+details that do not fit. No object is copied, inspected from another player's
+inventory, transferred, edited, or re-rolled. No template number is invented:
+the original object structure does not provide a reliable numeric template ID,
+and its internal marker keys are not published.
+
+The stage calls the existing channel moderation gate and the exact native
+SAY, BROADCAST and GTALK handlers; those handlers retain all their existing
+visibility rules, ignore preferences, silence, authentication and quotas.
+Control characters and ambiguous quoting are sanitized and unsafe modem
+escape patterns or invalid items are refused. No arbitrary destination is
+accepted. Private native rarity and any additional ID fields must be checked
+against the actual server implementation before activation; the public card
+reports only fields verified in the portable predecessor. The isolated
+multiplayer replay exercises real channels, ordinary permissions, the second
+item selector in native fixtures, and mute restrictions; production is unchanged.

@@ -68,6 +68,13 @@ class StageTests(unittest.TestCase):
         self.assertIn(b'hd_spy_logout(fd)', result["io.c"])
         self.assertIn(b'hd_spy_command(ply_ptr, cmnd)', result["dm2.c"])
         self.assertNotIn(b'F_SET(ply_ptr, PSPYON)', result["dm2.c"])
+    def test_showid_registration_and_original_identify(self):
+        result = transform(self.raw)
+        self.assertIn(b'"showid", 245, hd_showid', result["global.c"])
+        self.assertIn(b'"id", 245, hd_identify', result["global.c"])
+        self.assertIn(b'#include "native_showid.inc"', result["hollowdeep_game.c"])
+        self.assertIn(b'normal channel restrictions'.lower(), result["hollowdeep_help.c"].lower())
+        self.reject("global.c", b'{ "id", 245, hd_identify },', b'{ "id", 245, other },')
     def test_spy_changed_gameplay_handler(self):
         self.reject("global.c", b'"inventory", 6, inventory', b'"inventory", 6, psend')
     def test_unknown_legacy_spy_hook(self):
