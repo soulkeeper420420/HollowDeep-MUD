@@ -1,0 +1,11 @@
+EAT
+
+Usage: eat ration
+       eat meal
+
+Eat a personal trail ration to replenish 30 minutes of food. A ration
+is used up only when the replenishment is committed. At a provision
+station, eat meal replenishes 60 minutes of food without consuming a
+carried ration. Food reserves cannot exceed 120 minutes.
+
+See also: provisions, drink.
