@@ -30,5 +30,8 @@ int main(void){
     assert(!hdtr4_encode(NULL,0,&b,wire,HDTR4_OVERHEAD,&n)&&!hdtr4_decode(wire,n,&legacy,&len,&decoded)&&!len&&!memcmp(&b,&decoded,sizeof b));
     assert(hd_provision_ledger_get(&decoded,text)==1&&!strcmp(cur,text));
     assert(hd_hunt_get(&decoded,text)==1&&!strcmp(next_hunt,text));
+    { hd_provision_state pack=s;char packed[65];assert(hd_provision_pack(&pack)&&hd_provision_encode(&pack,packed));
+       assert(!hd_provision_ledger_cas(&decoded,cur,packed)&&hd_provision_ledger_get(&decoded,text)==1&&!strcmp(text,packed));
+       assert(hd_hunt_get(&decoded,text)==1&&!strcmp(next_hunt,text)); }
     free(wire);puts("HOLLOWDEEP_PROVISION_LEDGER_TESTS_OK");return 0;
 }
