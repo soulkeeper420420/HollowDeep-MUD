@@ -31,7 +31,7 @@ static void run_raw(const cmd *input)
     output[0]=0; hd_firststeps(&p,&copy);
     CHECK(!memcmp(&before,&p,sizeof p)); CHECK(!memcmp(&saved,&item,sizeof item));
     CHECK(!memcmp(&old,&enemy,sizeof enemy)); CHECK(!memcmp(&prior,&copy,sizeof copy));
-    LACKS("PRIVATEITEM"); LACKS("PRIVATEPASSWORD"); LACKS("PRIVATEPLAYER");
+    LACKS("PRIVATEITEM"); LACKS("PRIVATEPASS"); LACKS("PRIVATEPLAYER");
 }
 static void run(const char *line)
 {
@@ -41,7 +41,7 @@ int main(void)
 {
     cmd longcmd;
     p.type=PLAYER; p.fd=3; p.class=FIGHTER; p.level=1; p.hpcur=p.hpmax=20; p.mpcur=p.mpmax=5;
-    strcpy(p.name,"PRIVATEPLAYER"); strcpy(p.password,"PRIVATEPASSWORD"); strcpy(item.name,"PRIVATEITEM");
+    strcpy(p.name,"PRIVATEPLAYER"); strcpy(p.password,"PRIVATEPASS"); strcpy(item.name,"PRIVATEITEM");
     run("firststeps"); HAS("YOUR FIRST STEPS | Level 1"); HAS("HP 20/20 | MP 5/5");
     HAS("No wielded item"); HAS("huntguide"); HAS("hclass progress"); HAS("Guidance only");
     LACKS("Low HP");
