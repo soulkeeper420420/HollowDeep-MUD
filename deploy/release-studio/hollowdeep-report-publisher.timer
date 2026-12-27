@@ -1,0 +1,9 @@
+[Unit]
+Description=Check for administrator-approved HollowDeep REPORT help requests
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=30s
+AccuracySec=5s
+Unit=hollowdeep-report-publisher.service
+[Install]
+WantedBy=timers.target

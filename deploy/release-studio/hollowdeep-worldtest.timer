@@ -1,0 +1,10 @@
+[Unit]
+Description=Poll private world test requests
+[Timer]
+OnBootSec=30s
+OnUnitInactiveSec=30s
+AccuracySec=5s
+Unit=hollowdeep-worldtest.service
+Persistent=false
+[Install]
+WantedBy=timers.target

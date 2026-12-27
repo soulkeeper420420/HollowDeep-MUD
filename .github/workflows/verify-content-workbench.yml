@@ -1,0 +1,24 @@
+name: Verify private Content Workbench
+on:
+  pull_request:
+    paths:
+      - 'deploy/content-workbench/**'
+      - '.github/workflows/verify-content-workbench.yml'
+permissions:
+  contents: read
+jobs:
+  verify-workbench:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Lint editor
+        run: |
+          php -l deploy/content-workbench/content-workbench.php
+          node --input-type=module --check < deploy/content-workbench/editor.js
+      - name: Test workbook preparation and dashboard link
+        run: python3 -B deploy/content-workbench/test_prepare.py
+      - name: Test authorization, CSRF, revision saves, conflicts and restore
+        run: python3 -B deploy/content-workbench/test_controller.py

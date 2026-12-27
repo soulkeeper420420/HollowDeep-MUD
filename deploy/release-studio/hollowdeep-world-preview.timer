@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh private selected-field world preview every two minutes
+[Timer]
+OnBootSec=45s
+OnUnitInactiveSec=120s
+AccuracySec=10s
+Unit=hollowdeep-world-preview.service
+Persistent=false
+[Install]
+WantedBy=timers.target

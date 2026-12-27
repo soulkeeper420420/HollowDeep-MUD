@@ -1,0 +1,16 @@
+name: Verify scoped admin upload limits
+on:
+  pull_request:
+    paths:
+      - 'deploy/admin-upload-limits/**'
+      - '.github/workflows/verify-admin-upload-limits.yml'
+permissions:
+  contents: read
+jobs:
+  config:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -B deploy/admin-upload-limits/test_config.py
