@@ -14,8 +14,12 @@ trap 'rm -rf "$tmp"' EXIT HUP INT TERM
   -Wl,--gc-sections -o "$tmp/test-staff"
 mkdir "$tmp/world"
 (cd "$tmp/world" && "$tmp/test-staff")
-"${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror ${CFLAGS:-} -DHOLLOWDEEP_SPY_TEST_TIME -I "$src" \
-  "$src/native_spy.c" test_native_spy.c -o "$tmp/test-spy"
+# Link the existing housing and clan-hall classifiers, with only unrelated
+# engine sections discarded. The synthetic players never use real saves.
+"${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror ${CFLAGS:-} -ffunction-sections -fdata-sections \
+  -DHOLLOWDEEP_SPY_TEST_TIME -DHD_CLAN_HALLS -I "$src" \
+  "$src/native_spy.c" "$src/hollowdeep_home.c" "$src/hollowdeep_social.c" test_native_spy.c \
+  -Wl,--gc-sections -o "$tmp/test-spy"
 "$tmp/test-spy"
 # Link the real staged identify adapter. Mock only the established chat channels.
 "${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror ${CFLAGS:-} -ffunction-sections -fdata-sections \

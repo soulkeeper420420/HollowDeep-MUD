@@ -100,6 +100,31 @@ class StageTests(unittest.TestCase):
         self.reject("command3.c", b"case NECK:", b"case NECK2:")
     def test_spy_changed_gameplay_handler(self):
         self.reject("global.c", b'"inventory", 6, inventory', b'"inventory", 6, psend')
+    def test_reviewed_player_store_chain(self):
+        changed = dict(self.raw)
+        old = b'#include "mstruct.h"'
+        shim = b'#include "hd_player_store.h"'
+        changed["command1.c"] = changed["command1.c"].replace(old, shim, 1)
+        changed["hd_player_store.h"] = old + b"\n"
+        result = transform(changed)
+        self.assertIn(shim + b'\n#include "native_bridge.h"', result["command1.c"])
+        changed["hd_player_store.h"] = b"/* missing declarations */\n"
+        with self.assertRaises(ValueError):
+            transform(changed)
+    def test_reviewed_housing_legacy_forwarding(self):
+        changed = dict(self.raw)
+        old = b'\t\t\tif(Spy[i] > -1) {'
+        protected = (b'\t\t\tif(Spy[i] > -1\n#ifdef HD_HOME_NATIVE\n'
+                     b'\t\t\t\t&& (!Ply[i].ply || !hd_home_is_room(Ply[i].ply->rom_num))\n'
+                     b'#endif\n\t\t\t) {')
+        self.assertIn(old, changed["io.c"])
+        # Scope the substitution to the raw-input block, not teardown.
+        changed["io.c"] = changed["io.c"].replace(old, protected, 1)
+        result = transform(changed)
+        self.assertNotIn(b'scwrite(Spy[', result["io.c"])
+        changed["io.c"] = changed["io.c"].replace(b'!hd_home_is_room(Ply[i].ply->rom_num)', b'1', 1)
+        with self.assertRaises(ValueError):
+            transform(changed)
     def test_unknown_legacy_spy_hook(self):
         changed = dict(self.raw)
         changed["magic3.c"] += b"\nvoid alternate(int fd) { Spy[fd] = 1; }\n"

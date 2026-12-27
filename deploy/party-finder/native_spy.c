@@ -3,6 +3,7 @@
 #include "mstruct.h"
 #include "mextern.h"
 #include "hollowdeep_staff.h"
+#include "hollowdeep_home.h"
 #include "native_spy.h"
 #include <string.h>
 #include <strings.h>
@@ -24,9 +25,16 @@ static creature *online(int fd) {
     p = Ply[fd].ply;
     return p && p->type == PLAYER && p->fd == fd && p->parent_rom ? p : NULL;
 }
+/* Both the character's saved room number and its active room object are
+ * checked during transitions. The existing housing classifier also owns the
+ * optional clan-hall classification; never mirror a reserved private room. */
+static int public_room(const creature *p) {
+    return p && p->parent_rom && !hd_home_is_room(p->rom_num) &&
+           !hd_home_is_room(p->parent_rom->rom_num);
+}
 static int main_prompt(int fd) {
     creature *p=online(fd);
-    return p && !F_ISSET(p,PREADI) && Ply[fd].io->fn == command && Ply[fd].io->fnparam == 1;
+    return public_room(p) && !F_ISSET(p,PREADI) && Ply[fd].io->fn == command && Ply[fd].io->fnparam == 1;
 }
 static time_t now(void) {
 #ifdef HOLLOWDEEP_SPY_TEST_TIME
@@ -113,7 +121,7 @@ void hd_spy_begin(int fd, int number, const char *resolved, const cmd *cmnd) {
     char input[256];
     hd_spy_end();
     scope_fd=fd;
-    scope_safe=gameplay(number);
+    scope_safe=gameplay(number) && public_room(online(fd));
     if (!active(fd)) return;
     if (scope_safe && cmnd && memchr(cmnd->fullstr, 0, sizeof cmnd->fullstr)) {
         clean(input,sizeof input,cmnd->fullstr,0);
@@ -130,7 +138,10 @@ void hd_spy_end(void) {
 }
 void hd_spy_combat_begin(void) { hd_spy_end(); combat_scope=1; }
 void hd_spy_output(int fd, const char *text) {
-    if (!emitting && (scope_safe || combat_scope)) spy_emit(fd,"view",text);
+    /* A command that just entered a private room cannot export its view,
+     * even before the normal end-of-command reconciliation runs. */
+    if (!emitting && ((scope_safe && public_room(online(scope_fd))) || combat_scope))
+        spy_emit(fd,"view",text);
 }
 int hd_spy_command(creature *actor, cmd *cmnd) {
     int i, fd=actor ? actor->fd : -1, target=-1;
@@ -167,7 +178,7 @@ int hd_spy_command(creature *actor, cmd *cmnd) {
     }
     sessions[target].actor=actor; sessions[target].target=online(target); sessions[target].watcher=fd; sessions[target].expires=(uint64_t)t+SPY_SECONDS;
     /* Notification precedes any captured gameplay. No invisibility toggle. */
-    print(target,"[Staff gameplay observation started by %s for up to 10 minutes. Private messages and credentials are excluded.]\n",actor->name,0,0,0,0,0);
+    print(target,"[Staff gameplay observation started by %s for up to 10 minutes. Private rooms, messages and credentials are excluded.]\n",actor->name,0,0,0,0,0);
     print(fd,"Spy active on %s. Gameplay only, up to 10 minutes. Use spy off.\n",sessions[target].target->name,0,0,0,0,0);
     return 0;
 usage:
