@@ -306,3 +306,43 @@ Run `python3 -B -m unittest test_world_room_gate` and the Room 1005 CI before
 integration. The next production gate still requires the exact host adapter,
 protected private native evidence, live operator approval and an empty fenced
 realm. No command in this module connects to Linode or changes a service.
+
+## Private operator request session (first publication, offline proof)
+
+`world_room_operator_session.OperatorSession` joins the exact-room review,
+read-only preflight and composed gate to the existing independent permit
+and transaction coordinator. The operator first calls `review()` through
+a future protected root-side entrypoint. It returns a private immutable
+snapshot binding the exact protected review, root-owned on-disk offer,
+recorded request, approved original and replacement hashes, and expiry, plus
+a non-authorizing host observation. It neither mints a permit nor invokes
+maintenance. Keep this private snapshot away from PHP and the public status
+projection.
+
+A separately authorized operator must review that snapshot and enter the
+exact full confirmation, including the target and both hashes, before
+calling `execute_reviewed`. The session repeats the protected preflight and
+requires the same exact request and offer. A nonempty preliminary observation
+defers before building the gate or issuing a permit. A later arrival is
+handled by the existing coordinator's empty-realm fence check. The session
+also binds re-collection to the **actual on-disk offer**: retiring the offer
+or editing the recorded request after independent review invalidates the
+request, including while the gate is fenced and before the coordinator
+replaces the room. The permit and guarded journal still provide all the
+prior locks, exact target checks, backup, compensation and no-retry rules.
+
+No CLI, live host callback implementation, web worker, credential, firewall
+or automatic release is installed. Production configuration uses the fixed
+live paths and real UTC clock, and must be independently commissioned with the
+trusted gate factory and actual native gameplay probe. The operator factory
+cannot be constructed from a web request, and must return a fresh exact Room
+1005 gate without performing maintenance during construction. The session
+is first-publication only; a successful publication's rollback is still a
+separate explicitly approved operator transaction through the existing
+rollback proof, never an automatic undo after an ambiguous reopen.
+
+Run `python3 -B -m unittest test_world_room_operator_session`. The synthetic
+fixture tests exact review fingerprints, missing/stale/edited requests,
+independent full confirmation, early occupied deferral, late arrival,
+offer retirement under fence, amended request after stop, invalid gate and
+actual coordinator completion on disposable bytes. No live server was used.
