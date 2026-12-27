@@ -127,3 +127,34 @@ Before real-world publication, the host adapter must bind the approved exact
 target, native service and browser bridge, reviewed current executable, shared
 release lock and actual world loader verification. Run the authorized
 disposable systemd/bridge proof before a separately approved live pilot.
+
+
+## Isolated systemd and actual WebSocket bridge proof
+
+`test_world_publish_systemd_bridge.py` exercises the existing transaction
+coordinator with two uniquely named, disposable systemd transient units. One
+runs a non-root native-shaped synthetic record loader, and the other runs the
+actual repository `server/index.mjs` bridge with its locked `ws` dependency.
+Both run in a new loopback-only network namespace; neither can access a public
+network port, production world path, credential, or writable production tree.
+The proof refuses a non-GitHub-hosted environment or a host with HollowDeep
+production trees. It checks the actual unit PID, service account, namespace
+identity, listener ownership, and bridge PID continuity.
+
+This test exercises an already-established WebSocket/native session during
+the SYN fence, refusal of a new bridge-to-native connection during fencing,
+active-session deferral without stopping the engine, native private restart,
+candidate-runtime failure compensation, successful publication, separate
+rollback, the redacted operator receipt, and real WebSocket reconnection to
+the exact expected fixture digest. Disposable units and the namespace are
+removed on completion or failure. The workflow uses read-only repository
+permissions and no production secrets. The existing isolated Linux peer
+network and actual native loader tests are independent complementary proofs.
+
+The systemd proof is intentionally CI-only. Passing it does **not** commission
+a production native publisher, authorize a real world record replacement,
+or prove the real native engine's service and writable-directory policy.
+The next separately reviewed host adapter must bind the exact approved
+native target, real systemd units and actual loader; retain the common release
+lock, independent operator permit and recovery guarantees. Never run this test
+on the live realm.

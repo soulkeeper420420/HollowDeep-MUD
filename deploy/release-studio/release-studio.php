@@ -469,6 +469,9 @@ $m=maintenance_status($maintenanceStatus,$maintenanceStatusOwner);?>
 <?php if($m['status']==='needs-operator'):?><p class="error">Operator reconciliation required; do not retry or reopen manually without verifying the durable journal and native state.</p><?php endif;?>
 <?php endif;?>
 <p>A recorded status does not establish current connection count, service availability, or authorization. Live maintenance must verify the connection fence and zero established native connections independently.</p>
+<h3>Isolated lifecycle proof</h3>
+<p class="ok">Systemd and browser bridge proof passed. <a href="https://github.com/soulkeeper420420/HollowDeep-MUD/actions/runs/52030006302">View the recorded CI test</a>.</p>
+<p>The test used disposable services, synthetic room bytes and the real browser bridge to verify occupied-session deferral, maintenance fencing, private restart, compensation, publish and rollback. The production service still requires exact-target commissioning and independent operator approval.</p>
 <h3>Before a native release</h3>
 <ol><li><a href="?view=native">Validate the exact native file</a> and <a href="?view=preview">review its changes</a>.</li><li><a href="?view=sandbox">Run the isolated native engine test</a> and <a href="?view=recovery">create a verified backup</a>.</li><li><a href="?view=world-publishing">Record an Admin release review</a> for one existing record and its maintenance window.</li><li>A separate operator must confirm the exact target and full before/after SHA-256 digests and issue a short-lived protected permit. The website review does not grant that permit.</li><li>The commissioned operator must verify empty ingress, the installed bytes and runtime before reopening. Rollback requires its own independent approval.</li></ol>
 <p>Native world writes remain disabled from this website. The REPORT help-file pilot is separate.</p></section>

@@ -68,6 +68,7 @@ class ControllerTests(unittest.TestCase):
             maintenance=request('?view=maintenance')[2]
             self.assertIn(b'Maintenance Monitor',maintenance);self.assertIn(b'Operator status unavailable',maintenance);self.assertNotIn(b'Request publication',maintenance)
             self.assertIn(b'full before/after SHA-256 digests',maintenance);self.assertIn(b'Native world writes remain disabled',maintenance)
+            self.assertIn(b'Systemd and browser bridge proof passed',maintenance);self.assertIn(b'/actions/runs/52030006302',maintenance);self.assertIn(b'production service still requires exact-target commissioning',maintenance)
             self.assertEqual(request('?view=maintenance',method='POST',body=urllib.parse.urlencode({'csrf':token,'action':'publish'}),ctype='application/x-www-form-urlencoded')[0],405)
             status_file=private/'maintenance-status/status.json'
             status={'schema':'hollowdeep-world-maintenance-status-v1','id':'7'*32,'action':'publish','target':'rooms/r00002','status':'needs-operator','updated_at':int(time.time())}
