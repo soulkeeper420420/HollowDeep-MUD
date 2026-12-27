@@ -8,7 +8,7 @@ static void unchanged(hdtr4_book *b,const char *old,const char *new) {
 }
 int main(void) {
     hdtr4_book b={0},before,decoded;
-    hd_hunt h={100,8920,0,0,25,0,HD_HUNT_ACTIVE,"0123456789abcdef0123456789ab"},p;
+    hd_hunt h={100,8920,0,0,25,0,HD_HUNT_ACTIVE,"0123456789abcdef0123456789ab",HD_HUNT_LEGACY},p;
     char old[65],next[65],backup[65],id[33],d[65];
     size_t i,n,len;const unsigned char *legacy;
     unsigned char *wire=malloc(HDTR4_OVERHEAD);assert(wire);
