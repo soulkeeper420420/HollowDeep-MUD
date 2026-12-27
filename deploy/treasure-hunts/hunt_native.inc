@@ -97,6 +97,10 @@ static object *hh_item(const struct hd_hunt_reward *r) {
         memset(raw.description,0,sizeof raw.description);strcpy(raw.description,"A salvaged treasure-hunting material.");
         memset(raw.key[0],0,sizeof raw.key[0]);strcpy(raw.key[0],"material");
         memset(raw.key[1],0,sizeof raw.key[1]);strcpy(raw.key[1],"fragment");
+        /* Salvage is not equipment. Legacy MISC templates may carry a
+         * shield wear slot and auto-equip on reconnect. */
+        raw.wearflag=0;raw.armor=0;raw.adjustment=0;
+        raw.ndice=0;raw.sdice=0;
         raw.value=values[r->tier];
     }
     if(r->kind==3U) {
