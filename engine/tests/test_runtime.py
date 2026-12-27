@@ -263,7 +263,7 @@ def run(args):
     spec = importlib.util.spec_from_file_location('hollowdeep_manage', ROOT / 'manage.py')
     manage = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(manage)
-    passwords = [secrets.token_hex(6), secrets.token_hex(6)]
+    passwords = [secrets.token_hex(6), secrets.token_hex(6), secrets.token_hex(6)]
     clients, process = [], None
     with tempfile.TemporaryDirectory(prefix='hollowdeep-runtime-') as temporary:
         base = Path(temporary)
@@ -347,9 +347,21 @@ def run(args):
                 clients.append(friend)
                 friend.create('Smokefriend', passwords[1])
                 hero.command('who', ('Smokehero', 'Smokefriend'))
+                scout = connect(port, process, passwords)
+                clients.append(scout)
+                scout.create('Smokescout', passwords[2])
+                named_report = re.compile(r'Smokehero reports: Status: \d+/\d+ HP \| \d+/\d+ MP \| AC -?\d+ \| XP to level: 512')
                 hero.command('report', report_line)
-                if 'Status:' in friend.command('who', ('Smokehero', 'Smokefriend')):
-                    raise SmokeFailure('report leaked to another player')
+                friend.read_until(named_report, prompt=True, label='same-room report delivery')
+                scout.read_until(named_report, prompt=True, label='second same-room report delivery')
+                # Two separate rooms share the same title. The scout moves
+                # down to room 1784; a room-name check would leak the report.
+                scout.command('down', 'The Tree of Life')
+                hero.command('repo', report_line)
+                friend.read_until(named_report, prompt=True, label='report alias room delivery')
+                if named_report.search(scout.command('who', ('Smokehero', 'Smokefriend', 'Smokescout'))):
+                    raise SmokeFailure('report leaked to a different room')
+                scout.quit()
                 hero.command('say hello companion', 'Ok.')
                 friend.read_until('hello companion.', prompt=True, label='room chat delivery')
                 hero.command('tell Smokefriend private greeting', 'Message sent to Smokefriend.')

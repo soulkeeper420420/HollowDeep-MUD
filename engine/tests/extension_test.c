@@ -14,6 +14,8 @@
 #include <sys/stat.h>
 
 static char output[16000];
+static char room_reports[PMAX][512];
+static int capture_room_reports;
 static int checks;
 static int scroll_delegations;
 /* Original Mordor global.c table: link the extension against the native values. */
@@ -77,8 +79,14 @@ void print(int fd, const char *format, ...)
 {
     va_list args;
     size_t used = strlen(output);
-    (void)fd;
     va_start(args, format);
+    if (capture_room_reports && fd >= 0 && fd < PMAX) {
+        va_list copied;
+        size_t len = strlen(room_reports[fd]);
+        va_copy(copied, args);
+        vsnprintf(room_reports[fd] + len, sizeof(room_reports[fd]) - len, format, copied);
+        va_end(copied);
+    }
     vsnprintf(output + used, sizeof(output) - used, format, args);
     va_end(args);
 }
@@ -496,6 +504,52 @@ static void report_views(creature *player)
     *player = original;
 }
 
+static void room_report_views(void)
+{
+    room here = {0}, away = {0};
+    creature sender = {0}, plain = {0}, color = {0}, outsider = {0}, gone = {0}, monster = {0};
+    creature plain_before, color_before, outsider_before;
+    ctag members[8] = {{0}};
+    creature *occupants[] = {&sender, &plain, &color, &plain, &outsider, &gone, &monster, NULL};
+    unsigned int i;
+    here.rom_num = 1005; away.rom_num = 1006;
+    strcpy(sender.name, "Reporter");
+    sender.type = plain.type = color.type = outsider.type = gone.type = PLAYER;
+    monster.type = MONSTER;
+    sender.fd = 3; plain.fd = 4; color.fd = 5; outsider.fd = 6; gone.fd = -1; monster.fd = 7;
+    sender.parent_rom = plain.parent_rom = color.parent_rom = gone.parent_rom = monster.parent_rom = &here;
+    outsider.parent_rom = &away;
+    sender.level = 1; sender.experience = 1000;
+    sender.hpcur = 8; sender.hpmax = 14; sender.mpcur = 2; sender.mpmax = 5; sender.armor = 87;
+    F_SET(&color, PANSIC);
+    for (i = 0; i < 8; i++) {
+        members[i].crt = occupants[i];
+        if (i+1 < 8) members[i].next_tag = &members[i+1];
+    }
+    here.first_ply = members;
+    plain_before = plain; color_before = color; outsider_before = outsider;
+    capture_room_reports = 1;
+    memset(room_reports, 0, sizeof(room_reports));
+    invoke(&sender, "report", hd_report);
+    assert(!strcmp(room_reports[3], "Status: 8/14 HP | 2/5 MP | AC 8 | XP to level: -488\n")); checks++;
+    assert(!strcmp(room_reports[4], "Reporter reports: Status: 8/14 HP | 2/5 MP | AC 8 | XP to level: -488\n")); checks++;
+    assert(!strcmp(room_reports[5], "Reporter reports: \033[32mStatus:\033[0m 8/14 HP | 2/5 MP | AC 8 | XP to level: -488\n")); checks++;
+    assert(!room_reports[6][0] && !room_reports[7][0]); checks++;
+    F_SET(&sender, PANSIC);
+    memset(room_reports, 0, sizeof(room_reports));
+    invoke(&sender, "repo", hd_report);
+    assert(!strcmp(room_reports[3], "\033[32mStatus:\033[0m 8/14 HP | 2/5 MP | AC 8 | XP to level: -488\n")); checks++;
+    assert(!strcmp(room_reports[4], "Reporter reports: Status: 8/14 HP | 2/5 MP | AC 8 | XP to level: -488\n")); checks++;
+    assert(!strcmp(room_reports[5], "Reporter reports: \033[32mStatus:\033[0m 8/14 HP | 2/5 MP | AC 8 | XP to level: -488\n")); checks++;
+    assert(!room_reports[6][0] && !room_reports[7][0]); checks++;
+    memset(room_reports, 0, sizeof(room_reports));
+    invoke(&sender, "report extra", hd_report);
+    assert(!strcmp(room_reports[3], "Usage: report\n") && !room_reports[4][0] && !room_reports[5][0]); checks++;
+    assert(!memcmp(&plain, &plain_before, sizeof plain) && !memcmp(&color, &color_before, sizeof color)
+           && !memcmp(&outsider, &outsider_before, sizeof outsider)); checks++;
+    capture_room_reports = 0;
+}
+
 static void kista_views(void)
 {
     creature player = {0}, returning = {0};
@@ -542,6 +596,7 @@ int main(int argc, char **argv)
     strcpy(player.name, "Tester"); player.level = 1; player.class = FIGHTER; player.fd = 1; player.parent_rom = &location;
     player.gold = 123; player.experience = 456;
     report_views(&player);
+    room_report_views();
     kista_views();
 
     quest(&player, "hquest next"); contains("hquest accept first-steps");

@@ -453,6 +453,7 @@ A change requires 20 seconds since your previous change and 20 seconds beyond yo
 | --- | --- |
 | `who` | Request the visible player list. |
 | `say <message>` | Talk in the current room. |
+| `report` or `repo` | Show your HP, MP, AC and XP to level to yourself and every player in the current room. Roommates see your name; players elsewhere see nothing. |
 | `tell <name> <message>` | Send a direct message. |
 | `follow <name>` | Follow a character in your room. |
 | `group` or `party` | List characters following you. |

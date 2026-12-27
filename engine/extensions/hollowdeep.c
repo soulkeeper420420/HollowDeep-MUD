@@ -373,6 +373,9 @@ static int training_costs(creature *player, long *required, long *price)
 int hd_report(creature *player, cmd *command)
 {
     const char *label = F_ISSET(player, PANSIC) ? "\033[32mStatus:\033[0m" : "Status:";
+    ctag *tag;
+    unsigned int visits = 0;
+    unsigned char sent[PMAX] = {0};
     char status[128];
     char xp[32] = "unavailable";
     long long required = training_xp_required(player);
@@ -400,10 +403,25 @@ int hd_report(creature *player, cmd *command)
         }
         *out = '\0';
     }
-    snprintf(status, sizeof(status), "%s %d/%d HP | %d/%d MP | AC %d | XP to level: %s\n",
-             label, player->hpcur, player->hpmax, player->mpcur, player->mpmax,
+    snprintf(status, sizeof(status), "%d/%d HP | %d/%d MP | AC %d | XP to level: %s\n",
+             player->hpcur, player->hpmax, player->mpcur, player->mpmax,
              player->armor / 10, xp);
-    print(player->fd, "%s", status);
+    print(player->fd, "%s %s", label, status);
+    /* The report is an intentional room-wide status announcement.
+     * Keep the sender's existing line; name the sender for everyone else
+     * and respect each recipient's own ANSI preference. */
+    if (!player->parent_rom) return 0;
+    for (tag = player->parent_rom->first_ply; tag && visits++ < PMAX; tag = tag->next_tag) {
+        creature *other = tag->crt;
+        const char *other_label;
+        if (!other || other == player || other->type != PLAYER ||
+            other->parent_rom != player->parent_rom || other->fd < 0 ||
+            other->fd >= PMAX || other->fd == player->fd || sent[other->fd])
+            continue;
+        sent[other->fd] = 1;
+        other_label = F_ISSET(other, PANSIC) ? "\033[32mStatus:\033[0m" : "Status:";
+        print(other->fd, "%.79s reports: %s %s", player->name, other_label, status);
+    }
     return 0;
 }
 
