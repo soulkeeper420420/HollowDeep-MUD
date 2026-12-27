@@ -2,6 +2,7 @@
 #include "mstruct.h"
 #include "hollowdeep_staff.h"
 #include "hollowdeep_social.h"
+#include "hollowdeep_bonus.h"
 #include <ctype.h>
 #include <stdio.h>
 #include <string.h>
@@ -1183,18 +1184,109 @@ static creature *leader_of(creature *player)
     return playable(player->following) ? player->following : player;
 }
 
+/* Party display follows the native direct-follow relationship. Keep staff
+ * followers visible only under the existing invisibility rule. This is a
+ * read-only view, not a change to combat eligibility or stored characters. */
+static int online_party_player(const creature *player)
+{
+    return player && player->type == PLAYER && player->fd >= 0 && player->fd < PMAX;
+}
+
+static int party_roster(creature *viewer, creature **members)
+{
+    creature *leader, *member;
+    ctag *tag;
+    int count = 1, visits = 0, i, found = 0;
+    leader = online_party_player(viewer->following) && viewer->following != viewer
+           ? viewer->following : viewer;
+    members[0] = leader;
+    for (tag = leader->first_fol; tag && visits++ < PMAX && count < PMAX; tag = tag->next_tag) {
+        member = tag->crt;
+        if (!online_party_player(member) || member->following != leader || member == leader ||
+            (member != viewer && F_ISSET(member, PDMINV))) continue;
+        for (i = 0; i < count; i++) if (members[i] == member) break;
+        if (i == count) members[count++] = member;
+        if (member == viewer) found = 1;
+    }
+    /* A disconnected or inconsistent follower record must not appear grouped. */
+    if (leader != viewer && !found) {
+        members[0] = viewer;
+        return 1;
+    }
+    return count;
+}
+
+int hd_party_grouped(creature *player)
+{
+    creature *members[PMAX];
+    return online_party_player(player) && party_roster(player, members) > 1;
+}
+
+void hd_party_status(creature *player)
+{
+    creature *members[PMAX];
+    int count = party_roster(player, members);
+    if (count < 2) {
+        print(player->fd, "Party: Solo (not grouped).\n");
+        return;
+    }
+    print(player->fd, "Party: %s | Leader: %.19s | %d members\n",
+          members[0] == player ? "Leader" : "Member", members[0]->name, count);
+}
+
+static int party_view(creature *player, cmd *command, int explain_rewards)
+{
+    creature *members[PMAX];
+    char verb[25], extra;
+    int i, count;
+    if (strnlen(command->fullstr, sizeof(command->fullstr)) == sizeof(command->fullstr) ||
+        sscanf(command->fullstr, "%24s %c", verb, &extra) != 1) {
+        print(player->fd, "Use group, party or hparty.\n");
+        return 0;
+    }
+    count = party_roster(player, members);
+    hd_party_status(player);
+    if (count > 1) {
+        print(player->fd, "PARTY LEADER: %.19s\n", members[0]->name);
+        print(player->fd, "People in your group:\n");
+        for (i = 0; i < count; i++)
+            print(player->fd, "  %.19s%s%s - %s\n", members[i]->name,
+                  i == 0 ? " (Leader)" : "", members[i] == player ? " (You)" : "",
+                  player->parent_rom && members[i]->parent_rom == player->parent_rom ? "here" : "elsewhere");
+    }
+    if (explain_rewards) {
+        print(player->fd, "Monster XP bonus: 2x shared among living eligible party members here.\n");
+        print(player->fd, "The party's damage-earned XP is split evenly among eligible members in the room.\n");
+        print(player->fd, "Two clanmates earning XP together can score one clan point per monster.\n");
+        print(player->fd, "Living party members in the same room see each credited XP award.\n");
+    }
+    return 0;
+}
+
+int hd_group(creature *player, cmd *command)
+{
+    return party_view(player, command, 0);
+}
+
 int hparty(creature *player, cmd *command)
 {
-    creature *leader = leader_of(player);
-    char verb[25], extra;
-    if (strnlen(command->fullstr, sizeof(command->fullstr)) != sizeof(command->fullstr) &&
-        sscanf(command->fullstr, "%24s %c", verb, &extra) == 1) {
-        print(player->fd, "PARTY LEADER: %s\n", leader->name);
-        print(player->fd, "Monster XP bonus: 2x for each eligible contributor when at least two party members earn XP.\n");
-        print(player->fd, "Use follow <player>. Each contributor must be in the monster's room and earn XP.\n");
-        print(player->fd, "Two clanmates earning XP together can score one clan point per monster.\n");
-    } else print(player->fd, "Use hparty or see help hparty.\n");
-    return 0;
+    return party_view(player, command, 1);
+}
+
+/* Show the actual credited award to other visible members in this
+ * monster's room. No second XP award, no cross-room information leak. */
+void hd_party_award_notice(creature *monster, creature *recipient, long awarded)
+{
+    creature *members[PMAX];
+    int i, count;
+    if (!monster || !monster->parent_rom || !playable(recipient) || awarded <= 0 ||
+        recipient->parent_rom != monster->parent_rom || F_ISSET(recipient, PDMINV) ||
+        F_ISSET(monster, MTRADE) || F_ISSET(monster, MDMFOL)) return;
+    count = party_roster(recipient, members);
+    for (i = 0; i < count; i++)
+        if (members[i] != recipient && members[i]->parent_rom == monster->parent_rom &&
+            members[i]->hpcur > 0)
+            print(members[i]->fd, "Party XP: %.19s earned %ld XP.\n", recipient->name, awarded);
 }
 
 long hd_party_base_xp(creature *monster, etag *enemy)
@@ -1236,12 +1328,62 @@ static void clan_kill_rewards(struct hd_party_rewards *party)
     if (changed) (void)save_clans(&data);
 }
 
+int hd_party_shared(const struct hd_party_rewards *party, creature *player)
+{
+    int i;
+    for (i = 0; i < party->shared_count; i++)
+        if (party->shared_players[i] == player) return 1;
+    return 0;
+}
+
+/* Pool only actual eligible contributions; do not change contributor-based
+ * clan points, gold, healing, War Table or the bounty engine. Split the pool
+ * before applying the 2x party/event multipliers, conserving base XP. */
+static void party_payout_plan(creature *monster, struct hd_party_rewards *party)
+{
+    creature *members[PMAX], *eligible[PMAX], *leader;
+    int i, j, k, count, n;
+    long long pool;
+    long base, extra;
+    for (i = 0; i < party->count; i++) {
+        leader = party->leaders[i];
+        for (j = 0; j < i; j++) if (party->leaders[j] == leader) break;
+        if (j != i) continue;
+        count = party_roster(party->players[i], members);
+        n = 0;
+        for (j = 0; j < count; j++)
+            if (playable(members[j]) && leader_of(members[j]) == leader &&
+                members[j]->parent_rom == monster->parent_rom && members[j]->hpcur > 0 &&
+                members[j]->experience >= 0 && !hd_party_shared(party, members[j]))
+                eligible[n++] = members[j];
+        if (n < 2 || n > PMAX - party->shared_count) continue;
+        pool = 0;
+        for (j = 0; j < party->count; j++)
+            if (party->leaders[j] == leader) {
+                /* Only pool a contributor actually covered by the payout
+                 * plan, so an excluded recipient cannot be awarded twice. */
+                for (k = 0; k < n; k++) if (eligible[k] == party->players[j]) break;
+                if (k < n) pool += party->contribution_base[j];
+            }
+        pool = MIN(pool, monster->experience);
+        if (pool <= 0) continue;
+        base = (long)(pool / n);
+        extra = (long)(pool % n);
+        for (j = 0; j < n; j++) {
+            k = party->shared_count++;
+            party->shared_players[k] = eligible[j];
+            party->shared_base[k] = base + (j < extra ? 1 : 0);
+        }
+    }
+}
+
 void hd_party_begin(creature *monster, struct hd_party_rewards *party)
 {
     creature *player, *leader;
     etag *enemy;
     int i, j, count;
     party->count = 0;
+    party->shared_count = 0;
     party->gold_bonus = 0;
     if (!monster->parent_rom || monster->experience <= 0 ||
         F_ISSET(monster, MTRADE) || F_ISSET(monster, MDMFOL)) return;
@@ -1254,6 +1396,7 @@ void hd_party_begin(creature *monster, struct hd_party_rewards *party)
         if (i < party->count) continue;
         party->players[i] = player;
         party->leaders[i] = leader;
+        party->contribution_base[i] = hd_party_base_xp(monster, enemy);
         party->count++;
     }
     for (i = 0; i < party->count; i++) {
@@ -1266,6 +1409,7 @@ void hd_party_begin(creature *monster, struct hd_party_rewards *party)
 #endif
     }
     clan_kill_rewards(party);
+    party_payout_plan(monster, party);
     for (i = 0; i < party->count; i++) {
         player = party->players[i];
         if (party->rank[i] == 3 && player->hpcur < player->hpmax)
@@ -1286,6 +1430,37 @@ long hd_party_xp(const struct hd_party_rewards *party, creature *player, long ba
 #endif
     limit = MIN((long long)base * 20, (long long)XP_LIMIT - player->experience);
     return (long)MIN(total, limit);
+}
+
+void hd_party_award_shared(const struct hd_party_rewards *party, creature *monster)
+{
+    creature *recipient;
+    long base, awarded;
+    long long total, limit;
+    int i, j;
+    for (i = 0; i < party->shared_count; i++) {
+        recipient = party->shared_players[i];
+        base = party->shared_base[i];
+        awarded = 0;
+        if (base > 0 && recipient->experience >= 0 && recipient->experience < XP_LIMIT) {
+            total = 2LL * hd_bonus_xp(recipient, base);
+            /* Ranked-clan and War Table XP perks still require actual
+             * contribution, and use that contributor's original base XP. */
+            for (j = 0; j < party->count; j++) if (party->players[j] == recipient) break;
+            if (j < party->count) {
+                if (party->rank[j] == 1) total += (long long)party->contribution_base[j] * 15 / 100;
+#ifdef HD_CLAN_EXPEDITIONS
+                if (party->wardens[j]) total += (long long)party->contribution_base[j] * WARDENS_BASE_XP_PERCENT / 100;
+#endif
+            }
+            limit = MIN(20LL * base, (long long)XP_LIMIT - recipient->experience);
+            awarded = (long)MIN(total, limit);
+        }
+        recipient->experience += awarded;
+        print(recipient->fd, "You gained %ld experience for the death of %m (party share).\n",
+              awarded, monster);
+        hd_party_award_notice(monster, recipient, awarded);
+    }
 }
 
 long hd_party_gold(const struct hd_party_rewards *party, long base, long event)

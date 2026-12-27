@@ -7,14 +7,24 @@ struct hd_party_rewards {
     creature *leaders[PMAX];
     unsigned char doubled[PMAX], rank[PMAX];
     unsigned char gold_bonus;
+    /* A separate payout plan: passive recipients never become contributors. */
+    int shared_count;
+    creature *shared_players[PMAX];
+    long shared_base[PMAX], contribution_base[PMAX];
 #ifdef HD_CLAN_EXPEDITIONS
     unsigned char wardens[PMAX];
 #endif
 };
 int hclan(creature *player, cmd *command);
 int hparty(creature *player, cmd *command);
+int hd_group(creature *player, cmd *command);
+int hd_party_grouped(creature *player);
+void hd_party_status(creature *player);
+void hd_party_award_notice(creature *monster, creature *recipient, long awarded);
 void hd_party_begin(creature *monster, struct hd_party_rewards *party);
 long hd_party_base_xp(creature *monster, etag *enemy);
+int hd_party_shared(const struct hd_party_rewards *party, creature *player);
+void hd_party_award_shared(const struct hd_party_rewards *party, creature *monster);
 long hd_party_xp(const struct hd_party_rewards *party, creature *player, long base, long event);
 long hd_party_gold(const struct hd_party_rewards *party, long base, long event);
 #define HD_CLAN_DEED_PRICE 100000L

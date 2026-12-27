@@ -1,5 +1,10 @@
 HPARTY - PARTY REWARDS
-Use follow <player> to join their group. hparty shows your party leader.
-When two or more party members earn XP from the same monster in its
-room, each eligible contributor earns double kill XP. The 20x cap
-includes event and clan bonuses. See help hclan for ranking perks.
+Use follow <player> to join their group. hparty shows your leader, membership,
+and each visible member. The normal HP/MP prompt shows [Party] while grouped.
+
+The damage-earned XP of your party is split evenly between living eligible
+members in the monster's room, including members who dealt no damage.
+Two or more eligible members get double their share; existing event bonuses
+and the combined 20x limit still apply. Members elsewhere get no party share.
+Clan ranking perks and bounty progress still require their own contributions.
+Everyone in the room's party sees each credited XP award.

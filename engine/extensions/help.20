@@ -1,0 +1,12 @@
+Help on:
+        PARTY
+        GROUP
+
+Both commands show your party leader, full visible roster and whether
+each member is here or elsewhere. They work for followers and leaders.
+When you are not grouped, the command says you are solo.
+
+The normal HP/MP prompt shows [Party] while you are grouped.
+Use hparty to see the roster and experience reward rules, follow <name>
+to join that player's group, and lose to stop following your leader.
+Leaders may use lose <name> to remove one of their followers.

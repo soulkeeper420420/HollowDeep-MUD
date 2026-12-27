@@ -10,4 +10,5 @@ int hd_journal(creature *player, cmd *command);
 int hprofile(creature *player, cmd *command);
 int spells(creature *player, cmd *command);
 int hd_report(creature *player, cmd *command);
+void hd_who_progress(int viewer_fd, const creature *target);
 #endif

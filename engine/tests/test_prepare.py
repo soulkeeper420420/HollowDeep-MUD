@@ -70,6 +70,10 @@ class PrepareTests(unittest.TestCase):
         self.assertNotIn('hd_home_store.inc', makefile)
         self.assertIn('#include "hollowdeep_remort.h"', table)
         self.assertIn('#include "hollowdeep_home.h"', table)
+        self.assertIn('{ "group", 20, hd_group }', table)
+        self.assertIn('{ "party", 20, hd_group }', table)
+        self.assertIn('hd_party_grouped(ply_ptr)', (source / "player.c").read_text(encoding="latin-1"))
+        self.assertIn('hd_who_progress(fd, Ply[i].ply)', (source / "command5.c").read_text(encoding="latin-1"))
         for number, command, handler in ((243, 'remort', 'hd_remort'),
                                          (243, 'rebirth', 'hd_remort'),
                                          (244, 'hhome', 'hd_home'),
@@ -86,6 +90,7 @@ class PrepareTests(unittest.TestCase):
         self.assertFalse((source / 'hd_home_store.inc').exists())
         self.assertFalse((self.world / 'rooms/r08500').exists())
         self.assertEqual((source / 'creature.c').read_text().count('hd_bonus_xp('), 1)
+        self.assertIn('hd_party_award_shared(&party, crt_ptr)', (source / 'creature.c').read_text())
         self.assertEqual((source / 'creature.c').read_text().count('hd_bonus_gold('), 1)
         self.assertEqual((source / 'command2.c').read_text().count('hd_bonus_can_take_gold('), 4)
         dispatch = (source / 'command1.c').read_text(encoding='latin-1')

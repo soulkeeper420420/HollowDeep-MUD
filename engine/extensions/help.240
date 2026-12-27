@@ -12,13 +12,14 @@ hclan lead <tag>         Accept an offer of leadership.
 hclan leave              Leave after handing off leadership if needed.
 hclan disband confirm    Solo leaders dissolve the clan and forfeit its score.
 
-Two clanmates earning XP together can score one point per monster.
+Two clanmates personally contributing enough damage to earn base XP can score one point per monster.
 Cap: 20 points per clan per UTC day. Rankings reset each UTC month.
 First: Gold Banner, +15% base kill XP for eligible clanmates.
 Second: Silver Banner, +10% base gold on eligible monster drops.
 Third: Bronze Banner, +3 HP after the kill for eligible clanmates.
 All perks use ranks before the kill and apply only to clanmates
-earning XP together in the monster's room. See help hparty.
+contributing damage-earned XP together in the monster's room. Shared XP
+alone does not qualify. See help hparty.
 
 OCEANCREST GUILD HALLS (where enabled)
 At Oceancrest Circle, use go guildhall to reach the Guild Registry.
@@ -51,7 +52,7 @@ OCEANCREST WARDENS (3 clan renown)
 Three Lantern Watch completions unlock the War Table in the meeting room.
 Use hclan hall upgrades to check progress and hclan hall wartable to read it.
 War Table: +10% of base kill XP when you and a clanmate in the same party
-both earn XP from that monster. Existing party, event and ranking bonuses
+both contribute damage-earned XP from that monster. Existing party, event and ranking bonuses
 still apply, subject to the normal XP cap. No purchase is required.
 
 PURCHASABLE GUILD HALL UPGRADES

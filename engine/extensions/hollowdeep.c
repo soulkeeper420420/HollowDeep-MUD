@@ -12,6 +12,7 @@
 #include "mstruct.h"
 #include "hollowdeep.h"
 #include "hollowdeep_learning.h"
+#include "hollowdeep_social.h"
 #ifdef HD74_PRIVATE_NATIVE
 #include "hd74_xp.h"
 #endif
@@ -291,7 +292,7 @@ int hcommands(creature *player, cmd *command)
         print(player->fd, "say <message> - speak to everyone in your room (including you)\n");
         print(player->fd, "tell <name> <message> - send a private message\n");
         print(player->fd, "follow <name> - follow someone in the same room\n");
-        print(player->fd, "group - list the people following you\n");
+        print(player->fd, "group or party - show your group leader and all members\n");
         print(player->fd, "gtalk <message> - speak to your leader and group\n");
         print(player->fd, "lose - stop following your leader\n");
         print(player->fd, "lose <name> - remove one of your followers\n");
@@ -337,6 +338,22 @@ static int room_trains_class(const room *location, unsigned int class_number)
 static int training_room_matches(creature *player)
 {
     return room_trains_class(player->parent_rom, (unsigned char)player->class);
+}
+
+/* WHO adds only public character progression to a row already approved
+ * by the native visibility rules. Never invent an unverified life count. */
+void hd_who_progress(int viewer_fd, const creature *target)
+{
+    int remorts = -1;
+#ifdef HD74_PRIVATE_NATIVE
+    if (target && target->type == PLAYER && target->name[0])
+        remorts = hd74_verified_remorts(target->name);
+#endif
+    if (!target || target->type != PLAYER) return;
+    if (remorts >= 0)
+        print(viewer_fd, "Lv:%-3u R:%-4d ", (unsigned int)(unsigned char)target->level, remorts);
+    else
+        print(viewer_fd, "Lv:%-3u R:%-4s ", (unsigned int)(unsigned char)target->level, "?");
 }
 
 /* Use the same table and life-specific rule as native train(). */
@@ -597,6 +614,7 @@ int hprofile(creature *player, cmd *command)
               class_number >= 1 && class_number <= 10 ? CLASSES[class_number] : "Other class");
         print(player->fd, "HP %d/%d | MP %d/%d\n", player->hpcur, player->hpmax, player->mpcur, player->mpmax);
         print(player->fd, "XP %ld | Gold %ld\n", player->experience, player->gold);
+        hd_party_status(player);
         for (i = 0; i < HD_QUEST_COUNT; i++) if (state.claimed & (1U << i)) badges++;
         print(player->fd, "Chronicle: %u/%u places | %d/%d badges\n",
               state.room_count, (unsigned int)HD_MAX_ROOMS, badges, HD_QUEST_COUNT);

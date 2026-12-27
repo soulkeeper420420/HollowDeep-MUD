@@ -39,6 +39,8 @@ static creature hero, friend, lyra, rowan, mira, ash;
 static unsigned long hero_deed, lyra_deed, mira_deed;
 static int fail_purchase;
 static char result[16384];
+static char notices[PMAX][96];
+static unsigned notice_count[PMAX];
 static object coins;
 static long clock_now = 1800000000L;
 long hd_staff_test_now(void) { return clock_now; }
@@ -53,6 +55,12 @@ void print(int fd, const char *format, ...) {
     va_start(args, format);
     vsnprintf(result + used, sizeof(result) - used, format, args);
     va_end(args);
+    if (fd >= 0 && fd < PMAX && !strncmp(format, "Party XP:", 9)) {
+        va_start(args, format);
+        vsnprintf(notices[fd], sizeof(notices[fd]), format, args);
+        va_end(args);
+        notice_count[fd]++;
+    }
 }
 int Tablesize;
 struct { creature *ply; iobuf *io; extra *extr; } Ply[PMAX];
@@ -211,6 +219,88 @@ int main(int argc, char **argv) {
     ready(&hero, "Hero", &battlefield); ready(&friend, "Friend", &battlefield);
     ready(&lyra, "Lyra", &battlefield); ready(&rowan, "Rowan", &battlefield);
     ready(&mira, "Mira", &battlefield); ready(&ash, "Ash", &battlefield);
+    {
+        cmd group = {0};
+        ctag one = {0}, two = {0};
+        strcpy(group.fullstr, "group");
+        result[0] = 0; hd_group(&hero, &group);
+        assert(strstr(result, "Party: Solo") && !hd_party_grouped(&hero));
+        one.crt = &friend; one.next_tag = &two; two.crt = &lyra;
+        hero.first_fol = &one; friend.following = lyra.following = &hero;
+        assert(hd_party_grouped(&hero) && hd_party_grouped(&friend) && hd_party_grouped(&lyra));
+        lyra.parent_rom = &elsewhere;
+        result[0] = 0; hd_group(&friend, &group);
+        assert(strstr(result, "Party: Member | Leader: Hero | 3 members") &&
+               strstr(result, "Hero (Leader) - here") &&
+               strstr(result, "Friend (You) - here") && strstr(result, "Lyra - elsewhere"));
+        F_SET(&lyra, PDMINV);
+        result[0] = 0; hd_group(&friend, &group);
+        assert(!strstr(result, "Lyra") && strstr(result, "2 members"));
+        F_CLR(&lyra, PDMINV);
+        result[0] = 0; hd_group(&hero, &group);
+        assert(strstr(result, "Hero (Leader) (You)") && strstr(result, "Party: Leader"));
+        {
+            int old_fd[4] = {hero.fd, friend.fd, lyra.fd, rowan.fd};
+            long previous_xp[4] = {hero.experience, friend.experience, lyra.experience, rowan.experience};
+            long old_gold = monster.gold, old_clock = clock_now;
+            int old_damage[2] = {first.damage, second.damage};
+            char expected[96];
+            hero.fd = 1; friend.fd = 2; lyra.fd = 3; rowan.fd = 4;
+            clock_now += 120; /* no event multiplier */
+            hero.experience = friend.experience = lyra.experience = rowan.experience = 0;
+            monster.parent_rom = &battlefield; monster.gold = 0;
+            first.damage = monster.hpmax; first.next_tag = NULL;
+            memset(notice_count, 0, sizeof(notice_count)); result[0] = 0;
+            kill_rewards(&monster);
+            assert(hero.experience == 100 && friend.experience == 100 && !lyra.experience && !rowan.experience);
+            snprintf(expected, sizeof(expected), "Party XP: Hero earned %ld XP.\n", hero.experience);
+            assert(notice_count[1] == 1 && notice_count[2] == 1 && !strcmp(notices[2], expected));
+            assert(strstr(result, "party share") && strstr(notices[1], "Friend earned 100 XP"));
+            assert(!notice_count[3] && !notice_count[4]); /* separate room, unrelated player */
+            hero.experience = friend.experience = 0;
+            first.damage = 25; second.damage = 75; first.next_tag = &second;
+            memset(notice_count, 0, sizeof(notice_count)); result[0] = 0;
+            kill_rewards(&monster);
+            assert(hero.experience == 100 && friend.experience == 100);
+            snprintf(expected, sizeof(expected), "Party XP: Friend earned %ld XP.\n", friend.experience);
+            assert(notice_count[1] == 1 && !strcmp(notices[1], expected));
+            snprintf(expected, sizeof(expected), "Party XP: Hero earned %ld XP.\n", hero.experience);
+            assert(notice_count[2] == 1 && !strcmp(notices[2], expected));
+            assert(!notice_count[3] && !notice_count[4]);
+            /* Third passive member shares the same 200 total XP. Remainder
+             * allocated once to the first roster slot (leader). */
+            lyra.parent_rom = &battlefield;
+            hero.experience = friend.experience = lyra.experience = 0;
+            memset(notice_count, 0, sizeof(notice_count)); result[0] = 0;
+            kill_rewards(&monster);
+            assert(hero.experience == 68 && friend.experience == 66 && lyra.experience == 66);
+            assert(notice_count[1] == 2 && notice_count[2] == 2 && notice_count[3] == 2 && !notice_count[4]);
+            /* Dead and staff members are not new XP recipients. */
+            lyra.hpcur = 0;
+            hero.experience = friend.experience = lyra.experience = 0;
+            kill_rewards(&monster);
+            assert(hero.experience == 100 && friend.experience == 100 && !lyra.experience);
+            lyra.hpcur = 10; lyra.class = CARETAKER;
+            hero.experience = friend.experience = lyra.experience = 0;
+            kill_rewards(&monster);
+            assert(hero.experience == 100 && friend.experience == 100 && !lyra.experience);
+            lyra.class = 0; lyra.parent_rom = &elsewhere;
+            /* Existing 20x total cap and 32-bit player XP limit still apply. */
+            clock_now = old_clock;
+            hero.experience = 2147483640L; friend.experience = 0;
+            kill_rewards(&monster);
+            assert(hero.experience == 2147483647L && friend.experience == 1000);
+            clock_now = old_clock;
+            hero.fd = old_fd[0]; friend.fd = old_fd[1]; lyra.fd = old_fd[2]; rowan.fd = old_fd[3];
+            hero.experience = previous_xp[0]; friend.experience = previous_xp[1];
+            lyra.experience = previous_xp[2]; rowan.experience = previous_xp[3];
+            monster.parent_rom = NULL; monster.gold = old_gold;
+            first.damage = old_damage[0]; second.damage = old_damage[1];
+        }
+        hero.first_fol = NULL; friend.following = lyra.following = NULL;
+        lyra.parent_rom = &battlefield;
+        assert(!hd_party_grouped(&hero) && !hd_party_grouped(&friend));
+    }
     clan(&hero, "hclan found beacon", "unused Clan Deed");
     hero.gold = 99999;
     clan(&hero, "hclan deed buy", "need 100,000 gold");

@@ -346,7 +346,10 @@ def run(args):
                 friend = connect(port, process, passwords)
                 clients.append(friend)
                 friend.create('Smokefriend', passwords[1])
-                hero.command('who', ('Smokehero', 'Smokefriend'))
+                who_view = hero.command('who', ('Smokehero', 'Smokefriend', 'Level/Remort'))
+                for name in ('Smokehero', 'Smokefriend'):
+                    if not re.search(re.escape(name) + r'[^\n]*Lv:1\s+R:\?', who_view):
+                        raise SmokeFailure('WHO omitted level or unverified remort marker for ' + name)
                 scout = connect(port, process, passwords)
                 clients.append(scout)
                 scout.create('Smokescout', passwords[2])
@@ -405,15 +408,27 @@ def run(args):
                 scout.quit()
                 hero.command('tell Smokefriend private greeting', 'Message sent to Smokefriend.')
                 friend.read_until('private greeting', prompt=True, label='private message delivery')
+                hero.command('group', 'Party: Solo (not grouped).')
+                friend.command('party', 'Party: Solo (not grouped).')
                 friend.command('follow Smokehero', 'You start following Smokehero.')
-                hero.command('group', ('People in your group:', 'Smokefriend'))
+                leader_view = hero.command('group', ('Party: Leader', 'PARTY LEADER: Smokehero',
+                                                      'Smokehero (Leader) (You) - here', 'Smokefriend - here'))
+                member_view = friend.command('party', ('Party: Member', 'PARTY LEADER: Smokehero',
+                                                       'Smokehero (Leader) - here', 'Smokefriend (You) - here'))
+                party_prompt = re.compile(r'\[Party\] \(-?\d+ H -?\d+ M\): $')
+                if not party_prompt.search(leader_view) or not party_prompt.search(member_view):
+                    raise SmokeFailure('grouped player prompt is missing the party indicator')
                 hero.command('hparty', ('PARTY LEADER: Smokehero', 'Monster XP bonus'))
-                friend.command('hparty', 'PARTY LEADER: Smokehero')
+                friend.command('hparty', ('PARTY LEADER: Smokehero', 'Smokefriend (You)'))
+                friend.command('hprofile status', 'Party: Member | Leader: Smokehero | 2 members')
                 hero.command('hclan rankings', 'No clan has scored this month')
                 hero.command('hclan found beacon', 'Founding requires level 5')
                 hero.command('gtalk party greeting', 'party greeting')
                 friend.read_until('party greeting', prompt=True, label='group message delivery')
                 friend.command('follow Smokefriend', 'You stop following Smokehero.')
+                for member in (hero, friend):
+                    if party_prompt.search(member.command('group', 'Party: Solo (not grouped).')):
+                        raise SmokeFailure('party indicator remains after leaving group')
                 friend.command('save', 'Player saved.')
                 hero.command('save', 'Player saved.')
                 # The configured founder becomes a native DM during creation.
