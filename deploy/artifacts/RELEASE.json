@@ -47,18 +47,18 @@
   "artifacts": [
     {
       "file": "hollowdeep-native-update.py",
-      "sha256": "05a9be0f54b318cb3734fb0ed0760346eb295df13b8e3177ac4c2292b2802764",
-      "payload_sha256": "f9a120a780c237c9f905c2af226300569b3aaf9df1fd578672023c36fd912da8"
+      "sha256": "0608bb277b63973a93250b79ec909d1ba2114995431df89b7e1c2e6671348203",
+      "payload_sha256": "744a8bbec212f75324ec84584c1e8265f26f859d72a99f0aa26f7891c245a6ee"
     },
     {
       "file": "hollowdeep-native-update-from-repair.py",
-      "sha256": "1f075bdaa44cf7854ca50d0ce361a1badfed04d676f8552e254544ccfb1d8246",
-      "payload_sha256": "ef7b723b37387bd33bef25f365c13ea5021882e8edc384db587f0882e59a8da8"
+      "sha256": "d3c1e3a55771497d7bb77168435d175faedf134ef549073c7a80711aadfc3900",
+      "payload_sha256": "96ec868a036cc79742554a70cf250f8e748e02c1c5f9dd7a46b51f6007ec9d67"
     },
     {
       "file": "hollowdeep-native-update-from-legacy.py",
-      "sha256": "6beb001183a999ce2e94b7d6488ec1ab7686d86a71ea116d0c7166dd1b99db53",
-      "payload_sha256": "1098f6e82d8433dbc5a8c602acc41aa2a48095a4db72d67d293d52aeb6ec320e"
+      "sha256": "44e1b61b758a81ebe8c6a4516ea2f32a4075170cb512db249bf41335bd70eba4",
+      "payload_sha256": "8a6b279aed1d993119a336b057804a768bc91bb49712b900e5a897814e3be6d9"
     },
     {
       "file": "hollowdeep-browser-setup.py",
@@ -67,7 +67,7 @@
     },
     {
       "file": "hollowdeep-update.py",
-      "sha256": "58af124474ab94d538859cc17f563f22e13694d83cd4e5a8e72d4be72f8a40b8",
+      "sha256": "fa10a370127f5a3493e3b8082356dca9e65773f38c2b59ff8fff37bec512819c",
       "kind": "automatic selector with all three reviewed native installers"
     }
   ],
@@ -78,7 +78,7 @@
     "workshop_index_files": 114,
     "workshop_index_sha256": "3fa1b9353e52730c20917294771e3119159b6ae42e7740b4d6a919acaf5842cf"
   },
-  "source_kit_sha256": "c07f16941029174ff0b7a3c841bec8c655fd85b7b329951ae947c30d26b38b91",
+  "source_kit_sha256": "ae13a178b173aa0113473fa04f2a70a0fe54a439af6aaaaa01bbb88bf68ba813",
   "oceancrest_guild_halls": {
     "reviewed_source_commit": "3cc3426b73925c32703275c92c0058c4c064d06f",
     "native_replay": {

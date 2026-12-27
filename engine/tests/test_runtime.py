@@ -379,7 +379,19 @@ def run(args):
                 hero.command('clear echo', 'Communications echo disabled.')
                 # Two separate rooms share the same title. The scout moves
                 # down to room 1784; a room-name check would leak the report.
-                scout.command('down', 'The Tree of Life')
+                # New characters can still be in the native movement cooldown.
+                # Wait only for the server-reported cooldown, then really retry
+                # the move; never treat a blocked move as room isolation proof.
+                move_result = re.compile(r'The Tree of Life|Please wait ([1-9][0-9]*) more seconds?\.')
+                deadline = time.monotonic() + 15
+                while True:
+                    moved = move_result.search(scout.command('down', move_result))
+                    if moved.group(1) is None:
+                        break
+                    delay = int(moved.group(1)) + 0.1
+                    if delay >= deadline - time.monotonic():
+                        raise SmokeFailure('scout movement cooldown exceeds retry deadline')
+                    time.sleep(delay)
                 hero.command('repo', report_line)
                 friend.read_until(named_report, prompt=True, label='report alias room delivery')
                 if named_report.search(scout.command('who', ('Smokehero', 'Smokefriend', 'Smokescout'))):
