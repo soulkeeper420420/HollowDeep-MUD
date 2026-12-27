@@ -31,8 +31,12 @@ as requested. Existing potion effects must remain unchanged.
 The separate reserved HDTR4 receipt and narrow compare-and-swap policy
 preserve all other records, reject unreviewed refill amounts and stale
 transitions, and support repeated online ticks without allocating new
-receipt slots. Native writer-lock reservation, atomic inventory consumption
-and actual provision item registration must still be integrated.
+receipt slots. The independently tested ephemeral session clock charges only complete online
+minutes, resets on each authenticated session, rejects discontinuities and
+does not advance its committed timestamp until the native save succeeds.
+An uncertain save stops the clock until recovery. The native gameplay hooks,
+atomic inventory consumption and actual provision item registration must
+still be integrated.
 
 This directory is an independently tested portable policy, not a native
 implementation or live update. Native integration and world content must
