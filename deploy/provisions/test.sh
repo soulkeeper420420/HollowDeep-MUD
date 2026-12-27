@@ -7,3 +7,5 @@ ${CC:-cc} -std=c11 -Wall -Wextra -Werror -pedantic -O2 provisions.c test_provisi
 "$tmp/test-provisions"
 ${CC:-cc} -std=c11 -Wall -Wextra -Werror -O2 provisions.c test_provision_ledger.c -o "$tmp/test-provision-ledger"
 "$tmp/test-provision-ledger"
+${CC:-cc} -std=c11 -Wall -Wextra -Werror -pedantic -O2 provisions.c provision_clock.c test_provision_clock.c -o "$tmp/test-provision-clock"
+"$tmp/test-provision-clock"
