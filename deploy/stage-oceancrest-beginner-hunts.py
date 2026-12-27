@@ -96,7 +96,12 @@ def patch_fountain(data, entrance_sha=FOUNTAIN_SHA):
     if native._name(data[2:82]) != "Oceancrest Memorial Fountain":
         raise ValueError("Wrong Oceancrest entrance")
     actual = [(native._name(e[:20]), struct.unpack_from("<h", e, 20)[0]) for e in exits]
-    if actual != FOUNTAIN_EXITS:
+    # The independently pinned academy entrance is also a valid predecessor.
+    # Admit only this exact additional public edge; never ignore drift.
+    if actual == FOUNTAIN_EXITS + [("academy",8971)]:
+        if exits[-1] != native._exit("academy",8971):
+            raise ValueError("Existing academy connection changed")
+    elif actual != FOUNTAIN_EXITS:
         raise ValueError("Existing fountain exits differ")
     # Preserve every original byte of the room header, exits and entity
     # trailer. A named public exit is visible in the normal room display.

@@ -20,6 +20,12 @@ your verified completed lives. A remort preview never resets your character;
 the one-use confirmation command is required. Bards have a public training
 hall at Kista's Amphitheater Stage.
 
+When the Oceancrest Training Academy is installed, use go academy from
+Oceancrest Memorial Fountain, then go followed by your core class name.
+All ten academy halls have no entry-level limits. Necromancers and Warlocks
+train at the Mage hall (go mage). Use go out to return to the academy,
+then go out again to return to the fountain. Existing trainers remain.
+
 Hclass trainer also lists known public training halls for your class. The
 directory checks each listed hall's current class flags and entry-level
 limits. Other trainers may exist. A missing entry does not let you train in

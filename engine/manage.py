@@ -176,6 +176,14 @@ def prepare_archive(archive, destination, admin):
         room_updates, _ = bard.plan_world_update(staged)
         for name, content in room_updates.items():
             (staged / name).write_bytes(content)
+        # New portable worlds get the public academy. Never apply this to
+        # an existing world during sync-extensions.
+        spec = importlib.util.spec_from_file_location('hollowdeep_training_rooms', ROOT / 'training_rooms.py')
+        academy = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(academy)
+        room_updates, _ = academy.plan_world_update(staged)
+        for name, content in room_updates.items():
+            (staged / name).write_bytes(content)
         apply_compatibility(staged, admin)
         (staged / '.hollowdeep.json').write_text(json.dumps({
             'format': 1, 'archive_sha256': ARCHIVE_SHA256, 'admin': admin,

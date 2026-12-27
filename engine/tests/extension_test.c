@@ -381,6 +381,32 @@ static void trainer_views(creature *player, room *location)
     contains("No training hall is listed for your class");
     excludes("Invalid Range Hall"); excludes("Negative Range Hall"); excludes("Reassigned Hall");
 
+    /* Every academy hall has the native class flags, even when the
+     * original directory contains restricted halls or absent records. */
+    {
+        static const char *const classes[] = {
+            "Assassin","Barbarian","Cleric","Fighter","Mage","Paladin","Ranger","Thief","Bard","Monk"
+        };
+        char names[10][80], expected[120];
+        unsigned int n;
+        write_hall(8971, 0, "Oceancrest Training Academy", 0, 0);
+        for (n=1; n<=10; ++n) {
+            snprintf(names[n-1], sizeof names[n-1], "Oceancrest %s Training Hall", classes[n-1]);
+            write_hall(8971+n, n, names[n-1], 0, 0);
+        }
+        for (n=1; n<=10; ++n) {
+            unsigned int other;
+            player->class=n;
+            training_room(location,n); location->rom_num=8971+n;
+            invoke(player,"hclass trainer",hclass);
+            snprintf(expected,sizeof expected,"%s - you are here",names[n-1]);
+            contains(expected);
+            contains("go academy, then go");
+            contains("Training room: matches your class");
+            for (other=1;other<=10;++other) if (other!=n) excludes(names[other-1]);
+        }
+        player->class=FIGHTER;
+    }
     invoke(player, "hclass trainer extra", hclass); contains("Usage: hclass"); excludes("LISTED CLASS");
     invoke(player, "hclass progress extra", hclass); contains("Usage: hclass"); excludes("TRAINING PROGRESS");
     invoke(player, "hclass mage extra", hclass); contains("Usage: hclass"); excludes("Mage:");

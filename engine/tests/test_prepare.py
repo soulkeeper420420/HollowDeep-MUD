@@ -122,6 +122,27 @@ class PrepareTests(unittest.TestCase):
                 name = f'rooms/r{number:05d}'
                 self.assertEqual((self.world / name).read_bytes(), archive.extractfile(name).read())
 
+    def test_fresh_world_has_all_academy_halls(self):
+        import struct
+        entrance = (self.world / 'rooms/r01000').read_bytes()
+        def exits(raw):
+            return [(raw[484+i*44:504+i*44].split(b'\0')[0].decode(),
+                     struct.unpack_from('<h',raw,504+i*44)[0])
+                    for i in range(struct.unpack_from('<i',raw,480)[0])]
+        self.assertIn(('academy',8971),exits(entrance))
+        lobby = (self.world / 'rooms/r08971').read_bytes()
+        self.assertIn(('out',1000),exits(lobby))
+        self.assertEqual(len(exits(lobby)),11)
+        for class_id in range(1,11):
+            data = (self.world / f'rooms/r{8971+class_id:05d}').read_bytes()
+            self.assertEqual(data[96:104],bytes(8))
+            self.assertEqual(data[192:456],bytes(264))
+            actual = sum(1<<i for i in range(4) if data[184]&(1<<(6-i)))
+            self.assertEqual(actual,class_id)
+            self.assertEqual(exits(data),[('out',8971)])
+            self.assertIn(8971+class_id,[n for _,n in exits(lobby)])
+            self.assertTrue(data[185]&8)
+
     def test_bad_archive_and_invalid_admin_fail_before_creation(self):
         damaged = self.root / 'damaged.tar.gz'
         damaged.write_bytes(b'not the verified source archive')

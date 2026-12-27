@@ -453,14 +453,15 @@ static int training_progress(creature *player)
 /* Curated public training halls from the native world, not a scan of hidden
  * or staff rooms. Re-read the room header each time so removed/reassigned
  * halls are not advertised. Do not call load_rom: it can evict and save rooms.
- * This first directory intentionally does not claim complete class coverage. */
+ * Includes the public Oceancrest academy, with a hall for each core class. */
 static const short TRAINER_ROOMS[] = {
     128, 291, 293, 294, 307, 310, 312, 314,
     1812, 1845, 1851, 1853, 1855, 1857, 1859,
     1930, 1932, 1934, 1937, 1938, 2048,
     2265, 2267, 2270, 2272, 2273, 2295, 2297,
     2465, 2467, 2469, 2471, 2473, 2476, 2478, 2480, 2482, 2484,
-    3595, 3743, 3745, 3747, 3910, 3939, 3949, 3976, 3977, 3978
+    3595, 3743, 3745, 3747, 3910, 3939, 3949, 3976, 3977, 3978,
+    8972, 8973, 8974, 8975, 8976, 8977, 8978, 8979, 8980, 8981
 };
 
 static int read_trainer_room(int number, room *location)
@@ -519,6 +520,11 @@ static int training_locations(creature *player)
         print(player->fd, "\n");
     }
     if (!count) print(player->fd, "No training hall is listed for your class. Ask staff for guidance.\n");
+    if (read_trainer_room(8971, &location) && !strcmp(location.name, "Oceancrest Training Academy"))
+        print(player->fd, "Oceancrest Memorial Fountain: go academy, then go %s (Mage also serves Necromancer and Warlock).\n",
+              class_number==ASSASSIN?"assassin":class_number==BARBARIAN?"barbarian":class_number==CLERIC?"cleric":
+              class_number==FIGHTER?"fighter":class_number==MAGE?"mage":class_number==PALADIN?"paladin":
+              class_number==RANGER?"ranger":class_number==THIEF?"thief":class_number==BARD?"bard":"monk");
     print(player->fd, "This directory lists known public halls; other trainers may exist.\n");
     print(player->fd, "Entry limits do not guarantee an open route. Check hclass progress when you arrive.\n");
     return 0;
