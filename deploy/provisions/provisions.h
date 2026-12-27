@@ -19,11 +19,19 @@ typedef struct hd_provision_effect {
 void hd_provision_init(hd_provision_state *);
 int hd_provision_valid(const hd_provision_state *);
 int hd_provision_advance(hd_provision_state *,unsigned online_seconds);
+/* A supply pack changes inventory in the same snapshot, not food/water. */
+int hd_provision_pack(hd_provision_state *);
 int hd_provision_consume(hd_provision_state *,enum hd_provision_kind,unsigned restore_seconds);
 int hd_provision_effects(const hd_provision_state *,hd_provision_effect *);
 /* Damage after grace: 2% max HP (at least 1) per full online minute.
  * Both empty meters share one penalty, not two. Native death uses engine rules. */
 unsigned hd_provision_damage(const hd_provision_state *,unsigned max_hp,unsigned online_seconds);
+/* Evaluate a batched tick using state BEFORE the tick: only complete
+ * minutes after either grace expires count; never double-charge. */
+unsigned hd_provision_tick_damage(const hd_provision_state *,unsigned max_hp,unsigned online_seconds);
+/* Scale only ordinary positive regeneration. Half strength rounds up,
+ * empty is zero; never alter damage, spells or potion effects. */
+unsigned hd_provision_scale_regen(unsigned amount,unsigned percent);
 int hd_provision_encode(const hd_provision_state *,char out[65]);
 int hd_provision_decode(const char *,hd_provision_state *);
 #endif
