@@ -1,0 +1,11 @@
+COMPASS
+
+Usage: compass
+
+Read your current Oceancrest survey bearing while holding the matching
+wilderness survey map. The response estimates east or west and distance
+on the charted trail, or confirms you have reached the marked cache.
+If you are outside its surveyed route, follow the clue printed by
+look map. The compass cannot read while you are blind.
+
+See also: look map, hold map, locate treasure, open chest.
