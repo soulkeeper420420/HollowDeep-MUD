@@ -1,0 +1,271 @@
+name: One-time Academy public-source packaging
+
+on:
+  push:
+    branches: [feature/oceancrest-class-training]
+    paths: ['.github/workflows/package-academy-once.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: academy-package-once
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: ${{ github.repository == 'soulkeeper420420/HollowDeep-MUD' && github.ref == 'refs/heads/feature/oceancrest-class-training' && github.event_name == 'push' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      merged_tree: ${{ steps.reconcile.outputs.tree }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Reconcile only the reviewed source and current main
+        id: reconcile
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "bcb0e1aa0b43283c86fa689739e94fcd76552ca1"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/package-academy-once.yml"
+          test "$(git rev-parse origin/main)" = "9f5b182b390b257df192a869556c03a566dea5cc"
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git config user.name 'github-actions[bot]'
+          git merge --no-edit "9f5b182b390b257df192a869556c03a566dea5cc"
+          test -z "$(git status --porcelain)"
+          echo "tree=$(git rev-parse HEAD^{tree})" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Rebuild public-source candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+          test -z "$(git status --porcelain)"
+          kit=private/workshop-files/hollowdeep-server-kit.tar.gz
+          old_sha=7914c09c03ef04813712151de287747f188a8ee272cacd12c84ecdd9403da326
+          printf '%s  %s\n' "$old_sha" "$kit" | sha256sum -c -
+          tar -xzf "$kit" -C "$RUNNER_TEMP" hollowdeep-server-kit/Mordor_3.00.tar.gz
+          node scripts/package-server-kit.mjs "$RUNNER_TEMP/hollowdeep-server-kit/Mordor_3.00.tar.gz"
+          python3 - <<'PY'
+          import hashlib, pathlib
+          old = '7914c09c03ef04813712151de287747f188a8ee272cacd12c84ecdd9403da326'
+          kit = pathlib.Path('private/workshop-files/hollowdeep-server-kit.tar.gz')
+          new = hashlib.sha256(kit.read_bytes()).hexdigest()
+          if new == old:
+              raise ValueError('Candidate source archive did not change')
+          for name, count in [('install-ubuntu.sh',1), ('enable-public.py',1), ('console-bootstrap.py',2), ('make-console-setup.py',1)]:
+              path = pathlib.Path('deploy') / name
+              text = path.read_text()
+              if text.count(old) != count:
+                  raise ValueError(f'Unexpected source pin inventory in {path}')
+              path.write_text(text.replace(old, new))
+          PY
+          python3 deploy/make-console-setup.py
+          python3 deploy/make-native-update.py
+          mv outputs/hollowdeep-native-update.py outputs/hollowdeep-native-update-from-legacy.py
+          python3 deploy/make-native-update.py --from-update deploy/baseline/staff-builder-repair.py --from-sha256 3f1bdb212d5fc7c95c6967c0be93dc280b816f11654e30151f8d085571ac4316
+          mv outputs/hollowdeep-native-update.py outputs/hollowdeep-native-update-from-repair.py
+          python3 deploy/make-native-update.py --from-update deploy/baseline/spells-update.py --from-sha256 2e366aac5195273541d4d1ad033e3352eb14eab484b0bcf0564bca7932bcfe81
+          python3 deploy/make-bridge-installer.py
+          python3 - <<'PY'
+          import ast, hashlib, json, pathlib, shutil
+          root = pathlib.Path('deploy/artifacts')
+          meta_path = root / 'RELEASE.json'
+          meta = json.loads(meta_path.read_text())
+          meta.setdefault('artifact_history', []).append(dict(label='Previous integrated DM toolbox candidate', source_kit_sha256=meta['source_kit_sha256'], installer_publication=meta['installer_publication'], artifacts=[dict(record) for record in meta['artifacts']], artifact_use=meta['artifact_use']))
+          records = {record['file']:record for record in meta['artifacts']}
+          for name in ('hollowdeep-native-update.py','hollowdeep-native-update-from-repair.py','hollowdeep-native-update-from-legacy.py','hollowdeep-browser-setup.py'):
+              path = root / name
+              shutil.copyfile(pathlib.Path('outputs') / name, path)
+              raw = path.read_bytes()
+              payloads = [ast.literal_eval(node.value) for node in ast.parse(raw).body if isinstance(node,ast.Assign) and isinstance(node.targets[0],ast.Name) and node.targets[0].id == 'PAYLOAD_SHA256']
+              if len(payloads) != 1:
+                  raise ValueError(f'Unexpected payload constants in {name}')
+              records[name].update(sha256=hashlib.sha256(raw).hexdigest(),payload_sha256=payloads[0])
+          kit = pathlib.Path('private/workshop-files/hollowdeep-server-kit.tar.gz')
+          index = kit.with_name('index.json')
+          meta['artifact_use'] = 'Oceancrest Training Academy public-source portable candidate; historical installer predecessors remain pinned. Do not run generic installers over the private realm. Native successor activation requires separately reviewed empty-realm maintenance.'
+          meta['source_kit_sha256'] = hashlib.sha256(kit.read_bytes()).hexdigest()
+          meta['installer_publication'] = {'status':'release candidate; not published','release':'oceancrest-training-academy','published':False,'workshop_index_files':len(json.loads(index.read_text())['files']),'workshop_index_sha256':hashlib.sha256(index.read_bytes()).hexdigest()}
+          meta_path.write_text(json.dumps(meta,indent=2)+'\n')
+          PY
+          python3 deploy/make-simple-update.py
+          cp outputs/hollowdeep-update.py deploy/artifacts/hollowdeep-update.py
+          python3 - <<'PY'
+          import hashlib, json, pathlib
+          root = pathlib.Path('deploy/artifacts')
+          meta_path = root / 'RELEASE.json'
+          meta = json.loads(meta_path.read_text())
+          lines = []
+          for record in sorted(meta['artifacts'],key=lambda record:record['file']):
+              name = record['file']
+              record['sha256'] = hashlib.sha256((root/name).read_bytes()).hexdigest()
+              lines.append(record['sha256'] + '  ' + name)
+          meta_path.write_text(json.dumps(meta,indent=2)+'\n')
+          (root/'SHA256SUMS').write_text('\n'.join(lines)+'\n')
+          PY
+      - name: Verify generated candidate
+        shell: bash
+        run: |
+          python3 deploy/test_console_bootstrap.py
+          python3 deploy/test_enable_public.py
+          python3 -B deploy/test_native_update.py
+          python3 deploy/test_simple_update.py
+          python3 deploy/test_bridge_installer.py
+          (cd deploy/artifacts && sha256sum -c SHA256SUMS)
+          (cd private/workshop-files && sha256sum -c hollowdeep-server-kit.sha256)
+          git diff --check -- deploy/artifacts/RELEASE.json deploy/artifacts/SHA256SUMS deploy/install-ubuntu.sh deploy/enable-public.py deploy/console-bootstrap.py deploy/make-console-setup.py
+          python3 - <<'PY'
+          import hashlib, json, pathlib, subprocess
+          root = pathlib.Path('private/workshop-files')
+          current = json.loads((root/'index.json').read_text())['files']
+          old = json.loads(subprocess.check_output(['git','show','HEAD:private/workshop-files/index.json']))['files']
+          old_paths = {entry['path'] for entry in old}
+          paths = {entry['path'] for entry in current}
+          if len(current) != len(paths) or old_paths - paths or paths - old_paths != {'training_rooms.py'}:
+              raise SystemExit('Unexpected Workshop file inventory')
+          for entry in current:
+              name = entry['path']
+              source = 'server/' + name.removeprefix('bridge/') if name.startswith('bridge/') else 'engine/' + name
+              raw = subprocess.check_output(['git','show','HEAD:'+source]).decode('utf-8')
+              if entry['content'] != raw or entry['baseContent'] != raw:
+                  raise SystemExit('Workshop source does not match tracked public source: '+name)
+          metadata = json.loads(pathlib.Path('deploy/artifacts/RELEASE.json').read_text())
+          if metadata['installer_publication']['published'] is not False:
+              raise SystemExit('Candidate incorrectly claims publication')
+          print('Verified Workshop source entries:', len(current))
+          for name in ('index.json','hollowdeep-server-kit.tar.gz'):
+              print(name, hashlib.sha256((root/name).read_bytes()).hexdigest())
+          print('Packaging candidate verified on disposable runner from tracked public sources only.')
+          PY
+      - name: Verify exact public-source package inventory
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import pathlib, subprocess, hashlib, json
+          paths = ["private/workshop-files/hollowdeep-server-kit.tar.gz","private/workshop-files/hollowdeep-server-kit.sha256","private/workshop-files/index.json","deploy/install-ubuntu.sh","deploy/enable-public.py","deploy/console-bootstrap.py","deploy/make-console-setup.py","deploy/artifacts/RELEASE.json","deploy/artifacts/SHA256SUMS","deploy/artifacts/hollowdeep-native-update.py","deploy/artifacts/hollowdeep-native-update-from-repair.py","deploy/artifacts/hollowdeep-native-update-from-legacy.py","deploy/artifacts/hollowdeep-browser-setup.py","deploy/artifacts/hollowdeep-update.py"]
+          changed = set(subprocess.check_output(['git','diff','--name-only','-z']).decode().rstrip('\0').split('\0'))
+          expected = set(paths)
+          # Browser payload can remain identical; all other package outputs must change.
+          required = expected - {'deploy/artifacts/hollowdeep-browser-setup.py'}
+          if changed - expected or required - changed:
+              raise SystemExit('Unexpected package path inventory: '+repr(sorted(changed)))
+          for path in paths:
+              p = pathlib.Path(path)
+              if p.is_symlink() or not p.is_file() or p.stat().st_size > 95*1024*1024:
+                  raise SystemExit('Unsafe package file: '+path)
+          import tarfile
+          kit = 'private/workshop-files/hollowdeep-server-kit.tar.gz'
+          with tarfile.open(kit,'r:gz') as archive:
+              found = set()
+              for entry in archive:
+                  if entry.isdir(): continue
+                  if not entry.isfile() or not entry.name.startswith('hollowdeep-server-kit/'):
+                      raise SystemExit('Unexpected kit member type or path')
+                  name = entry.name.removeprefix('hollowdeep-server-kit/')
+                  if name in found: raise SystemExit('Duplicate kit member')
+                  found.add(name)
+                  raw = archive.extractfile(entry).read()
+                  if name == 'Mordor_3.00.tar.gz':
+                      if hashlib.sha256(raw).hexdigest() != '05fa24e9d475636bb77020e00a3c2b77a21516af63eef7baf6779ffc1f75e0c0':
+                          raise SystemExit('Original public archive differs')
+                  else:
+                      source = 'server/'+name.removeprefix('bridge/') if name.startswith('bridge/') else 'engine/'+name
+                      if raw != subprocess.check_output(['git','show','HEAD:'+source]):
+                          raise SystemExit('Archive member differs from tracked source: '+name)
+              if 'Mordor_3.00.tar.gz' not in found: raise SystemExit('Missing original archive')
+          print('Every Workshop kit member matches public tracked source or the pinned distribution.')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: academy-package-reviewed
+          if-no-files-found: error
+          retention-days: 3
+          path: |
+            private/workshop-files/hollowdeep-server-kit.tar.gz
+            private/workshop-files/hollowdeep-server-kit.sha256
+            private/workshop-files/index.json
+            deploy/install-ubuntu.sh
+            deploy/enable-public.py
+            deploy/console-bootstrap.py
+            deploy/make-console-setup.py
+            deploy/artifacts/RELEASE.json
+            deploy/artifacts/SHA256SUMS
+            deploy/artifacts/hollowdeep-native-update.py
+            deploy/artifacts/hollowdeep-native-update-from-repair.py
+            deploy/artifacts/hollowdeep-native-update-from-legacy.py
+            deploy/artifacts/hollowdeep-browser-setup.py
+            deploy/artifacts/hollowdeep-update.py
+
+  commit:
+    if: ${{ github.repository == 'soulkeeper420420/HollowDeep-MUD' && github.ref == 'refs/heads/feature/oceancrest-class-training' && github.event_name == 'push' }}
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Reconcile the same pinned source
+        shell: bash
+        env:
+          VERIFIED_TREE: ${{ needs.build.outputs.merged_tree }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "bcb0e1aa0b43283c86fa689739e94fcd76552ca1"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/package-academy-once.yml"
+          test "$(git rev-parse origin/main)" = "9f5b182b390b257df192a869556c03a566dea5cc"
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git config user.name 'github-actions[bot]'
+          git merge --no-edit "9f5b182b390b257df192a869556c03a566dea5cc"
+          test -z "$(git status --porcelain)"
+          test "$(git rev-parse HEAD^{tree})" = "$VERIFIED_TREE"
+      - uses: actions/download-artifact@v4
+        with:
+          name: academy-package-reviewed
+          path: verified-package
+      - name: Stage only reviewed package files
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib, shutil, subprocess
+          paths = ["private/workshop-files/hollowdeep-server-kit.tar.gz","private/workshop-files/hollowdeep-server-kit.sha256","private/workshop-files/index.json","deploy/install-ubuntu.sh","deploy/enable-public.py","deploy/console-bootstrap.py","deploy/make-console-setup.py","deploy/artifacts/RELEASE.json","deploy/artifacts/SHA256SUMS","deploy/artifacts/hollowdeep-native-update.py","deploy/artifacts/hollowdeep-native-update-from-repair.py","deploy/artifacts/hollowdeep-native-update-from-legacy.py","deploy/artifacts/hollowdeep-browser-setup.py","deploy/artifacts/hollowdeep-update.py"]
+          root = pathlib.Path('verified-package')
+          files = {str(p.relative_to(root)) for p in root.rglob('*') if p.is_file()}
+          if files != set(paths): raise SystemExit('Unexpected downloaded package inventory')
+          for name in paths:
+              source, target = root/name, pathlib.Path(name)
+              if not source.is_file() or source.is_symlink() or not target.is_file() or target.is_symlink():
+                  raise SystemExit('Unexpected artifact path or type')
+              shutil.copyfile(source, target)
+          subprocess.run(['git','add','--',*paths],check=True)
+          changed = set(subprocess.check_output(['git','diff','--cached','--name-only','-z']).decode().rstrip('\0').split('\0'))
+          if not changed or changed - set(paths): raise SystemExit('Unexpected staged file inventory')
+          PY
+          rm -rf verified-package
+          (cd deploy/artifacts && sha256sum -c SHA256SUMS)
+          (cd private/workshop-files && sha256sum -c hollowdeep-server-kit.sha256)
+          git commit -m 'Regenerate verified Oceancrest Academy public-source installers and Workshop kit'
+      - name: Push only the reviewed Academy branch
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/feature/oceancrest-class-training"
+          test "$(git ls-remote origin "$GITHUB_REF" | cut -f1)" = "$GITHUB_SHA"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push origin "HEAD:$GITHUB_REF"
