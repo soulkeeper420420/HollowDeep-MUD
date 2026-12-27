@@ -452,7 +452,7 @@ A change requires 20 seconds since your previous change and 20 seconds beyond yo
 | Command | Purpose |
 | --- | --- |
 | `who` | Request the visible player list. |
-| `say <message>` | Talk in the current room. |
+| `say <message>` | Talk to everyone in your current room, including players outside your party. You always see your own message, even when communication echo is disabled. |
 | `report` or `repo` | Show your HP, MP, AC and XP to level to yourself and every player in the current room. Roommates see your name; players elsewhere see nothing. |
 | `tell <name> <message>` | Send a direct message. |
 | `follow <name>` | Follow a character in your room. |

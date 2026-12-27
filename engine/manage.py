@@ -58,7 +58,7 @@ COMMAND_TABLE = tuple((number, name, name) for number, name in enumerate(EXTENSI
 EXTENSION_SOURCES = tuple(f'{name}.{suffix}' for name in
                           ('hollowdeep', 'hollowdeep_net', 'hollowdeep_staff', 'hollowdeep_stance', 'hollowdeep_build', 'hollowdeep_ranges', 'hollowdeep_bonus', 'hollowdeep_help', 'hollowdeep_social', 'hollowdeep_learning', 'hollowdeep_remort', 'hollowdeep_home', 'hollowdeep_game')
                           for suffix in ('c', 'h')) + ('hd_home_store.h', 'hd_home_record.h', 'hollowdeep_journal.inc', 'hd_flags.h', 'hd_flag_catalog.inc', 'hd_item_flags.h', 'hd_item_commands.inc', 'hd_dm_templates.h', 'hd_dm_edit.h', 'hd_dm_create.h', 'hd_dm_detail.h', 'hd_dm_refs.h')
-EXTRA_HELP = tuple(f'help.{number}' for number in (14, 39, 46, 78, 81, 82, 83, 100, 109, 123, 147, 148, 149, -2))
+EXTRA_HELP = tuple(f'help.{number}' for number in (4, 14, 39, 46, 78, 81, 82, 83, 100, 109, 123, 147, 148, 149, -2))
 EXTENSION_HELP = tuple(dict.fromkeys(f'help.{number}' for number, _, _ in COMMAND_TABLE if number >= 84)) + EXTRA_HELP
 
 def replace_once(text, before, after, name):
@@ -402,7 +402,26 @@ def apply_compatibility(work, admin):
         if text.count(anchor) != 4:
             raise ValueError('Expected all four native coin pickup checks')
         return text.replace(anchor, 'if(!hd_bonus_can_take_gold(ply_ptr, obj_ptr) || weight_ply(ply_ptr) + weight_obj(obj_ptr) >')
-    edit('command2.c', gold_pickup)
+    def room_say(text):
+        # The legacy SAY echo preference only showed "Ok." to most senders.
+        # Make SAY (and its shorthand aliases) always echo the spoken text;
+        # keep the native room broadcast, visibility rules and silence checks.
+        before = ('\tif(F_ISSET(ply_ptr, PLECHO)){\n'
+                  '\t\tANSI(fd, CYAN);\n'
+                  '\t\tprint(fd, "You say, \\"%s\\"\\n", &cmnd->fullstr[index]);\n'
+                  '\t\tANSI(fd, NORMAL);\n'
+                  '\t}\n'
+                  '\telse\n'
+                  '\t\tprint(fd, "Ok.\\n");\n')
+        after = ('\t/* SAY always echoes to its sender. */\n'
+                 '\tANSI(fd, CYAN);\n'
+                 '\tprint(fd, "You say, \\"%s\\"\\n", &cmnd->fullstr[index]);\n'
+                 '\tANSI(fd, NORMAL);\n')
+        text = replace_once(text, before, after, 'room SAY sender echo')
+        return replace_once(text, 'broadcast_rom(fd, rom_ptr->rom_num, "%M says, \\"%s.\\""',
+                            'broadcast_rom(fd, rom_ptr->rom_num, "%M says, \\"%s\\""',
+                            'room SAY exact message')
+    edit('command2.c', lambda text: room_say(gold_pickup(text)))
     spec = importlib.util.spec_from_file_location('item_hooks', ROOT / 'item_hooks.py')
     hooks = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(hooks)
@@ -480,6 +499,7 @@ def sync_extensions(work):
             or 'hd_bonus_xp(ply_ptr, expdiv)' not in (source_dir / 'creature.c').read_text(encoding='latin-1')
             or 'hd_bonus_gold(crt_ptr->gold)' not in (source_dir / 'creature.c').read_text(encoding='latin-1')
             or (source_dir / 'command2.c').read_text(encoding='latin-1').count('hd_bonus_can_take_gold(') != 4
+            or '/* SAY always echoes to its sender. */' not in (source_dir / 'command2.c').read_text(encoding='latin-1')
             or any(f'{{ "{command}", {number}, {handler} }}' not in table
                    for number, command, handler in COMMAND_TABLE)):
         raise ValueError('This checkout predates the current commands or staff/combat-stance hooks. Use the guarded '

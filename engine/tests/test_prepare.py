@@ -93,6 +93,19 @@ class PrepareTests(unittest.TestCase):
         self.assertEqual((source / 'command5.c').read_text(encoding='latin-1').count('hd_stance_threshold('), 1)
         self.assertEqual((source / 'combat.c').read_text(encoding='latin-1').count('hd_stance_threshold('), 2)
 
+    def test_say_echoes_once_and_preserves_room_and_silence_checks(self):
+        source = self.world / 'src_3.00'
+        command2 = (source / 'command2.c').read_text(encoding='latin-1')
+        say = command2[command2.index('int say('):]
+        say = say[:say.index('\n}\n')]
+        self.assertNotIn('PLECHO', say)
+        self.assertNotIn('Ok.', say)
+        self.assertEqual(say.count('You say,'), 1)
+        self.assertIn('broadcast_rom(fd, rom_ptr->rom_num, "%M says, \\"%s\\""'.replace('\\\\', '\\'), say)
+        self.assertLess(say.index('PSILNC'), say.index('You say,'))
+        self.assertLess(say.index('Say what?'), say.index('You say,'))
+        self.assertIn('You always see the message you sent', (self.world / 'help/help.4').read_text())
+
     def test_modern_compiler_declarations_and_message_lengths(self):
         source = self.world / 'src_3.00'
         declarations = (source / 'mextern.h').read_text(encoding='latin-1')

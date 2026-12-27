@@ -288,7 +288,7 @@ int hcommands(creature *player, cmd *command)
     if (!strcmp(topic, "social")) {
         print(player->fd, "HOLLOWDEEP SOCIAL COMMANDS\n");
         print(player->fd, "who - see online adventurers\n");
-        print(player->fd, "say <message> - speak in your room\n");
+        print(player->fd, "say <message> - speak to everyone in your room (including you)\n");
         print(player->fd, "tell <name> <message> - send a private message\n");
         print(player->fd, "follow <name> - follow someone in the same room\n");
         print(player->fd, "group - list the people following you\n");

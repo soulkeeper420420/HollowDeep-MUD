@@ -312,7 +312,7 @@ def replay(args):
                 admin.command('*mute Smokefriend 1', 'muted for 1')
                 mod.command('say muted test', 'You are muted')
                 admin.command('*unmute Smokefriend', 'may chat again')
-                mod.command('say restored chat', 'Ok.')
+                mod.command('say restored chat', 'You say, "restored chat"')
                 admin.command('*boot Realmkeeper', 'below your own staff role')
                 owner.command('*boot Smokefriend', 'disconnected through the engine')
                 mod.close()

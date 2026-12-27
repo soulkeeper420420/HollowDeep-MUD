@@ -354,6 +354,29 @@ def run(args):
                 hero.command('report', report_line)
                 friend.read_until(named_report, prompt=True, label='same-room report delivery')
                 scout.read_until(named_report, prompt=True, label='second same-room report delivery')
+                hero.command('help say', 'You always see the message you sent')
+                hero.command('clear echo', 'Communications echo disabled.')
+                for command, message in (
+                    ('say hello companion', 'hello companion'),
+                    ("' ready to explore?", 'ready to explore?'),
+                    ('" meet by the fountain!', 'meet by the fountain!'),
+                ):
+                    own = f'You say, "{message}"'
+                    peer = f'Smokehero says, "{message}"'
+                    if hero.command(command, own).count(own) != 1:
+                        raise SmokeFailure('missing or repeated sender SAY echo')
+                    for recipient in (friend, scout):
+                        if recipient.read_until(peer, prompt=True, label='room SAY').count(peer) != 1:
+                            raise SmokeFailure('missing or repeated same-room SAY')
+                hero.command('set echo', 'Communications echo enabled.')
+                own = 'You say, "echo enabled"'
+                peer = 'Smokehero says, "echo enabled"'
+                if hero.command('say echo enabled', own).count(own) != 1:
+                    raise SmokeFailure('SAY repeats with communications echo enabled')
+                for recipient in (friend, scout):
+                    if recipient.read_until(peer, prompt=True, label='room SAY with echo enabled').count(peer) != 1:
+                        raise SmokeFailure('SAY repeats with communications echo enabled')
+                hero.command('clear echo', 'Communications echo disabled.')
                 # Two separate rooms share the same title. The scout moves
                 # down to room 1784; a room-name check would leak the report.
                 scout.command('down', 'The Tree of Life')
@@ -361,9 +384,13 @@ def run(args):
                 friend.read_until(named_report, prompt=True, label='report alias room delivery')
                 if named_report.search(scout.command('who', ('Smokehero', 'Smokefriend', 'Smokescout'))):
                     raise SmokeFailure('report leaked to a different room')
+                hero.command('say room only message', 'You say, "room only message"')
+                friend.read_until('Smokehero says, "room only message"', prompt=True,
+                                  label='room chat delivery')
+                if 'room only message' in scout.command('who', ('Smokehero', 'Smokefriend', 'Smokescout')):
+                    raise SmokeFailure('SAY leaked to a separate room with the same name')
+                hero.command('say', 'Say what?')
                 scout.quit()
-                hero.command('say hello companion', 'Ok.')
-                friend.read_until('hello companion.', prompt=True, label='room chat delivery')
                 hero.command('tell Smokefriend private greeting', 'Message sent to Smokefriend.')
                 friend.read_until('private greeting', prompt=True, label='private message delivery')
                 friend.command('follow Smokehero', 'You start following Smokehero.')
@@ -461,7 +488,7 @@ def run(args):
                 friend.command('say muted test', 'You are muted')
                 friend.command('staffclan say muted clan test', 'You are muted')
                 hero.command('hmoderate unmute Smokefriend', 'may chat again')
-                friend.command('say speaking again', 'Ok.')
+                friend.command('say speaking again', 'You say, "speaking again"')
                 owner.command('hstaff revoke Smokehero', 'now has the player role')
                 owner.command('hbuild unassign Smokehero', 'revoked immediately')
                 hero.command('staffclan', 'staff role is required')
