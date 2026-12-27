@@ -38,3 +38,7 @@ mkdir "$tmp/world"
 "${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror ${CFLAGS:-} -ffunction-sections -fdata-sections \
   -I "$src" "$src/hollowdeep_help.c" test_native_huntguide.c -Wl,--gc-sections -o "$tmp/test-huntguide"
 "$tmp/test-huntguide"
+# Real staged onboarding renderer, using only personal synthetic state.
+"${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror ${CFLAGS:-} -ffunction-sections -fdata-sections \
+  -I "$src" "$src/hollowdeep_help.c" test_native_firststeps.c -Wl,--gc-sections -o "$tmp/test-firststeps"
+"$tmp/test-firststeps"

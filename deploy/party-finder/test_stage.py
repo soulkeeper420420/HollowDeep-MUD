@@ -106,6 +106,14 @@ class StageTests(unittest.TestCase):
         self.assertIn(b'#include "native_huntguide.inc"', result["hollowdeep_help.c"])
         self.assertEqual(result["native_huntguide_data.inc"], render().encode())
         self.assertEqual(CATALOG.read_text(), render())
+    def test_firststeps_discovery_and_collision(self):
+        result = transform(self.raw)
+        self.assertIn(b'"firststeps", 265, hd_firststeps', result["global.c"])
+        self.assertIn(b'#include "native_firststeps.inc"', result["hollowdeep_help.c"])
+        self.assertIn(b'firststeps [gear|combat|magic|progress|party]', result["hollowdeep_help.c"])
+        self.assertIn(b'native_firststeps.inc', result["Makefile"])
+        self.reject("global.c", b'{ "hcommands", 84, hcommands },', b'{ "hcommands", 265, hcommands },')
+        self.reject("global.c", b'{ "hcommands", 84, hcommands },', b'{ "firststeps", 84, hcommands },')
     def test_spy_ignores_unrelated_registry(self):
         changed = dict(self.raw)
         # An independent registry may reuse a command ID without dispatching

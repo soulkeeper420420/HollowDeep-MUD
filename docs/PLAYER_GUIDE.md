@@ -4,6 +4,26 @@ Hollowdeep runs the original Mordor 3.00 world with additional commands for expl
 
 The native connection below has been confirmed by the host. Class progression, trainer lookup, scroll learning, remort, Bard training and player homes are live. See the [progression release notes](CLASS_PROGRESSION_RELEASE.md), [remort guide](REMORT_RELEASE.md), and [home guide](HOME_OWNERSHIP_RELEASE.md) for the deployment checks. Browser play connects through its separate bridge.
 
+## Your first steps
+
+The staged `firststeps` command (not live yet) is a personal beginner
+checklist. It reads your current level, health, mana and wielded slot,
+then points you to the existing game commands rather than performing
+actions for you.
+
+| Command | Lesson |
+| --- | --- |
+| `firststeps gear` | Check equipment, wielding, armor and identification. |
+| `firststeps combat` | Health, hunting routes, fleeing and collecting loot. |
+| `firststeps magic` | Spells, skills, cooldowns and scroll learning. |
+| `firststeps progress` | XP, training, quests and saving. |
+| `firststeps party` | Room chat, player roster, recruitment and ready checks. |
+
+Type `firststeps` again at any time, including after reconnect or remort.
+These are reminders, not requirements or rewards. Low health, a spent
+weapon or an empty mana pool deserve attention; matching your hunting
+level is not a guarantee that a fight is safe.
+
 ## Oceancrest starter kits
 
 New characters on the official realm receive one piece of practice gear. Check `inv` when you sign in. Wield your weapon again after reconnecting. Monks can check `equipment` for their boots and keep their hands free.
