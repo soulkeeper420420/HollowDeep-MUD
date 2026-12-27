@@ -1,0 +1,46 @@
+name: Verify isolated systemd and browser bridge world publication
+
+on:
+  push:
+    branches: [feature/world-systemd-bridge-proof]
+  pull_request:
+    paths:
+      - 'deploy/release-studio/test_world_publish_systemd_bridge.py'
+      - 'deploy/release-studio/world_publish_*.py'
+      - 'deploy/release-studio/test_world_publish_linux.py'
+      - 'server/index.mjs'
+      - 'server/protocol.mjs'
+      - 'server/package-lock.json'
+      - '.github/workflows/verify-world-systemd-bridge.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  isolated-systemd-bridge:
+    if: github.repository == 'soulkeeper420420/HollowDeep-MUD' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install locked public bridge dependencies
+        run: npm ci --prefix server --ignore-scripts
+      - name: Verify protected transaction and operator tests
+        run: |
+          python3 -B deploy/release-studio/test_world_publish_transaction.py
+          python3 -B deploy/release-studio/test_world_publish_operator.py
+      - name: Exercise real systemd and bridge using only a disposable private namespace
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$GITHUB_ACTIONS" = true
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq nftables iproute2
+          sudo env GITHUB_ACTIONS="$GITHUB_ACTIONS" RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" PATH="$PATH" \
+            python3 -B deploy/release-studio/test_world_publish_systemd_bridge.py
