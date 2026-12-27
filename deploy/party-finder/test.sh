@@ -5,3 +5,6 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 ${CC:-cc} -std=c99 -O2 -Wall -Wextra -Werror -pedantic ${CFLAGS:-} finder.c adapter.c test_finder.c -o "$tmp/test-finder"
 "$tmp/test-finder"
+
+# Also exercise the independent treasure transaction foundation.
+sh ../treasure-transactions/test.sh
