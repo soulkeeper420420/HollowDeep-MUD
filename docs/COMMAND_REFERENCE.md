@@ -12,6 +12,8 @@ Source-stage candidate: `cooldowns` / `skills cooldowns` will display personal n
 
 Source-stage candidate: `compare <item keyword> [number]` compares the raw stats of your visible carried/worn gear with the actual equipped slot(s), with empty jewelry slots and cursed equipment noted. No automatic swap or final stat prediction. See [stage 8](../deploy/party-finder/README.md#stage-8-equipment-comparison-release-candidate).
 
+Source-stage candidate: `huntguide [all|here|streets|trail|dunes|piers|marsh|ruins]` displays Oceancrest hunting recommendations and public route information, with guarded current-room matching. See [stage 9](../deploy/party-finder/README.md#stage-9-oceancrest-hunting-guide-release-candidate).
+
 The live class-progression release extends existing commands without registering new
 top-level names. `hclass progress` reads the active training XP and fee;
 `hclass trainer` / `hclass trainers` list curated public halls and their entry

@@ -29,6 +29,8 @@ New Rangers can attempt `haste` immediately. New Clerics and Paladins can attemp
 
 ## Hunting around Oceancrest
 
+The staged `huntguide` command (not live yet) recommends routes using your current level. `huntguide all`, `huntguide here`, `huntguide streets` and individual district names provide more detail. These are documented routes, not live spawn reports.
+
 For your first fight, walk north four times from the Memorial Fountain to Main Street (#1007). Wait for a grain sparrow and try `kill sparrow`. Use `look`, then `loot corpse <number>` and `get gold`. More street encounters are listed below. These creatures wait for you to attack.
 
 | Room | Street | Level | Wanderer | Maximum per arrival | Permanent |

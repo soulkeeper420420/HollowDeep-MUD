@@ -30,3 +30,7 @@ mkdir "$tmp/world"
 "${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror ${CFLAGS:-} -ffunction-sections -fdata-sections \
   -I "$src" "$src/hollowdeep_game.c" test_native_compare.c -Wl,--gc-sections -o "$tmp/test-compare"
 "$tmp/test-compare"
+# Real staged huntguide renderer with synthetic current room and exit flags.
+"${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror ${CFLAGS:-} -ffunction-sections -fdata-sections \
+  -I "$src" "$src/hollowdeep_help.c" test_native_huntguide.c -Wl,--gc-sections -o "$tmp/test-huntguide"
+"$tmp/test-huntguide"

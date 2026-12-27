@@ -69,6 +69,18 @@ def run(args):
                 peer = create("Finderpeer", passwords[1])
                 scout = create("Finderscout", passwords[2])
                 owner = create("Realmkeeper", passwords[3], runtime.PLAIN_PROMPT)
+                guide = hero.command("huntguide", ("OCEANCREST HUNTING GUIDE", "Your level 1", "Hunting Trail | recommended L1-10", "Dunes | recommended L1-5", "Grain sparrow"))
+                if "Piers | recommended" in guide or "Ruins | recommended" in guide:
+                    raise RuntimeError("Guide recommended areas outside the player's level")
+                hero.command("huntguide piers", ("north, northeast x2", "Above your current level", "Netmakers Landing"))
+                hero.command("huntguide all", ("Marsh | recommended L5-9", "Ruins | recommended L10-15"))
+                here = hero.command("huntguide here", "OCEANCREST HUNTING GUIDE")
+                # Stock world has no added hunting entrances: never claim one
+                # exists in this replay simply because the catalog says so.
+                if "Documented entrance visible here" in here:
+                    raise RuntimeError("Guide claimed a stock-world hunting entrance")
+                hero.command("help huntguide", "huntguide [all|here|streets", paginate=True)
+                print("PASS: live guide level filtering, route directions, current-room guard and help", flush=True)
                 initial = hero.command("cooldowns", ("YOUR NATIVE COOLDOWNS", "search:", "Timer clear does not mean usable"))
                 if "haste:" in initial or "meditate:" in initial or "peek:" in initial:
                     raise RuntimeError("Cooldowns exposed another class's skill timers")

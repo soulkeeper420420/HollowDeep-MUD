@@ -98,6 +98,14 @@ class StageTests(unittest.TestCase):
         self.assertIn(b'compare <item keyword> [number]', result["hollowdeep_help.c"])
         self.assertIn(b'hollowdeep_game.o: native_showid.inc native_compare.inc', result["Makefile"])
         self.reject("command3.c", b"case NECK:", b"case NECK2:")
+    def test_huntguide_registration_and_catalog(self):
+        from huntguide_catalog import render, CATALOG
+        result = transform(self.raw)
+        self.assertIn(b'"huntguide", 84, hd_huntguide', result["global.c"])
+        self.assertIn(b'"hcommands", 84, hcommands', result["global.c"])
+        self.assertIn(b'#include "native_huntguide.inc"', result["hollowdeep_help.c"])
+        self.assertEqual(result["native_huntguide_data.inc"], render().encode())
+        self.assertEqual(CATALOG.read_text(), render())
     def test_spy_changed_gameplay_handler(self):
         self.reject("global.c", b'"inventory", 6, inventory', b'"inventory", 6, psend')
     def test_unknown_legacy_spy_hook(self):
