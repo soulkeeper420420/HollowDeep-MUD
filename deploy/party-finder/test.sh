@@ -8,3 +8,6 @@ ${CC:-cc} -std=c99 -O2 -Wall -Wextra -Werror -pedantic ${CFLAGS:-} finder.c adap
 
 # Also exercise the independent treasure transaction foundation.
 sh ../treasure-transactions/test.sh
+
+# Check repeatable hunts, catalog validation and durable recovery fences.
+sh ../treasure-hunts/test.sh
