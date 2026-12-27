@@ -1,0 +1,11 @@
+#ifndef HD_PROVISION_NATIVE_H
+#define HD_PROVISION_NATIVE_H
+void hd_provision_session_start(creature *);
+void hd_provision_session_stop(creature *);
+int hd_provision_tick(creature *);
+unsigned hd_provision_regen_amount(creature *,unsigned);
+int hd_provision_status(creature *,cmd *);
+int hd_provision_eat(creature *,cmd *);
+/* Return 1 only when a provision-specific drink request was handled. */
+int hd_provision_drink(creature *,cmd *);
+#endif
