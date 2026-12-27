@@ -37,3 +37,34 @@ The activation patch must:
 Run `sh deploy/party-finder/test.sh`. The harness runs authenticated synthetic slots, plain command fallback, activity filtering, update cooldown, expiration boundary, malformed input, pagination, capacity, withdrawal, hidden/dead/muted eligibility (modeled as the authoritative bridge's eligibility bit), disconnected slots, slot/name reuse, reconnect, generation exhaustion, and a near-maximum monotonic timestamp. It operates entirely in memory with no live player data or privilege.
 
 The harness is **not** a proof that the private native login/visibility hooks are correct. Required gate: compile the exact private ELF32 build without test bypasses; replay three authenticated synthetic players (including same-slot reconnect and a hidden/muted player); verify the normal `hparty`, `party`, `group`, `gtalk`, `tell`, `follow`, party XP, bounty credit and clan features remain unchanged; verify timer and visibility behavior against active native state; stop and discard the replay. Preserve old saves and check that Finder creates no game data files. Install only after rollback backup, checksum verification, and empty realm, then test native and browser clients before announcing to the site and Discord.
+
+## Stage 2: source-only native wiring and public ELF32 replay
+
+The staging transform now implements the reviewed public-source hooks described above. It reads only regular C/H/include files and the Makefile from a supplied source directory, and creates a **new, source-only** output directory with a before/after SHA-256 manifest. Existing input files are not changed. It rejects pre-existing Finder files, changed dispatch/login/death/mute/role anchors, unreviewed visibility writers, symlinks and unexpected Makefile layout. An anchor match does **not** authenticate the private predecessor: an operator must still verify the exact live source and binary identity before considering live integration.
+
+The staged native bridge checks real `Ply` slot identity, authenticated descriptor, player type, loaded room, living HP, positive level, strictly public visibility, staff role and silent validated mute state. Successful login, creation, disconnect, death, invisibility, role and mute transitions are explicitly hooked. A cheap post-command and game-tick body-state reconciliation also removes offers invalidated by generic flag edits. It performs no staff database I/O during ordinary command/tick reconciliation; Finder queries alone consult the existing staff validation, fail closed, and never print to other characters. No native data structure or gameplay payout is changed by Finder.
+
+To verify a **disposable public** prepared source tree:
+
+```sh
+python3 deploy/party-finder/test_stage.py --source /path/to/disposable/src_3.00
+python3 deploy/party-finder/stage_native.py --source /path/to/disposable/src_3.00 --output /new/path/finder-stage
+sh deploy/party-finder/test_native.sh /new/path/finder-stage
+```
+
+For the end-to-end native replay, supply only the original checksum-pinned authorized archive. The replay creates a new temporary world and source stage, builds the staged ELF32 executable and starts it on an unused loopback port. It creates synthetic characters, tests Finder, existing group behavior, staff mute/role transitions, logout and authentication, and removes the world and game process afterward:
+
+```sh
+python3 deploy/party-finder/replay_native.py --archive /path/to/Mordor_3.00.tar.gz --cc gcc
+```
+
+The portable bridge and staging unit tests are separate from the full replay. The latter needs a working 32-bit C compiler/runtime and localhost sockets. A passing public replay is **not authorization or evidence of live deployment**, and the private build may differ. Verify private hook coverage (including dynamic flag writers, connection replacement and all death paths), restrictions, binary identity, replay, backup, empty-realm activation, and post-install native/browser testing before publishing the feature as live. Do not install the public replay binary on the live realm.
+
+## Stage 3: Staff gameplay observation (`spy` / `*spy`)
+
+* `spy <full character name>` (or `*spy <name>`) — start a bounded, notified gameplay observation of one authenticated ordinary player.
+* `spy status` — show current target; `spy off` — stop. Admin and Owner roles only; native class alone, Moderator, Implementor and Builder are insufficient. One observer per target, one target per observer; never observe other staff.
+* Successful starts are required to write a metadata-only `powertry` / `spystart` entry to the existing staff audit, and explicit stops attempt a `spystop` entry. No conversation transcript or raw output log is created. The target is notified before observation and when it ends. No invisibility or persistent flags are set.
+* The observer receives recognized gameplay command input and synchronous rendered replies (e.g. move, look, inventory, equipment, attack/cast), plus reviewed gameplay activity from nearby players and the active-monster combat update. Other resolved commands are name-only, unknown/ambiguous input is omitted, and private tells, chat, mail, password changes, login/create input, other prompts and arbitrary socket/background bytes are not mirrored. This is not a byte-for-byte remote terminal. It deliberately does not capture private communications or passwords. A private/paging prompt, either disconnect, loss of role or ten-minute monotonic expiry ends observation; no resume on reconnect.
+* The original raw `Spy[]` input forwarding and duplicate socket write are removed. The exact legacy handler and hook shapes are checked; a changed private predecessor requires review. Both help aliases and the role-specific DM command list describe the new behavior.
+* `test_native.sh` exercises synthetic slots, roles, notification and audit denial, gameplay output, private redaction, recursion, timeout, private prompt, role changes and FD reuse; `replay_native.py` adds synthetic network clients to verify real command and view delivery, private inputs/outputs, start/stop, and reconnect cleanup. No deployment is authorized by the public replay.

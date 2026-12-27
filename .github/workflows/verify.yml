@@ -80,6 +80,10 @@ jobs:
           python3 -B deploy/test_fatal_hit.py
           PYTHONPATH=deploy python3 -B -c 'import fatal_hit, pathlib, sys; fatal_hit.regression(pathlib.Path(sys.argv[1]).read_text(encoding="latin1"), flags=("-m32",))' "$RUNNER_TEMP/hollowdeep-world/src_3.00/combat.c"
           python3 engine/manage.py build --work "$RUNNER_TEMP/hollowdeep-world"
+      - name: Verify Party Finder source transform and replay in disposable ELF32 world
+        run: |
+          python3 -B deploy/party-finder/test_stage.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
+          python3 -B deploy/party-finder/replay_native.py --archive "$MORDOR_ARCHIVE" --cc "$RUNNER_TEMP/gcc32"
       - name: Build disposable native world loader probe
         run: |
           mkdir "$RUNNER_TEMP/world-loader"

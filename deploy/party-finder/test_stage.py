@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+"""Prove staging refuses unknown mutation/dispatch paths and never writes inputs."""
+import argparse
+import hashlib
+from pathlib import Path
+import tempfile
+import unittest
+from stage_native import NATIVE, SUPPORT, stage, transform
+
+class StageTests(unittest.TestCase):
+    def setUp(self):
+        self.raw = {p.name: p.read_bytes() for p in SOURCE.iterdir()
+                    if p.is_file() and not p.is_symlink() and (p.name == "Makefile" or p.suffix in (".c", ".h", ".inc"))}
+    def reject(self, file, old, new):
+        changed = dict(self.raw)
+        self.assertIn(old, changed[file])
+        changed[file] = changed[file].replace(old, new, 1)
+        with self.assertRaises(ValueError):
+            transform(changed)
+    def test_exact_source(self):
+        result = transform(self.raw)
+        self.assertTrue(set(SUPPORT) <= set(result))
+        self.assertEqual(result["command1.c"].count(b"hd_finder_native_login(fd);"), 2)
+        self.assertEqual(result["hollowdeep_social.c"].count(b"hd_finder_native_command(player, command)"), 1)
+        self.assertEqual(result["hollowdeep_staff.c"].count(b"hd_finder_native_withdraw_name(target)"), 2)
+        self.assertEqual(set(result) - set(self.raw), set(SUPPORT))
+        self.assertTrue(all(result[k] == self.raw[k] for k in self.raw if k not in NATIVE))
+    def test_dispatch_changes(self):
+        self.reject("hollowdeep_social.c", b"return party_view(player, command, 1);", b"return party_view(player, command, 0);")
+    def test_login_path_changes(self):
+        self.reject("command1.c", b"hd_game_log_event(Ply[fd].ply, HD_GAME_JOIN);", b"/* missing login hook */")
+    def test_extra_visibility_writer(self):
+        changed = dict(self.raw)
+        changed["magic3.c"] += b"\nvoid alternate(creature *p) { F_SET(p, PINVIS); }\n"
+        with self.assertRaises(ValueError):
+            transform(changed)
+    def test_missing_disconnect(self):
+        self.reject("io.c", b"ctag\t*crm, *ctemp;", b"ctag\t*crm, *other;")
+    def test_duplicate_source(self):
+        changed = dict(self.raw)
+        changed["finder.c"] = b"/* existing finder */"
+        with self.assertRaises(ValueError):
+            transform(changed)
+    def test_source_only_and_unchanged_inputs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source, output = Path(tmp) / "input", Path(tmp) / "output"
+            source.mkdir()
+            for name, content in self.raw.items():
+                (source / name).write_bytes(content)
+            (source / "frp.new").write_bytes(b"not a binary")
+            before = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in source.iterdir()}
+            result = stage(source, output)
+            self.assertEqual(set(result), set(NATIVE) | set(SUPPORT))
+            self.assertFalse((output / "frp.new").exists())
+            self.assertTrue((output / "party-finder-stage.json").exists())
+            after = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in source.iterdir()}
+            self.assertEqual(before, after)
+            with self.assertRaises(ValueError):
+                stage(source, output)
+            self.assertEqual(before, {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in source.iterdir()})
+    def test_spy_dispatch_and_no_socket_capture(self):
+        result = transform(self.raw)
+        self.assertIn(b'"spy", 122, dm_spy', result["global.c"])
+        self.assertNotIn(b'scwrite(Spy[', result["io.c"])
+        self.assertNotIn(b'WriteFile((HANDLE)Spy[', result["io.c"])
+        self.assertNotIn(b'if(Spy[fh]', result["io.c"])
+        self.assertIn(b'hd_spy_output(fd, msg)', result["io.c"])
+        self.assertIn(b'hd_spy_logout(fd)', result["io.c"])
+        self.assertIn(b'hd_spy_command(ply_ptr, cmnd)', result["dm2.c"])
+        self.assertNotIn(b'F_SET(ply_ptr, PSPYON)', result["dm2.c"])
+    def test_spy_changed_gameplay_handler(self):
+        self.reject("global.c", b'"inventory", 6, inventory', b'"inventory", 6, psend')
+    def test_unknown_legacy_spy_hook(self):
+        changed = dict(self.raw)
+        changed["magic3.c"] += b"\nvoid alternate(int fd) { Spy[fd] = 1; }\n"
+        with self.assertRaises(ValueError):
+            transform(changed)
+    def test_symlink_refusal(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "input"
+            source.mkdir()
+            (source / "mstruct.h").symlink_to(SOURCE / "mstruct.h")
+            with self.assertRaises(ValueError):
+                stage(source, Path(tmp) / "output")
+            self.assertFalse((Path(tmp) / "output").exists())
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--source", type=Path, required=True)
+    args = parser.parse_args()
+    SOURCE = args.source.resolve()
+    unittest.main(argv=[__file__], verbosity=2)

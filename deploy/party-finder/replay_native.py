@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""Fresh archive-only ELF32 Party Finder replay; never accept a live world."""
+import argparse
+import importlib.util
+import os
+from pathlib import Path
+import re
+import secrets
+import subprocess
+import sys
+import tempfile
+
+from stage_native import stage
+
+ROOT = Path(__file__).resolve().parents[2]
+
+def module(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+def run(args):
+    manage = module("finder_manage", ROOT / "engine/manage.py")
+    runtime = module("finder_runtime", ROOT / "engine/tests/test_runtime.py")
+    with tempfile.TemporaryDirectory(prefix="hollowdeep-finder-replay-") as tmp:
+        base = Path(tmp)
+        world = manage.prepare_archive(args.archive.resolve(), base / "world", "Realmkeeper")
+        source = base / "finder-source"
+        stage(world / manage.SOURCE_DIR, source)
+        # Source-only transform output is independent of the prepared world.
+        env = os.environ.copy()
+        env["CC"] = args.cc
+        subprocess.run(["sh", str(Path(__file__).with_name("test_native.sh")), str(source)],
+                       env=env, check=True, timeout=45)
+        build = subprocess.run(["make", "-C", str(source), "-j2", f"CC={args.cc}"],
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=240)
+        if build.returncode:
+            raise RuntimeError("Staged build failed:\n" + build.stdout[-10000:])
+        executable = source / "frp.new"
+        if executable.read_bytes()[:5] != b"\x7fELF\x01":
+            raise RuntimeError("Expected staged ELF32 engine")
+        print("PASS: native Finder staged and linked as ELF32", flush=True)
+        # No build replacement in the source world, and no externally supplied
+        # bind, host, port, character data, credentials, or world directory.
+        port = runtime.available_port(None)
+        passwords = [secrets.token_hex(6) for _ in range(4)]
+        env["HOLLOWDEEP_BIND"] = "127.0.0.1"
+        clients = []
+        process = None
+        with (base / "engine.log").open("ab") as log:
+            try:
+                process = subprocess.Popen([str(executable), str(port), "-r"], cwd=world,
+                    env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
+                def create(name, password, prompt=runtime.PROMPT):
+                    c = runtime.connect(port, process, passwords, prompt_pattern=prompt)
+                    clients.append(c)
+                    c.create(name, password)
+                    return c
+                hero = create("Finderhero", passwords[0])
+                peer = create("Finderpeer", passwords[1])
+                scout = create("Finderscout", passwords[2])
+                owner = create("Realmkeeper", passwords[3], runtime.PLAIN_PROMPT)
+                hero.command("hparty", "Party: Solo")
+                hero.command("hparty finder", "Your listing lasts 15 minutes")
+                peer.command("hparty find", "No active listings match.")
+                hero.command("hparty offer hunt oceancrest", "Your listing is active for 15 minutes.")
+                peer.command("hparty find hunt", ("Finderhero", "oceancrest", "1 matching"))
+                scout.command("hparty find quest", "No active listings match.")
+                hero.command("hparty offer quest kista", "Wait 30 seconds")
+                peer.command("hparty find hunt", ("Finderhero", "oceancrest"))
+                peer.command("follow Finderhero", "You start following Finderhero.")
+                hero.command("group", ("Party: Leader", "Finderpeer"))
+                peer.command("party", ("Party: Member", "Finderhero"))
+                hero.command("hparty", ("PARTY LEADER: Finderhero", "Finderpeer"))
+                peer.command("follow Finderpeer", "You stop following Finderhero.")
+                hero.command("hparty off", "listing was removed")
+                peer.command("hparty find", "No active listings match.")
+                print("PASS: three authenticated players, filters, cooldown, listing withdrawal, existing party behavior", flush=True)
+                hero.command("hparty offer bounty kista", "Your listing is active")
+                owner.command("hparty finder", "eligible online adventurers only")
+                owner.command("hmoderate mute Finderhero 1", "muted for 1")
+                peer.command("hparty find", "No active listings match.")
+                hero.command("hparty offer bounty any", "eligible online adventurers only")
+                owner.command("hmoderate unmute Finderhero", "may chat again")
+                peer.command("hparty find", "No active listings match.")
+                hero.command("hparty offer explore any", "Your listing is active")
+                owner.command("hstaff grant Finderhero mod", "now has the mod role")
+                peer.command("hparty find", "No active listings match.")
+                owner.command("hstaff revoke Finderhero", "now has the player role")
+                peer.command("hparty find", "No active listings match.")
+                print("PASS: staff visibility, mute/unmute and role changes withdraw listings without resurrection", flush=True)
+                # Staff-only observation uses resolved gameplay commands, not raw
+                # input or a socket mirror. Other clients remain unaffected.
+                hero.command("spy Finderpeer", "Admin or owner permission required")
+                owner.command("*spy Finderhero", "Spy active on Finderhero")
+                hero.read_until("Staff gameplay observation started", prompt=True)
+                hero.command("inventory", "You have:")
+                owner.read_until(("[Spy Finderhero command] inventory", "[Spy Finderhero view] You have:"), prompt=True)
+                hero.send("tell Finderpeer privategamecanary")
+                hero.read_until(re.compile(r"(?:Message sent to Finderpeer|You sent:)"), prompt=True)
+                peer.read_until("privategamecanary", prompt=True)
+                view = owner.read_until("[Spy Finderhero command] tell", prompt=True)
+                view += owner.command("spy status", "Spy active on Finderhero")
+                if "privategamecanary" in view:
+                    raise RuntimeError("Spy exposed private tell content")
+                owner.command("spy off", "Spy observation ended")
+                hero.read_until("Staff observation ended", prompt=True)
+                owner.command("spy Finderhero", "Spy active on Finderhero")
+                hero.read_until("Staff gameplay observation started", prompt=True)
+                print("PASS: staff spy authorization, notification, command and rendered view, private tell redaction, manual stop", flush=True)
+                hero.command("hparty offer training any", "Your listing is active")
+                hero.command("save", "Player saved.")
+                hero.quit()
+                runtime.wait_for_completed_quit(port, process, passwords)
+                peer.command("hparty find", "No active listings match.")
+                renewed = runtime.connect(port, process, passwords)
+                clients.append(renewed)
+                renewed.login("Finderhero", passwords[0])
+                owner.command("spy status", "No active observation")
+                renewed.command("hparty find", "No active listings match.")
+                renewed.command("hparty offer training any", "Your listing is active")
+                scout.command("hparty find training", ("Finderhero", "training", "1 matching"))
+                owner.command("spy Finderhero", "Spy active on Finderhero")
+                renewed.read_until("Staff gameplay observation started", prompt=True)
+                renewed.send("passwd")
+                renewed.read_until("Current password: ")
+                owner.read_until("Spy observation ended", prompt=True, timeout=10)
+                renewed.send("wrongcanary")
+                view = owner.command("spy status", "No active observation")
+                if "wrongcanary" in view or "Current password:" in view:
+                    raise RuntimeError("Spy exposed secret prompt/input")
+                audit = (world / "hollowdeep-data" / "staff.db").read_text()
+                if "spystart" not in audit or "spystop" not in audit or "privategamecanary" in audit or "wrongcanary" in audit:
+                    raise RuntimeError("Spy audit did not contain metadata only")
+                print("PASS: spy disconnect/reconnect cleanup, private prompt termination and metadata-only audit", flush=True)
+                if any("finder" in p.name.lower() for p in (world / "hollowdeep-data").iterdir()):
+                    raise RuntimeError("Finder created a persistent gameplay file")
+                print("PASS: saved logout, fresh login generation, no persisted Finder data", flush=True)
+            finally:
+                for c in clients:
+                    c.close()
+                runtime.stop(process)
+    print("Party Finder native multiplayer replay passed; disposable world removed.", flush=True)
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--archive", required=True, type=Path)
+    p.add_argument("--cc", default=os.environ.get("CC", "cc"))
+    a = p.parse_args()
+    try:
+        run(a)
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as e:
+        p.exit(1, f"Finder replay failed: {e}\n")
+
+if __name__ == "__main__":
+    main()

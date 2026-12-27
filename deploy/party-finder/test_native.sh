@@ -1,0 +1,19 @@
+#!/bin/sh
+set -eu
+if [ "$#" -ne 1 ]; then echo "Usage: $0 /path/to/staged-native-source" >&2; exit 2; fi
+src=$(cd "$1" && pwd)
+cd "$(dirname "$0")"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT HUP INT TERM
+"${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror ${CFLAGS:-} -I "$src" \
+  "$src/native_bridge.c" "$src/finder.c" "$src/adapter.c" test_native_bridge.c -o "$tmp/test-native"
+"$tmp/test-native"
+# Verify the real transformed staff-loader behavior with no production data.
+"${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror ${CFLAGS:-} -ffunction-sections -fdata-sections \
+  -DHOLLOWDEEP_STAFF_TEST_TIME -I "$src" "$src/hollowdeep_staff.c" test_native_staff.c \
+  -Wl,--gc-sections -o "$tmp/test-staff"
+mkdir "$tmp/world"
+(cd "$tmp/world" && "$tmp/test-staff")
+"${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror ${CFLAGS:-} -DHOLLOWDEEP_SPY_TEST_TIME -I "$src" \
+  "$src/native_spy.c" test_native_spy.c -o "$tmp/test-spy"
+"$tmp/test-spy"
