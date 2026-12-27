@@ -1,4 +1,5 @@
 #include "policy.h"
+#include "pantheon.h"
 #include <assert.h>
 #include <stdio.h>
 
@@ -108,4 +109,22 @@ static void deities(void)
     assert(hd_deity_sacrifice_gaps(registry, 3, 16) == SIZE_MAX);
     assert(!hd_deity_sacrifice_ok(registry, 3, 16, 1, 1, 1, 0));
 }
-int main(void) { timers(); mock_release_and_pickup(); deities(); puts("PASS: corpse/ground timers, single action claims, uncertain recovery, deity catalog and sacrifice eligibility"); return 0; }
+/* Public canonical lore mapping is checked alongside the native policy.
+ * Every named slot preserves its original assignment ID and supports sacrifice. */
+#define ENTRY(id,name,domain) {id,name,1,1},
+static const struct hd_deity_entry named[HD_PANTHEON_COUNT]={HD_PANTHEON_ENTRIES(ENTRY)};
+#undef ENTRY
+static void named_pantheon(void)
+{
+    unsigned ids[HD_PANTHEON_COUNT], i;
+    assert(hd_deity_catalog_valid(named,HD_PANTHEON_COUNT,HD_PANTHEON_COUNT));
+    assert(hd_deity_sacrifice_gaps(named,HD_PANTHEON_COUNT,HD_PANTHEON_COUNT)==0);
+    assert(hd_deity_assignable_ids(named,HD_PANTHEON_COUNT,HD_PANTHEON_COUNT,ids,HD_PANTHEON_COUNT)==HD_PANTHEON_COUNT);
+    for(i=0;i<HD_PANTHEON_COUNT;i++){
+        assert(ids[i]==i+1);
+        assert(hd_deity_assignment_ok(named,HD_PANTHEON_COUNT,HD_PANTHEON_COUNT,i+1,1,1));
+        assert(hd_deity_sacrifice_ok(named,HD_PANTHEON_COUNT,HD_PANTHEON_COUNT,i+1,1,1,0));
+    }
+}
+int main(void) { timers(); mock_release_and_pickup(); deities(); named_pantheon(); puts("PASS: corpse/ground timers, single action claims, uncertain recovery, deity catalog and sacrifice eligibility"); return 0; }
+
