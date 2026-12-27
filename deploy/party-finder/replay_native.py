@@ -27,6 +27,13 @@ def run(args):
     with tempfile.TemporaryDirectory(prefix="hollowdeep-finder-replay-") as tmp:
         base = Path(tmp)
         world = manage.prepare_archive(args.archive.resolve(), base / "world", "Realmkeeper")
+        # The original archive does not contain the o09 object shard. The
+        # native template creator properly refuses missing records rather
+        # than guessing they are empty. Provision an explicit all-zero
+        # ELF32 fixture shard in this fresh temporary world only. Refuse
+        # any existing shard rather than replacing original data.
+        with (world / "objmon" / "o09").open("xb") as fixture:
+            fixture.write(bytes(352 * 100))
         source = base / "finder-source"
         stage(world / manage.SOURCE_DIR, source)
         # Source-only transform output is independent of the prepared world.
