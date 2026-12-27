@@ -11,7 +11,7 @@ class ControllerTests(unittest.TestCase):
  def test_upload_and_gate(self):
     with tempfile.TemporaryDirectory() as tmp:
         root=Path(tmp);web=root/'web';web.mkdir();private=root/'private';private.mkdir()
-        for n in ('staging','requests','results','help','backups','sandbox-inbox','sandbox-state','recovery-inbox','recovery-state','world-approvals','maintenance-status'):(private/n).mkdir()
+        for n in ('staging','requests','results','help','backups','sandbox-inbox','sandbox-state','recovery-inbox','recovery-state','world-approvals','maintenance-status','room-pilot-offer','room-pilot-requests'):(private/n).mkdir()
         target=private/'help/help.242';target.write_bytes(b'Old help\n')
         oldsha=digest(target.read_bytes());newsha=digest(b'good\n')
         cfg={**{k:private/n for k,n in [('help_directory','help'),('staging_directory','staging'),('requests_directory','requests'),('results_directory','results'),('backup_directory','backups')]},'enabled':True,'allowlist':['help.242']}
@@ -20,6 +20,8 @@ class ControllerTests(unittest.TestCase):
         src=src.replace("'/var/lib/hollowdeep-worldtest-inbox'",repr(str(private/'sandbox-inbox'))).replace("'/var/lib/hollowdeep-worldtest'",repr(str(private/'sandbox-state')))
         src=src.replace("'/var/lib/hollowdeep-recovery-inbox'",repr(str(private/'recovery-inbox'))).replace("'/var/lib/hollowdeep-recovery'",repr(str(private/'recovery-state')))
         src=src.replace("'/var/lib/hollowdeep-world-publish-status/status.json'",repr(str(private/'maintenance-status/status.json'))).replace('$maintenanceStatusOwner=0;',f'$maintenanceStatusOwner={os.getuid()};')
+        src=src.replace("'/var/lib/hollowdeep-room1005-offer/offer.json'",repr(str(private/'room-pilot-offer/offer.json'))).replace('$roomPilotOwner=0;',f'$roomPilotOwner={os.getuid()};').replace("'/var/lib/hollowdeep-room1005-requests'",repr(str(private/'room-pilot-requests')))
+        (private/'room-pilot-offer').chmod(0o750);(private/'room-pilot-requests').chmod(0o700)
         (web/'release-studio.php').write_text(src)
         for n in ('validator.py','studio.css','native_validator.py','native_catalog.py','world_baseline.py','world_preview.py','world-review-template.json'):(private/n).write_bytes((HERE/n).read_bytes())
         (private/'native-layout.json').write_text(json.dumps(fixture_layout()))
@@ -61,7 +63,7 @@ class ControllerTests(unittest.TestCase):
                 except OSError:time.sleep(.05)
             else:self.fail('Fixture did not start')
             for role in ('player','mod','implementor'):
-                for q in ('','?view=uploads','?view=editor','?view=publishing','?view=native','?view=preview','?view=recovery','?view=world-publishing','?view=maintenance','?template=world-review','?asset=css','?download='+'a'*32):self.assertEqual(request(q,role=role)[0],303)
+                for q in ('','?view=uploads','?view=editor','?view=publishing','?view=native','?view=preview','?view=recovery','?view=world-publishing','?view=room-pilot','?view=maintenance','?template=world-review','?asset=css','?download='+'a'*32):self.assertEqual(request(q,role=role)[0],303)
             code,h,html=request();self.assertEqual(code,200);self.assertIn(b'Uploads &amp; Validation</a>',html);self.assertIn(b'name="action" value="upload"',html);self.assertNotIn(b'Publication status',html)
             pub=request('?view=publishing')[2];self.assertIn(b'Live publishing is disabled',pub);self.assertNotIn(b'name="action" value="upload"',pub);self.assertEqual(request('?view=other')[0],404);self.assertEqual(request('?view[]=uploads')[0],404);self.assertEqual(request('?view=uploads&a=1')[0],404)
             token=re.search(rb'name="csrf" value="([a-f0-9]+)"',html).group(1).decode()
@@ -70,6 +72,44 @@ class ControllerTests(unittest.TestCase):
             self.assertIn(b'full before/after SHA-256 digests',maintenance);self.assertIn(b'Native world writes remain disabled',maintenance)
             self.assertIn(b'Systemd and browser bridge proof passed',maintenance);self.assertIn(b'/actions/runs/52030006302',maintenance);self.assertIn(b'production service still requires exact-target commissioning',maintenance)
             self.assertEqual(request('?view=maintenance',method='POST',body=urllib.parse.urlencode({'csrf':token,'action':'publish'}),ctype='application/x-www-form-urlencoded')[0],405)
+            # Exact Room 1005 request only, separate from native permits.
+            page=request('?view=room-pilot')[2];self.assertIn(b'Room pilot intake offline',page);self.assertNotIn(b'<form',page)
+            now=int(time.time())
+            offer={'schema':'hollowdeep-room1005-operator-offer-v1','id':'a'*32,'action':'publish','target':'rooms/r01005',
+                   'original_job':None,'review_sha256':'1'*64,'before_sha256':'2'*64,'after_sha256':'3'*64,'issued_at':now,'expires_at':now+600}
+            offer_file=private/'room-pilot-offer/offer.json'
+            def save_offer(data):
+                offer_file.write_text(json.dumps(data));offer_file.chmod(0o640)
+            fields={'action':'room_pilot_request','csrf':token,'id':offer['id'],'review_sha256':offer['review_sha256'],
+                    'before_sha256':offer['before_sha256'],'after_sha256':offer['after_sha256'],'confirm':'PUBLISH ROOM 1005','note':'Reviewed'}
+            def room_req(overrides=None,role='admin',view='room-pilot'):
+                return request('?view='+view,method='POST',role=role,body=urllib.parse.urlencode({**fields,**(overrides or {})}),ctype='application/x-www-form-urlencoded')
+            self.assertEqual(room_req()[0],503)
+            save_offer(offer)
+            self.assertIn(b'Record publish request',request('?view=room-pilot')[2])
+            self.assertEqual(room_req(role='mod')[0],303);self.assertEqual(room_req({'csrf':'bad'})[0],403)
+            self.assertEqual(room_req({'confirm':'PUBLISH ROOM 1006'})[0],400)
+            self.assertEqual(room_req({'before_sha256':'9'*64})[0],409)
+            self.assertEqual(room_req({'target':'../players'})[0],400)
+            self.assertEqual(room_req(view='publishing')[0],400)
+            self.assertEqual(room_req({'action':'publish'})[0],400)
+            for bad in ({**offer,'target':'rooms/r01006'},{**offer,'expires_at':now-1},{**offer,'original_job':'b'*32}):
+                save_offer(bad);self.assertEqual(room_req()[0],503)
+            save_offer(offer);offer_file.chmod(0o666);self.assertEqual(room_req()[0],503);offer_file.chmod(0o640)
+            alias=offer_file.with_name('alias');os.link(offer_file,alias);self.assertEqual(room_req()[0],503);alias.unlink()
+            self.assertEqual(room_req()[0],303);self.assertEqual(room_req()[0],409)
+            qpath=private/'room-pilot-requests'/(offer['id']+'.json');q=json.loads(qpath.read_text())
+            self.assertEqual(q['schema'],'hollowdeep-room1005-admin-request-v1');self.assertEqual(q['target'],'rooms/r01005')
+            self.assertEqual(q['before_sha256'],offer['before_sha256']);self.assertEqual(qpath.stat().st_mode&0o777,0o600)
+            self.assertIn(b'Awaiting independent operator review',request('?view=room-pilot')[2]);self.assertNotIn(b'<form',request('?view=room-pilot')[2])
+            self.assertEqual(target.read_bytes(),b'Old help\n')
+            rollback_offer={**offer,'id':'b'*32,'action':'rollback','original_job':offer['id'],
+                            'before_sha256':offer['after_sha256'],'after_sha256':offer['before_sha256']}
+            save_offer(rollback_offer);self.assertIn(b'Record rollback request',request('?view=room-pilot')[2])
+            self.assertEqual(room_req({'id':rollback_offer['id'],'before_sha256':rollback_offer['before_sha256'],
+                                       'after_sha256':rollback_offer['after_sha256'],'confirm':'PUBLISH ROOM 1005'})[0],400)
+            self.assertEqual(room_req({'id':rollback_offer['id'],'before_sha256':rollback_offer['before_sha256'],
+                                       'after_sha256':rollback_offer['after_sha256'],'confirm':'ROLLBACK ROOM 1005'})[0],303)
             status_file=private/'maintenance-status/status.json'
             status={'schema':'hollowdeep-world-maintenance-status-v1','id':'7'*32,'action':'publish','target':'rooms/r00002','status':'needs-operator','updated_at':int(time.time())}
             status_file.write_text(json.dumps(status));status_file.chmod(0o640)
