@@ -43,3 +43,15 @@ implementation or live update. Native integration and world content must
 be reviewed and tested before activation. These are fictional adventure-game mechanics.
 
 Run `sh deploy/provisions/test.sh`.
+
+## Native pilot design (not enabled on the live realm)
+
+The staged station design uses free, personal single-use trail rations and
+sealed waterskins, at safe starter/settlement/respawn locations. The portable
+ledger permits a revision-only supply-pack operation so the complete native
+inventory snapshot can be committed once without altering the reserve totals.
+Actual item identity, supply station availability and native consumption
+remain release gates. The tick-damage helper evaluates the state **before**
+a batched online tick, counts complete minutes after grace, and never adds two
+critical penalties. Natural-regeneration scaling is separate from spells,
+potions and environmental damage.
