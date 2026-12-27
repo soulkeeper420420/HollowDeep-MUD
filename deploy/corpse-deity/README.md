@@ -6,6 +6,10 @@ The original portable Mordor source drops monster items directly on the
 ground and contains neither the official corpse registry nor deity store.
 Do not replace either private system with a duplicate public implementation.
 
+The approved [HollowDeep Pantheon](PANTHEON.md) names all sixteen previously
+unnamed native ID slots without renumbering worshippers. `pantheon.h` is the
+canonical public lore mapping; domains confer no new bonus or favor reward.
+
 ## Scope
 
 - A confirmed **monster corpse** expires after 60 seconds of genuine inactivity.
@@ -88,8 +92,9 @@ This C module is a timer state-machine and catalog-validation fragment for
 the future adapter. Synthetic tests verify deadline boundaries, inactivity
 reset, independent drop timing, pickup cancellation, generation mismatch,
 duplicate and uncertain transition protection, a mock transfer of existing
-gold/item identity, and authoritative-list sacrifice eligibility. Fixture
-deity names are deliberately synthetic.
+gold/item identity, and authoritative-list sacrifice eligibility. The synthetic registry checks remain separate from a new test of all sixteen
+approved named pantheon slots, contiguous IDs, assignment and sacrifice
+eligibility.
 
 Run on a development computer:
 
@@ -98,3 +103,4 @@ Run on a development computer:
 
 A pass does **not** establish that the actual private-native game uses these
 timers or lists. That requires the real isolated integration and replay above.
+
