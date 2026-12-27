@@ -1,88 +1,69 @@
-# Repeatable Treasure Hunts
+# HollowDeep wilderness surveys — candidate
 
-Native development milestone for the HDTR4 reader foundation. The original
-physical-map/door handlers are preserved; the new feature is explicitly
-compiled and requires a fully reviewed real catalog. In this release a
-character-bound **Treasure Map** is a persistent issue shown by
-`locate treasure`, not a tradable inventory item. It cannot be shared or
-rerolled. The player visits the designated real room, defeats the named
-guardian there, and uses `open chest`. Only the character who makes
-the qualifying kill earns credit. Guardians are the existing native
-respawning encounters, not artificially created copies.
+The prior live release uses a six-hour character-bound virtual map. This
+candidate replaces automatic issue for new hunts with original physical,
+monster-earned wilderness survey maps. It uses common adventure mechanics
+documented by AtlasMUD as a reference, not its maps, code, artwork, text or
+reward content. All locations and named rewards remain HollowDeep originals.
 
-## Tier profiles and repeat window
+## Player loop
 
-| Tier | Character level | Guardian kills | Gold | Unique relic chance |
-| --- | --- | ---: | ---: | ---: |
+- Eligible native Oceancrest wilderness encounters have a proposed 5% chance
+  to yield one physical wilderness survey map directly to the adventurer who
+  defeats the monster (no free issuing). The monster must be within three
+  levels of the player's level, capped at the initial level-15 region.
+- `look map` displays a schematic of the real assigned trail, with X at the
+  destination. `hold map` equips it in the native held slot.
+- The new standalone `compass` command estimates direction and distance on
+  the reviewed trail only while the matching physical map is held. It does
+  not invent bearings between separate regions. Use the original clue outside
+  the surveyed trail. `locate treasure` reports progress and clue but does
+  not issue maps.
+- Holding the matching map is required for guardian progress and chest claim.
+  Allies may assist in existing group combat; the map holder must land the
+  qualifying kill. `open chest` atomically consumes the held map and grants
+  its one preselected reward. Maps cannot expire or be rerolled. If lost,
+  `locate treasure abandon confirm` retires the issue without rewards.
+- Earlier virtual-map issues retain the original expiry and claim rules,
+  avoiding stranded active hunts during migration.
+
+## Reward tiers
+
+| Tier | Level | Kills | Gold | Unique |
+|---|---:|---:|---:|---:|
 | Common | 1–3 | 1 | 25–75 | 0.05% |
 | Uncommon | 4–6 | 2 | 75–175 | 0.10% |
 | Rare | 7–9 | 3 | 175–350 | 0.20% |
 | Epic | 10–12 | 4 | 350–650 | 0.35% |
 | Legendary | 13+ | 5 | 650–1000 | 0.50% |
 
-The initial catalog covers fifteen existing, documented Oceancrest sites
-through level 15. Sites are limited to recommended levels no higher than the
-character's level; higher-level characters use Legendary sites. One issued
-map per fixed six-hour UTC window, one claim per issue. A completed issue
-stays claimed until the next window, and an unclaimed issue expires at the
-next window. No forced rerolls. This is not a six-hour timer from claim time;
-the windows have fixed boundaries. New rolls use the kernel RNG with
-rejection sampling; all outcomes are persisted before showing the map.
+Map chance is distinct from the original deliberately low unique relic
+chance. The reward outcome is immutable and hidden at issue; each completed
+hunt grants gold plus at most one salvage material, gear or rare named relic.
+There are 15 reviewed Oceancrest sites. Existing exact template digests and
+catalog validation remain unchanged.
 
-At most one item is granted, selected from gold-only, material, equipment,
-and deliberately rare named relic. The material variants have bounded
-resale values, 5/15/25/40/60. A unique relic is an original named
-variant of a verified native equipment template with a +1 native adjustment
-relative to its base; ordinary equipment reads exactly the pinned record.
-No quest, container, special or magical templates accepted. Reward templates
-are pinned by SHA-256, and the whole catalog fingerprint binds the immutable
-issue. No client-supplied template, tier roll, reward value, or kill credit
-is accepted.
+## Persistence and safety
 
-## Durable checkpoint and recovery
+The existing HDTR4 reserved entry accepts legacy version 1 and survey
+version 2. Survey issue serial is monotonically increasing, not a timed
+expiry. A live survey cannot be replaced, even if the UTC window changes.
+Map item identity binds the owner's character name, issue serial, site,
+tier and reviewed catalog fingerprint; the hidden reward is excluded.
+A copied or old stale map cannot authorize payout. Map acquisition,
+guardian credit, abandonment and held-map consumption use existing
+durable intent fencing plus the native compare-and-swap player save.
+An ambiguous save retains the marker for qualified operator recovery.
+Never clear a production marker without exact reconciliation.
 
-A reserved HDTR4 entry stores a compact, hex-encoded issue checkpoint:
-version, monotonically increasing issue window, site, tier, guardian
-progress, gold, reward code, active/paid state, and 112-bit catalog digest.
-This one entry is updated only by an explicit compare-and-swap under the
-existing native writer lock. It preserves the other 255 treasure entries and
-all legacy progression records. Existing reader-only HDTR4 engines can
-round-trip it as opaque data. Do not downgrade to a pre-HDTR4 reader.
+Native integration uses a staged transform for `look` and command table
+registration, only with the existing explicitly enabled hunt build.
+The map source candidate is not production-ready merely because portable
+tests pass. Verify exact native item persistence, held-map removal,
+actual combat, duplicate protection, compass visibility, pre/post-rename
+fault injection, existing v1 issue migration, broader native regression,
+verified backup and rollback, and empty-realm activation before publishing.
+Retain the compatible reader baseline; an older v1 hunt engine cannot
+interpret v2 state and must not be treated as a full survey rollback.
 
-Before each issue/progress/payout transition a durable exclusive intent file
-is written and synced. A definitive pre-replacement failure with verified
-unchanged checkpoint can clear the marker. A known replacement applies the
-preallocated reward in memory; uncertain sync/readback retains the marker
-and prevents further hunts, including after restart. A successful verified
-save clears it. **Never automatically remove an ambiguous intent.** A
-qualified operator must verify the actual saved checkpoint, inventory/gold,
-service state and any broader effects before deciding to reconcile. This
-is fail-closed operational recovery rather than guaranteed physical
-power-loss recovery. No public production configuration, raw room or item
-records, private binaries, or player data are included.
-
-## Strict catalog format
-
-One regular server-owned file, first line `HDHUNTS1`, then tab-separated
-rows:
-
-- `S <room> <tier 0–4> <recommended level> <guardian exact name> <place> <clue>`.
-- `R <tier 0–4> <kind 1 material, 2 equipment, 3 unique> <item template ID> <64 lowercase hex native record SHA-256> <variant name for material/relic, "-" for ordinary equipment>`.
-
-Every tier must have a site at its entry level (1/4/7/10/13) and exactly all
-three reward categories. Duplicate/malformed records fail closed. Never put
-synthetic fixtures in production.
-
-## Tests
-
-`sh deploy/treasure-hunts/test.sh` verifies thousands of repeat windows,
-checkpoint CAS and full book preservation, malformed catalogs, and persistent
-exclusive intent behavior. The existing treasure transaction CI also checks
-all 50,000 draft tier weight outcomes. Native integration must separately
-verify real room/monster and object records, persistence, role/ownership
-and actual fault injection on the exact candidate.
-
-**Activation gate:** exact private build and real-catalog replay, existing
-gameplay regressions, backup and rollback dry run, empty-realm/admission
-control, and production receipt verification. Keep the reward-disabled
-HDTR4 reader as the rollback target.
+Portable tests: `sh deploy/treasure-hunts/test.sh`.
