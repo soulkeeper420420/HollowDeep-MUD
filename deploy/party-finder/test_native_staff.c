@@ -2,6 +2,7 @@
  * Unreferenced native staff commands are removed by linker section GC. */
 #include "mstruct.h"
 #include "native_bridge.h"
+#include "native_spy.h"
 #include "hollowdeep_staff.h"
 #include <stdio.h>
 #include <string.h>
@@ -20,7 +21,7 @@ static int write_state(const char *text)
 }
 int main(void)
 {
-    creature p;
+    creature p, a;
     struct stat st;
     memset(&p, 0, sizeof(p));
     strcpy(p.name, "Finderhero"); p.type = PLAYER; p.fd = 1;
@@ -38,7 +39,18 @@ int main(void)
     CHECK(!hd_staff_party_finder_eligible(&p));
     CHECK(write_state("HOLLOWDEEP_STAFF 1 0 0\n"));
     CHECK(hd_staff_party_finder_eligible(&p));
+    memset(&a, 0, sizeof a); strcpy(a.name, "Adminhero"); a.type = PLAYER; a.fd = 2;
+    CHECK(!hd_staff_spy_pair(&a,&p));
+    CHECK(write_state("HOLLOWDEEP_STAFF 1 1 0\nAdminhero 2 0\n"));
+    CHECK(hd_staff_spy_pair(&a,&p));
+    CHECK(!hd_staff_spy_pair(&a,&a));
+    p.class = CARETAKER; CHECK(!hd_staff_spy_pair(&a,&p)); p.class = 0;
+    CHECK(write_state("HOLLOWDEEP_STAFF 1 2 0\nAdminhero 2 0\nFinderhero 1 0\n"));
+    CHECK(!hd_staff_spy_pair(&a,&p));
+    CHECK(write_state("HOLLOWDEEP_STAFF 1 1 0\nAdminhero 1 0\n"));
+    CHECK(!hd_staff_spy_pair(&a,&p));
     CHECK(write_state("invalid ledger\n"));
+    CHECK(!hd_staff_spy_pair(&a,&p));
     CHECK(!hd_staff_party_finder_eligible(&p));
     CHECK(write_state("HOLLOWDEEP_STAFF 1 0 0\n"));
     CHECK(!chmod("hollowdeep-data/staff.db", 0666));

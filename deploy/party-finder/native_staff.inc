@@ -11,3 +11,13 @@ int hd_staff_party_finder_eligible(creature *player)
     index = entry_index(&state, player->name);
     return index < 0 || state.entries[index].muted_until <= now;
 }
+
+/* Spy is limited to verified Admin/Owner observing ordinary non-staff players. */
+int hd_staff_spy_pair(creature *actor, creature *target)
+{
+    struct staff_state state;
+    if (!actor || !target || actor == target || target->class >= CARETAKER ||
+            !load_staff_mode(&state, 0)) return 0;
+    return hd_staff_rank(actor_role(&state, actor)) >= hd_staff_rank(HD_ROLE_ADMIN) &&
+           actor_role(&state, target) == HD_ROLE_PLAYER;
+}

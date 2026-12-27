@@ -58,6 +58,23 @@ class StageTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 stage(source, output)
             self.assertEqual(before, {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in source.iterdir()})
+    def test_spy_dispatch_and_no_socket_capture(self):
+        result = transform(self.raw)
+        self.assertIn(b'"spy", 122, dm_spy', result["global.c"])
+        self.assertNotIn(b'scwrite(Spy[', result["io.c"])
+        self.assertNotIn(b'WriteFile((HANDLE)Spy[', result["io.c"])
+        self.assertNotIn(b'if(Spy[fh]', result["io.c"])
+        self.assertIn(b'hd_spy_output(fd, msg)', result["io.c"])
+        self.assertIn(b'hd_spy_logout(fd)', result["io.c"])
+        self.assertIn(b'hd_spy_command(ply_ptr, cmnd)', result["dm2.c"])
+        self.assertNotIn(b'F_SET(ply_ptr, PSPYON)', result["dm2.c"])
+    def test_spy_changed_gameplay_handler(self):
+        self.reject("global.c", b'"inventory", 6, inventory', b'"inventory", 6, psend')
+    def test_unknown_legacy_spy_hook(self):
+        changed = dict(self.raw)
+        changed["magic3.c"] += b"\nvoid alternate(int fd) { Spy[fd] = 1; }\n"
+        with self.assertRaises(ValueError):
+            transform(changed)
     def test_symlink_refusal(self):
         with tempfile.TemporaryDirectory() as tmp:
             source = Path(tmp) / "input"

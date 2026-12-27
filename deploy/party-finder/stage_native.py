@@ -14,10 +14,10 @@ import tempfile
 import shutil
 
 HERE = Path(__file__).resolve().parent
-SUPPORT = ("finder.c", "finder.h", "adapter.c", "adapter.h", "native_bridge.c", "native_bridge.h")
+SUPPORT = ("finder.c", "finder.h", "adapter.c", "adapter.h", "native_bridge.c", "native_bridge.h", "native_spy.c", "native_spy.h")
 NATIVE = ("command1.c", "io.c", "creature.c", "dm1.c", "dm2.c", "dm4.c", "magic3.c",
-          "hollowdeep_social.c", "hollowdeep_staff.c", "update.c", "Makefile")
-INCLUDE = '#include "native_bridge.h"'
+          "hollowdeep_social.c", "hollowdeep_staff.c", "hollowdeep_help.c", "global.c", "update.c", "Makefile")
+INCLUDE = '#include "native_bridge.h"\n#include "native_spy.h"'
 VISIBILITY = {
     "dm1.c": (("ply_ptr", "PDMINV"),),
     "dm2.c": (("ply_ptr", "PDMINV"),),
@@ -55,22 +55,22 @@ def transform(sources):
             texts[name] = include(texts[name], name)
     texts["command1.c"] = after_line(texts["command1.c"],
         "hd_game_log_event(Ply[fd].ply, HD_GAME_JOIN);",
-        "hd_finder_native_login(fd);", 2, "authenticated login and character creation")
+        "hd_finder_native_login(fd); hd_spy_login(fd);", 2, "authenticated login and character creation")
     # Reject unexpected login paths rather than silently omitting lifecycle hooks.
     if len(re.findall(r"\binit_ply\s*\(\s*Ply\[fd\]\.ply\s*\)", texts["command1.c"])) != 2:
         raise ValueError("Unexpected native init_ply login path count")
     dispatch = "return((*cmdlist[cmdno].cmdfn)(Ply[fd].ply, cmnd));"
     texts["command1.c"] = once(texts["command1.c"], dispatch,
-        "{ int result = (*cmdlist[cmdno].cmdfn)(Ply[fd].ply, cmnd); hd_finder_native_observe(); return result; }",
+        "{ int result; hd_spy_begin(fd,cmdlist[cmdno].cmdno,cmdlist[cmdno].cmdstr,cmnd); result = (*cmdlist[cmdno].cmdfn)(Ply[fd].ply, cmnd); hd_spy_end(); hd_finder_native_observe(); return result; }",
         "post-dispatch visibility reconciliation")
     special = "return(special_cmd(Ply[fd].ply, 0-cmdlist[cmdno].cmdno, cmnd));"
     texts["command1.c"] = once(texts["command1.c"], special,
-        "{ int result = special_cmd(Ply[fd].ply, 0-cmdlist[cmdno].cmdno, cmnd); hd_finder_native_observe(); return result; }",
+        "{ int result; hd_spy_begin(fd,cmdlist[cmdno].cmdno,cmdlist[cmdno].cmdstr,cmnd); result = special_cmd(Ply[fd].ply, 0-cmdlist[cmdno].cmdno, cmnd); hd_spy_end(); hd_finder_native_observe(); return result; }",
         "post-special-command visibility reconciliation")
     texts["update.c"] = once(texts["update.c"], "\tupdate_action(t);",
-        "\tupdate_action(t);\n    hd_finder_native_observe();", "end-of-game-tick reconciliation")
+        "\tupdate_action(t);\n    hd_finder_native_observe(); hd_spy_tick();", "end-of-game-tick reconciliation")
     texts["io.c"] = once(texts["io.c"], "\tctag\t*crm, *ctemp;\n\n#ifdef WIN32",
-        "\tctag\t*crm, *ctemp;\n\n\thd_finder_native_logout(fd);\n#ifdef WIN32", "disconnect before teardown")
+        "\tctag\t*crm, *ctemp;\n\n\thd_finder_native_logout(fd); hd_spy_logout(fd);\n#ifdef WIN32", "disconnect before teardown")
     texts["creature.c"] = after_line(texts["creature.c"], "hd_game_log_event(crt_ptr, HD_GAME_DEATH);",
         "hd_finder_native_withdraw(crt_ptr);", 1, "player death")
     # Audit named flag mutations throughout the entire C tree. A different
@@ -92,6 +92,109 @@ def transform(sources):
                                             f"hd_finder_native_withdraw({actor});", texts[name], flags=re.MULTILINE)
             if count != 1:
                 raise ValueError(f"{name}: unexpected visibility write shape")
+    # Replace the legacy raw socket/input spy, including the POSIX duplicate-write bug.
+    # Reject any extra raw Spy users in another translation unit.
+    for name, raw in sources.items():
+        if name.endswith(".c") and name not in ("dm2.c", "io.c", "global.c", "main.c") and re.search(r"\bSpy\s*\[", raw.decode("latin-1")):
+            raise ValueError(f"Unexpected legacy Spy writer: {name}")
+    dm = texts["dm2.c"]
+    marker = "int dm_spy(ply_ptr, cmnd)"
+    if dm.count(marker) != 1 or not dm.rstrip().endswith("}") or sha(sources["dm2.c"].split(marker.encode(), 1)[1]) != "73c0c1d99a4d3027be959752959060d3979d3ff5604512a0edc259d950ef1d39":
+        raise ValueError("Unexpected legacy spy handler")
+    prefix, old = dm.split(marker, 1)
+    if old.count("Spy[") != 4 or old.count("F_SET(ply_ptr, PSPYON)") != 1:
+        raise ValueError("Unexpected legacy spy handler body")
+    texts["dm2.c"] = prefix + marker + "\ncreature *ply_ptr;\ncmd *cmnd;\n{\n    return hd_spy_command(ply_ptr, cmnd);\n}\n"
+    io = texts["io.c"]
+    pattern = r"\n\t/\*\s*Brooke: you could handle spy here.*?\n\t\t\}\n"
+    io, count = re.subn(pattern, "\n", io, flags=re.S)
+    if count != 2: raise ValueError("Unexpected legacy socket spy hooks")
+    raw_input = '\t\t\tif(Spy[i] > -1) {\n\t\t\t\tscwrite(Spy[i], buf, strlen(buf));\n\t\t\t\tscwrite(Spy[i], "\\n\\r", 2);\n\t\t\t}\n'
+    io = once(io, raw_input, "", "legacy raw input forwarding")
+    io = once(io, "\tPly[fd].io->otail = otail;\n}", "\tPly[fd].io->otail = otail;\n    hd_spy_output(fd, msg);\n}", "formatted gameplay output")
+    # No residual delivery path. Existing legacy disconnected flags are cleared by
+    # original teardown only; no new flags or persisted state are introduced.
+    if len(re.findall(r"\bSpy\s*\[", io)) != 3:
+        raise ValueError("Unexpected remaining legacy Spy references")
+    texts["io.c"] = io
+    cmd = texts["command1.c"]
+    cmd = once(cmd, 'if(match == 0) {', 'if(match == 0) {\n        hd_spy_unresolved(fd);', 'unknown command metadata')
+    cmd = once(cmd, 'else if(match > 1) {', 'else if(match > 1) {\n        hd_spy_unresolved(fd);', 'ambiguous command metadata')
+    texts["command1.c"] = cmd
+    texts["update.c"] = once(texts["update.c"], "        update_active(t);", "        { hd_spy_combat_begin(); update_active(t); hd_spy_end(); }", "asynchronous combat output scope")
+    # Never classify a changed command number as safe by accident. Aliases
+    # may share a number, but every such registration must use the reviewed handler.
+    safe_handlers = {1: 'move',
+        2: 'look',
+        5: 'get',
+        6: 'inventory',
+        7: 'drop',
+        9: 'wear',
+        10: 'remove_obj',
+        11: 'equipment',
+        12: 'hold',
+        13: 'ready',
+        15: 'health',
+        18: 'follow',
+        19: 'lose',
+        21: 'track',
+        22: 'peek',
+        23: 'attack',
+        24: 'search',
+        26: 'hide',
+        30: 'go',
+        31: 'openexit',
+        32: 'closeexit',
+        33: 'unlock',
+        34: 'lock',
+        35: 'picklock',
+        36: 'steal',
+        37: 'flee',
+        38: 'cast',
+        39: 'study',
+        40: 'readscroll',
+        41: 'list',
+        42: 'buy',
+        43: 'sell',
+        44: 'value',
+        45: 'backstab',
+        46: 'train',
+        47: 'give',
+        48: 'repair',
+        49: 'prt_time',
+        50: 'circle',
+        51: 'bash',
+        52: 'savegame',
+        58: 'drink',
+        60: 'zap',
+        62: 'turn',
+        63: 'bribe',
+        64: 'haste',
+        65: 'pray',
+        66: 'prepare',
+        67: 'use',
+        70: 'sneak',
+        81: 'bard_song2',
+        82: 'meditate',
+        83: 'touch_of_death',
+        90: 'hstance',
+        91: 'spells',
+        97: 'skills',
+        242: 'hd_report'}
+    declared_safe = {int(n) for n in re.findall(r"case (\d+):", (HERE / "native_spy.c").read_text().split("static int gameplay",1)[1].split("default:",1)[0])}
+    if declared_safe != set(safe_handlers): raise ValueError("Spy gameplay handler review mismatch")
+    registrations = re.findall(r'\{\s*"(?:[^"\\]|\\.)*"\s*,\s*(-?\d+)\s*,\s*(\w+)\s*\}', texts["global.c"])
+    seen = {(int(number), fn) for number, fn in registrations if int(number) in safe_handlers}
+    if seen != set(safe_handlers.items()): raise ValueError("Spy gameplay command mappings changed")
+    texts["global.c"] = once(texts["global.c"], '{ "*spy", 122, dm_spy },', '{ "*spy", 122, dm_spy },\n    { "spy", 122, dm_spy },', "spy alias")
+    helptext = texts["hollowdeep_help.c"]
+    helptext = once(helptext, 'if (number == 94)', 'if (number == 122) return hd_staff_rank(hd_staff_role(player)) >= hd_staff_rank(HD_ROLE_ADMIN);\n    if (number == 94)', 'role-scoped legacy alias')
+    helptext = once(helptext, 'snprintf(file, sizeof(file), "help.%d", number);', 'if (number == 122) { print(player->fd, "spy <name> | spy status | spy off: Admin/Owner only; notified, audited, 10-minute gameplay observation. Private content excluded.\\n"); return 0; }\n        snprintf(file, sizeof(file), "help.%d", number);', 'regular spy help')
+    helptext = once(helptext, 'snprintf(file,sizeof file,"help.%d",cmdlist[i].cmdno);', 'if (cmdlist[i].cmdno == 122) { print(player->fd,"*spy <name> | *spy status | *spy off: Admin/Owner only; notified, audited, 10-minute gameplay observation. Private content excluded.\\n"); return 0; }\n                snprintf(file,sizeof file,"help.%d",cmdlist[i].cmdno);', 'DM spy help')
+    helptext = once(helptext, 'if (hd_staff_can_read_game_log(player)) print', 'if (rank >= 2) print(player->fd,"spy <name> | spy status | spy off (*spy alias; gameplay only)\\n");\n    if (hd_staff_can_read_game_log(player)) print', 'DM command list')
+    helptext, count = re.subn(r"(?m)^(        )if \(cmdlist\[i\]\.cmdno == HD_LOG_COMMAND", r"\1if (cmdlist[i].cmdno == 122 && !hd_native_command_allowed(player,122)) continue;\n\1if (cmdlist[i].cmdno == HD_LOG_COMMAND", helptext)
+    if count != 2: raise ValueError("Unexpected spy help catalog anchors")
+    texts["hollowdeep_help.c"] = helptext
     social = "int hparty(creature *player, cmd *command)\n{\n    return party_view(player, command, 1);\n}"
     texts["hollowdeep_social.c"] = once(texts["hollowdeep_social.c"], social,
         social.replace("    return party_view", "    if (hd_finder_native_command(player, command)) return 0;\n    return party_view"),
@@ -124,13 +227,13 @@ def transform(sources):
     makefile = texts["Makefile"]
     if not re.search(r"^OBJECTS\s*=.*\bhollowdeep_social\.o\b", makefile, flags=re.MULTILINE):
         raise ValueError("Unexpected native Makefile object registration")
-    makefile, count = re.subn(r"^(OBJECTS\s*=.*)$", r"\1 finder.o adapter.o native_bridge.o", makefile, flags=re.MULTILINE)
+    makefile, count = re.subn(r"^(OBJECTS\s*=.*)$", r"\1 finder.o adapter.o native_bridge.o native_spy.o", makefile, flags=re.MULTILINE)
     if count != 1:
         raise ValueError("Unexpected Makefile object line count")
-    makefile += "\n# Party Finder staging dependencies\nfinder.o adapter.o native_bridge.o: finder.h adapter.h native_bridge.h\n"
+    makefile += "\n# Party Finder staging dependencies\nfinder.o adapter.o native_bridge.o native_spy.o: finder.h adapter.h native_bridge.h native_spy.h\n"
     for file in NATIVE:
         if file.endswith(".c"):
-            makefile += f"{file[:-2]}.o: native_bridge.h\n"
+            makefile += f"{file[:-2]}.o: native_bridge.h native_spy.h\n"
     texts["Makefile"] = makefile
     result = dict(sources)
     result.update({name: content.encode("latin-1") for name, content in texts.items()})

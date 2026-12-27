@@ -14,3 +14,6 @@ trap 'rm -rf "$tmp"' EXIT HUP INT TERM
   -Wl,--gc-sections -o "$tmp/test-staff"
 mkdir "$tmp/world"
 (cd "$tmp/world" && "$tmp/test-staff")
+"${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror ${CFLAGS:-} -DHOLLOWDEEP_SPY_TEST_TIME -I "$src" \
+  "$src/native_spy.c" test_native_spy.c -o "$tmp/test-spy"
+"$tmp/test-spy"
