@@ -106,8 +106,50 @@ class StageTests(unittest.TestCase):
         self.assertIn(b'#include "native_huntguide.inc"', result["hollowdeep_help.c"])
         self.assertEqual(result["native_huntguide_data.inc"], render().encode())
         self.assertEqual(CATALOG.read_text(), render())
+    def test_spy_ignores_unrelated_registry(self):
+        changed = dict(self.raw)
+        # An independent registry may reuse a command ID without dispatching
+        # interpreter commands through that number.
+        extra = b'\nstruct { char *name; int id; int (*fn)(); } other_registry[] = { {"other", 1, unrelated_handler} };\n'
+        changed["global.c"] += extra
+        result = transform(changed)
+        self.assertTrue(result["global.c"].endswith(extra))
+    def test_spy_rejects_unparsed_command_table_entry(self):
+        self.reject("global.c", b'{ "north", 1, move },',
+                    b'{ "north", 1, (alternate_handler) },')
+    def test_spy_rejects_missing_or_duplicate_command_table(self):
+        self.reject("global.c", b'} cmdlist[] = {', b'} other_commands[] = {')
+        changed = dict(self.raw)
+        changed["global.c"] += b'\nstruct dummy cmdlist[] = { {"north", 1, move}\n};\n'
+        with self.assertRaisesRegex(ValueError, "Expected one native command table"):
+            transform(changed)
     def test_spy_changed_gameplay_handler(self):
         self.reject("global.c", b'"inventory", 6, inventory', b'"inventory", 6, psend')
+    def test_reviewed_player_store_chain(self):
+        changed = dict(self.raw)
+        old = b'#include "mstruct.h"'
+        shim = b'#include "hd_player_store.h"'
+        changed["command1.c"] = changed["command1.c"].replace(old, shim, 1)
+        changed["hd_player_store.h"] = old + b"\n"
+        result = transform(changed)
+        self.assertIn(shim + b'\n#include "native_bridge.h"', result["command1.c"])
+        changed["hd_player_store.h"] = b"/* missing declarations */\n"
+        with self.assertRaises(ValueError):
+            transform(changed)
+    def test_reviewed_housing_legacy_forwarding(self):
+        changed = dict(self.raw)
+        old = b'\t\t\tif(Spy[i] > -1) {'
+        protected = (b'\t\t\tif(Spy[i] > -1\n#ifdef HD_HOME_NATIVE\n'
+                     b'\t\t\t\t&& (!Ply[i].ply || !hd_home_is_room(Ply[i].ply->rom_num))\n'
+                     b'#endif\n\t\t\t) {')
+        self.assertIn(old, changed["io.c"])
+        # Scope the substitution to the raw-input block, not teardown.
+        changed["io.c"] = changed["io.c"].replace(old, protected, 1)
+        result = transform(changed)
+        self.assertNotIn(b'scwrite(Spy[', result["io.c"])
+        changed["io.c"] = changed["io.c"].replace(b'!hd_home_is_room(Ply[i].ply->rom_num)', b'1', 1)
+        with self.assertRaises(ValueError):
+            transform(changed)
     def test_unknown_legacy_spy_hook(self):
         changed = dict(self.raw)
         changed["magic3.c"] += b"\nvoid alternate(int fd) { Spy[fd] = 1; }\n"

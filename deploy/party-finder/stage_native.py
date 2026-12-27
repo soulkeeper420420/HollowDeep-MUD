@@ -34,8 +34,17 @@ def once(text, old, new, label):
         raise ValueError(f"{label}: expected one source anchor, found {text.count(old)}")
     return text.replace(old, new, 1)
 
-def include(text, label):
-    return once(text, '#include "mstruct.h"', '#include "mstruct.h"\n' + INCLUDE, label)
+def include(text, label, sources):
+    anchor = '#include "mstruct.h"'
+    # The existing player-store shim may supply the native structs in the
+    # login translation unit. Confirm its header chain, not merely its name.
+    if label == "command1.c" and text.count(anchor) == 0:
+        shim = '#include "hd_player_store.h"'
+        header = sources.get("hd_player_store.h", b"").decode("latin-1")
+        if header.count(anchor) != 1 or text.count(shim) != 1:
+            raise ValueError("Unreviewed native player-store declaration chain")
+        anchor = shim
+    return once(text, anchor, anchor + "\n" + INCLUDE, label)
 
 def after_line(text, literal, addition, expected, label):
     pattern = rf"^(?P<indent>[ \t]*){re.escape(literal)}[ \t]*$"
@@ -62,6 +71,19 @@ COMPARE_HANDLERS = {
     "misc.c": "23dafb30c5b0fa46847af6356cc8b0de822f9fdd325893a94bc908e80caacf7f",
 }
 
+def command_registrations(text):
+    """Read only the actual native interpreter table, not spell registries."""
+    tables = re.findall(r"(?ms)\bcmdlist[ \t]*\[[ \t]*\][ \t]*=[ \t]*\{(.*?)^[ \t]*\};", text)
+    if len(tables) != 1:
+        raise ValueError("Expected one native command table")
+    table = tables[0]
+    entry = r'\{\s*"(?:[^"\\]|\\.)*"\s*,\s*(-?\d+)\s*,\s*(\w+)\s*\}'
+    # Refuse unreviewed initializer shapes instead of dropping entries with
+    # a macro, cast, expression, or another unexpected dispatch form.
+    if re.sub(r"[\s,]", "", re.sub(entry, "", table)):
+        raise ValueError("Unexpected native command table initializer")
+    return re.findall(entry, table)
+
 def transform(sources):
     check_huntguide_catalog()
     for name, digest in COMPARE_HANDLERS.items():
@@ -77,7 +99,7 @@ def transform(sources):
     texts = {name: sources[name].decode("latin-1") for name in NATIVE}
     for name in NATIVE:
         if name != "Makefile":
-            texts[name] = include(texts[name], name)
+            texts[name] = include(texts[name], name, sources)
     texts["command1.c"] = after_line(texts["command1.c"],
         "hd_game_log_event(Ply[fd].ply, HD_GAME_JOIN);",
         "hd_finder_native_login(fd); hd_spy_login(fd);", 2, "authenticated login and character creation")
@@ -135,7 +157,23 @@ def transform(sources):
     io, count = re.subn(pattern, "\n", io, flags=re.S)
     if count != 2: raise ValueError("Unexpected legacy socket spy hooks")
     raw_input = '\t\t\tif(Spy[i] > -1) {\n\t\t\t\tscwrite(Spy[i], buf, strlen(buf));\n\t\t\t\tscwrite(Spy[i], "\\n\\r", 2);\n\t\t\t}\n'
-    io = once(io, raw_input, "", "legacy raw input forwarding")
+    # A housing-enabled predecessor may already exclude home rooms from
+    # raw forwarding. The new observer has its own unconditional housing
+    # exclusion, so remove only this exact reviewed legacy branch too.
+    if io.count(raw_input) == 1:
+        io = once(io, raw_input, "", "legacy raw input forwarding")
+    else:
+        protected = (r"(?m)^[ \t]*if\(Spy\[i\] > -1[ \t]*\n"
+                     r"[ \t]*#ifdef HD_HOME_NATIVE[ \t]*\n"
+                     r"[ \t]*&& \(!Ply\[i\]\.ply \|\| !hd_home_is_room\(Ply\[i\]\.ply->rom_num\)\)[ \t]*\n"
+                     r"[ \t]*#endif[ \t]*\n"
+                     r"[ \t]*\) \{[ \t]*\n"
+                     r"[ \t]*scwrite\(Spy\[i\], buf, strlen\(buf\)\);[ \t]*\n"
+                     r'[ \t]*scwrite\(Spy\[i\], "\\n\\r", 2\);[ \t]*\n'
+                     r"[ \t]*\}[ \t]*\n")
+        io, count = re.subn(protected, "", io)
+        if count != 1:
+            raise ValueError("Unexpected housing-protected legacy input forwarding")
     io = once(io, "\tPly[fd].io->otail = otail;\n}", "\tPly[fd].io->otail = otail;\n    hd_spy_output(fd, msg);\n}", "formatted gameplay output")
     # No residual delivery path. Existing legacy disconnected flags are cleared by
     # original teardown only; no new flags or persisted state are introduced.
@@ -208,7 +246,7 @@ def transform(sources):
         242: 'hd_report'}
     declared_safe = {int(n) for n in re.findall(r"case (\d+):", (HERE / "native_spy.c").read_text().split("static int gameplay",1)[1].split("default:",1)[0])}
     if declared_safe != set(safe_handlers): raise ValueError("Spy gameplay handler review mismatch")
-    registrations = re.findall(r'\{\s*"(?:[^"\\]|\\.)*"\s*,\s*(-?\d+)\s*,\s*(\w+)\s*\}', texts["global.c"])
+    registrations = command_registrations(texts["global.c"])
     seen = {(int(number), fn) for number, fn in registrations if int(number) in safe_handlers}
     if seen != set(safe_handlers.items()): raise ValueError("Spy gameplay command mappings changed")
     texts["global.c"] = once(texts["global.c"], '{ "*spy", 122, dm_spy },', '{ "*spy", 122, dm_spy },\n    { "spy", 122, dm_spy },', "spy alias")
@@ -221,8 +259,8 @@ def transform(sources):
         '#include "native_showid.inc"\n#include "native_compare.inc"\n\nstatic int valid_name(const char *name)', "ShowID identify adapter")
     helptext = texts["hollowdeep_help.c"]
     helptext = once(helptext, 'if (number == 94)', 'if (number == 122) return hd_staff_rank(hd_staff_role(player)) >= hd_staff_rank(HD_ROLE_ADMIN);\n    if (number == 94)', 'role-scoped legacy alias')
-    helptext = once(helptext, 'snprintf(file, sizeof(file), "help.%d", number);', 'if (number == 122) { print(player->fd, "spy <name> | spy status | spy off: Admin/Owner only; notified, audited, 10-minute gameplay observation. Private content excluded.\\n"); return 0; }\n        snprintf(file, sizeof(file), "help.%d", number);', 'regular spy help')
-    helptext = once(helptext, 'snprintf(file,sizeof file,"help.%d",cmdlist[i].cmdno);', 'if (cmdlist[i].cmdno == 122) { print(player->fd,"*spy <name> | *spy status | *spy off: Admin/Owner only; notified, audited, 10-minute gameplay observation. Private content excluded.\\n"); return 0; }\n                snprintf(file,sizeof file,"help.%d",cmdlist[i].cmdno);', 'DM spy help')
+    helptext = once(helptext, 'snprintf(file, sizeof(file), "help.%d", number);', 'if (number == 122) { print(player->fd, "spy <name> | spy status | spy off: Admin/Owner only; notified, audited, 10-minute gameplay observation. Private rooms and content excluded.\\n"); return 0; }\n        snprintf(file, sizeof(file), "help.%d", number);', 'regular spy help')
+    helptext = once(helptext, 'snprintf(file,sizeof file,"help.%d",cmdlist[i].cmdno);', 'if (cmdlist[i].cmdno == 122) { print(player->fd,"*spy <name> | *spy status | *spy off: Admin/Owner only; notified, audited, 10-minute gameplay observation. Private rooms and content excluded.\\n"); return 0; }\n                snprintf(file,sizeof file,"help.%d",cmdlist[i].cmdno);', 'DM spy help')
     helptext = once(helptext, 'if (hd_staff_can_read_game_log(player)) print', 'if (rank >= 2) print(player->fd,"spy <name> | spy status | spy off (*spy alias; gameplay only)\\n");\n    if (hd_staff_can_read_game_log(player)) print', 'DM command list')
     helptext, count = re.subn(r"(?m)^(        )if \(cmdlist\[i\]\.cmdno == HD_LOG_COMMAND", r"\1if (cmdlist[i].cmdno == 122 && !hd_native_command_allowed(player,122)) continue;\n\1if (cmdlist[i].cmdno == HD_LOG_COMMAND", helptext)
     if count != 2: raise ValueError("Unexpected spy help catalog anchors")

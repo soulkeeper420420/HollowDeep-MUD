@@ -2,13 +2,15 @@
 #include "mstruct.h"
 #include "native_spy.h"
 #include "hollowdeep_staff.h"
+#include "hollowdeep_home.h"
+#include "hollowdeep_social.h"
 #include <stdio.h>
 #include <stdarg.h>
 #include <string.h>
 #include <time.h>
 int Tablesize=PMAX;
 struct { creature *ply; iobuf *io; extra *extr; } Ply[PMAX];
-static creature p[4]; static iobuf io[4]; static extra ext[4]; static room r;
+static creature p[4]; static iobuf io[4]; static extra ext[4]; static room r[4];
 static int roles[4], audit_ok=1, audit_starts, audit_stops;
 static time_t fake_time=10;
 static char out[4][8192]; static unsigned checks;
@@ -36,7 +38,7 @@ void print(int fd,const char *fmt,...) {
 }
 static void attach(int fd,const char *name,int role) {
     memset(&p[fd],0,sizeof p[fd]); memset(&io[fd],0,sizeof io[fd]);
-    strcpy(p[fd].name,name); p[fd].fd=fd; p[fd].type=PLAYER; p[fd].parent_rom=&r;
+    strcpy(p[fd].name,name); p[fd].fd=fd; p[fd].type=PLAYER; p[fd].rom_num=100+fd; r[fd].rom_num=100+fd; p[fd].parent_rom=&r[fd];
     Ply[fd].ply=&p[fd]; Ply[fd].io=&io[fd]; Ply[fd].extr=&ext[fd]; io[fd].intrpt=2; io[fd].fn=command; io[fd].fnparam=1;
     roles[fd]=role; hd_spy_login(fd);
 }
@@ -71,5 +73,30 @@ int main(void) {
     run(0,"Hero"); reset(); hd_spy_logout(1); attach(1,"Newhero",HD_ROLE_PLAYER); dispatch(1,2,"look","look","RECONNECT_CANARY"); CHECK(!has(0,"RECONNECT_CANARY") && has(0,"ended"));
     run(0,"Newhero"); reset(); hd_spy_logout(0); attach(0,"Newadmin",HD_ROLE_ADMIN); dispatch(1,2,"look","look","WATCHER_REUSE"); CHECK(!has(0,"WATCHER_REUSE") && has(1,"ended"));
     run(0,"Newhero"); reset(); fake_time+=600; hd_spy_tick(); dispatch(1,2,"look","look","EXPIRED_CANARY"); CHECK(!has(0,"EXPIRED_CANARY") && has(0,"ended"));
+    /* Private rooms must be excluded before command, view or combat capture.
+     * A split old/new room number is still protected; leaving never resumes. */
+    reset(); p[1].rom_num=HD_HOME_FIRST_ROOM; run(0,"Newhero"); CHECK(has(0,"eligible online") && !has(1,"started"));
+    p[1].rom_num=101; r[1].rom_num=HD_HOME_FIRST_ROOM; reset(); run(0,"Newhero"); CHECK(has(0,"eligible online"));
+    r[1].rom_num=101; run(0,"Newhero"); CHECK(has(1,"started")); reset();
+    { cmd c={0}; strcpy(c.fullstr,"north"); hd_spy_begin(1,1,"north",&c); p[1].rom_num=HD_HOME_FIRST_ROOM; print(1,"HOME_VIEW_CANARY"); hd_spy_end(); }
+    CHECK(!has(0,"HOME_VIEW_CANARY") && has(0,"ended") && has(1,"ended"));
+    reset(); dispatch(1,2,"look","look HOME_COMMAND_CANARY","HOME_VIEW_CANARY"); CHECK(!has(0,"CANARY"));
+    reset(); hd_spy_combat_begin(); print(1,"HOME_COMBAT_CANARY"); hd_spy_end(); CHECK(!has(0,"CANARY"));
+    p[1].rom_num=101; reset(); dispatch(1,2,"look","look","AFTER_HOME_CANARY"); CHECK(!has(0,"CANARY"));
+    run(0,"Newhero"); reset(); p[2].rom_num=HD_HOME_FIRST_ROOM;
+    { cmd c={0}; strcpy(c.fullstr,"look"); hd_spy_begin(2,2,"look",&c); print(1,"PRIVATE_ORIGIN_CANARY"); hd_spy_end(); }
+    CHECK(!has(0,"CANARY")); p[2].rom_num=102;
+    reset(); r[1].rom_num=HD_HOME_FIRST_ROOM; hd_spy_combat_begin(); print(1,"PRIVATE_ROOM_OBJECT_CANARY"); hd_spy_end(); CHECK(!has(0,"CANARY") && has(0,"ended")); r[1].rom_num=101;
+    run(0,"Newhero"); reset(); p[0].rom_num=HD_HOME_FIRST_ROOM; hd_spy_tick(); CHECK(has(1,"ended")); p[0].rom_num=100;
+    /* Link the actual clan-hall and personal-home room classifiers, not mocks. */
+    CHECK(hd_home_is_room(HD_HOME_FIRST_ROOM) && !hd_home_is_room(101));
+    CHECK(hd_home_is_room(HD_CLAN_HALL_FIRST) && hd_home_is_room(HD_CLAN_HALL_END-1) &&
+          !hd_home_is_room(HD_CLAN_HALL_END));
+    reset(); p[1].rom_num=HD_CLAN_HALL_FIRST; run(0,"Newhero");
+    CHECK(has(0,"eligible online") && !has(1,"started"));
+    p[1].rom_num=101; run(0,"Newhero"); reset();
+    { cmd c={0}; strcpy(c.fullstr,"north"); hd_spy_begin(1,1,"north",&c);
+      r[1].rom_num=HD_CLAN_HALL_FIRST; print(1,"CLAN_HALL_VIEW_CANARY"); hd_spy_end(); }
+    CHECK(!has(0,"CLAN_HALL_VIEW_CANARY") && has(0,"ended")); r[1].rom_num=101;
     printf("Native staff spy: %u checks passed\n",checks); return 0;
 }
