@@ -29,6 +29,10 @@ int hd_provision_advance(hd_provision_state *s,unsigned online_seconds) {
     n=*s;spend(&n.food,&n.food_empty,online_seconds);spend(&n.water,&n.water_empty,online_seconds);
     ++n.revision;*s=n;return 1;
 }
+int hd_provision_pack(hd_provision_state *s) {
+    if(!hd_provision_valid(s)||s->revision==UINT64_MAX)return 0;
+    ++s->revision;return 1;
+}
 int hd_provision_consume(hd_provision_state *s,enum hd_provision_kind kind,unsigned amount) {
     hd_provision_state n;
     if(!hd_provision_valid(s)||s->revision==UINT64_MAX||!amount)return 0;
@@ -61,6 +65,24 @@ unsigned hd_provision_damage(const hd_provision_state *s,unsigned max_hp,unsigne
     minutes=online_seconds/60U;if(!minutes)return 0;
     per=max_hp/50U+(max_hp%50U!=0);
     return per>max_hp/minutes?max_hp:per*minutes;
+}
+unsigned hd_provision_tick_damage(const hd_provision_state *s,unsigned max_hp,unsigned online_seconds) {
+    unsigned food_wait,water_wait,wait,critical_seconds;
+    hd_provision_state critical;
+    if(!hd_provision_valid(s)||!max_hp||online_seconds>HD_PROVISION_TICK_MAX)return 0;
+    food_wait=s->food+HD_PROVISION_GRACE-s->food_empty;
+    water_wait=s->water+HD_PROVISION_GRACE-s->water_empty;
+    wait=food_wait<water_wait?food_wait:water_wait;
+    if(online_seconds<=wait)return 0;
+    critical_seconds=online_seconds-wait;
+    critical=*s;
+    if(wait&&!hd_provision_advance(&critical,wait))return 0;
+    return hd_provision_damage(&critical,max_hp,critical_seconds);
+}
+unsigned hd_provision_scale_regen(unsigned amount,unsigned percent) {
+    if(percent==100U)return amount;
+    if(percent==50U)return amount/2U+(amount%2U!=0);
+    return 0;
 }
 static int hex(char c){return c>='0'&&c<='9'?c-'0':c>='a'&&c<='f'?c-'a'+10:-1;}
 static uint64_t get(const char *s,unsigned n){uint64_t x=0;unsigned i;for(i=0;i<n;++i)x=x*16U+(unsigned)hex(s[i]);return x;}
