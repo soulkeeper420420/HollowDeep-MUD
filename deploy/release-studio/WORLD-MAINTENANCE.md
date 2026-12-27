@@ -207,3 +207,31 @@ from `deploy/release-studio`. The tests use only synthetic room bytes and
 simulated service state. The HTTP controller tests also cover role, CSRF,
 offline, expiry, checksum mismatch, target tamper, linked/writable offers,
 exclusive requests, and separate rollback request.
+
+## Read-only Room 1005 commissioning preflight
+
+`world_room_preflight.inspect` joins the protected exact-room review, fixed
+root-owned offer, matching unexpired Admin request, observed original room
+bytes and the reviewed host-readiness checks into a single **read-only**
+operator-side observation. Unlike the website request, the result also
+requires before/candidate loader and display proof, the reviewed running
+engine, current ID catalog, native ownership and unchanged exact baseline.
+The offer and request are reread after the host observation, and the original
+room identity and bytes must still match. An occupied or nonterminal native
+connection is reported without stopping the realm. A missing, expired,
+modified or unverified prerequisite fails before any native action.
+
+The library supplies no CLI, daemon, installer, web endpoint, permit creation,
+fence, restart, rollback or filesystem write. Production defaults fix the
+existing world, offer and request paths and separate operator, web and native
+identities; isolated tests explicitly inject synthetic observations. The
+trusted operator must supply the reviewed private directory, UID/GID/mode and
+fresh ID-only catalog/layout from independently verified host configuration.
+The report is not an approval or a guarantee of future emptiness, and is not
+a replacement for writer quiescence or the independently authorized permit
+and repeated checks under the native update lock and ingress fence.
+
+Run `python3 -B -m unittest test_world_room_preflight` locally with synthetic
+fixtures. It covers occupied/half-open connections, exact baseline mismatch,
+replacement of an identical file, changed request, stale proof/offer,
+unprotected offer, inconsistent host evidence and no permit or write.
