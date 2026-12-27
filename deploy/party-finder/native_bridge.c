@@ -5,6 +5,7 @@
 #include "adapter.h"
 #include <time.h>
 #include <string.h>
+#include <stdio.h>
 
 static struct hd_finder_adapter finder;
 static int initialized;
@@ -49,6 +50,8 @@ static int read_slot(void *ctx, unsigned int slot, const char *name, unsigned in
     return 1;
 }
 
+#include "native_ready.inc"
+
 static void init_once(void)
 {
     if (!initialized) {
@@ -62,6 +65,7 @@ void hd_finder_native_login(int fd)
     creature *p;
     init_once();
     if (!valid_slot(fd)) return;
+    ready_withdraw(fd);
     hd_finder_adapter_logout(&finder, (unsigned int)fd);
     if ((p = authenticated(fd)))
         (void)hd_finder_adapter_login(&finder, (unsigned int)fd, p->name, sizeof(p->name));
@@ -71,14 +75,18 @@ void hd_finder_native_logout(int fd)
 {
     /* Teardown must retire the registered generation even if Tablesize or
      * the native identity changed or the connection just became invalid. */
-    if (initialized && fd >= 0 && fd < (int)HD_FINDER_SESSIONS)
+    if (initialized && fd >= 0 && fd < (int)HD_FINDER_SESSIONS) {
+        ready_withdraw(fd);
         hd_finder_adapter_logout(&finder, (unsigned int)fd);
+    }
 }
 
 void hd_finder_native_withdraw(creature *p)
 {
-    if (initialized && p && authenticated(p->fd) == p)
+    if (initialized && p && authenticated(p->fd) == p) {
+        ready_withdraw(p->fd);
         hd_finder_adapter_withdraw(&finder, (unsigned int)p->fd);
+    }
 }
 
 /* Successful mute or role changes may refer to an offline or hidden name.
@@ -88,14 +96,17 @@ void hd_finder_native_withdraw_name(const char *name)
     unsigned int i;
     if (!initialized || !name || !*name) return;
     for (i = 0; i < HD_FINDER_SESSIONS; ++i)
-        if (finder.slots[i].generation && !strcmp(finder.slots[i].name, name))
+        if (finder.slots[i].generation && !strcmp(finder.slots[i].name, name)) {
+            ready_withdraw((int)i);
             hd_finder_adapter_withdraw(&finder, i);
+        }
 }
 
 void hd_finder_native_observe(void)
 {
     unsigned int i, slot;
     if (!initialized) return;
+    ready_observe();
     for (i = 0; i < HD_FINDER_CAPACITY; ++i) {
         const struct hd_finder_offer *offer = &finder.board.offers[i];
         creature *p = NULL;
@@ -125,6 +136,7 @@ int hd_finder_native_command(creature *p, cmd *command)
     struct timespec clock;
     if (!p || !command || authenticated(p->fd) != p) return 0;
     init_once();
+    if (ready_command(p, command->fullstr, sizeof(command->fullstr))) return 1;
     fd = p->fd;
     slot = (unsigned int)fd;
     /* No wall-clock fallback: deny finder commands, while preserving ordinary

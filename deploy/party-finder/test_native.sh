@@ -5,7 +5,7 @@ src=$(cd "$1" && pwd)
 cd "$(dirname "$0")"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
-"${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror ${CFLAGS:-} -I "$src" \
+"${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror ${CFLAGS:-} -DHOLLOWDEEP_READY_TEST_TIME -I "$src" \
   "$src/native_bridge.c" "$src/finder.c" "$src/adapter.c" test_native_bridge.c -o "$tmp/test-native"
 "$tmp/test-native"
 # Verify the real transformed staff-loader behavior with no production data.

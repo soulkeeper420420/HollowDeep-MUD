@@ -14,7 +14,7 @@ import tempfile
 import shutil
 
 HERE = Path(__file__).resolve().parent
-SUPPORT = ("finder.c", "finder.h", "adapter.c", "adapter.h", "native_bridge.c", "native_bridge.h", "native_spy.c", "native_spy.h")
+SUPPORT = ("finder.c", "finder.h", "adapter.c", "adapter.h", "native_bridge.c", "native_bridge.h", "native_ready.inc", "native_spy.c", "native_spy.h")
 NATIVE = ("command1.c", "io.c", "creature.c", "dm1.c", "dm2.c", "dm4.c", "magic3.c",
           "hollowdeep_social.c", "hollowdeep_staff.c", "hollowdeep_help.c", "global.c", "update.c", "Makefile")
 INCLUDE = '#include "native_bridge.h"\n#include "native_spy.h"'
@@ -194,6 +194,9 @@ def transform(sources):
     helptext = once(helptext, 'if (hd_staff_can_read_game_log(player)) print', 'if (rank >= 2) print(player->fd,"spy <name> | spy status | spy off (*spy alias; gameplay only)\\n");\n    if (hd_staff_can_read_game_log(player)) print', 'DM command list')
     helptext, count = re.subn(r"(?m)^(        )if \(cmdlist\[i\]\.cmdno == HD_LOG_COMMAND", r"\1if (cmdlist[i].cmdno == 122 && !hd_native_command_allowed(player,122)) continue;\n\1if (cmdlist[i].cmdno == HD_LOG_COMMAND", helptext)
     if count != 2: raise ValueError("Unexpected spy help catalog anchors")
+    helptext = once(helptext, 'snprintf(file, sizeof(file), "help.%d", number);',
+        'if (number == 241) print(player->fd, "Ready checks: hparty readycheck | ready | notready | readystatus | readycancel. Same-room party of 2-8; expires in 60 seconds.\\n");\n        snprintf(file, sizeof(file), "help.%d", number);',
+        "party ready help")
     texts["hollowdeep_help.c"] = helptext
     social = "int hparty(creature *player, cmd *command)\n{\n    return party_view(player, command, 1);\n}"
     texts["hollowdeep_social.c"] = once(texts["hollowdeep_social.c"], social,
@@ -230,7 +233,7 @@ def transform(sources):
     makefile, count = re.subn(r"^(OBJECTS\s*=.*)$", r"\1 finder.o adapter.o native_bridge.o native_spy.o", makefile, flags=re.MULTILINE)
     if count != 1:
         raise ValueError("Unexpected Makefile object line count")
-    makefile += "\n# Party Finder staging dependencies\nfinder.o adapter.o native_bridge.o native_spy.o: finder.h adapter.h native_bridge.h native_spy.h\n"
+    makefile += "\n# Party Finder staging dependencies\nfinder.o adapter.o native_bridge.o native_spy.o: finder.h adapter.h native_bridge.h native_ready.inc native_spy.h\n"
     for file in NATIVE:
         if file.endswith(".c"):
             makefile += f"{file[:-2]}.o: native_bridge.h native_spy.h\n"
