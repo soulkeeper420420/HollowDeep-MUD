@@ -69,6 +69,18 @@ def run(args):
                 peer = create("Finderpeer", passwords[1])
                 scout = create("Finderscout", passwords[2])
                 owner = create("Realmkeeper", passwords[3], runtime.PLAIN_PROMPT)
+                initial = hero.command("cooldowns", ("YOUR NATIVE COOLDOWNS", "search:", "Timer clear does not mean usable"))
+                if "haste:" in initial or "meditate:" in initial or "peek:" in initial:
+                    raise RuntimeError("Cooldowns exposed another class's skill timers")
+                hero.command("search", ())
+                waiting = hero.command("skills cooldowns", "YOUR NATIVE COOLDOWNS")
+                match = re.search(r"search: ([1-7]) seconds remaining", waiting)
+                if not match:
+                    raise RuntimeError(f"Search did not expose its actual live cooldown: {waiting!r}")
+                peer.command("cooldowns", "search: timer clear")
+                hero.command("cooldowns Finderpeer", "Usage: cooldowns")
+                hero.command("help cooldowns", "view your native timer gates", paginate=True)
+                print("PASS: own native search countdown, class filtering, alias, privacy, and help", flush=True)
                 hero.command("hparty", "Party: Solo")
                 hero.command("hparty finder", "Your listing lasts 15 minutes")
                 peer.command("hparty find", "No active listings match.")

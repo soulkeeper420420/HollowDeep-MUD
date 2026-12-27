@@ -14,7 +14,7 @@ import tempfile
 import shutil
 
 HERE = Path(__file__).resolve().parent
-SUPPORT = ("finder.c", "finder.h", "adapter.c", "adapter.h", "native_bridge.c", "native_bridge.h", "native_ready.inc", "native_event.inc", "native_showid.inc", "native_spy.c", "native_spy.h")
+SUPPORT = ("finder.c", "finder.h", "adapter.c", "adapter.h", "native_bridge.c", "native_bridge.h", "native_ready.inc", "native_event.inc", "native_showid.inc", "native_cooldowns.inc", "native_spy.c", "native_spy.h")
 NATIVE = ("command1.c", "io.c", "creature.c", "dm1.c", "dm2.c", "dm4.c", "magic3.c",
           "hollowdeep_social.c", "hollowdeep_staff.c", "hollowdeep_game.c", "hollowdeep_help.c", "global.c", "update.c", "Makefile")
 INCLUDE = '#include "native_bridge.h"\n#include "native_spy.h"'
@@ -44,7 +44,21 @@ def after_line(text, literal, addition, expected, label):
         raise ValueError(f"{label}: expected {expected} source anchors, found {count}")
     return new
 
+# Exact public handler review. Private timer variants require a fresh audit.
+COOLDOWN_HANDLERS = {
+    "command4.c": "1c2934dc2f39aec1382973ea9fd468c2a69d41c85b57f5c2ce4d0f9a88567622",
+    "command5.c": "f96d28cfa3e00acbc1042f387ae634afcb31fe3dd033a65b159c24b59d6d6752",
+    "command6.c": "efd4ac67e8f5417dcd49eadeabd1015d5f7d9f48a8122d364a78f317e221159a",
+    "command9.c": "749ab0a4ffbe5d8668a2680366d97d73d459c442648ea20c3a7a9bcb958291c7",
+    "command12.c": "062016482a2e5abfdd5b3ab89c0f4f2db179d5fe4546518cf371ed192581ab8f",
+    "magic1.c": "66796104eaf9922f2bd22a9e2df93a3dee92de72bc3a2f61cd3160dfdd504801",
+    "magic3.c": "a044f83e1d82fe5ebfc41b609c78d4a982062934822d3e00f9fa4aa9c044ca65",
+}
+
 def transform(sources):
+    for name, digest in COOLDOWN_HANDLERS.items():
+        if name not in sources or sha(sources[name]) != digest:
+            raise ValueError(f"Cooldown handler changed: {name}; review native gates")
     if missing := set(NATIVE) - set(sources):
         raise ValueError(f"Missing required source files: {sorted(missing)}")
     if any(name in sources for name in SUPPORT):
@@ -210,7 +224,18 @@ def transform(sources):
     helptext = once(helptext, 'snprintf(file, sizeof(file), "help.%d", number);',
         'if (number == 241) print(player->fd, "Event Board: hparty events | schedule <activity> <region> <5-60 minutes> | rsvp <host> | unrsvp | eventstatus | eventcancel.\\n");\n        snprintf(file, sizeof(file), "help.%d", number);',
         "Adventurer's Event Board help")
+    helptext = once(helptext, 'int skills(creature *player, cmd *command)',
+        '#include "native_cooldowns.inc"\n\nint skills(creature *player, cmd *command)', "cooldown renderer")
+    helptext = once(helptext, 'if (count != 1 && !all) { print(player->fd, "skills | skills all\\n"); return 0; }',
+        'if (count > 0 && !strncmp("cooldowns", token[0], strlen(token[0]))) { if (count != 1) { print(player->fd, "Usage: cooldowns (your own timers only)\\n"); return 0; } return hd_cooldown_view_at(player, time(NULL)); }\n    if (count == 2 && !strcmp(token[0], "skills") && !strcmp(token[1], "cooldowns")) return hd_cooldown_view_at(player, time(NULL));\n'
+        '    if (count != 1 && !all) { print(player->fd, "skills | skills all | skills cooldowns | cooldowns\\n"); return 0; }', "cooldown entry")
+    helptext = once(helptext, 'Known magic: spells. Full skill catalog: skills all.', 'Native cooldowns: cooldowns. Known magic: spells. Full skill catalog: skills all.', "skill discovery")
+    helptext = once(helptext, 'help policy | dmcommands | skills\\n', 'help policy | dmcommands | skills | cooldowns\\n', "help discovery")
+    helptext = once(helptext, 'snprintf(file, sizeof(file), "help.%d", number);',
+        'if (number == 97) print(player->fd, "cooldowns | skills cooldowns: view your native timer gates. No resets or readiness guarantees.\\n");\n        snprintf(file, sizeof(file), "help.%d", number);', "cooldown help")
     texts["hollowdeep_help.c"] = helptext
+    texts["global.c"] = once(texts["global.c"], '{ "skills", 97, skills },',
+        '{ "skills", 97, skills },\n    { "cooldowns", 97, skills },', "cooldown command registration")
     social = "int hparty(creature *player, cmd *command)\n{\n    return party_view(player, command, 1);\n}"
     texts["hollowdeep_social.c"] = once(texts["hollowdeep_social.c"], social,
         social.replace("    return party_view", "    if (hd_finder_native_command(player, command)) return 0;\n    return party_view"),
@@ -246,7 +271,7 @@ def transform(sources):
     makefile, count = re.subn(r"^(OBJECTS\s*=.*)$", r"\1 finder.o adapter.o native_bridge.o native_spy.o", makefile, flags=re.MULTILINE)
     if count != 1:
         raise ValueError("Unexpected Makefile object line count")
-    makefile += "\n# Party Finder staging dependencies\nfinder.o adapter.o native_bridge.o native_spy.o: finder.h adapter.h native_bridge.h native_ready.inc native_event.inc native_spy.h\nhollowdeep_game.o: native_showid.inc\n"
+    makefile += "\n# Party Finder staging dependencies\nfinder.o adapter.o native_bridge.o native_spy.o: finder.h adapter.h native_bridge.h native_ready.inc native_event.inc native_spy.h\nhollowdeep_game.o: native_showid.inc\nhollowdeep_help.o: native_cooldowns.inc\n"
     for file in NATIVE:
         if file.endswith(".c"):
             makefile += f"{file[:-2]}.o: native_bridge.h native_spy.h\n"
