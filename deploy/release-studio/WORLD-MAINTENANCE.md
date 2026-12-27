@@ -384,3 +384,39 @@ authorized restore, verifies both backups, and covers wrong typed action,
 old versus fresh offer windows, missing/incomplete receipt, corrupted backup,
 changed current room, repeated rollback, receipt/request changes while stopped
 and occupied preflight. No production files or services are touched.
+
+## Private Room 1005 visible runtime probe
+
+`world_room_display_probe.RoomDisplayProbe` implements the content check
+required by the composed gate using a separately authorized, private,
+already-positioned inspection session. It derives the exact original and
+candidate long descriptions, room identity, original/candidate hashes, and
+named exit destinations from the already validated description-only pair.
+It checks a fresh `*rcheck here` response before and after a fresh `look`
+response. The numbered room must be 1005, the exit destinations must match,
+and the entire normalized long description between the room heading and
+visible exits must be correct. The approved sentence must be visible once
+for the candidate and absent for the original. Brief descriptions, duplicate
+headings, stale/combined frames, unrelated room identities, wrong exit
+mapping, unsupported controls or ambiguous display cannot prove success.
+
+The session factory and transport are not implemented or configured for the
+live host. They must be independently commissioned, use a genuinely private
+read-only inspection session already at the exact room, and provide one
+fresh, complete command-response frame at a time. The verifier only issues
+`*rcheck here` and `look`; it does not create a character, move a player,
+log in, save a player record, or accept commands or credentials from the
+web. The operator-created session must be closed and the separate socket
+drain check must pass even on a failed command or content check. A correct
+file hash is never a substitute for the visible response. No production
+runtime probe, service, firewall, or account change is commissioned by this
+library.
+
+Run `python3 -B -m unittest test_world_room_display_probe`. The tests use
+synthetic bounded native frames based on the documented renderer and exact
+room binary fixture. The composed coordinator test proves that a correct
+candidate file hash with a stale visible description compensates back to
+the verified original before reopening. This is not actual host or bridge
+gameplay evidence; the first live use still requires the approved exact
+binary, actual isolated native display replay, trusted transport, independent
+operator authorization and the empty fenced realm.
