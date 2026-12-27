@@ -52,6 +52,7 @@ static int read_slot(void *ctx, unsigned int slot, const char *name, unsigned in
 
 #include "native_ready.inc"
 #include "native_event.inc"
+#include "native_huntplan.inc"
 
 static void init_once(void)
 {
@@ -139,6 +140,7 @@ int hd_finder_native_command(creature *p, cmd *command)
     init_once();
     if (ready_command(p, command->fullstr, sizeof(command->fullstr))) return 1;
     if (event_command(p, command->fullstr, sizeof(command->fullstr))) return 1;
+    if (huntplan_command(p, command->fullstr, sizeof(command->fullstr))) return 1;
     fd = p->fd;
     slot = (unsigned int)fd;
     /* No wall-clock fallback: deny finder commands, while preserving ordinary

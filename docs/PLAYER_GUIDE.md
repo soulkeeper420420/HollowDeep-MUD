@@ -511,6 +511,21 @@ A saved level 5 character with no clan can buy a **Clan Deed for 100,000 gold** 
 
 Use `hclan rankings` for the current UTC month. Two clanmates who personally contribute enough damage to earn base XP together in the same party can score one point per monster, up to 20 per clan per UTC day. For those qualifying kills, first place adds 15% of base XP, second increases newly dropped monster gold by 10% of its base value, and third restores 3 HP to eligible clanmates. The rank before the kill determines the bonus.
 
+### Hunt together
+
+The staged `hparty huntplan` command (not live yet) shows the level range of
+your same-room party, the Oceancrest districts whose recommended bands cover
+every member's level, and reference encounters near your lowest member's
+level. Both the leader and party members can ask. For levels 9 and 10 the
+Hunting Trail is the common band; levels 10 and 11 share the Ruins. If no
+band fits the whole group, decide together whether to support the lower
+level. These are suggestions, not access rules, XP or safety guarantees.
+
+Gather your eligible living party of two to eight, then use
+`hparty huntplan`, `huntguide <district>` and `hparty readycheck`. A Finder
+listing or Event Board RSVP is not a party. Solo players can use
+`huntguide`. No party roster, readiness or reward changes when you view a plan.
+
 See `help hclan` and `help hparty` for details, or the [clan roadmap](CLANS_AND_FEATURES.md) for later features.
 
 ## Homes and private storage

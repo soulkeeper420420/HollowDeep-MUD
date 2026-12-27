@@ -106,6 +106,14 @@ class StageTests(unittest.TestCase):
         self.assertIn(b'#include "native_huntguide.inc"', result["hollowdeep_help.c"])
         self.assertEqual(result["native_huntguide_data.inc"], render().encode())
         self.assertEqual(CATALOG.read_text(), render())
+    def test_huntplan_shares_catalog_and_party_bridge(self):
+        result = transform(self.raw)
+        self.assertIn(b'#include "native_huntplan.inc"', result["native_bridge.c"])
+        self.assertIn(b'huntplan_command(p, command->fullstr', result["native_bridge.c"])
+        self.assertIn(b'#include "native_huntguide_catalog.h"', result["native_huntguide.inc"])
+        self.assertIn(b'#include "native_huntguide_catalog.h"', result["native_huntplan.inc"])
+        self.assertIn(b'hparty huntplan (same-room party level bands)', result["hollowdeep_help.c"])
+        self.assertIn(b'native_huntplan.inc', result["Makefile"])
     def test_firststeps_discovery_and_collision(self):
         result = transform(self.raw)
         self.assertIn(b'"firststeps", 265, hd_firststeps', result["global.c"])

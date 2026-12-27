@@ -138,6 +138,14 @@ def run(args):
                 hero.command("group", ("Party: Leader", "Finderpeer"))
                 peer.command("party", ("Party: Member", "Finderhero"))
                 hero.command("hparty", ("PARTY LEADER: Finderhero", "Finderpeer"))
+                hero.command("hparty huntplan", ("PARTY HUNT PLAN", "2 members | Levels 1-1", "Hunting Trail (L1-10)", "Dunes (L1-5)", "Wharf rat"))
+                peer.command("hparty huntplan", ("PARTY HUNT PLAN", "2 members | Levels 1-1"))
+                isolated_plan = scout.command("hparty huntplan", "Gather 2-8 eligible party members")
+                if "PARTY HUNT PLAN" in isolated_plan or "Levels 1-1" in isolated_plan:
+                    raise RuntimeError("Hunt plan reached an unrelated player")
+                hero.command("hparty huntplan Finderpeer", "your current party only")
+                hero.command("help hparty", "hparty huntplan", paginate=True)
+                print("PASS: native party hunt plan, follower access, outsider isolation and help", flush=True)
                 peer.command("hparty readycheck", "Only the party leader")
                 # Drain public room traffic (e.g. character login messages) before
                 # checking the outsider for ready-check-specific output.

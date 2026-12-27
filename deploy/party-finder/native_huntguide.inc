@@ -1,19 +1,7 @@
 /* Public offline route reference. Only inspect the requesting player's
  * current loaded room and its visible documented entrance; never load
  * another room, query spawn records, or move the character. */
-struct hd_guide_area {
-    const char *key, *label;
-    int entry;
-    const char *entry_name, *exit_name, *walk;
-    int first, low, high;
-};
-struct hd_guide_room {
-    int number, level, area;
-    const char *name, *mob;
-};
-#include "native_huntguide_data.inc"
-#define GUIDE_AREA_COUNT (sizeof GUIDE_AREAS / sizeof GUIDE_AREAS[0])
-#define GUIDE_ROOM_COUNT (sizeof GUIDE_ROOMS / sizeof GUIDE_ROOMS[0])
+#include "native_huntguide_catalog.h"
 
 static int hd_guide_here(const creature *p,int number,const char *name)
 {

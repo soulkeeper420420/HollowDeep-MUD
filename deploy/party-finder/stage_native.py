@@ -15,7 +15,7 @@ import shutil
 from huntguide_catalog import check as check_huntguide_catalog
 
 HERE = Path(__file__).resolve().parent
-SUPPORT = ("finder.c", "finder.h", "adapter.c", "adapter.h", "native_bridge.c", "native_bridge.h", "native_ready.inc", "native_event.inc", "native_showid.inc", "native_compare.inc", "native_cooldowns.inc", "native_huntguide.inc", "native_huntguide_data.inc", "native_firststeps.inc", "native_spy.c", "native_spy.h")
+SUPPORT = ("finder.c", "finder.h", "adapter.c", "adapter.h", "native_bridge.c", "native_bridge.h", "native_ready.inc", "native_event.inc", "native_showid.inc", "native_compare.inc", "native_cooldowns.inc", "native_huntguide.inc", "native_huntguide_data.inc", "native_huntguide_catalog.h", "native_huntplan.inc", "native_firststeps.inc", "native_spy.c", "native_spy.h")
 NATIVE = ("command1.c", "io.c", "creature.c", "dm1.c", "dm2.c", "dm4.c", "magic3.c",
           "hollowdeep_social.c", "hollowdeep_staff.c", "hollowdeep_game.c", "hollowdeep_help.c", "global.c", "update.c", "Makefile")
 INCLUDE = '#include "native_bridge.h"\n#include "native_spy.h"'
@@ -298,6 +298,8 @@ def transform(sources):
         'help policy | dmcommands | skills | cooldowns | huntguide | firststeps\\n', "firststeps discovery")
     helptext = once(helptext, 'snprintf(file, sizeof(file), "help.%d", number);',
         'if (number == 265) { print(player->fd, "firststeps [gear|combat|magic|progress|party]: personal beginner guidance. No automatic actions or rewards.\\n"); return 0; }\n        snprintf(file, sizeof(file), "help.%d", number);', "firststeps help")
+    helptext = once(helptext, 'snprintf(file, sizeof(file), "help.%d", number);',
+        'if (number == 241) print(player->fd, "Party hunt planner: hparty huntplan (same-room party level bands).\\n");\n        snprintf(file, sizeof(file), "help.%d", number);', "party hunt plan help")
     texts["hollowdeep_help.c"] = helptext
     texts["global.c"] = once(texts["global.c"], 'extern int hd_compare(creature *, cmd *);',
         'extern int hd_compare(creature *, cmd *);\nextern int hd_huntguide(creature *, cmd *);', "huntguide declaration")
@@ -344,7 +346,7 @@ def transform(sources):
     makefile, count = re.subn(r"^(OBJECTS\s*=.*)$", r"\1 finder.o adapter.o native_bridge.o native_spy.o", makefile, flags=re.MULTILINE)
     if count != 1:
         raise ValueError("Unexpected Makefile object line count")
-    makefile += "\n# Party Finder staging dependencies\nfinder.o adapter.o native_bridge.o native_spy.o: finder.h adapter.h native_bridge.h native_ready.inc native_event.inc native_spy.h\nhollowdeep_game.o: native_showid.inc native_compare.inc\nhollowdeep_help.o: native_cooldowns.inc native_huntguide.inc native_huntguide_data.inc native_firststeps.inc\n"
+    makefile += "\n# Party Finder staging dependencies\nfinder.o adapter.o native_bridge.o native_spy.o: finder.h adapter.h native_bridge.h native_ready.inc native_event.inc native_huntplan.inc native_huntguide_catalog.h native_huntguide_data.inc native_spy.h\nhollowdeep_game.o: native_showid.inc native_compare.inc\nhollowdeep_help.o: native_cooldowns.inc native_huntguide.inc native_huntguide_catalog.h native_huntguide_data.inc native_firststeps.inc\n"
     for file in NATIVE:
         if file.endswith(".c"):
             makefile += f"{file[:-2]}.o: native_bridge.h native_spy.h\n"

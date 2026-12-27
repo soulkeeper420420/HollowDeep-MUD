@@ -350,3 +350,42 @@ integration must verify the command number, actual starter kit/class
 behavior and current corpse/party commands against the installed
 predecessor before any activation. No private replay, packaging, or live
 change is included here.
+
+## Stage 11: Party Hunt Planner (release candidate)
+
+`hparty huntplan` makes the existing Oceancrest guide useful for mixed-level
+groups. It reads the same eligible, online, living, same-room direct-follow
+roster used by Ready Check; both the leader and an eligible member may ask.
+An RSVP, Finder listing or merely sharing the room is not membership.
+
+- Shows only aggregate group size and minimum/maximum levels. Lists
+  district bands that include **every** member's level.
+- Suggests exact documented encounters at the lowest member's level, not
+  the highest. For example, levels 9 and 10 share Hunting Trail, while
+  levels 10 and 11 share Ruins.
+- If no band covers the full range (e.g. level 1 grouped with level 11),
+  clearly says so and offers low-level reference stops for consensual
+  support. If everyone exceeds level 15, refers players to journal/bounty
+  goals rather than manufacturing another route.
+- `huntguide <district>` supplies the existing public route directions.
+  No spawn information, access gate, XP, combat safety or movement
+  guarantee is implied.
+
+The command checks reciprocal roster links, authenticated slot generations,
+coherent loaded room identities, visible living players, staff/mute
+eligibility, and the existing 2–8 member limit. Blind, aliased, ineligible,
+disconnected, mismatched or malformed rosters receive only the generic
+gather-party response (no partial aggregate or names). Output is personal,
+not group chat; no player names, private or actual room locations, invite,
+readiness, saved progress or rewards change. The catalog bytes are shared
+with the personal Hunt Guide via a common immutable header, and the
+existing generator check continues to reject drift. No new command ID or
+Spy allowlist entry is needed.
+
+Native synthetic fixtures cover every ordered level pair 1–16, mixed and
+out-of-range groups, follower access, outsider denial, hidden/blind/alias,
+dead/muted/staff, inconsistent room identity, stale and cyclic roster,
+reconnect and capacity, and unchanged caller/roster/room bytes. The
+ELF32 replay checks actual follow-based group dispatch, help and outsider
+isolation. Private predecessor compatibility and deployment remain
+separate from public source CI.
