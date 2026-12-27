@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Read-only Room 1005 commissioning preflight (library, not an operator permit).
 
-Only inspect the exact publication offer, request, review and original room.
+Only inspect the exact publication or rollback offer, request, review and room.
 There is no CLI, web endpoint, command execution other than the existing
 read-only host observations, or writer. The caller supplies independently
 reviewed operator-side filesystem/identity configuration, never web input.
@@ -17,6 +17,7 @@ import native_validator as nv
 import world_publish_host_readiness as host
 import world_publish_transaction as tx
 import world_room_pilot as pilot
+import world_sandbox as ws
 
 SCHEMA = 'hollowdeep-room1005-preflight-v1'
 HOST_SCHEMA = 'hollowdeep-world-commissioning-readiness-v1'
@@ -76,18 +77,53 @@ def check_host_report(report, clock):
     return established, nonterminal
 
 
+def read_original_receipt(state_dir, operator_uid, offer, binding, original, *, check_history=False):
+    """Verify the exact successful publication and its retained recovery bytes.
+
+    During the transaction, its own in-progress journal exists. Revalidate
+    the original receipt and backup then, without rejecting that current
+    journal. The coordinator independently checks history under its lock.
+    Before issuing a permit, check_history also rejects prior rollback or
+    unresolved history without creating a journal or locking the filesystem.
+    """
+    tx.require(offer.get('action') == 'rollback' and offer.get('target') == pilot.TARGET,
+               'Rollback offer required')
+    # check_offer/read_request must already have validated both identifiers.
+    tx.require(ws.ident(offer.get('id'),32) and ws.ident(offer.get('original_job'),32)
+               and offer['id'] != offer['original_job'], 'Invalid rollback receipt identity')
+    state = tx._private_dir(Path(state_dir),operator_uid)
+    d = None
+    try:
+        if check_history:
+            tx._history(state,operator_uid,offer['id'],offer['original_job'],'rollback',binding)
+        d = tx._job_dir(state,offer['original_job'],operator_uid)
+        raw = tx._private_read(d,'journal.json',operator_uid)
+        tx.require(tx._prior(state,operator_uid,offer['original_job'],binding)==original,
+                   'Original release recovery bytes differ')
+        tx.require(tx._private_read(d,'journal.json',operator_uid)==raw,
+                   'Original publication receipt changed')
+        return pilot.digest(raw)
+    finally:
+        if d is not None:
+            os.close(d)
+        os.close(state)
+
+
 def inspect(*, private_dir, offer_dir, inbox, world, operator_uid, reader_gid,
             web_uid, target_uid, target_gid, target_mode, layout, catalog,
-            clock, engine_sha=None, host_check=None):
+            clock, engine_sha=None, host_check=None, action='publish', state_dir=None):
     """Join existing independently protected checks without issuing authorization.
 
-    This first-publish preflight is deliberately not a rollback workflow. For
-    offline tests, engine_sha and host_check can be supplied by the fixture.
+    First publication is the default. A rollback must have its own request
+    and original successful receipt/recovery bytes in the protected history.
+    For offline tests, engine_sha and host_check can be supplied by the fixture.
     Production callers must use the real fixed-host defaults and trusted paths.
     A successful report is only a point-in-time observation, not a guarantee
     that the realm will remain empty or that the publisher is commissioned.
     """
     tx.require(os.geteuid() == operator_uid, 'Wrong operator identity')
+    tx.require(action in ('publish','rollback') and ((action=='rollback') == (state_dir is not None)),
+               'Rollback requires separate protected history')
     tx.require((engine_sha is None) == (host_check is None),
                'Host test callbacks must be supplied together')
     if engine_sha is None:
@@ -111,21 +147,23 @@ def inspect(*, private_dir, offer_dir, inbox, world, operator_uid, reader_gid,
     def review_evidence():
         binding, before, after = pilot.collect(
             private_dir=private_dir, operator_uid=operator_uid, layout=layout,
-            catalog=catalog, engine_sha=sha_now, clock=clock, action='publish')
+            catalog=catalog, engine_sha=sha_now, clock=clock, action=action)
         tx.require(binding['review_sha256'] == pilot.digest(raw), 'Protected review changed')
         return binding, before, after
 
-    def request_evidence(binding):
+    def request_evidence(binding, original):
         offer, offer_hash = read_offer(offer_dir, operator_uid, reader_gid)
-        tx.require(offer.get('action') == 'publish' and offer.get('original_job') is None,
-                   'First-publication preflight accepts only publish offers')
+        tx.require(offer.get('action') == action, 'Offer action differs from preflight')
         _, request_hash = pilot.read_request(inbox=inbox, web_uid=web_uid,
                                              offer=offer, binding=binding, clock=clock)
-        return offer, offer_hash, request_hash
+        prior_hash = read_original_receipt(state_dir,operator_uid,offer,binding,original,
+                                           check_history=True) if action=='rollback' else None
+        return offer, offer_hash, request_hash, prior_hash
 
     evidence = review_evidence()
-    binding, before, _ = evidence
-    offered = request_evidence(binding)
+    binding, original, candidate = evidence
+    before = original if action=='publish' else candidate
+    offered = request_evidence(binding,original)
     target = tx.Target(world, pilot.TARGET, target_uid, target_gid, target_mode)
     try:
         actual, identity = target.read()
@@ -133,14 +171,14 @@ def inspect(*, private_dir, offer_dir, inbox, world, operator_uid, reader_gid,
         report = check(reviewed_engine)
         established, nonterminal = check_host_report(report, clock)
         tx.require(review_evidence() == evidence, 'Protected review changed')
-        tx.require(request_evidence(binding) == offered, 'Admin offer or request changed during preflight')
+        tx.require(request_evidence(binding,original) == offered, 'Admin offer or request changed, or original receipt changed during preflight')
         tx.require(target.read() == (actual, identity), 'Live Room 1005 changed during preflight')
         check_host_report(report, clock)
     finally:
         target.close()
 
     return {
-        'schema': SCHEMA, 'target': pilot.TARGET, 'action': 'publish',
+        'schema': SCHEMA, 'target': pilot.TARGET, 'action': action,
         'observed_at': clock(), 'exact_review_verified': True,
         'admin_request_verified': True, 'live_baseline_verified': True,
         'host_observed_at': report.get('observed_at'),

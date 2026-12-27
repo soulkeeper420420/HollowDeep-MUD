@@ -21,7 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Verify exact review, request, permit and isolated transaction
-        run: python3 -B -m unittest test_world_room_pilot test_world_publish_transaction test_world_publish_operator test_world_publish_proof test_world_publish_host_readiness test_native_validator test_world_room_preflight test_world_publish_lifecycle_observer test_world_room_gate test_world_room_operator_session
+        run: python3 -B -m unittest test_world_room_pilot test_world_publish_transaction test_world_publish_operator test_world_publish_proof test_world_publish_host_readiness test_native_validator test_world_room_preflight test_world_publish_lifecycle_observer test_world_room_gate test_world_room_operator_session test_world_room_rollback_session
       - name: Verify PHP Admin request boundary
         run: |
           php -l release-studio.php

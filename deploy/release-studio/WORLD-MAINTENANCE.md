@@ -346,3 +346,41 @@ fixture tests exact review fingerprints, missing/stale/edited requests,
 independent full confirmation, early occupied deferral, late arrival,
 offer retirement under fence, amended request after stop, invalid gate and
 actual coordinator completion on disposable bytes. No live server was used.
+
+## Separate private rollback session (offline proof)
+
+`world_room_rollback_session.RollbackSession` is the explicit restoration
+counterpart to first publication. It must receive a new protected rollback
+offer and recorded Admin request, referencing the original successful
+publication journal. The private snapshot additionally pins the exact
+original receipt bytes and verified retained recovery copy. Its before
+hash is the currently published candidate and its after hash is the
+original room. The independent operator must confirm the reverse hashes
+with the typed ROLLBACK action; a publish review or request is not valid.
+
+The read-only preflight now accepts a separately selected rollback action and
+protected history directory. It checks that the original journal is a
+successful exact match, that the saved recovery bytes match, that there is
+no unresolved history or already completed rollback, and that the current
+room is still the published candidate. It may use the original successful
+publication's older review window only with a fresh rollback offer/request,
+fresh catalog and unchanged reviewed engine/ABI. The operator session
+rechecks the on-disk offer, exact request, original receipt hash and recovery
+copy before the permit and through the coordinator's revalidation while
+fenced. The coordinator repeats history under its own lock, makes a new
+backup of the candidate before restoration, and prevents a second successful
+rollback of that publication. A changed receipt/request or foreign current
+room is not a valid restoration source.
+
+The first-publication session remains separate. Neither library exposes a
+web job consumer, CLI, automatic rollback, root service or actual host
+control. Both still require independently approved operator configuration
+and the real private game probe on the current host. The already-shipped
+Admin intake is not native write permission.
+
+Run `python3 -B -m unittest test_world_room_rollback_session`. The isolated
+fixture performs a successful synthetic publication followed by a separately
+authorized restore, verifies both backups, and covers wrong typed action,
+old versus fresh offer windows, missing/incomplete receipt, corrupted backup,
+changed current room, repeated rollback, receipt/request changes while stopped
+and occupied preflight. No production files or services are touched.
