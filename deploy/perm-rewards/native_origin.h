@@ -1,6 +1,6 @@
 #ifndef HD_PERM_NATIVE_ORIGIN_H
 #define HD_PERM_NATIVE_ORIGIN_H
-#include "mstruct.h"
+#include "native_types.h"
 #include "policy.h"
 /* A caller-owned registry in the single authoritative realm. Its capacity
  * is set during startup; exhaustion disables bonus eligibility, never
