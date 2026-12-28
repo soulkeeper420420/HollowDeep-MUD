@@ -67,6 +67,8 @@ jobs:
         run: |
           gcc -m32 -std=c99 -Wall -Wextra -Werror -pedantic deploy/corpse-deity/policy.c deploy/corpse-deity/test_policy.c -o "$RUNNER_TEMP/corpse-deity-policy"
           "$RUNNER_TEMP/corpse-deity-policy"
+          gcc -m32 -std=c99 -Wall -Wextra -Werror -pedantic deploy/corpse-deity/targets.c deploy/corpse-deity/test_targets.c -o "$RUNNER_TEMP/corpse-deity-targets"
+          "$RUNNER_TEMP/corpse-deity-targets"
       - name: Test offline Adventurer's Party Finder (not private native integration)
         run: CC="$RUNNER_TEMP/gcc32" sh deploy/party-finder/test.sh
       - name: Test proposed Skillmaster training policy (not private native integration)

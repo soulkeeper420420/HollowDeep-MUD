@@ -27,7 +27,7 @@ The sixteen original deity names are assigned to the existing stable numeric slo
 - `*deity <player>` — inspect verified existing allegiance.
 - `*deity <player> <1-16>` — assign a deity; `0` clears allegiance.
 - `sacrifice corpse [id]` — requires a valid assigned deity and an eligible local monster corpse. No extra reward is generated.
-- `loot corpses` — read-only detailed list of corpse IDs. Multiple corpses are grouped by name in the ordinary room view; listing IDs does not consume them or restart their timers.
+- `loot corpses` — read-only detailed list of corpse IDs. Multiple corpses are grouped by name in the ordinary room view; listing IDs does not consume them or restart their timers. Proposed source-stage change: the ordinary grouped room display omits the repeated ID lookup instruction; the registered help pages explain it. The proposed name-prefix shorthand for sacrifice requires native integration and is not yet a live command.
 - `loot corpse [id]` — release existing loot; untouched monster corpses release their contents after 60 seconds. Eligible unclaimed ground loot expires after 300 seconds from release. Picked up items, player property, quest items, permanent/scenery and protected objects are excluded.
 
 Native player data and the private server-specific adapter are not included in the public package. Public policy tests do not establish a production installation. Consult the release receipt before reporting the features as live.
