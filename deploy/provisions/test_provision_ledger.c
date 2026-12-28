@@ -24,6 +24,13 @@ int main(void){
     assert(hd_provision_consume(&s,HD_PROVISION_FOOD,900));update(&b,&s,cur);
     assert(hd_provision_consume(&s,HD_PROVISION_WATER,2700));update(&b,&s,cur);
     assert(s.food==2700&&s.water==5400&&b.count==256);
+    assert(hd_provision_gather(&s));update(&b,&s,cur);assert(cur[1]=='2');
+    changed=s;assert(!hd_provision_gather(&changed));changed.gather_wait=0;++changed.revision;
+    assert(hd_provision_encode(&changed,text));copy=b;assert(hd_provision_ledger_cas(&b,cur,text)<0&&!memcmp(&b,&copy,sizeof b));
+    assert(hd_provision_advance(&s,60));update(&b,&s,cur);assert(s.gather_wait==120);
+    assert(hd_provision_pack(&s));update(&b,&s,cur);assert(s.gather_wait==120);
+    assert(hd_provision_advance(&s,120));update(&b,&s,cur);assert(!s.gather_wait&&cur[1]=='1');
+    assert(hd_provision_gather(&s));update(&b,&s,cur);assert(cur[1]=='2');
     assert(hd_hunt_get(&b,text)==1&&!strcmp(hunt,text));
     /* Existing legacy hunts stay readable. New survey checkpoint can coexist
      * with provisions even when no new receipt entries can be allocated. */
