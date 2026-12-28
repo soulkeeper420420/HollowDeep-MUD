@@ -17,7 +17,7 @@ def main():
         ready=threading.Event();state={"graph":GRAPH,"current":A}
         def serve():
             store=Store(d/"website.sqlite3")
-            users=[store.register(n,"fixture-password-long") for n in ("explorerweb","rangerweb")]
+            users=[store.register(n,"fixture-password") for n in ("explorerweb","rangerweb")]
             tokens=[store.create_session(u) for u in users]
             for user,token,gen in zip(users,tokens,(A,B)):
                 assert store.native_proof(store.start_pair(user,token),gen,"Explorer")
