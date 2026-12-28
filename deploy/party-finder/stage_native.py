@@ -15,7 +15,7 @@ import shutil
 from huntguide_catalog import check as check_huntguide_catalog
 
 HERE = Path(__file__).resolve().parent
-SUPPORT = ("finder.c", "finder.h", "adapter.c", "adapter.h", "native_bridge.c", "native_bridge.h", "native_ready.inc", "native_event.inc", "native_showid.inc", "native_compare.inc", "native_cooldowns.inc", "native_huntguide.inc", "native_huntguide_data.inc", "native_huntguide_catalog.h", "native_huntplan.inc", "native_firststeps.inc", "native_spy.c", "native_spy.h")
+SUPPORT = ("finder.c", "finder.h", "adapter.c", "adapter.h", "native_bridge.c", "native_bridge.h", "native_ready.inc", "native_event.inc", "native_showid.inc", "native_compare.inc", "native_cooldowns.inc", "native_daily.inc", "native_huntguide.inc", "native_huntguide_data.inc", "native_huntguide_catalog.h", "native_huntplan.inc", "native_firststeps.inc", "native_spy.c", "native_spy.h")
 NATIVE = ("command1.c", "io.c", "creature.c", "dm1.c", "dm2.c", "dm4.c", "magic3.c",
           "hollowdeep_social.c", "hollowdeep_staff.c", "hollowdeep_game.c", "hollowdeep_help.c", "global.c", "update.c", "Makefile")
 INCLUDE = '#include "native_bridge.h"\n#include "native_spy.h"'
@@ -65,6 +65,22 @@ COOLDOWN_HANDLERS = {
     "magic3.c": "a044f83e1d82fe5ebfc41b609c78d4a982062934822d3e00f9fa4aa9c044ca65",
 }
 
+# Read-only daily quota projection requires these exact native quota writers,
+# structure definitions and reset semantics. Private variants must be re-audited.
+DAILY_HANDLERS = {
+    "command4.c": "1c2934dc2f39aec1382973ea9fd468c2a69d41c85b57f5c2ce4d0f9a88567622",
+    "magic4.c": "883467a9f32fae0ee2b917093cb68700049bacf21a3dc58143406ef23b03fb16",
+    "magic5.c": "60734f3c2cfbb4226fc553dd287d4ad36818c97bac5edd300d0b02cbbca97d67",
+    "command12.c": "062016482a2e5abfdd5b3ab89c0f4f2db179d5fe4546518cf371ed192581ab8f",
+    "player.c": "b655d1b85b3513f2a5122a9a2bb2fc179908c898d87a45e2eaee0b16f8f748fa",
+    "misc.c": "23dafb30c5b0fa46847af6356cc8b0de822f9fdd325893a94bc908e80caacf7f",
+    "mstruct.h": "0b88d8b0510692c6839fd24226251f09b1f612cb7a3433a5a8eba915886bcfda",
+    "mtype.h": "d6345f8a4b63c7c7b6f33bc699daadd1f75e2a28a9f75ac61044fe5e95943a22",
+    "action.c": "f4fdfb000ea3c314b25ee590c5678f93eb6e9634bc3f94d64828ab863287b4b2",
+    "dm4.c": "228340fbcbc8f667e05474d0f3ea8fe09b61ad1ff54fde608b91699199e0b672",
+    "hollowdeep_remort.c": "c499a4d1073344eb71b99e28a210151c8b5a68aab6ff5665901ed52cab8a7f1d",
+}
+
 # Native equipment dispatch and dice bounds are also version-specific.
 COMPARE_HANDLERS = {
     "command3.c": "c8c5ce78e2485f54f0d33ad533a09d6c34095c54bf6eed16cfa8dfd9d733e212",
@@ -92,6 +108,12 @@ def transform(sources):
     for name, digest in COOLDOWN_HANDLERS.items():
         if name not in sources or sha(sources[name]) != digest:
             raise ValueError(f"Cooldown handler changed: {name}; review native gates")
+    for name, digest in DAILY_HANDLERS.items():
+        if name not in sources or sha(sources[name]) != digest:
+            raise ValueError(f"Daily quota predecessor changed: {name}; review quota writers and reset")
+    for name, raw in sources.items():
+        if name.endswith((".c", ".inc")) and name not in DAILY_HANDLERS and re.search(rb"\b(?:dec_daily\s*\(|daily\s*\[)", raw):
+            raise ValueError(f"Unexpected daily quota reference: {name}")
     if missing := set(NATIVE) - set(sources):
         raise ValueError(f"Missing required source files: {sorted(missing)}")
     if any(name in sources for name in SUPPORT):
@@ -249,6 +271,8 @@ def transform(sources):
     registrations = command_registrations(texts["global.c"])
     if any(abs(int(number)) == 265 for number, _ in registrations) or re.search(r'\{\s*"firststeps"\s*,', texts["global.c"]):
         raise ValueError("First Steps command name or number already in use")
+    if re.search(r'\{\s*"daily"\s*,', texts["global.c"]):
+        raise ValueError("Daily command name already in use")
     seen = {(int(number), fn) for number, fn in registrations if int(number) in safe_handlers}
     if seen != set(safe_handlers.items()): raise ValueError("Spy gameplay command mappings changed")
     texts["global.c"] = once(texts["global.c"], '{ "*spy", 122, dm_spy },', '{ "*spy", 122, dm_spy },\n    { "spy", 122, dm_spy },', "spy alias")
@@ -288,6 +312,15 @@ def transform(sources):
     helptext = once(helptext, 'snprintf(file, sizeof(file), "help.%d", number);',
         'if (number == 97) print(player->fd, "cooldowns | skills cooldowns: view your native timer gates. No resets or readiness guarantees.\\n");\n        snprintf(file, sizeof(file), "help.%d", number);', "cooldown help")
     helptext = once(helptext, 'int skills(creature *player, cmd *command)',
+        '#include "native_daily.inc"\n\nint skills(creature *player, cmd *command)', "daily renderer")
+    helptext = once(helptext, 'if (count != 1 && !all) { print(player->fd, "skills | skills all | skills cooldowns | cooldowns\\n"); return 0; }',
+        'if (count > 0 && !strncmp("daily", token[0], strlen(token[0]))) { if (count != 1) { print(player->fd, "Usage: daily (your own quotas only)\\n"); return 0; } return hd_daily_view_at(player, time(NULL)); }\n'
+        '    if (count == 2 && !strcmp(token[0], "skills") && !strcmp(token[1], "daily")) return hd_daily_view_at(player, time(NULL));\n'
+        '    if (count != 1 && !all) { print(player->fd, "skills | skills all | skills cooldowns | cooldowns | skills daily | daily\\n"); return 0; }', "daily entry")
+    helptext = once(helptext, 'Native cooldowns: cooldowns. Known magic:', 'Native cooldowns: cooldowns. Daily quotas: daily. Known magic:', "daily discovery")
+    helptext = once(helptext, 'snprintf(file, sizeof(file), "help.%d", number);',
+        'if (number == 97) print(player->fd, "daily | skills daily: view your native daily quotas. No resets or readiness guarantees.\\n");\n        snprintf(file, sizeof(file), "help.%d", number);', "daily help")
+    helptext = once(helptext, 'int skills(creature *player, cmd *command)',
         '#include "native_huntguide.inc"\n\nint skills(creature *player, cmd *command)', "hunting guide adapter")
     helptext = once(helptext, 'help policy | dmcommands | skills | cooldowns\\n', 'help policy | dmcommands | skills | cooldowns | huntguide\\n', "huntguide discovery")
     helptext = once(helptext, 'snprintf(file, sizeof(file), "help.%d", number);',
@@ -310,7 +343,7 @@ def transform(sources):
     texts["global.c"] = once(texts["global.c"], '{ "huntguide", 84, hd_huntguide },',
         '{ "huntguide", 84, hd_huntguide },\n    { "firststeps", 265, hd_firststeps },', "firststeps registration")
     texts["global.c"] = once(texts["global.c"], '{ "skills", 97, skills },',
-        '{ "skills", 97, skills },\n    { "cooldowns", 97, skills },', "cooldown command registration")
+        '{ "skills", 97, skills },\n    { "cooldowns", 97, skills },\n    { "daily", 97, skills },', "cooldown and daily command registration")
     social = "int hparty(creature *player, cmd *command)\n{\n    return party_view(player, command, 1);\n}"
     texts["hollowdeep_social.c"] = once(texts["hollowdeep_social.c"], social,
         social.replace("    return party_view", "    if (hd_finder_native_command(player, command)) return 0;\n    return party_view"),
@@ -346,7 +379,7 @@ def transform(sources):
     makefile, count = re.subn(r"^(OBJECTS\s*=.*)$", r"\1 finder.o adapter.o native_bridge.o native_spy.o", makefile, flags=re.MULTILINE)
     if count != 1:
         raise ValueError("Unexpected Makefile object line count")
-    makefile += "\n# Party Finder staging dependencies\nfinder.o adapter.o native_bridge.o native_spy.o: finder.h adapter.h native_bridge.h native_ready.inc native_event.inc native_huntplan.inc native_huntguide_catalog.h native_huntguide_data.inc native_spy.h\nhollowdeep_game.o: native_showid.inc native_compare.inc\nhollowdeep_help.o: native_cooldowns.inc native_huntguide.inc native_huntguide_catalog.h native_huntguide_data.inc native_firststeps.inc\n"
+    makefile += "\n# Party Finder staging dependencies\nfinder.o adapter.o native_bridge.o native_spy.o: finder.h adapter.h native_bridge.h native_ready.inc native_event.inc native_huntplan.inc native_huntguide_catalog.h native_huntguide_data.inc native_spy.h\nhollowdeep_game.o: native_showid.inc native_compare.inc\nhollowdeep_help.o: native_cooldowns.inc native_daily.inc native_huntguide.inc native_huntguide_catalog.h native_huntguide_data.inc native_firststeps.inc\n"
     for file in NATIVE:
         if file.endswith(".c"):
             makefile += f"{file[:-2]}.o: native_bridge.h native_spy.h\n"

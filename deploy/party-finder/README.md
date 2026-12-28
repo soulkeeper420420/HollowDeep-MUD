@@ -389,3 +389,43 @@ reconnect and capacity, and unchanged caller/roster/room bytes. The
 ELF32 replay checks actual follow-based group dispatch, help and outsider
 isolation. Private predecessor compatibility and deployment remain
 separate from public source CI.
+
+## Stage 12: Native daily uses (source candidate)
+
+Use `daily` or `skills daily` to view your own verified native daily
+quotas: broadcast, enchant, full heal, magic track, bard charm, and the
+legacy level-4 social action. Existing `skills` and `cooldowns` remain
+unchanged except for discovery text. The quota display separates class,
+spellbook, level and native-staff casting bypasses from the counter;
+a role-granted staff title alone does not infer the native class bypass.
+The native staff bypass permits eligible casts without uses remaining,
+but the handler can still decrement a nonempty counter.
+Magic track is the spell, not the ranger's track movement skill.
+
+The public original-engine `dec_daily` uses the server's local
+`tm_yday` comparison. It refreshes a differing day-of-year lazily when
+an action calls the existing consumer, not at UTC midnight or exactly
+24 hours after use. A matching day-of-year in a different year does not
+trigger the current native refresh. `daily` projects the next actual
+counter without touching it, and labels a pending refresh. It deliberately
+does not correct legacy date, decrement, login, training or remort rules.
+A remaining value above today's stored maximum can occur when a native
+limit changes; show the stored count rather than falsely clamp it.
+For invalid counter values or clock conversion failures, display unavailable.
+Failed attempts may consume quotas: bard charm checks quota before target
+resolution; broadcast checks silence after the decrement. Heal and magic
+track also invoke the native counter on eligible spell-item use; the cast
+class and quota gates do not establish item eligibility. No new game
+currency, save layout, refill, spell, skill, limit or ability is added.
+Unknown private quota extensions need a separate handler audit.
+
+Staging verifies exact public counter definitions/writers, initialization
+and remort/reset source checksums. It rejects a changed source, unknown
+quota references and a duplicate command name. The staged command is
+tested against the actual native consumer using synthetic counter copies
+and a fixed local-time clock; parity checks include exhausted counters,
+local versus UTC boundaries, year/day-of-year changes and DST. The
+disposable ELF32 replay exercises the command/alias, help, real broadcast
+consumption, rejected attempts, independent players and saved reconnect.
+Private cumulative predecessor compatibility and guarded empty-realm
+activation remain separate steps; source tests are not a live release.
