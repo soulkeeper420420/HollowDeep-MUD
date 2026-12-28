@@ -98,6 +98,10 @@ jobs:
         run: CC="$RUNNER_TEMP/gcc32" sh deploy/perm-rewards/test_native_catalog.sh "$RUNNER_TEMP/hollowdeep-world/src_3.00"
       - name: Replay combined permanent rewards, corpse timers and native saves
         run: CC="$RUNNER_TEMP/gcc32" sh deploy/perm-rewards/test_native_replay.sh "$RUNNER_TEMP/hollowdeep-world/src_3.00"
+      - name: Verify non-issuing native permanent reward commissioning
+        run: |
+          CC="$RUNNER_TEMP/gcc32" sh deploy/perm-rewards/test_native_commission.sh "$RUNNER_TEMP/hollowdeep-world/src_3.00"
+          python3 -B deploy/perm-rewards/test_commission_stage.py
       - name: Verify Party Finder source transform and replay in disposable ELF32 world
         run: |
           python3 -B deploy/party-finder/test_stage.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
