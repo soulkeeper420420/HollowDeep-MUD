@@ -12,6 +12,8 @@ Source-stage candidate: `cooldowns` / `skills cooldowns` will display personal n
 
 Source-stage candidate: `daily` / `skills daily` displays your native daily-use counters, class and spellbook restrictions, and the next actual lazy local-day refresh without consuming or resetting uses. Magical track is distinct from the ranger's tracking skill; `cooldowns` remains a separate timer display. See [stage 12](../deploy/party-finder/README.md#stage-12-native-daily-uses-source-candidate) for audited public source behavior and private deployment boundaries.
 
+Source-stage candidate: `skillmaster` / `skills trainer` previews proposed permanent lessons; append `darkvision` for details. No live purchase or point balance is available until private integration. See [Skillmaster](../deploy/skillmaster/README.md).
+
 Source-stage candidate: `compare <item keyword> [number]` compares the raw stats of your visible carried/worn gear with the actual equipped slot(s), with empty jewelry slots and cursed equipment noted. No automatic swap or final stat prediction. See [stage 8](../deploy/party-finder/README.md#stage-8-equipment-comparison-release-candidate).
 
 Source-stage candidate: `huntguide [all|here|streets|trail|dunes|piers|marsh|ruins]` displays Oceancrest hunting recommendations and public route information, with guarded current-room matching. See [stage 9](../deploy/party-finder/README.md#stage-9-oceancrest-hunting-guide-release-candidate).

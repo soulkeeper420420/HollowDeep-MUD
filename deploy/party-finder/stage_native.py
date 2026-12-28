@@ -15,7 +15,7 @@ import shutil
 from huntguide_catalog import check as check_huntguide_catalog
 
 HERE = Path(__file__).resolve().parent
-SUPPORT = ("finder.c", "finder.h", "adapter.c", "adapter.h", "native_bridge.c", "native_bridge.h", "native_ready.inc", "native_event.inc", "native_showid.inc", "native_compare.inc", "native_cooldowns.inc", "native_daily.inc", "native_huntguide.inc", "native_huntguide_data.inc", "native_huntguide_catalog.h", "native_huntplan.inc", "native_firststeps.inc", "native_spy.c", "native_spy.h")
+SUPPORT = ("finder.c", "finder.h", "adapter.c", "adapter.h", "native_bridge.c", "native_bridge.h", "native_ready.inc", "native_event.inc", "native_showid.inc", "native_compare.inc", "native_cooldowns.inc", "native_daily.inc", "native_skillmaster.inc", "skillmaster.h", "native_huntguide.inc", "native_huntguide_data.inc", "native_huntguide_catalog.h", "native_huntplan.inc", "native_firststeps.inc", "native_spy.c", "native_spy.h")
 NATIVE = ("command1.c", "io.c", "creature.c", "dm1.c", "dm2.c", "dm4.c", "magic3.c",
           "hollowdeep_social.c", "hollowdeep_staff.c", "hollowdeep_game.c", "hollowdeep_help.c", "global.c", "update.c", "Makefile")
 INCLUDE = '#include "native_bridge.h"\n#include "native_spy.h"'
@@ -114,6 +114,8 @@ def transform(sources):
     for name, raw in sources.items():
         if name.endswith((".c", ".inc")) and name not in DAILY_HANDLERS and re.search(rb"\b(?:dec_daily\s*\(|daily\s*\[)", raw):
             raise ValueError(f"Unexpected daily quota reference: {name}")
+    if sha(sources.get("room.c", b"")) != "8aa468aae2b68696165a176ea83f997ac58e6d6049cc0cfe9f7e3462118bc625":
+        raise ValueError("Native darkness rule changed; review preview statements")
     if missing := set(NATIVE) - set(sources):
         raise ValueError(f"Missing required source files: {sorted(missing)}")
     if any(name in sources for name in SUPPORT):
@@ -273,6 +275,8 @@ def transform(sources):
         raise ValueError("First Steps command name or number already in use")
     if re.search(r'\{\s*"daily"\s*,', texts["global.c"]):
         raise ValueError("Daily command name already in use")
+    if re.search(r'\{\s*"skillmaster"\s*,', texts["global.c"]):
+        raise ValueError("Skillmaster command name already in use")
     seen = {(int(number), fn) for number, fn in registrations if int(number) in safe_handlers}
     if seen != set(safe_handlers.items()): raise ValueError("Spy gameplay command mappings changed")
     texts["global.c"] = once(texts["global.c"], '{ "*spy", 122, dm_spy },', '{ "*spy", 122, dm_spy },\n    { "spy", 122, dm_spy },', "spy alias")
@@ -321,6 +325,14 @@ def transform(sources):
     helptext = once(helptext, 'snprintf(file, sizeof(file), "help.%d", number);',
         'if (number == 97) print(player->fd, "daily | skills daily: view your native daily quotas. No resets or readiness guarantees.\\n");\n        snprintf(file, sizeof(file), "help.%d", number);', "daily help")
     helptext = once(helptext, 'int skills(creature *player, cmd *command)',
+        '#include "native_skillmaster.inc"\n\nint skills(creature *player, cmd *command)', "Skillmaster preview")
+    helptext = once(helptext, 'if (count != 1 && !all) { print(player->fd, "skills | skills all | skills cooldowns | cooldowns | skills daily | daily\\n"); return 0; }',
+        'if (hd_skillmaster_dispatch(player, count, token)) return 0;\n'
+        '    if (count != 1 && !all) { print(player->fd, "skills | skills all | skills cooldowns | cooldowns | skills daily | daily | skills trainer\\n"); return 0; }', "Skillmaster dispatch")
+    helptext = once(helptext, 'Daily quotas: daily. Known magic:', 'Daily quotas: daily. Skillmaster preview: skills trainer. Known magic:', "Skillmaster discovery")
+    helptext = once(helptext, 'snprintf(file, sizeof(file), "help.%d", number);',
+        'if (number == 97) print(player->fd, "skills trainer | skillmaster: preview proposed permanent lessons; no purchases.\\n");\n        snprintf(file, sizeof(file), "help.%d", number);', "Skillmaster help")
+    helptext = once(helptext, 'int skills(creature *player, cmd *command)',
         '#include "native_huntguide.inc"\n\nint skills(creature *player, cmd *command)', "hunting guide adapter")
     helptext = once(helptext, 'help policy | dmcommands | skills | cooldowns\\n', 'help policy | dmcommands | skills | cooldowns | huntguide\\n', "huntguide discovery")
     helptext = once(helptext, 'snprintf(file, sizeof(file), "help.%d", number);',
@@ -343,7 +355,7 @@ def transform(sources):
     texts["global.c"] = once(texts["global.c"], '{ "huntguide", 84, hd_huntguide },',
         '{ "huntguide", 84, hd_huntguide },\n    { "firststeps", 265, hd_firststeps },', "firststeps registration")
     texts["global.c"] = once(texts["global.c"], '{ "skills", 97, skills },',
-        '{ "skills", 97, skills },\n    { "cooldowns", 97, skills },\n    { "daily", 97, skills },', "cooldown and daily command registration")
+        '{ "skills", 97, skills },\n    { "cooldowns", 97, skills },\n    { "daily", 97, skills },\n    { "skillmaster", 97, skills },', "cooldown, daily and Skillmaster registration")
     social = "int hparty(creature *player, cmd *command)\n{\n    return party_view(player, command, 1);\n}"
     texts["hollowdeep_social.c"] = once(texts["hollowdeep_social.c"], social,
         social.replace("    return party_view", "    if (hd_finder_native_command(player, command)) return 0;\n    return party_view"),
@@ -379,14 +391,14 @@ def transform(sources):
     makefile, count = re.subn(r"^(OBJECTS\s*=.*)$", r"\1 finder.o adapter.o native_bridge.o native_spy.o", makefile, flags=re.MULTILINE)
     if count != 1:
         raise ValueError("Unexpected Makefile object line count")
-    makefile += "\n# Party Finder staging dependencies\nfinder.o adapter.o native_bridge.o native_spy.o: finder.h adapter.h native_bridge.h native_ready.inc native_event.inc native_huntplan.inc native_huntguide_catalog.h native_huntguide_data.inc native_spy.h\nhollowdeep_game.o: native_showid.inc native_compare.inc\nhollowdeep_help.o: native_cooldowns.inc native_daily.inc native_huntguide.inc native_huntguide_catalog.h native_huntguide_data.inc native_firststeps.inc\n"
+    makefile += "\n# Party Finder staging dependencies\nfinder.o adapter.o native_bridge.o native_spy.o: finder.h adapter.h native_bridge.h native_ready.inc native_event.inc native_huntplan.inc native_huntguide_catalog.h native_huntguide_data.inc native_spy.h\nhollowdeep_game.o: native_showid.inc native_compare.inc\nhollowdeep_help.o: native_cooldowns.inc native_daily.inc native_skillmaster.inc skillmaster.h native_huntguide.inc native_huntguide_catalog.h native_huntguide_data.inc native_firststeps.inc\n"
     for file in NATIVE:
         if file.endswith(".c"):
             makefile += f"{file[:-2]}.o: native_bridge.h native_spy.h\n"
     texts["Makefile"] = makefile
     result = dict(sources)
     result.update({name: content.encode("latin-1") for name, content in texts.items()})
-    result.update({name: (HERE / name).read_bytes() for name in SUPPORT})
+    result.update({name: ((HERE.parent / "skillmaster" / name) if name == "skillmaster.h" else (HERE / name)).read_bytes() for name in SUPPORT})
     return result
 
 def stage(source, output):

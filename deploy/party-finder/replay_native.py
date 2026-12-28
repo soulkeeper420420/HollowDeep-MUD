@@ -100,6 +100,12 @@ def run(args):
                 hero.command("cooldowns Finderpeer", "Usage: cooldowns")
                 hero.command("help cooldowns", "view your native timer gates", paginate=True)
                 print("PASS: own native search countdown, class filtering, alias, privacy, and help", flush=True)
+                hero.command("skillmaster", ("SKILLMASTER - PREVIEW ONLY", "Darkvision: level 5, 3 points, 30000 gold.", "Points balance unavailable"))
+                hero.command("skills trainer darkvision", ("SKILLMASTER - PREVIEW ONLY", "proposed minimum"))
+                hero.command("skills learn darkvision", "purchasing is not enabled")
+                hero.command("skillmaster Finderpeer", "Use skillmaster")
+                hero.command("help skillmaster", re.compile(r"preview\s+proposed\s+permanent\s+lessons"), paginate=True)
+                print("PASS: native Skillmaster preview, detail, denied purchase and help", flush=True)
                 hero.command("daily", re.compile(
                     r"YOUR NATIVE DAILY USES[\s\S]*broadcast: 5/5 remaining[\s\S]*magic track:"
                     r"[\s\S]*not\s+your\s+casting\s+class"))

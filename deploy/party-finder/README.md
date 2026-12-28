@@ -429,3 +429,7 @@ disposable ELF32 replay exercises the command/alias, help, real broadcast
 consumption, rejected attempts, independent players and saved reconnect.
 Private cumulative predecessor compatibility and guarded empty-realm
 activation remain separate steps; source tests are not a live release.
+
+## Stage 13: Skillmaster preview and confirmation policy (source candidate)
+
+Use `skillmaster` or `skills trainer` to inspect the proposed permanent skill catalog; append `darkvision` for the first proposed lesson. Shows personal native level, gold and existing innate sight in the detailed view, with points explicitly unavailable. Purchasing is intentionally disabled. No trainer location, unlock, new balance or skill is granted in this preview. See [Skillmaster policy and next private integration](../skillmaster/README.md). The real staged native handler and disposable ELF32 replay verify discovery, input rejection and no mutation. Staging pins the reviewed public darkness behavior and copies the exact shared policy header. Private cumulative predecessor audit and activation remain separate.

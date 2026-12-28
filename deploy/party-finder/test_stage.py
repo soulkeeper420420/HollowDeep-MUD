@@ -109,6 +109,17 @@ class StageTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             transform(changed)
 
+    def test_skillmaster_preview_and_policy_reference(self):
+        result = transform(self.raw)
+        self.assertIn(b'"skillmaster", 97, skills', result["global.c"])
+        self.assertIn(b'#include "native_skillmaster.inc"', result["hollowdeep_help.c"])
+        self.assertIn(b"Skillmaster preview: skills trainer", result["hollowdeep_help.c"])
+        self.assertEqual(result["skillmaster.h"], (Path(__file__).parent.parent / "skillmaster" / "skillmaster.h").read_bytes())
+        self.assertEqual(result["room.c"], self.raw["room.c"])
+        self.assertIn(b"native_skillmaster.inc skillmaster.h", result["Makefile"])
+        self.reject("global.c", b'{ "hcommands", 84, hcommands },', b'{ "skillmaster", 84, hcommands },')
+        self.reject("room.c", b'ply_ptr->race == ELF', b'ply_ptr->race == HUMAN')
+
     def test_compare_registration_and_scope(self):
         result = transform(self.raw)
         self.assertIn(b'"compare", 245, hd_compare', result["global.c"])
