@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict';
+import {createAccountMapFramer,createAccountMapSync} from './account-map-stream.mjs';
+const nonce='1'.repeat(32);
+const frame=`HDEXP1 ${nonce} BEGIN 1 0 1 1 0 2\nR 2 466f756e7461696e\nHDEXP1 ${nonce} END 1\n`;
+for(const wire of [frame,frame.replaceAll('\n','\r\n'),frame.replaceAll('\n','\n\r')])for(let split=0;split<=wire.length;split++){
+  const framer=createAccountMapFramer();assert.equal(framer.expect(nonce),true);
+  const a=framer.receive('HP 22/22: '+wire.slice(0,split));
+  const b=framer.receive(wire.slice(split)+'Normal output\n');
+  assert.equal(a.text+b.text,'HP 22/22: Normal output\n');
+  assert.equal((a.page??b.page).rows[0].name,'Fountain');
+  assert.equal(framer.busy(),false);
+}
+const framer=createAccountMapFramer();assert.equal(framer.expect(nonce),true);
+const wrong='HDEXP1 '+'2'.repeat(32)+' BEGIN 0 0 0 0 0 0\n';assert.equal(framer.receive(wrong).text,wrong);
+framer.cancel();const canceled=framer.receive(frame);assert.equal(canceled.page,null);assert.equal(canceled.text,'');
+assert.equal(framer.expect(nonce),true);
+const invalid=framer.receive(frame.replace('R 2','R 3'));assert.equal(invalid.text,'');assert.equal(invalid.page.rows[0].id,3); // graph validation is assembly's responsibility
+assert.equal(framer.expect(nonce),true);assert.equal(framer.receive(frame.replace('466f756e7461696e','00')).error,true);
+assert.equal(framer.expect(nonce),true);const oversized=framer.receive(`HDEXP1 ${nonce} BEGIN `+'x'.repeat(9000));assert.equal(oversized.text,'');assert.equal(oversized.error,true);
+assert.equal(framer.receive(`\nHDEXP1 ${nonce} END 1\nReal message`).text,'Real message');
+let commands=[],maps=[],statuses=[];
+const sync=createAccountMapSync({send:command=>commands.push(command),onMap:map=>maps.push(map),onStatus:s=>statuses.push(s),canSend:()=>true,challenge:()=>nonce});
+sync.discovery('Smokehero');sync.refresh();assert.deepEqual(commands,[`exploration export ${nonce} 0 0`]);
+assert.equal(sync.receive('Prompt '+frame),'Prompt ');
+assert.equal(maps.at(-1).character,'smokehero');assert.equal(maps.at(-1).rooms[0].name,'Fountain');
+sync.reset();assert.equal(maps.at(-1),null);
+sync.discovery('Otherhero');sync.refresh();sync.close();assert.equal(maps.at(-1),null);
+assert.equal(sync.receive(frame),'');assert.equal(maps.at(-1),null);
+// An abandoned page must not block a new snapshot or leak its delayed rows.
+const delayed=createAccountMapFramer(), second='2'.repeat(32), frame2=frame.replaceAll(nonce,second);
+assert.equal(delayed.expect(nonce),true);
+assert.equal(delayed.receive(frame.slice(0,25)).text,'');
+delayed.cancel();assert.equal(delayed.busy(),false);assert.equal(delayed.expect(second),true);
+const both=delayed.receive(frame.slice(25)+'Normal '+frame2+'tail');
+assert.equal(both.text,'Normal tail');assert.equal(both.page.rows[0].name,'Fountain');
+assert.equal(delayed.busy(),false);
+assert.equal(delayed.expect(nonce),true);
+assert.equal(delayed.receive(frame.slice(0,65)).text,'');
+delayed.cancel();assert.equal(delayed.expect(second),true);
+assert.equal(delayed.receive(frame2).page.rows[0].name,'Fountain');
+const received=[], retryCommands=[];let count=0;
+const retry=createAccountMapSync({send:c=>retryCommands.push(c),onMap:m=>received.push(m),onStatus:()=>{},canSend:()=>true,challenge:()=>count++?second:nonce,timeoutMs:5});
+retry.discovery('Smokehero');retry.refresh();
+await new Promise(r=>setTimeout(r,20));
+retry.refresh();
+assert.equal(retryCommands.length,2);
+assert.equal(retry.receive(frame+frame2),'');
+assert.equal(received.at(-1).character,'smokehero');
+retry.close();
+console.log('ACCOUNT_MAP_STREAM_OK all frame splits, cancellation, overflow, account reset and timed-out page retry');
