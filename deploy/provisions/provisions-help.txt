@@ -18,3 +18,6 @@ Main Street, eat meal and drink fountain restore 15 minutes to an empty
 reserve only. No carried item is created or automatically replenished.
 
 See also: eat, drink, list, buy.
+
+Gather supplies with fish and forage, prepare meals with cook, and
+type crafts to see the locations, recipes and online gathering cooldown.
