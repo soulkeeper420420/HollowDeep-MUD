@@ -28,11 +28,15 @@ class Pages(unittest.TestCase):
 
 class NativeStage(unittest.TestCase):
     def test_guarded_pairing_overlay(self):
-        from stage_native_pair import ROOT, stage as native_stage
+        from stage_native_pair import stage as native_stage
         with tempfile.TemporaryDirectory() as tmp:
             p=Path(tmp);source=p/"old";source.mkdir();output=p/"new"
-            c=(ROOT/"deploy/account-map/account_native.c").read_bytes().split(b"\n#ifdef HD_WEB_ACCOUNT_PAIRING",1)[0]
-            h=(ROOT/"deploy/account-map/account_native.h").read_bytes().replace(b"#ifdef HD_WEB_ACCOUNT_PAIRING\nint hd_map_native_web_link(creature *p,cmd *command);\n#endif\n",b"")
+            # The overlay is intentionally pinned to the reviewed original
+            # predecessor. Current profile-capable source must not be used
+            # to synthesize a historical predecessor or relax its hash pins.
+            fixture=HERE/"test-fixtures"/"account-map-125"
+            c=(fixture/"account_native.c").read_bytes()
+            h=(fixture/"account_native.h").read_bytes()
             (source/"account_native.c").write_bytes(c);(source/"account_native.h").write_bytes(h)
             (source/"global.c").write_text('#include "mstruct.h"\nstruct table cmdlist[] = {\n{ "exploration", 266, hd_map_native_command },\n{ "", 0, 0 }\n};\n')
             (source/"Makefile").write_text("OBJECTS = foo.o account_native.o\n")
