@@ -12,16 +12,20 @@
 #define HD_HUNT_CATALOG_HEX 28U
 #define HD_HUNT_ACTIVE 1U
 #define HD_HUNT_PAID 2U
+#define HD_HUNT_ABANDONED 3U
+#define HD_HUNT_LEGACY 0U
+#define HD_HUNT_SURVEY 1U
 typedef struct hd_hunt {
     uint64_t window;
     unsigned site,tier,progress,gold,item,status;
     char catalog[HD_HUNT_CATALOG_HEX+1U];
+    unsigned mode; /* zero = deployed v1; one = physical wilderness survey */
 } hd_hunt;
 
 int hd_hunt_encode(const hd_hunt *,char out[65]);
 int hd_hunt_decode(const char *,hd_hunt *);
-/* True only for one legal state transition: fresh issue with monotonic window,
- * +1 credited guardian, or completed chest paid. Zero empty old is NULL. */
+/* True only for a legal issue, one credited guardian, completed payout,
+ * or voluntary abandonment. Survey issues never expire and cannot be rerolled. */
 int hd_hunt_transition(const hd_hunt *,const hd_hunt *);
 int hd_hunt_get(const hdtr4_book *,char out[65]);
 /* 0 committed to in-memory book, 1 exact already, -1 conflict/invalid/full.

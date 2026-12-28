@@ -1,0 +1,17 @@
+PROVISIONS
+
+Usage: provisions
+       provisions pack
+
+Food and water reserves run down only while you are playing.
+A full reserve lasts 120 minutes for food and 90 minutes for water.
+At a quarter reserve, normal health and mana regeneration is reduced.
+An empty reserve stops normal regeneration. After 15 more minutes
+without the depleted supply, starvation or dehydration causes gradual
+damage and can kill a character. Both empty reserves share one penalty.
+
+At a provision station, use provisions pack to stock missing personal
+trail rations and waterskins at no cost. Stations offer meals and fresh
+water at the Tree of Life, Oceancrest Main Street, and the respawn room.
+
+See also: eat ration, eat meal, drink waterskin, drink fountain.

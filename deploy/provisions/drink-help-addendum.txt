@@ -1,0 +1,12 @@
+
+FRESH WATER
+
+Usage: drink waterskin
+       drink fountain
+
+Drink your personal sealed waterskin to replenish 30 minutes of water.
+At a provision station, drink fountain replenishes 60 minutes without
+using a carried waterskin. Water reserves cannot exceed 90 minutes.
+The original potion usage of drink is unchanged.
+
+See also: provisions, eat.

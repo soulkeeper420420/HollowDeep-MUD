@@ -11,3 +11,6 @@ sh ../treasure-transactions/test.sh
 
 # Check repeatable hunts, catalog validation and durable recovery fences.
 sh ../treasure-hunts/test.sh
+
+# Portable adventurer provisions simulation (not native activation).
+sh ../provisions/test.sh
