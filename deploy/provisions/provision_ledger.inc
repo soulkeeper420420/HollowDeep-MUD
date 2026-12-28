@@ -8,7 +8,7 @@ static int provision_transition(const hd_provision_state *old,const hd_provision
     hd_provision_state trial;unsigned i;
     /* Only reviewed fixed restorative amounts may be used in a native
      * provisioning transaction. Future consumables require a review. */
-    const unsigned amounts[]={1800U,3600U};
+    const unsigned amounts[]={900U,1800U,2700U,3600U};
     if(!hd_provision_valid(next))return 0;
     if(!old){hd_provision_init(&trial);return same_provision(&trial,next);}
     if(!hd_provision_valid(old)||old->revision==UINT64_MAX||next->revision!=old->revision+1U)return 0;
