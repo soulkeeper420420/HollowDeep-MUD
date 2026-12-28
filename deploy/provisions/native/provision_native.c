@@ -5,6 +5,7 @@
 #include "hd_player_store.h"
 #include "provision_native.h"
 #include "provision_items.h"
+#include "wilderness_crafts.h"
 #include "provision_clock.h"
 #include "hollowdeep_home.h"
 #include "hollowdeep_remort.h"
@@ -94,18 +95,22 @@ static int hpv_matches(object *o,creature *p,enum hd_provision_kind kind) {
 static int hpv_marker(const object *o) {
     return o&&!memcmp(o->use_output,"HDP2:",5);
 }
+static void hpv_make(object *o,const hd_provision_item *d,int stock) {
+    memset(o,0,sizeof *o);
+    strcpy(o->name,d->name);strcpy(o->description,d->description);
+    strcpy(o->key[0],d->key);
+    snprintf(o->use_output,sizeof o->use_output,"HDP2:%s",d->key);
+    o->type=MISC;o->weight=d->weight;o->value=d->gold;
+    o->shotsmax=o->shotscur=1;
+    if(stock)F_SET(o,OPERMT);
+}
 static const hd_provision_item *hpv_item(const object *o,int stock) {
     size_t i;object expected;
     if(!hpv_marker(o))return NULL;
     for(i=0;i<HD_PROVISION_ITEM_COUNT;++i) {
         const hd_provision_item *d=&hd_provision_items[i];
-        memset(&expected,0,sizeof expected);
-        strcpy(expected.name,d->name);strcpy(expected.description,d->description);
-        strcpy(expected.key[0],d->key);
-        snprintf(expected.use_output,sizeof expected.use_output,"HDP2:%s",d->key);
-        expected.type=MISC;expected.weight=d->weight;expected.value=d->gold;
-        expected.shotsmax=expected.shotscur=1;
-        if(stock)F_SET(&expected,OPERMT);
+        if(stock&&!d->gold)continue;
+        hpv_make(&expected,d,stock);
         if(!memcmp(o->name,expected.name,sizeof o->name)&&
            !memcmp(o->description,expected.description,sizeof o->description)&&
            !memcmp(o->key,expected.key,sizeof o->key)&&
@@ -116,6 +121,18 @@ static const hd_provision_item *hpv_item(const object *o,int stock) {
            !o->sdice&&!o->pdice&&!o->first_obj&&
            !memcmp(o->flags,expected.flags,sizeof o->flags))return d;
     }
+    return NULL;
+}
+static unsigned hpv_quantity(creature *p,const hd_provision_item *item) {
+    otag *t;unsigned count=0,n=0;
+    if(!item)return 0;
+    for(t=p->first_obj;t&&n++<HPV_TAGS;t=t->next_tag)if(hpv_item(t->obj,0)==item)++count;
+    return count;
+}
+static otag *hpv_ingredient(creature *p,const char *key,otag *skip) {
+    const hd_provision_item *d=hd_provision_item_for_key(key);otag *t;unsigned n=0;
+    if(!d)return NULL;
+    for(t=p->first_obj;t&&n++<HPV_TAGS;t=t->next_tag)if(t!=skip&&hpv_item(t->obj,0)==d)return t;
     return NULL;
 }
 static otag *hpv_owned_tag(creature *p,object *o) {
@@ -158,40 +175,45 @@ static void hpv_insert(creature *p,otag *tag) {
  * Outcome 1: verified; 0: rejected without commit; -1: paused/uncertain.
  * A known rename adopts the staged inventory even if fsync/readback failed;
  * durable intent prevents any repeat until operator reconciliation. */
-static int hpv_commit(creature *p,const char *old,const hd_provision_state *next,
-                      otag *consume,const object *purchase,unsigned damage) {
+static int hpv_commit_ex(creature *p,const char *old,const hd_provision_state *next,
+                      otag *consume,otag *consume2,const object *purchase,const hd_provision_item *produce,unsigned damage) {
     creature snapshot=*p;otag copied[HPV_TAGS],worn[MAXWEAR],*tag,*head=NULL,**tail=&head;
-    otag *grant=NULL;object *item=NULL;unsigned i,n=0,walked=0,removed=0,prior_qty=0;
+    otag *grant=NULL;object *item=NULL;unsigned i,n=0,walked=0,removed=0,removed2=0,prior_qty=0;
     int r,rd,known,result=0,weight,limit,count;char proposed[65],seen[65],intent[384];
-    struct hpv_fence fence;const hd_provision_item *sku=NULL;
+    struct hpv_fence fence;const hd_provision_item *sku=NULL,*in1=NULL,*in2=NULL;
     if(hpv_paused()||!hd_provision_encode(next,proposed))return -1;
-    if(consume&&purchase)return 0;
-    if(damage){if(p->hpcur<=0||purchase||consume)return 0;
+    if((purchase&&(consume||consume2||produce))||(consume2&&(!consume||consume==consume2||!produce))||
+       (produce&&(produce->gold||hd_provision_item_for_key(produce->key)!=produce))||
+       (produce&&consume&&!consume2))return 0;
+    if(damage){if(p->hpcur<=0||purchase||consume||produce)return 0;
         snapshot.hpcur=damage>=(unsigned)p->hpcur?1:p->hpcur-(int)damage;}
     for(tag=p->first_obj;tag;tag=tag->next_tag) {
         if(n>=HPV_TAGS||walked++>=HPV_TAGS)return 0;
         if(tag==consume){++removed;continue;}
+        if(tag==consume2){++removed2;continue;}
         copied[n].obj=tag->obj;copied[n].next_tag=NULL;
         *tail=&copied[n];tail=&copied[n++].next_tag;
     }
-    if(consume&&removed!=1U)return 0;
-    if(purchase) {
-        sku=hpv_item(purchase,1);
-        if(!sku||!hpv_shop(p)||p->gold<(long)sku->gold)return 0;
-        for(tag=p->first_obj;tag;tag=tag->next_tag)
-            if(hpv_item(tag->obj,0)==sku)++prior_qty;
+    if((consume&&removed!=1U)||(consume2&&removed2!=1U))return 0;
+    if(produce&&consume){in1=hpv_item(consume->obj,0);in2=hpv_item(consume2->obj,0);if(!in1||!in2)return 0;}
+    if(purchase||produce) {
+        sku=purchase?hpv_item(purchase,1):produce;
+        if(!sku||(purchase&&(!hpv_shop(p)||p->gold<(long)sku->gold)))return 0;
+        prior_qty=hpv_quantity(p,sku);
         count=count_inv(p,0);weight=weight_ply(p);limit=max_weight(p);
         for(i=0;i<MAXWEAR;++i)if(p->ready[i])++count;
+        if(count<0||weight<0||limit<0)return 0;
+        if(in1){count-=2;weight-=(int)(in1->weight+in2->weight);}
         if(count<0||count>=80||weight<0||limit<weight||
            limit-weight<(int)sku->weight||n>=HPV_TAGS)return 0;
         grant=calloc(1,sizeof *grant);item=calloc(1,sizeof *item);
         if(!grant||!item)goto done;
-        *item=*purchase;F_CLR(item,OPERMT);
+        if(purchase){*item=*purchase;F_CLR(item,OPERMT);}else hpv_make(item,sku,0);
         item->parent_obj=NULL;item->parent_rom=NULL;item->parent_crt=NULL;
         if(hpv_item(item,0)!=sku)goto done;
         grant->obj=item;
         copied[n].obj=item;copied[n].next_tag=NULL;*tail=&copied[n];tail=&copied[n++].next_tag;
-        snapshot.gold-=(long)sku->gold;
+        if(purchase)snapshot.gold-=(long)sku->gold;
         F_CLR(&snapshot,PHIDDN);
     }
     snapshot.first_obj=head;
@@ -202,7 +224,15 @@ static int hpv_commit(creature *p,const char *old,const hd_provision_state *next
     if(purchase)r=snprintf(intent,sizeof intent,
         "HDPROV-PENDING1\n%s\n%s\n%s\npurchase:%s:%u:gold:%ld:%ld:count:%u:%u\n",
         p->name,old,proposed,sku->key,sku->gold,p->gold,snapshot.gold,prior_qty,prior_qty+1U);
-    else r=snprintf(intent,sizeof intent,"HDPROV-PENDING1\n%s\n%s\n%s\n%s\n",
+    else if(produce) {
+        unsigned a=hpv_quantity(p,in1),b=hpv_quantity(p,in2);
+        if(in1&&(a<(in1==in2?2U:1U)||b<1U))goto done;
+        r=snprintf(intent,sizeof intent,
+            "HDPROV-PENDING1\n%s\n%s\n%s\ncraft:%s:out:%u:%u:in1:%s:%u:%u:in2:%s:%u:%u\n",
+            p->name,old,proposed,sku->key,prior_qty,prior_qty+1U,
+            in1?in1->key:"-",a,in1?a-(in1==in2?2U:1U):0U,
+            in2?in2->key:"-",b,in2?b-(in1==in2?2U:1U):0U);
+    } else r=snprintf(intent,sizeof intent,"HDPROV-PENDING1\n%s\n%s\n%s\n%s\n",
         p->name,old,proposed,consume?"consume":"timer-or-station");
     if(r<0||r>=(int)sizeof intent||hpv_begin(HPV_DATA,intent,&fence)){
         hpv_process_fenced=1;result=-1;goto done;
@@ -215,6 +245,11 @@ static int hpv_commit(creature *p,const char *old,const hd_provision_state *next
             otag **pos=&p->first_obj;
             while(*pos&&*pos!=consume)pos=&(*pos)->next_tag;
             if(*pos){*pos=consume->next_tag;free_obj(consume->obj);free(consume);}
+        }
+        if(consume2) {
+            otag **pos=&p->first_obj;
+            while(*pos&&*pos!=consume2)pos=&(*pos)->next_tag;
+            if(*pos){*pos=consume2->next_tag;free_obj(consume2->obj);free(consume2);}
         }
         if(grant) {
             p->gold=snapshot.gold;F_CLR(p,PHIDDN);hpv_insert(p,grant);
@@ -232,6 +267,10 @@ static int hpv_commit(creature *p,const char *old,const hd_provision_state *next
     }
 done:
     free(item);free(grant);return result;
+}
+static int hpv_commit(creature *p,const char *old,const hd_provision_state *next,
+                      otag *consume,const object *purchase,unsigned damage) {
+    return hpv_commit_ex(p,old,next,consume,NULL,purchase,NULL,damage);
 }
 static int hpv_ready(creature *p,struct hpv_session **out,char old[65],hd_provision_state *state) {
     struct hpv_session *s=hpv_session(p);int r;
@@ -379,4 +418,81 @@ int hd_provision_buy(creature *p,const object *stock) {
     else if(!r)print(p->fd,"Purchase not saved. Your gold and inventory are unchanged.\n");
     else{s->blocked=1;hpv_wait(p);}
     return 1;
+}
+
+/* Gathering and cooking use reviewed locations and strict inventory items.
+ * Shared gathering cooldown persists in the same save as the gathered item. */
+static int hpv_workplace(creature *p,unsigned kind) {
+    room *r=p->parent_rom;ctag *t;unsigned n=0;
+    if(!r||!(hd_craft_site(r->rom_num)&kind)||
+        F_ISSET(r,RPHARM)||F_ISSET(r,RFIRER)||F_ISSET(r,RWATER)||F_ISSET(r,RPPOIS))return 0;
+    if(p->first_enm)return 0;
+    for(t=r->first_mon;t;t=t->next_tag) {
+        if(++n>HPV_TAGS||!t->crt||is_enm_crt(p->name,t->crt))return 0;
+    }
+    for(t=r->first_ply;t;t=t->next_tag) {
+        if(++n>HPV_TAGS||!t->crt||(t->crt!=p&&is_enm_crt(p->name,t->crt)))return 0;
+    }
+    return 1;
+}
+int hd_craft_info(creature *p,cmd *c) {
+    struct hpv_session *s;hd_provision_state state;char old[65];size_t i;
+    if(hd_provision_tick(p))return 0;
+    if(!hpv_ready(p,&s,old,&state)){hpv_wait(p);return 0;}
+    if(c->num!=1){print(p->fd,"Usage: crafts\n");return 0;}
+    print(p->fd,"Wilderness crafts | Gathering cooldown: %u online minute(s).\n",(state.gather_wait+59U)/60U);
+    print(p->fd,"Fish with a carried fishing rod; buy rod at a provision merchant.\n");
+    print(p->fd,"Forage berries, herbs or mushrooms. Cook at a designated cooking site.\n");
+    for(i=0;i<sizeof hd_craft_locations/sizeof hd_craft_locations[0];++i) {
+        const hd_craft_location *l=&hd_craft_locations[i];
+        print(p->fd,"  %s:%s%s%s%s%s\n",l->name,
+            l->kinds&HD_FISH_SITE?" fishing":"",l->kinds&HD_BERRY_SITE?" berries":"",
+            l->kinds&HD_HERB_SITE?" herbs":"",l->kinds&HD_MUSHROOM_SITE?" mushrooms":"",
+            l->kinds&HD_COOK_SITE?" cooking":"");
+    }
+    print(p->fd,"Recipes: cook roastfish (rawfish + herbs), cook wildstew (mushrooms + herbs),\n");
+    print(p->fd," cook wildbrew (berries + water), cook compote (two berries).\n");
+    return 0;
+}
+static int hpv_gather(creature *p,unsigned kind,const char *key,int needrod) {
+    struct hpv_session *s;hd_provision_state state;char old[65];int r;
+    const hd_provision_item *result=hd_provision_item_for_key(key);
+    if(hd_provision_tick(p))return 0;
+    if(!hpv_ready(p,&s,old,&state)){hpv_wait(p);return 0;}
+    if(!result||!hpv_workplace(p,kind)){print(p->fd,"You cannot gather that here or while fighting. Type crafts for locations.\n");return 0;}
+    if(needrod&&!hpv_ingredient(p,"rod",NULL)){print(p->fd,"You need a carried shoreline fishing rod. Buy rod at a provision merchant.\n");return 0;}
+    if(state.gather_wait){print(p->fd,"Gathering is recovering for %u more online minute(s).\n",(state.gather_wait+59U)/60U);return 0;}
+    if(!hd_provision_gather(&state)){hpv_wait(p);return 0;}
+    r=hpv_commit_ex(p,old,&state,NULL,NULL,NULL,result,0);
+    if(r==1)print(p->fd,"You gather %s into your inventory.\n",result->name);
+    else if(r==0)print(p->fd,"Nothing was gathered. Check inventory space or try again.\n");
+    else{s->blocked=1;hpv_wait(p);}
+    return 0;
+}
+int hd_craft_fish(creature *p,cmd *c) {
+    if(c->num!=1){print(p->fd,"Usage: fish\n");return 0;}
+    return hpv_gather(p,HD_FISH_SITE,"rawfish",1);
+}
+int hd_craft_forage(creature *p,cmd *c) {
+    unsigned k=c->num==2&&c->val[1]==1?hd_forage_kind(c->str[1]):0;
+    if(!k){print(p->fd,"Usage: forage berries | forage herbs | forage mushrooms\n");return 0;}
+    return hpv_gather(p,k,c->str[1],0);
+}
+int hd_craft_cook(creature *p,cmd *c) {
+    struct hpv_session *s;hd_provision_state state;char old[65];otag *a,*b;int r;
+    const hd_craft_recipe *recipe=c->num==2&&c->val[1]==1?hd_craft_recipe_for(c->str[1]):NULL;
+    const hd_provision_item *result;
+    if(!recipe){print(p->fd,"Usage: cook roastfish | wildstew | wildbrew | compote. Type crafts for ingredients.\n");return 0;}
+    if(hd_provision_tick(p))return 0;
+    if(!hpv_ready(p,&s,old,&state)){hpv_wait(p);return 0;}
+    if(!hpv_workplace(p,HD_COOK_SITE)){print(p->fd,"A safe designated cooking site is required. Type crafts for locations.\n");return 0;}
+    a=hpv_ingredient(p,recipe->one,NULL);b=hpv_ingredient(p,recipe->two,a);
+    if(!a||!b){print(p->fd,"Missing recipe ingredients: %s + %s.\n",recipe->one,recipe->two);return 0;}
+    result=hd_provision_item_for_key(recipe->result);
+    if(!result||!hd_provision_pack(&state)){hpv_wait(p);return 0;}
+    r=hpv_commit_ex(p,old,&state,a,b,NULL,result,0);
+    if(r==1)print(p->fd,"You cook %s.\n",result->name);
+    else if(r==0)print(p->fd,"Nothing cooked. Your ingredients are unchanged.\n");
+    else{s->blocked=1;hpv_wait(p);}
+    return 0;
 }

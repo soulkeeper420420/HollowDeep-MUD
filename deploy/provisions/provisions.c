@@ -11,7 +11,7 @@ void hd_provision_init(hd_provision_state *s) {
 }
 int hd_provision_valid(const hd_provision_state *s) {
     return s&&s->revision&&s->food<=HD_PROVISION_FOOD_MAX&&s->water<=HD_PROVISION_WATER_MAX&&
-        s->food_empty<=HD_PROVISION_GRACE&&s->water_empty<=HD_PROVISION_GRACE&&
+        s->food_empty<=HD_PROVISION_GRACE&&s->water_empty<=HD_PROVISION_GRACE&&s->gather_wait<=HD_GATHER_COOLDOWN&&
         (!s->food||!s->food_empty)&&(!s->water||!s->water_empty);
 }
 static void spend(unsigned *reserve,unsigned *empty,unsigned delta) {
@@ -27,11 +27,16 @@ int hd_provision_advance(hd_provision_state *s,unsigned online_seconds) {
     if(!online_seconds)return 1;
     if(s->revision==UINT64_MAX)return 0;
     n=*s;spend(&n.food,&n.food_empty,online_seconds);spend(&n.water,&n.water_empty,online_seconds);
+    n.gather_wait=online_seconds>=n.gather_wait?0:n.gather_wait-online_seconds;
     ++n.revision;*s=n;return 1;
 }
 int hd_provision_pack(hd_provision_state *s) {
     if(!hd_provision_valid(s)||s->revision==UINT64_MAX)return 0;
     ++s->revision;return 1;
+}
+int hd_provision_gather(hd_provision_state *s) {
+    if(!hd_provision_valid(s)||s->revision==UINT64_MAX||s->gather_wait)return 0;
+    ++s->revision;s->gather_wait=HD_GATHER_COOLDOWN;return 1;
 }
 int hd_provision_consume(hd_provision_state *s,enum hd_provision_kind kind,unsigned amount) {
     hd_provision_state n;
@@ -89,7 +94,7 @@ static uint64_t get(const char *s,unsigned n){uint64_t x=0;unsigned i;for(i=0;i<
 int hd_provision_encode(const hd_provision_state *s,char out[65]){
     char tmp[65];int n;
     if(!out||!hd_provision_valid(s))return 0;
-    n=snprintf(tmp,sizeof tmp,"01%016" PRIx64 "%08x%08x%08x%08x00000000000000",s->revision,s->food,s->water,s->food_empty,s->water_empty);
+    n=snprintf(tmp,sizeof tmp,"%s%016" PRIx64 "%08x%08x%08x%08x%04x0000000000",s->gather_wait?"02":"01",s->revision,s->food,s->water,s->food_empty,s->water_empty,s->gather_wait);
     if(n!=64)return 0;
     memcpy(out,tmp,sizeof tmp);return 1;
 }
@@ -97,8 +102,10 @@ int hd_provision_decode(const char *wire,hd_provision_state *s) {
     hd_provision_state n;unsigned i;
     if(!wire||!s)return 0;
     for(i=0;i<64U;++i)if(!wire[i]||hex(wire[i])<0)return 0;
-    if(wire[64]||wire[0]!='0'||wire[1]!='1')return 0;
-    for(i=50;i<64U;++i)if(wire[i]!='0')return 0;
+    if(wire[64]||wire[0]!='0'||(wire[1]!='1'&&wire[1]!='2'))return 0;
+    for(i=54;i<64U;++i)if(wire[i]!='0')return 0;
+    memset(&n,0,sizeof n);n.gather_wait=(unsigned)get(wire+50,4);
+    if((wire[1]=='1'&&n.gather_wait)||(wire[1]=='2'&&!n.gather_wait))return 0;
     n.revision=get(wire+2,16);n.food=(unsigned)get(wire+18,8);n.water=(unsigned)get(wire+26,8);
     n.food_empty=(unsigned)get(wire+34,8);n.water_empty=(unsigned)get(wire+42,8);
     if(!hd_provision_valid(&n))return 0;

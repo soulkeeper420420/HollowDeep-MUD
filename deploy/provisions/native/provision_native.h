@@ -10,4 +10,8 @@ int hd_provision_eat(creature *,cmd *);
 int hd_provision_drink(creature *,cmd *);
 /* Native shop dispatch: return 1 only for marked provision stock. */
 int hd_provision_buy(creature *,const object *);
+int hd_craft_info(creature *,cmd *);
+int hd_craft_fish(creature *,cmd *);
+int hd_craft_forage(creature *,cmd *);
+int hd_craft_cook(creature *,cmd *);
 #endif

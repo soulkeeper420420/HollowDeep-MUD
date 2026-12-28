@@ -2,7 +2,7 @@
 #include <string.h>
 static int same_provision(const hd_provision_state *a,const hd_provision_state *b) {
     return a->revision==b->revision&&a->food==b->food&&a->water==b->water&&
-        a->food_empty==b->food_empty&&a->water_empty==b->water_empty;
+        a->food_empty==b->food_empty&&a->water_empty==b->water_empty&&a->gather_wait==b->gather_wait;
 }
 static int provision_transition(const hd_provision_state *old,const hd_provision_state *next) {
     hd_provision_state trial;unsigned i;
@@ -13,6 +13,7 @@ static int provision_transition(const hd_provision_state *old,const hd_provision
     if(!old){hd_provision_init(&trial);return same_provision(&trial,next);}
     if(!hd_provision_valid(old)||old->revision==UINT64_MAX||next->revision!=old->revision+1U)return 0;
     trial=*old;if(hd_provision_pack(&trial)&&same_provision(&trial,next))return 1;
+    trial=*old;if(hd_provision_gather(&trial)&&same_provision(&trial,next))return 1;
     for(i=1;i<=HD_PROVISION_TICK_MAX;++i){
         trial=*old;if(hd_provision_advance(&trial,i)&&same_provision(&trial,next))return 1;
     }

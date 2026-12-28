@@ -13,3 +13,6 @@ At a provision station, drink fountain provides 15 minutes of emergency
 relief only if the water reserve is empty. Original potion usage is unchanged.
 
 See also: provisions, eat, list, buy.
+
+Cooked dune berry infusion (drink wildbrew) restores 30 minutes.
+See crafts and cook for gathering and recipe details.

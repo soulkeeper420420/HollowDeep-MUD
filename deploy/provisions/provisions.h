@@ -5,11 +5,12 @@
 #define HD_PROVISION_WATER_MAX 5400U
 #define HD_PROVISION_TICK_MAX 300U
 #define HD_PROVISION_GRACE 900U
-enum hd_provision_kind {HD_PROVISION_FOOD=1,HD_PROVISION_WATER=2};
+#define HD_GATHER_COOLDOWN 180U
+enum hd_provision_kind {HD_PROVISION_MATERIAL=0,HD_PROVISION_FOOD=1,HD_PROVISION_WATER=2};
 enum hd_provision_level {HD_PROVISION_OK,HD_PROVISION_LOW,HD_PROVISION_EMPTY,HD_PROVISION_CRITICAL};
 typedef struct hd_provision_state {
     uint64_t revision;
-    unsigned food,water,food_empty,water_empty;
+    unsigned food,water,food_empty,water_empty,gather_wait;
 } hd_provision_state;
 typedef struct hd_provision_effect {
     enum hd_provision_level hunger,thirst;
@@ -21,6 +22,8 @@ int hd_provision_valid(const hd_provision_state *);
 int hd_provision_advance(hd_provision_state *,unsigned online_seconds);
 /* A supply pack changes inventory in the same snapshot, not food/water. */
 int hd_provision_pack(hd_provision_state *);
+/* One shared, persisted online gathering cooldown; recipe conversion uses pack. */
+int hd_provision_gather(hd_provision_state *);
 int hd_provision_consume(hd_provision_state *,enum hd_provision_kind,unsigned restore_seconds);
 int hd_provision_effects(const hd_provision_state *,hd_provision_effect *);
 /* Damage after grace: 2% max HP (at least 1) per full online minute.

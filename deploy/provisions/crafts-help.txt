@@ -1,0 +1,21 @@
+WILDERNESS CRAFTS
+
+Usage: crafts
+
+This command lists gathering sites, recipes and your remaining online
+gathering cooldown. Fish and forage share a three-minute online cooldown.
+There are no gathering gold or XP awards, and gathering is disabled
+while fighting. Logging out pauses the cooldown.
+
+Buy a shoreline fishing rod (buy rod, 25 gold) at one of the four
+provision merchants. Fish at Oceancrest Wharfside Walk, Sandy Cove and
+Reef Approach. Forage berries at Clifftop Path or Orchard Path, herbs
+at Clifftop Path, Stormfang Ridge or Forest Path, and mushrooms at
+Wreckage Strand or Forest Path.
+
+Cook at Oceancrest Main Street or the Dragon's Claw Tavern and Grill.
+Use cook roastfish, cook wildstew, cook wildbrew or cook compote.
+See help cook for ingredients. All ingredients and prepared foods
+are actual carried items; no free supply packs are issued.
+
+See also: fish, forage, cook, provisions, eat, drink.

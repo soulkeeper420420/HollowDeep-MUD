@@ -11,6 +11,7 @@ typedef struct hd_provision_item {
 #define HD_PROVISION_ITEM(key,name,description,kind,seconds,gold,weight) {key,name,description,kind,seconds,gold,weight},
 static const hd_provision_item hd_provision_items[]={
 #include "provision_items.def"
+#include "craft_items.def"
 };
 #undef HD_PROVISION_ITEM
 #define HD_PROVISION_ITEM_COUNT (sizeof hd_provision_items/sizeof hd_provision_items[0])

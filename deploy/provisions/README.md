@@ -63,3 +63,43 @@ catalog and stock-plan tests. Private native gameplay, purchase fault,
 legacy item, potion, restart, prior-feature regression, compatible
 reader, backup and guarded empty-realm installation are separate
 release gates. Website and Discord publication follow verified activation.
+
+## Wilderness crafts — proposed follow-on
+
+The live merchant update is the predecessor. This candidate adds original
+fishing, foraging and cooking content, informed by AtlasMUD's public
+food, herbs and merchant gameplay (not a reproduction of its world).
+The existing eight provisions stay unchanged. One additional real
+merchant stock item, the shoreline fishing rod (key rod, 25 gold,
+weight 2), is added to each of the four reviewed depots by craft_stock.py.
+
+* Fish at Wharfside Walk, Sandy Cove or Reef Approach to catch one rawfish.
+* Forage berries, herbs or mushrooms at the reviewed shore and woodland
+  sites listed by crafts. Berries can be eaten or cooked; raw fish, herbs
+  and mushrooms require cooking.
+* Cook at Oceancrest Main Street or the Dragon's Claw Tavern and Grill:
+  roastfish = rawfish + herbs (45 food); wildstew = mushrooms + herbs
+  (60 food); wildbrew = berries + water (30 water); compote = two
+  berries (30 food).
+
+Fishing requires a carried rod, no bait. One reliable gathering per
+three online minutes, shared between fishing and foraging, persists
+in the native character checkpoint. No gold, XP, skill levels, rarity
+rolls or recipe gold values are introduced. Cooking is a two-input
+one-output native transaction. It does not have a separate cooldown.
+Gather and cook refuse combat, incorrect locations, insufficient
+inventory space or missing inputs. A known rename adopts the entire
+inventory transition once; uncertainty retains the durable intent with
+input and output counts and fences further transactions.
+
+The existing 64-character provision receipt remains v1 when no
+gathering cooldown is active; a v2 form uses four formerly reserved
+hex characters for the remaining online seconds. Both forms are
+canonically decoded and validated. A new disabled rollback reader
+must preserve v2 and purchased/gathered items. Never install the
+previous binary against v2 receipts. Gathered items are strict native
+inventory records rather than numeric world template IDs.
+
+Run the expanded portable tests with sh deploy/provisions/test.sh.
+Private native replays and guarded empty-realm deployment are separate
+gates; the new stock and commands are not claimed live by this source.
