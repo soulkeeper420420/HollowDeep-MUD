@@ -90,6 +90,25 @@ class StageTests(unittest.TestCase):
         self.reject("command9.c", b"600L", b"601L")
         self.reject("command12.c", b"600L", b"601L")
         self.reject("command5.c", b"LT_SERCH", b"LT_HIDES")
+    def test_daily_registration_and_quota_semantics(self):
+        result = transform(self.raw)
+        self.assertIn(b'"daily", 97, skills', result["global.c"])
+        self.assertIn(b'#include "native_daily.inc"', result["hollowdeep_help.c"])
+        self.assertIn(b'Daily quotas: daily', result["hollowdeep_help.c"])
+        self.assertIn(b'daily | skills daily: view your native daily quotas', result["hollowdeep_help.c"])
+        self.assertIn(b'native_daily.inc', result["Makefile"])
+        self.reject("global.c", b'{ "hcommands", 84, hcommands },', b'{ "daily", 84, hcommands },')
+        self.reject("misc.c", b"time1.tm_yday != time2.tm_yday", b"time1.tm_mday != time2.tm_mday")
+        self.reject("player.c", b"daily[DL_BROAD].max = 5", b"daily[DL_BROAD].max = 7")
+        self.reject("magic5.c", b"DL_FHEAL", b"DL_TRACK")
+        self.reject("magic4.c", b"DL_ENCHA", b"DL_CHARM")
+        self.reject("dm4.c", b"daily[DL_BROAD].cur = 0", b"daily[DL_BROAD].cur = 1")
+        self.reject("hollowdeep_remort.c", b"result.daily[i].cur = result.daily[i].max;", b"result.daily[i].cur = 0;")
+        changed = dict(self.raw)
+        changed["unexpected.c"] = b"void custom(creature *p) { dec_daily(&p->daily[6]); }"
+        with self.assertRaises(ValueError):
+            transform(changed)
+
     def test_compare_registration_and_scope(self):
         result = transform(self.raw)
         self.assertIn(b'"compare", 245, hd_compare', result["global.c"])

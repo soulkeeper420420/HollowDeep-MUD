@@ -42,3 +42,12 @@ mkdir "$tmp/world"
 "${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror ${CFLAGS:-} -ffunction-sections -fdata-sections \
   -I "$src" "$src/hollowdeep_help.c" test_native_firststeps.c -Wl,--gc-sections -o "$tmp/test-firststeps"
 "$tmp/test-firststeps"
+# Compare the personal native quota view to actual dec_daily on a disposable copy.
+# The legacy translation unit has original compiler warnings; only its
+# dec_daily section is retained in the test executable.
+"${CC:-cc}" -std=gnu99 -O2 -w ${CFLAGS:-} -ffunction-sections -fdata-sections \
+  -Dtime=hd_fixture_time -I "$src" -c "$src/misc.c" -o "$tmp/daily-misc.o"
+"${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror ${CFLAGS:-} -ffunction-sections -fdata-sections \
+  -Dtime=hd_fixture_time -I "$src" "$src/hollowdeep_help.c" test_native_daily.c "$tmp/daily-misc.o" \
+  -Wl,--gc-sections -o "$tmp/test-daily"
+"$tmp/test-daily"

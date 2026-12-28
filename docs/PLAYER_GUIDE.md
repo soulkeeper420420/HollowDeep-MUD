@@ -225,6 +225,7 @@ role. Listing those spells does not permanently teach them.
 | `effect` or `effects` | Your active spell effects and remaining ward timers. |
 | `help effect` | A short guide to the effects display. |
 | `cooldowns` / `skills cooldowns` | Staged candidate: view verified native skill and combat reuse timers for your character. Not live yet. |
+| `daily` / `skills daily` | Source-stage candidate: view personal native daily quotas and pending local-day refreshes, not readiness. Private integration and activation required. |
 
 Mirror Images includes both time remaining and the number of hits remaining
 out of five. Reflect Magic includes its remaining spell block. Spent or expired
