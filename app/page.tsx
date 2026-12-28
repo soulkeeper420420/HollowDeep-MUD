@@ -11,6 +11,7 @@ import { createExplorationTracker } from '../lib/exploration-map.mjs';
 import { CommandWorkshop } from './components/CommandWorkshop';
 import { WebsiteAccountForm, type CharacterCredentials } from './components/WebsiteAccountForm';
 import './components/RealmLogin.css';
+import './components/MainWebsiteLink.css';
 import { createAnsiParser } from '../lib/ansi-parser.mjs';
 import { asciiTerminalText } from '../lib/ascii-terminal.mjs';
 import { startCharacterLogin, isWebsitePairCommand } from '../lib/character-login.mjs';
@@ -250,6 +251,7 @@ export default function Game() {
       <nav className="top-nav" aria-label="Main navigation"><button className="active" onClick={() => setModal(null)}>Play</button><button onClick={() => setModal('native')}>MUD client</button><a href={browserPath('/codex')}>Codex</a><a href={browserPath('/guides')}>Guides</a></nav>
       <div className="top-right"><span className="realm-version">ORIGINAL ENGINE · 3.00</span><button className="icon-button" aria-label="Settings" onClick={() => setModal('settings')}><Settings2 size={18}/></button></div>
     </header>
+    <div className="main-website-bar"><a href="https://www.hollowdeepmud.com/" target="_blank" rel="noopener noreferrer"><ArrowLeft size={15} aria-hidden="true"/>Back to main website <span>(new tab)</span></a></div>
 
     <div className="game-layout">
       <aside className="left-sidebar">
