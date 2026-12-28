@@ -103,3 +103,54 @@ inventory records rather than numeric world template IDs.
 Run the expanded portable tests with sh deploy/provisions/test.sh.
 Private native replays and guarded empty-realm deployment are separate
 gates; the new stock and commands are not claimed live by this source.
+
+
+## Personal hunger and thirst display
+
+The separate display-only candidate adds hunger (food reserve) and thirst
+(water reserve) to `info`/`information` and `score`/`health`/`sc`.
+For example:
+
+    Hunger (food): 120m 00s / 120m (normal)
+    Thirst (water): 0m 00s / 90m (empty; 14m 59s grace)
+
+Status is calculated from the existing decoded native provision receipt and
+the actual normal/low/empty/critical policy. The view reads the latest
+committed online counters, not a guessed wall-clock countdown. Staff,
+missing receipts, invalid data, and pending recovery report exemption or
+unavailability rather than inventing full reserves. It never calls tick,
+ready/init, a save, a regeneration hook, or a death handler. Existing staff
+exemption, effects, consumption, persistence and broadcaster behavior remain
+unchanged. The room-wide REPORT stays unchanged: it does not disclose
+private survival information to observers. The established `provisions`
+command remains the full supply guide.
+
+The guarded source-only adapter is `stage_status_display.py`. Pass the
+reviewed private command4.c SHA-256 and a fresh OUT directory outside the
+native input folder. It refuses changed anchors, duplicated hooks, and
+checksum mismatch; it preserves the prior sheet-body bytes and score
+blindness return. Example (on a disposable private source clone only):
+
+    python3 stage_status_display.py /reviewed/source/command4.c /tmp/hd-survival-view \
+        --expected-sha256 <reviewed-sha256>
+
+Copy the four updated provision source/header files (provisions.c,
+provisions.h, native/provision_native.c, native/provision_native.h) and
+the staged command4.c only into a fresh private engine candidate
+after reviewing their current private predecessors. Add the help guidance
+to the existing provision help file. No change to native structs,
+build flags, serialized player data, room records or object records is intended.
+Actual private build and parser/command replay, rollback compatibility,
+release approval, verified backup and empty-realm installation remain
+separate checks. Do not use a previous portable source file to overwrite
+a newer private native implementation without review.
+
+Run `sh deploy/provisions/test.sh` and
+`python3 -B deploy/provisions/test_status_stage.py --source <disposable-public-src_3.00>`.
+The latter compiles the actual original info and health handlers, the
+guarded transform, and the live provision adapter against synthetic
+authenticated sessions with a controlled private checkpoint declaration
+shim. It verifies precise values, low/empty/critical boundaries, personal
+visibility, pager retention, blindness, recovery fences, unavailable state,
+staff, and no save/player mutations. The actual current private engine and
+store were not used in this source-only test.

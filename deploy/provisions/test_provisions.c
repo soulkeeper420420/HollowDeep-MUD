@@ -38,5 +38,18 @@ int main(void){
     assert(hd_provision_scale_regen(3,50)==2&&hd_provision_scale_regen(2,50)==1);
     assert(hd_provision_scale_regen(9,0)==0&&hd_provision_scale_regen(9,100)==9);
     }
-    puts("HOLLOWDEEP_PROVISIONS_POLICY_TESTS_OK");return 0;
+    { char line[HD_PROVISION_STATUS_LINE];
+    assert(hd_provision_status_text("Hunger (food)",7200,7200,0,HD_PROVISION_OK,line)&&!strcmp(line,"Hunger (food): 120m 00s / 120m (normal)"));
+    assert(hd_provision_status_text("Thirst (water)",1350,5400,0,HD_PROVISION_LOW,line)&&!strcmp(line,"Thirst (water): 22m 30s / 90m (low)"));
+    assert(hd_provision_status_text("Thirst (water)",1351,5400,0,HD_PROVISION_OK,line)&&strstr(line,"normal"));
+    assert(hd_provision_status_text("Hunger (food)",0,7200,0,HD_PROVISION_EMPTY,line)&&strstr(line,"15m 00s grace"));
+    assert(hd_provision_status_text("Hunger (food)",0,7200,899,HD_PROVISION_EMPTY,line)&&strstr(line,"0m 01s grace"));
+    assert(hd_provision_status_text("Hunger (food)",0,7200,900,HD_PROVISION_CRITICAL,line)&&strstr(line,"critical"));
+    assert(!hd_provision_status_text("Hunger (food)",7201,7200,0,HD_PROVISION_OK,line)&&!line[0]);
+    assert(!hd_provision_status_text("Hunger (food)",1,7200,1,HD_PROVISION_LOW,line)&&!line[0]);
+    assert(!hd_provision_status_text("Hunger (food)",0,7200,901,HD_PROVISION_CRITICAL,line)&&!line[0]);
+    assert(!hd_provision_status_text("Hunger (food)",0,7200,900,HD_PROVISION_EMPTY,line)&&!line[0]);
+    assert(!hd_provision_status_text("Hunger (food)",1,1,0,HD_PROVISION_OK,line)&&!line[0]);
+    }
+    puts("HOLLOWDEEP_PROVISIONS_POLICY_TESTS_OK (11 additional status text checks)");return 0;
 }

@@ -335,6 +335,34 @@ unsigned hd_provision_regen_amount(creature *p,unsigned amount) {
     return amount;
 }
 static void hpv_wait(creature *p) {print(p->fd,"Provisions are paused or unavailable for this character.\n");}
+/* Personal display only. Never start a tick, initialize a receipt, adjust a
+ * session clock, or save. Show the latest committed native values; do not
+ * predict depletion between verified minute checkpoints. */
+void hd_provision_show(creature *p) {
+    struct hpv_session *s;hd_provision_state state;hd_provision_effect effect;
+    char raw[65],food[HD_PROVISION_STATUS_LINE],water[HD_PROVISION_STATUS_LINE];
+    int r;
+    if(!hpv_authenticated(p))return;
+    if(p->class>=CARETAKER){
+        print(p->fd,"Hunger / thirst: staff exemption.\n");return;
+    }
+    s=hpv_session(p);
+    if(!s||s->blocked||!hpv_eligible(p)||hpv_paused()){
+        print(p->fd,"Hunger / thirst: paused or unavailable.\n");return;
+    }
+    r=hpv_read(p,raw,&state);
+    if(!r){
+        print(p->fd,"Hunger / thirst: not yet recorded. Type provisions.\n");return;
+    }
+    if(r<0||!hd_provision_effects(&state,&effect)||
+       !hd_provision_status_text("Hunger (food)",state.food,HD_PROVISION_FOOD_MAX,state.food_empty,effect.hunger,food)||
+       !hd_provision_status_text("Thirst (water)",state.water,HD_PROVISION_WATER_MAX,state.water_empty,effect.thirst,water)){
+        print(p->fd,"Hunger / thirst: paused or unavailable.\n");return;
+    }
+    print(p->fd,"%s\n",food);
+    print(p->fd,"%s\n",water);
+}
+
 int hd_provision_status(creature *p,cmd *c) {
     struct hpv_session *s;hd_provision_state state;char old[65];
     if(hd_provision_tick(p))return 0;

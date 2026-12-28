@@ -116,6 +116,10 @@ jobs:
           CC="$RUNNER_TEMP/gcc32" sh deploy/perm-rewards/test_native_delivery.sh "$RUNNER_TEMP/hollowdeep-world/src_3.00"
           CC="$RUNNER_TEMP/gcc32" sh deploy/perm-rewards/test_native_host.sh "$RUNNER_TEMP/hollowdeep-world/src_3.00"
           CC="$RUNNER_TEMP/gcc32" sh deploy/account-map/test_account_map.sh "$RUNNER_TEMP/hollowdeep-world/src_3.00"
+      - name: Verify personal native hunger and thirst status displays
+        run: |
+          CC="$RUNNER_TEMP/gcc32" sh deploy/provisions/test.sh
+          CC="$RUNNER_TEMP/gcc32" python3 -B deploy/provisions/test_status_stage.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
       - name: Verify Party Finder source transform and replay in disposable ELF32 world
         run: |
           python3 -B deploy/party-finder/test_stage.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"

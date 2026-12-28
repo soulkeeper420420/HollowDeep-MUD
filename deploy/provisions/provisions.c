@@ -64,6 +64,28 @@ int hd_provision_effects(const hd_provision_state *s,hd_provision_effect *out) {
     r.hp_regen_percent=r.mp_regen_percent=worse>=HD_PROVISION_EMPTY?0U:worse==HD_PROVISION_LOW?50U:100U;
     r.critical=worse==HD_PROVISION_CRITICAL;*out=r;return 1;
 }
+int hd_provision_status_text(const char *label,unsigned reserve,unsigned capacity,
+                             unsigned empty,enum hd_provision_level level,
+                             char out[HD_PROVISION_STATUS_LINE]) {
+    int n;
+    const char *description;
+    if(!out)return 0;
+    out[0]=0;
+    if(!label||strlen(label)>16U||(capacity!=HD_PROVISION_FOOD_MAX&&capacity!=HD_PROVISION_WATER_MAX)||
+       reserve>capacity||empty>HD_PROVISION_GRACE||(reserve&&empty)||
+       level!=need_level(reserve,capacity,empty))return 0;
+    if(level==HD_PROVISION_EMPTY){
+        unsigned left=HD_PROVISION_GRACE-empty;
+        n=snprintf(out,HD_PROVISION_STATUS_LINE,"%s: %um %02us / %um (empty; %um %02us grace)",
+                   label,reserve/60U,reserve%60U,capacity/60U,left/60U,left%60U);
+    }else{
+        description=level==HD_PROVISION_CRITICAL?"critical":level==HD_PROVISION_LOW?"low":"normal";
+        n=snprintf(out,HD_PROVISION_STATUS_LINE,"%s: %um %02us / %um (%s)",
+                   label,reserve/60U,reserve%60U,capacity/60U,description);
+    }
+    if(n<0||(unsigned)n>=HD_PROVISION_STATUS_LINE){out[0]=0;return 0;}
+    return 1;
+}
 unsigned hd_provision_damage(const hd_provision_state *s,unsigned max_hp,unsigned online_seconds) {
     hd_provision_effect e;unsigned per,minutes;
     if(!max_hp||online_seconds>HD_PROVISION_TICK_MAX||!hd_provision_effects(s,&e)||!e.critical)return 0;
