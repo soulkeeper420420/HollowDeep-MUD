@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   explorer:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: deploy/explorer-workbench
@@ -25,7 +25,7 @@ jobs:
           php -l explorer.php
       - name: Install browser test dependency
         run: |
-          npm install --no-save --ignore-scripts playwright@1.51.1
+          npm install --no-save --ignore-scripts playwright@1.62.1
           npx playwright install --with-deps chromium
       - name: Replay actual player tool interactions under CSP
         run: node --test tests/browser.test.cjs
