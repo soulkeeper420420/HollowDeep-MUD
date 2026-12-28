@@ -9,7 +9,7 @@ import tempfile
 import threading
 import unittest
 from urllib.parse import urlencode
-from store import Store
+from store import Store, password_hash
 from service import make_server, trusted_proof, COOKIE, PREFIX
 
 class Accounts(unittest.TestCase):
@@ -17,18 +17,18 @@ class Accounts(unittest.TestCase):
         self.tmp=tempfile.TemporaryDirectory()
         self.clock=1000
         self.store=Store(Path(self.tmp.name)/"accounts.sqlite3",lambda:self.clock)
-        self.a=self.store.register("Explorer", "website-password-1")
-        self.b=self.store.register("Ranger", "website-password-2")
+        self.a=self.store.register("Explorer", "web-password-1")
+        self.b=self.store.register("Ranger", "web-password-2")
         self._a=self.store.create_session(self.a)
         self._b=self.store.create_session(self.b)
     def tearDown(self):
         self.store.db.close();self.tmp.cleanup()
     def test_native_generation_and_one_time_pair(self):
         s=self.store
-        self.assertEqual(s.authenticate("EXPLORER","website-password-1"),self.a)
-        self.assertIsNone(s.authenticate("Explorer","website-password-2"))
-        self.assertIsNone(s.register("EXPLORER","website-password-1"))
-        self.assertIsNone(s.register("abc","short"))
+        self.assertEqual(s.authenticate("EXPLORER","web-password-1"),self.a)
+        self.assertIsNone(s.authenticate("Explorer","web-password-2"))
+        self.assertIsNone(s.register("EXPLORER","web-password-1"))
+        self.assertIsNone(s.register("abc","ab"))
         c=s.start_pair(self.a,self._a);self.assertIsNotNone(c)
         self.assertIsNone(s.start_pair(self.a,self._b))
         self.assertFalse(s.native_proof(c,"invalid","Explorer"))
@@ -48,6 +48,24 @@ class Accounts(unittest.TestCase):
         self.assertTrue(s.native_proof(c2,"b"*32,"Explorer"))
         self.assertTrue(s.confirm(self.b,self._b))
         self.assertEqual(s.link(self.b),"Explorer")
+    def test_registration_limits_and_legacy_login(self):
+        s=self.store
+        self.assertIsNone(s.register("toosmall","ab"))
+        self.assertIsNone(s.register("toolong","x"*17))
+        three=s.register("three","a7Z")
+        sixteen=s.register("sixteen","A1b2C3d4E5f6G7h8")
+        self.assertIsNotNone(three)
+        self.assertIsNotNone(sixteen)
+        self.assertEqual(s.authenticate("three","a7Z"),three)
+        self.assertEqual(s.authenticate("sixteen","A1b2C3d4E5f6G7h8"),sixteen)
+        self.assertIsNone(s.authenticate("sixteen","A1b2C3d4E5f6G7h"))
+        # Seed a synthetic old-policy row exactly as the previous store did.
+        old_password="old-policy-website-password-is-long"
+        salt=os.urandom(16)
+        legacy=s.db.execute("INSERT INTO users(name,salt,password) VALUES(?,?,?)",("legacy",salt,password_hash(old_password,salt))).lastrowid
+        self.assertEqual(s.authenticate("legacy",old_password),legacy)
+        self.assertIsNone(s.authenticate("legacy",old_password[:16]))
+        self.assertIsNone(s.register("legacy2",old_password))
     def test_expiry_logout_replacement_and_restart(self):
         s=self.store
         c=s.start_pair(self.a,self._a);self.clock+=600
@@ -63,7 +81,7 @@ class Accounts(unittest.TestCase):
         s.db.close();self.store=Store(Path(self.tmp.name)/"accounts.sqlite3",lambda:self.clock)
         self.assertEqual(self.store.link(self.a),"Explorer")
         data=(Path(self.tmp.name)/"accounts.sqlite3").read_bytes()
-        self.assertNotIn(b"website-password-1",data)
+        self.assertNotIn(b"web-password-1",data)
         self.assertNotIn(c.encode(),data)
     @unittest.skipIf(os.environ.get("HD_WEB_SKIP_SOCKET_TEST")=="1","Local sandbox prohibits Unix datagrams; required in CI")
     def test_kernel_authenticated_native_datagram(self):
@@ -114,9 +132,10 @@ class Http(unittest.TestCase):
                     result=r.status,text,sc;r.close();conn.close();return result
                 status,body,sc=call("GET",PREFIX+"register")
                 self.assertEqual(status,200);self.assertIn("Website password",body)
+                self.assertEqual(body.count('minlength="3" maxlength="16"'),2)
                 self.assertIn("Secure",sc);self.assertIn("HttpOnly",sc);self.assertIn("SameSite=Strict",sc)
                 old=cookie;csrf=re.search(r'name="csrf" value="([^"]+)"',body)[1]
-                fields={"csrf":csrf,"name":"newplayer","password":"a-website-password","confirm":"a-website-password"}
+                fields={"csrf":csrf,"name":"newplayer","password":"a7Z","confirm":"a7Z"}
                 self.assertEqual(call("POST",PREFIX+"register",fields,"https://evil.example")[0],403)
                 self.assertEqual(call("POST",PREFIX+"register",fields,"null")[0],403)
                 self.assertEqual(call("POST",PREFIX+"register",dict(fields,csrf="bad"))[0],403)
@@ -130,9 +149,10 @@ class Http(unittest.TestCase):
                 self.assertEqual(call("POST",PREFIX+"logout",{"csrf":csrf})[0],303)
                 body=call("GET",PREFIX)[1]
                 self.assertIn("Website sign in",body)
+                self.assertIn('minlength="3" maxlength="128"',body)
                 csrf=re.search(r'name="csrf" value="([^"]+)"',body)[1]
                 self.assertEqual(call("POST",PREFIX+"login",{"csrf":csrf,"name":"newplayer","password":"wrong-password-value"})[0],400)
-                self.assertEqual(call("POST",PREFIX+"login",{"csrf":csrf,"name":"newplayer","password":"a-website-password"})[0],303)
+                self.assertEqual(call("POST",PREFIX+"login",{"csrf":csrf,"name":"newplayer","password":"a7Z"})[0],303)
                 self.assertIn("newplayer",call("GET",PREFIX)[1])
             finally:
                 state["server"].shutdown();thread.join(5)
