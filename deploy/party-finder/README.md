@@ -433,3 +433,37 @@ activation remain separate steps; source tests are not a live release.
 ## Stage 13: Skillmaster preview and confirmation policy (source candidate)
 
 Use `skillmaster` or `skills trainer` to inspect the proposed permanent skill catalog; append `darkvision` for the first proposed lesson. Shows personal native level, gold and existing innate sight in the detailed view, with points explicitly unavailable. Purchasing is intentionally disabled. No trainer location, unlock, new balance or skill is granted in this preview. See [Skillmaster policy and next private integration](../skillmaster/README.md). The real staged native handler and disposable ELF32 replay verify discovery, input rejection and no mutation. Staging pins the reviewed public darkness behavior and copies the exact shared policy header. Private cumulative predecessor audit and activation remain separate.
+
+## Atlas-style proficiency inspection
+
+`proficiencies` (short form `prof`) is a read-only native command, based on
+the classic Atlas help-library concept of showing raw skill progress alongside
+class-dependent proficiency percentages. It uses HollowDeep's own existing
+native combat data and calculations, not Atlas progression curves.
+
+- Lists all five native weapon skills (sharp, thrust, blunt, pole, missile)
+  and the four base magic realms, with stored points and current percentages.
+- Marks the active weapon category and displays the actual class-dependent
+  proficiency component of accuracy (not final hit probability).
+- The public baseline has no Void realm. In the reviewed private build,
+  enable `HD_PROFICIENCY_VOID` only with the existing `VOID_REALM` definition,
+  `hd_voidrealm_xp` reader and `mprofic` support; the same command then shows
+  the real Void points and percentage. An isolated source variant using the
+  repository's existing Void extension tests this exact path.
+- Invalid negative or greater-than-200-million raw values remain visible,
+  but their percentage is marked unavailable rather than calling the
+  legacy 32-bit native interpolation outside its reviewed arithmetic range.
+  Nothing is clamped or written. The existing native functions are unchanged.
+- This is not an armor-absorption mechanic, a new weapon XP rate, an XP cap,
+  a mastery perk, or a class balance change. Native remort retention, combat,
+  spells, armor, artifact rules, and saves are untouched.
+
+The source transform refuses a preexisting command name or command number
+266. It still requires the reviewed legacy public predecessor. Tests compare
+the actual native percentage and modifier routines for every native class and
+a range of raw point values, verify the public and Void source variants,
+reject another character as a target, and check byte-for-byte unchanged
+character, gear and command state. The existing CI replay adds command-parser
+and help checks in the disposable ELF32 realm. Current private integration
+must recheck live source/command-number compatibility, actual Void storage,
+and replay normal characters before a guarded live installation.

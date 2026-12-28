@@ -55,3 +55,31 @@ mkdir "$tmp/world"
 "${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror ${CFLAGS:-} -ffunction-sections -fdata-sections \
   -I "$src" "$src/hollowdeep_help.c" test_native_skillmaster.c -Wl,--gc-sections -o "$tmp/test-skillmaster"
 "$tmp/test-skillmaster"
+"${CC:-cc}" -std=gnu99 -O2 -w ${CFLAGS:-} -ffunction-sections -fdata-sections -I "$src" -c "$src/player.c" -o "$tmp/prof-player.o"
+"${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror ${CFLAGS:-} -ffunction-sections -fdata-sections \
+  -I "$src" "$src/hollowdeep_help.c" test_native_proficiencies.c "$tmp/prof-player.o" -Wl,--gc-sections -o "$tmp/test-proficiencies"
+"$tmp/test-proficiencies"
+# Exercise the documented Void reader/curve extension as a second isolated
+# source variant. No private files or player saves are involved.
+mkdir "$tmp/void"
+python3 - "$src" "$tmp/void" "$(dirname "$PWD")/voidrealm-realm.inc" <<'PY'
+import sys
+from pathlib import Path
+source, out, inc = map(Path, sys.argv[1:])
+def once(text, old, new):
+    assert text.count(old)==1, old
+    return text.replace(old,new,1)
+for n in ("mstruct.h","hollowdeep_help.c"):
+    (out/n).write_bytes((source/n).read_bytes())
+text=(source/"mtype.h").read_text(encoding="latin-1")
+(out/"mtype.h").write_text(once(text,"#define EARTH ","#define VOID_REALM 5\n#define EARTH "),encoding="latin-1")
+text=(source/"player.c").read_text(encoding="latin-1")
+text=once(text,"int mprofic(ply_ptr, index)",inc.read_text()+"\nint mprofic(ply_ptr, index)")
+text=once(text,"n = ply_ptr->realm[index-1];","if (index == VOID_REALM) n = hd_voidrealm_xp(ply_ptr);\n    else if (index >= EARTH && index <= WATER) n = ply_ptr->realm[index-1];\n    else return 0;")
+(out/"player.c").write_text(text,encoding="latin-1")
+PY
+"${CC:-cc}" -std=gnu99 -O2 -w ${CFLAGS:-} -ffunction-sections -fdata-sections -I "$tmp/void" -I "$src" -c "$tmp/void/player.c" -o "$tmp/void-player.o"
+# The fixture lives in this repository and obtains headers from the variant.
+"${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror ${CFLAGS:-} -DHD_PROFICIENCY_VOID -ffunction-sections -fdata-sections \
+  -I "$tmp/void" -I "$src" "$tmp/void/hollowdeep_help.c" test_native_proficiencies.c "$tmp/void-player.o" -Wl,--gc-sections -o "$tmp/test-proficiencies-void"
+"$tmp/test-proficiencies-void"
