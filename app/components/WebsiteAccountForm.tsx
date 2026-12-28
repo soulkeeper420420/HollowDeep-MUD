@@ -44,13 +44,13 @@ export function WebsiteAccountForm({
     </header>
     <div className="realm-login-content">
       {registering ? <>
-        <h3>Register a character</h3>
+        <h3>Character signup</h3>
         <p>Choose an unused name at the MUD’s name prompt. Confirm the new character, then follow the game’s questions. Use a password unique to HollowDeep.</p>
         <button className="join-button realm-login-submit" type="button" onClick={onCreate}><UserRoundPlus size={16}/>Begin registration</button>
         <div className="realm-login-new"><button type="button" className="secondary-button" onClick={() => onSwitch(false)}>Already have a character? Sign in</button></div>
       </> : <>
-      <h3>Sign in</h3>
-      <p>Enter your HollowDeep character name and password.</p>
+      <h3>Character login</h3>
+      <p>Enter your HollowDeep character name and password. A website account is not required.</p>
       <form className="website-account-form" onSubmit={submit}>
         <label>Character name<input name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} minLength={3} maxLength={19} pattern="[A-Za-z]+" required /></label>
         <label>Password<input name="password" type="password" autoComplete="current-password" minLength={3} maxLength={14} required /></label>
@@ -62,6 +62,7 @@ export function WebsiteAccountForm({
         <button className="secondary-button" type="button" onClick={() => onSwitch(true)}><UserRoundPlus size={16}/>Create a character</button>
       </div>
       </>}
+      <p className="realm-login-website"><a href="/hollowdeep-site/account.php">Website account sign in / signup</a> (separate from the game).</p>
     </div>
   </div>;
 }

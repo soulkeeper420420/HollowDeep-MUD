@@ -35,6 +35,12 @@ jobs:
           node --test tests/*.test.mjs server/test/*.test.mjs
           node deploy/account-map/test_account_map_client.mjs
           node deploy/account-map/test_account_map_stream.mjs
+      - name: Verify separate website accounts and native ownership proof
+        run: |
+          python3 -B deploy/website-account/test_accounts.py
+          python3 -B deploy/website-account/test_pages.py
+          php -l deploy/website-account/account.php
+          php -l deploy/website-account/game-account.php
       - name: Test private world atlas export
         run: python3 deploy/admin-atlas/test_export.py
       - name: Type check

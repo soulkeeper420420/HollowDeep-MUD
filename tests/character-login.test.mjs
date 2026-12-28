@@ -30,3 +30,9 @@ test('game login validates native credential limits and cancellation forgets the
   login.receive({ type: 'output', data: 'Please enter password: ' });
   assert.deepEqual(sent, ['Gamehero']);
 });
+
+test('website pairing command is excluded from visible client history', async () => {
+  const { isWebsitePairCommand } = await import('../lib/character-login.mjs');
+  for (const line of ['weblink 1234', ' WEBLINK secret', 'webl secret', 'webli secret', 'weblin secret', 'weblink']) assert.equal(isWebsitePairCommand(line), true);
+  for (const line of ['look', 'say weblink secret', 'weblinker', '', null]) assert.equal(isWebsitePairCommand(line), false);
+});
