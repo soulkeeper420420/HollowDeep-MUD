@@ -1,0 +1,6 @@
+
+OCEANCREST MEMORIAL FOUNTAIN HEALER
+Talk to Sister Veyra using talk healer; ask for healing using talk healer heal.
+She restores health and mana to full for free, only outside combat.
+The service does not replenish food or water, remove other effects,
+or award items, experience or gold.
