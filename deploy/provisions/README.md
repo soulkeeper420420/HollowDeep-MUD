@@ -1,75 +1,65 @@
-# HollowDeep adventurer provisions — draft candidate
+# HollowDeep merchant provisions — proposed upgrade
 
-Follow [AtlasMUD's public help](https://www.atlasmud.com/) as a gameplay reference when considering
-future HollowDeep features, while implementing original world content,
-commands and code. Its public food help describes hunger weakening
-adventurers. HollowDeep additionally introduces a distinct thirst meter
-as requested. Existing potion effects must remain unchanged.
+The live PR #107 survival release supports online hunger and thirst,
+original physical treasure maps, and safe station provisions. This
+candidate changes the acquisition path to original HollowDeep
+merchandise, using the native list, buy, eat and drink workflow.
+AtlasMUD's [public help library](https://www.atlasmud.com/) is a gameplay
+reference for food, drink and shops, not a source of copied game content.
 
-## Proposed original balancing (not installed)
+## Eight original consumables
 
-- A full food reserve lasts 120 minutes of online adventuring; a full water
-  reserve lasts 90 minutes. Existing/new characters start full.
-- At 25% remaining, natural HP/MP regeneration is reduced by half. At zero,
-  natural regeneration stops. Warnings precede the critical threshold.
-- After fifteen **online** minutes at zero, the user approved prolonged
-  starvation/dehydration eventually killing the in-game character. The
-  portable policy computes gradual damage at 2% maximum HP per full online
-  minute (at least 1 HP), not twice for simultaneous hunger and thirst.
-  Offline elapsed time does not count.
-- Food replenishes only food; water replenishes only water. Existing
-  potions remain their own consumables. Full meters reject unnecessary
-  consumption. Reserve capacities, transitions and serialization are
-  bounded and checked.
-- Native delivery must first guarantee obtainable food and water
-  (starter supplies, verified vendors and drinking sources), persistent
-  player state, atomic consumption, countdown/score status, warnings,
-  ordinary native damage/death handling and staff exemptions. Do not reuse
-  unverified player timer fields or enable lethal damage without actual
-  consumable availability and isolated restart/recovery tests.
+| Item | Command key | Minutes restored | Gold | Weight |
+|---|---|---:|---:|---:|
+| Oat bread | bread | 15 food | 5 | 1 |
+| Trail cheese | cheese | 30 food | 12 | 1 |
+| Smoked riverfish | fish | 45 food | 20 | 2 |
+| Hearth stew | stew | 60 food | 28 | 2 |
+| Springwater flask | water | 15 water | 3 | 1 |
+| Berry cordial | cordial | 30 water | 9 | 1 |
+| Mint infusion | tea | 45 water | 15 | 2 |
+| Springwater jug | waterjug | 60 water | 21 | 2 |
 
-The separate reserved HDTR4 receipt and narrow compare-and-swap policy
-preserve all other records, reject unreviewed refill amounts and stale
-transitions, and support repeated online ticks without allocating new
-receipt slots. The independently tested ephemeral session clock charges only complete online
-minutes, resets on each authenticated session, rejects discontinuities and
-does not advance its committed timestamp until the native save succeeds.
-An uncertain save stops the clock until recovery. The independently
-tested portable policy supports the separately gated native gameplay
-module below. The complete candidate is not installed on the live realm.
-These are fictional adventure-game mechanics.
+Stock is materialized in existing native merchant depot room records as
+ordinary permanent single-use merchandise; the stock planner inserts
+records without changing existing merchandise, exits, or text. No grant
+command creates carried supplies. Stock is listed and purchased from
+Oceancrest Mountaineer's Supply, Bysantal's General Goods, Angry Camper
+Hunting Supplies, and Nowhere Fast Traveler's Guild. Prices and restoration
+values are original candidate tuning. The stock is not yet installed.
 
-Run `sh deploy/provisions/test.sh`.
+The native module identifies items by strict metadata (not just a name).
+It copies a real purchased stock object into the buyer's inventory, removes
+its permanent-stock flag, debits exact gold, and commits the complete
+native snapshot and monotonic provision revision together. Consumption
+removes only the selected inventory object and updates its reserve in the
+same snapshot. Rejected transactions leave the inventory and gold intact;
+uncertain commits retain the persistent recovery fence. Standard objects
+and potion dispatch remain outside these provision-specific hooks.
 
-## Native pilot design (not enabled on the live realm)
+Legacy, previously granted personal rations and waterskins can still be
+consumed; the old provisions pack command no longer issues them. The
+Tree of Life, respawn room and Oceancrest Main Street offer 15 minutes of
+direct emergency relief at an empty meter only, with no inventory grant.
+This avoids a zero-gold recovery trap.
 
-The staged station design uses free, personal single-use trail rations and
-sealed waterskins, at safe starter/settlement/respawn locations. The portable
-ledger permits a revision-only supply-pack operation so the complete native
-inventory snapshot can be committed once without altering the reserve totals.
-The private isolated native fixture validated item identity, supply station
-availability, and atomic native consumption. Combined release checks and
-guarded deployment remain release gates. The tick-damage helper evaluates the state **before**
-a batched online tick, counts complete minutes after grace, and never adds two
-critical penalties. Natural-regeneration scaling is separate from spells,
-potions and environmental damage.
+Reserve capacity, online-only depletion, regeneration reduction, 15-minute
+grace, gradual in-game damage, existing native death handling, staff exemption
+and the original HDTR4 storage format are unchanged. The ledger accepts
+only audited restoration sizes (15, 30, 45 or 60 minutes).
 
-## Native gameplay module (draft)
- 
-`native/provision_native.c`, `provision_native.h` and the independent
-`provision_fence.inc` are the original module prepared for the reviewed
-private engine. They depend on its native creature, save, staff and world
-APIs and are not a standalone engine. The explicitly selected
-`HD_PROVISIONS_PILOT` and `HD_PROVISIONS_EFFECTS` builds require separate
-operator integration, isolated tests and guarded deployment. The fallback
-reader uses neither gameplay selector, preserving the new records.
-Help files are staged separately and the existing drink help must be
-extended, not replaced. No live release is represented by this draft.
+## Integration and release gates
 
-Native tests on the survival candidate passed physical supply consumption,
-failure retry, uncertain-save fencing and restart recovery, authenticated
-online ticks and offline pause, grace, lethal native death and access to
-food/water after respawn. The disabled reader preserved the new map and
-provisions state while normal saves continued. Real world records for
-the three provision stations were validated in a disposable instance;
-the existing native vigor potion restored missing HP while depleted.
+provision_items.def is the shared original item catalog;
+merchant_stock.py is a read-only binary record planner, not a world
+installer. The private native engine needs its narrowly scoped shop-buy
+hook and source build selectors. Do not run a generic installer over the
+live realm; the exact existing merchant/depot records must be reviewed,
+checksummed and backed up under the separate operator release process.
+The proposed native copies are not original object-template ID allocations.
+
+Run sh deploy/provisions/test.sh for portable policy, journal, clock,
+catalog and stock-plan tests. Private native gameplay, purchase fault,
+legacy item, potion, restart, prior-feature regression, compatible
+reader, backup and guarded empty-realm installation are separate
+release gates. Website and Discord publication follow verified activation.
