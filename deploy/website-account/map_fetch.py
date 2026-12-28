@@ -5,9 +5,10 @@ import stat
 import struct
 from pathlib import Path
 from map_snapshot import identity_valid, validate_graph
+from profile_snapshot import validate_profile, MAX_PROFILE
 from map_wire import MAX_REQUEST, MAX_REPLY, send_frame, read_frame
 
-def fetch_map(path, native_uid, group_gid, character, generation):
+def _fetch(path, native_uid, group_gid, character, generation, profile):
     if not identity_valid(character, generation) or native_uid <= 0 or native_uid == os.geteuid():
         return {"status": "unavailable"}
     try:
@@ -26,12 +27,21 @@ def fetch_map(path, native_uid, group_gid, character, generation):
             # is also permitted for a privately controlled replay fixture.
             if uid not in (0, native_uid):
                 raise ValueError("Unexpected socket peer")
-            send_frame(conn, {"v": 1, "character": character, "generation": generation}, MAX_REQUEST)
-            result = read_frame(conn, MAX_REPLY)
-        if isinstance(result, dict) and set(result) == {"status", "graph"} and result["status"] == "ok":
-            return {"status": "ok", "graph": validate_graph(result["graph"])}
-        if isinstance(result, dict) and set(result) == {"status"} and result["status"] in ("not-current", "unavailable"):
+            send_frame(conn, {"v": 2 if profile else 1, "character": character, "generation": generation}, MAX_REQUEST)
+            result = read_frame(conn, MAX_PROFILE if profile else MAX_REPLY)
+        key = "profile" if profile else "graph"
+        if isinstance(result, dict) and set(result) == {"status", key} and result["status"] == "ok":
+            return {"status": "ok", key: (validate_profile if profile else validate_graph)(result[key])}
+        if isinstance(result, dict) and set(result) == {"status"} and result["status"] in (("not-current", "unavailable", "not-recorded") if profile else ("not-current", "unavailable")):
             return result
     except (OSError, ValueError, RecursionError):
         pass
     return {"status": "unavailable"}
+
+
+def fetch_map(path, native_uid, group_gid, character, generation):
+    return _fetch(path, native_uid, group_gid, character, generation, False)
+
+
+def fetch_profile(path, native_uid, group_gid, character, generation):
+    return _fetch(path, native_uid, group_gid, character, generation, True)
