@@ -59,7 +59,7 @@ in the website database.
    activation. Check service identities and confinement, paired-character gate,
    map availability and public website before announcing the release.
 
-Quest progress, bestiary discoveries and gathering/crafting profession levels
-need their own reviewed, generation-safe native exports. They are not displayed
-or fabricated by this phase, and are not inferred from raw player saves or public
-world catalogs.
+Later staged source adds bounty, survival and profession projections. See
+[combined dashboard commissioning](combined-dashboard.md). Chronicle and
+bestiary progress still require generation-safe native ownership proof; do
+not infer them from raw player saves, character names or public catalogs.
