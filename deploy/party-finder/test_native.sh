@@ -51,3 +51,7 @@ mkdir "$tmp/world"
   -Dtime=hd_fixture_time -I "$src" "$src/hollowdeep_help.c" test_native_daily.c "$tmp/daily-misc.o" \
   -Wl,--gc-sections -o "$tmp/test-daily"
 "$tmp/test-daily"
+# Actual native skills dispatcher, read-only proposed lessons.
+"${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror ${CFLAGS:-} -ffunction-sections -fdata-sections \
+  -I "$src" "$src/hollowdeep_help.c" test_native_skillmaster.c -Wl,--gc-sections -o "$tmp/test-skillmaster"
+"$tmp/test-skillmaster"

@@ -226,6 +226,7 @@ role. Listing those spells does not permanently teach them.
 | `help effect` | A short guide to the effects display. |
 | `cooldowns` / `skills cooldowns` | Staged candidate: view verified native skill and combat reuse timers for your character. Not live yet. |
 | `daily` / `skills daily` | Source-stage candidate: view personal native daily quotas and pending local-day refreshes, not readiness. Private integration and activation required. |
+| `skillmaster` / `skills trainer` | Source-stage candidate: preview original proposed learnable skills. Add `darkvision` for details; purchases are disabled. |
 
 Mirror Images includes both time remaining and the number of hits remaining
 out of five. Reflect Magic includes its remaining spell block. Spent or expired
