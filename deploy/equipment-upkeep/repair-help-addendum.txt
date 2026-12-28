@@ -1,0 +1,9 @@
+
+SAFE SMITHY MAINTENANCE
+  repair quote <carried item> [number] previews the price without spending gold.
+  repair maintain <carried item> [number] safely restores that weapon or armor
+  to full condition at a repair shop outside combat. Cost is half base value
+  scaled by missing condition, rounded up, at least 1 gold if damaged.
+  Enchantments, maximum condition, and equipment stats are preserved.
+  Remove worn gear first. Non-repairable items and already-full gear are not
+  charged. The original repair <item> service remains available and risky.
