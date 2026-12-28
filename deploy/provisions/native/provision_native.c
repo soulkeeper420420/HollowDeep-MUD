@@ -4,6 +4,7 @@
 #include "mextern.h"
 #include "hd_player_store.h"
 #include "provision_native.h"
+#include "provision_items.h"
 #include "provision_clock.h"
 #include "hollowdeep_home.h"
 #include "hollowdeep_remort.h"
@@ -16,8 +17,6 @@
 
 #define HPV_DATA "hollowdeep-data"
 #define HPV_TAGS 256
-#define HPV_FOOD 1800U
-#define HPV_WATER 1800U
 static int hpv_process_fenced;
 extern int hd_staff_hunt_eligible(creature *);
 struct hpv_session {
@@ -63,9 +62,9 @@ static int hpv_read(creature *p,char raw[65],hd_provision_state *s) {
     return r==1&&!hd_provision_decode(raw,s)?-1:r;
 }
 
-/* Server-created fixed identity payload: player-owned, single use,
- * no value or combat stats. Never match only the editable display name. */
-static int hpv_make(object *o,creature *p,enum hd_provision_kind kind) {
+/* Match earlier bound supplies so already-owned items remain usable.
+ * This constructs only a comparison value; there is no grant path. */
+static int hpv_legacy_identity(object *o,creature *p,enum hd_provision_kind kind) {
     int n;const char *what=kind==HD_PROVISION_FOOD?"food":"water";
     if(kind!=HD_PROVISION_FOOD&&kind!=HD_PROVISION_WATER)return 0;
     memset(o,0,sizeof *o);
@@ -80,7 +79,7 @@ static int hpv_make(object *o,creature *p,enum hd_provision_kind kind) {
 }
 static int hpv_matches(object *o,creature *p,enum hd_provision_kind kind) {
     object expected;
-    return o&&hpv_make(&expected,p,kind)&&
+    return o&&hpv_legacy_identity(&expected,p,kind)&&
       !memcmp(o->name,expected.name,sizeof o->name)&&
       !memcmp(o->key,expected.key,sizeof o->key)&&
       !memcmp(o->use_output,expected.use_output,sizeof o->use_output)&&
@@ -89,11 +88,55 @@ static int hpv_matches(object *o,creature *p,enum hd_provision_kind kind) {
       !o->questnum&&!o->ndice&&!o->sdice&&!o->pdice&&!o->first_obj&&
       !memcmp(o->flags,expected.flags,sizeof o->flags);
 }
-static otag *hpv_find(creature *p,enum hd_provision_kind kind) {
+/* Native stock is a real permanent object in the depot. Purchase
+ * strips only the permanent flag. Identity rejects edited metadata and
+ * arbitrary names, so unrelated MISC and potion objects are not food. */
+static int hpv_marker(const object *o) {
+    return o&&!memcmp(o->use_output,"HDP2:",5);
+}
+static const hd_provision_item *hpv_item(const object *o,int stock) {
+    size_t i;object expected;
+    if(!hpv_marker(o))return NULL;
+    for(i=0;i<HD_PROVISION_ITEM_COUNT;++i) {
+        const hd_provision_item *d=&hd_provision_items[i];
+        memset(&expected,0,sizeof expected);
+        strcpy(expected.name,d->name);strcpy(expected.description,d->description);
+        strcpy(expected.key[0],d->key);
+        snprintf(expected.use_output,sizeof expected.use_output,"HDP2:%s",d->key);
+        expected.type=MISC;expected.weight=d->weight;expected.value=d->gold;
+        expected.shotsmax=expected.shotscur=1;
+        if(stock)F_SET(&expected,OPERMT);
+        if(!memcmp(o->name,expected.name,sizeof o->name)&&
+           !memcmp(o->description,expected.description,sizeof o->description)&&
+           !memcmp(o->key,expected.key,sizeof o->key)&&
+           !memcmp(o->use_output,expected.use_output,sizeof o->use_output)&&
+           o->type==MISC&&o->weight==expected.weight&&o->value==expected.value&&
+           o->shotscur==1&&o->shotsmax==1&&!o->wearflag&&!o->adjustment&&!o->armor&&
+           !o->magicpower&&!o->magicrealm&&!o->special&&!o->questnum&&!o->ndice&&
+           !o->sdice&&!o->pdice&&!o->first_obj&&
+           !memcmp(o->flags,expected.flags,sizeof o->flags))return d;
+    }
+    return NULL;
+}
+static otag *hpv_owned_tag(creature *p,object *o) {
     otag *tag;unsigned count=0;
     for(tag=p->first_obj;tag&&count++<HPV_TAGS;tag=tag->next_tag)
-        if(hpv_matches(tag->obj,p,kind))return tag;
+        if(tag->obj==o)return tag;
     return NULL;
+}
+static object *hpv_select(creature *p,cmd *c) {
+    const hd_provision_item *wanted=hd_provision_item_for_key(c->str[1]);
+    otag *tag;unsigned walked=0,count=0;
+    if(wanted)for(tag=p->first_obj;tag&&walked++<HPV_TAGS;tag=tag->next_tag) {
+        if(hpv_item(tag->obj,0)==wanted&&++count==(unsigned)c->val[1])return tag->obj;
+    }
+    if(count)return NULL; /* requested ordinal exceeds exact stock held */
+    return find_obj(p,p->first_obj,c->str[1],c->val[1]);
+}
+static int hpv_shop(creature *p) {
+    room *r=p->parent_rom;
+    return r&&F_ISSET(r,RSHOPP)&&
+      (r->rom_num==2252||r->rom_num==1888||r->rom_num==1885||r->rom_num==2316);
 }
 /* Starter room (native character creation starts at 1); Oceancrest Main
  * Street 1005; native respawn room 50. Do not provision in harmful/fire/underwater rooms. */
@@ -116,14 +159,14 @@ static void hpv_insert(creature *p,otag *tag) {
  * A known rename adopts the staged inventory even if fsync/readback failed;
  * durable intent prevents any repeat until operator reconciliation. */
 static int hpv_commit(creature *p,const char *old,const hd_provision_state *next,
-                      otag *consume,unsigned pack,unsigned damage) {
+                      otag *consume,const object *purchase,unsigned damage) {
     creature snapshot=*p;otag copied[HPV_TAGS],worn[MAXWEAR],*tag,*head=NULL,**tail=&head;
-    otag *grant[2]={NULL,NULL};object *item;unsigned i,n=0,walked=0,removed=0,grants=0;
-    int r,rd,known,result=0,weight,limit,count;char proposed[65],seen[65],intent[256];
-    struct hpv_fence fence;
+    otag *grant=NULL;object *item=NULL;unsigned i,n=0,walked=0,removed=0,prior_qty=0;
+    int r,rd,known,result=0,weight,limit,count;char proposed[65],seen[65],intent[384];
+    struct hpv_fence fence;const hd_provision_item *sku=NULL;
     if(hpv_paused()||!hd_provision_encode(next,proposed))return -1;
-    if(consume&&pack)return 0;
-    if(damage){if(p->hpcur<=0||pack||consume)return 0;
+    if(consume&&purchase)return 0;
+    if(damage){if(p->hpcur<=0||purchase||consume)return 0;
         snapshot.hpcur=damage>=(unsigned)p->hpcur?1:p->hpcur-(int)damage;}
     for(tag=p->first_obj;tag;tag=tag->next_tag) {
         if(n>=HPV_TAGS||walked++>=HPV_TAGS)return 0;
@@ -132,27 +175,35 @@ static int hpv_commit(creature *p,const char *old,const hd_provision_state *next
         *tail=&copied[n];tail=&copied[n++].next_tag;
     }
     if(consume&&removed!=1U)return 0;
-    if(pack) {
+    if(purchase) {
+        sku=hpv_item(purchase,1);
+        if(!sku||!hpv_shop(p)||p->gold<(long)sku->gold)return 0;
+        for(tag=p->first_obj;tag;tag=tag->next_tag)
+            if(hpv_item(tag->obj,0)==sku)++prior_qty;
         count=count_inv(p,0);weight=weight_ply(p);limit=max_weight(p);
         for(i=0;i<MAXWEAR;++i)if(p->ready[i])++count;
-        for(i=0;i<2U;++i)if(pack&(1U<<i))++grants;
-        if(count<0||weight<0||limit<weight||count>(80-(int)grants)||limit-weight<(int)grants)return 0;
-        for(i=0;i<2U;++i)if(pack&(1U<<i)){
-            if(n>=HPV_TAGS)goto done;
-            grant[i]=calloc(1,sizeof *grant[i]);item=calloc(1,sizeof *item);
-            if(!grant[i]||!item){free(item);goto done;}
-            grant[i]->obj=item;
-            if(!hpv_make(item,p,(enum hd_provision_kind)(i+1U)))goto done;
-            copied[n].obj=item;copied[n].next_tag=NULL;*tail=&copied[n];tail=&copied[n++].next_tag;
-        }
+        if(count<0||count>=80||weight<0||limit<weight||
+           limit-weight<(int)sku->weight||n>=HPV_TAGS)return 0;
+        grant=calloc(1,sizeof *grant);item=calloc(1,sizeof *item);
+        if(!grant||!item)goto done;
+        *item=*purchase;F_CLR(item,OPERMT);
+        item->parent_obj=NULL;item->parent_rom=NULL;item->parent_crt=NULL;
+        if(hpv_item(item,0)!=sku)goto done;
+        grant->obj=item;
+        copied[n].obj=item;copied[n].next_tag=NULL;*tail=&copied[n];tail=&copied[n++].next_tag;
+        snapshot.gold-=(long)sku->gold;
+        F_CLR(&snapshot,PHIDDN);
     }
     snapshot.first_obj=head;
     for(i=0;i<MAXWEAR;++i)if(snapshot.ready[i]) {
         worn[i].obj=snapshot.ready[i];worn[i].next_tag=snapshot.first_obj;
         snapshot.first_obj=&worn[i];snapshot.ready[i]=NULL;
     }
-    r=snprintf(intent,sizeof intent,"HDPROV-PENDING1\n%s\n%s\n%s\n%s\n",
-        p->name,old,proposed,pack?"pack":consume?"consume":"timer-or-station");
+    if(purchase)r=snprintf(intent,sizeof intent,
+        "HDPROV-PENDING1\n%s\n%s\n%s\npurchase:%s:%u:gold:%ld:%ld:count:%u:%u\n",
+        p->name,old,proposed,sku->key,sku->gold,p->gold,snapshot.gold,prior_qty,prior_qty+1U);
+    else r=snprintf(intent,sizeof intent,"HDPROV-PENDING1\n%s\n%s\n%s\n%s\n",
+        p->name,old,proposed,consume?"consume":"timer-or-station");
     if(r<0||r>=(int)sizeof intent||hpv_begin(HPV_DATA,intent,&fence)){
         hpv_process_fenced=1;result=-1;goto done;
     }
@@ -165,7 +216,10 @@ static int hpv_commit(creature *p,const char *old,const hd_provision_state *next
             while(*pos&&*pos!=consume)pos=&(*pos)->next_tag;
             if(*pos){*pos=consume->next_tag;free_obj(consume->obj);free(consume);}
         }
-        for(i=0;i<2U;++i)if(grant[i]){hpv_insert(p,grant[i]);grant[i]=NULL;}
+        if(grant) {
+            p->gold=snapshot.gold;F_CLR(p,PHIDDN);hpv_insert(p,grant);
+            grant=NULL;item=NULL;
+        }
     }
     rd=hd_store_read_provision(p->name,seen);
     if(r==HD_STORE_OK&&rd==1&&!strcmp(seen,proposed)) {
@@ -177,8 +231,7 @@ static int hpv_commit(creature *p,const char *old,const hd_provision_state *next
         fprintf(stderr,"[provisions] checkpoint transition uncertain; persistent intent retained\n");
     }
 done:
-    for(i=0;i<2U;++i)if(grant[i]){free(grant[i]->obj);free(grant[i]);}
-    return result;
+    free(item);free(grant);return result;
 }
 static int hpv_ready(creature *p,struct hpv_session **out,char old[65],hd_provision_state *state) {
     struct hpv_session *s=hpv_session(p);int r;
@@ -187,7 +240,7 @@ static int hpv_ready(creature *p,struct hpv_session **out,char old[65],hd_provis
     if(r<0){s->blocked=1;return 0;}
     if(!r) {
         hd_provision_init(state);
-        r=hpv_commit(p,old,state,NULL,0,0);
+        r=hpv_commit(p,old,state,NULL,NULL,0);
         if(r!=1){if(r<0)s->blocked=1;return 0;}
         if(!hd_provision_encode(state,old))return 0;
     }
@@ -217,7 +270,7 @@ int hd_provision_tick(creature *p) {
     fatal=damage>=(unsigned)p->hpcur&&damage>0;
 #endif
     if(!hd_provision_advance(&state,(unsigned)elapsed))r=-1;
-    else r=hpv_commit(p,old,&state,NULL,0,damage);
+    else r=hpv_commit(p,old,&state,NULL,NULL,damage);
     hd_provision_clock_resolve(&s->clock,r);
     if(r==1) {
         hpv_warn(p,&before,&state);
@@ -244,53 +297,86 @@ unsigned hd_provision_regen_amount(creature *p,unsigned amount) {
 }
 static void hpv_wait(creature *p) {print(p->fd,"Provisions are paused or unavailable for this character.\n");}
 int hd_provision_status(creature *p,cmd *c) {
-    struct hpv_session *s;hd_provision_state state;char old[65];unsigned pack=0;int r;
+    struct hpv_session *s;hd_provision_state state;char old[65];
     if(hd_provision_tick(p))return 0;
     if(!hpv_ready(p,&s,old,&state)){hpv_wait(p);return 0;}
-    if(c->num==1) {
-        print(p->fd,"Food: %u/%u minutes | Water: %u/%u minutes\n",
-          (state.food+59U)/60U,HD_PROVISION_FOOD_MAX/60U,(state.water+59U)/60U,HD_PROVISION_WATER_MAX/60U);
-        print(p->fd,"Use provisions pack at a provision station; eat ration or drink waterskin. Eat meal or drink fountain at a station.\n");
+    if(c->num!=1){
+        print(p->fd,"Supply packs are no longer issued. Visit a provision merchant, then list and buy food or drink.\n");
         return 0;
     }
-    if(c->num!=2||strcmp(c->str[1],"pack")){print(p->fd,"Usage: provisions [pack]\n");return 0;}
-    if(!hpv_station(p)){print(p->fd,"A provision station is required to pack supplies.\n");return 0;}
-    if(!hpv_find(p,HD_PROVISION_FOOD))pack|=1U;
-    if(!hpv_find(p,HD_PROVISION_WATER))pack|=2U;
-    if(!pack){print(p->fd,"Your provision pack is already stocked.\n");return 0;}
-    if(!hd_provision_pack(&state)){hpv_wait(p);return 0;}
-    r=hpv_commit(p,old,&state,NULL,pack,0);
-    if(r==1)print(p->fd,"You pack provisions for the trail.\n");
-    else if(!r)print(p->fd,"The pack could not be saved. Your inventory is unchanged.\n");
-    else{s->blocked=1;hpv_wait(p);}
+    print(p->fd,"Food: %u/%u minutes | Water: %u/%u minutes\n",
+        (state.food+59U)/60U,HD_PROVISION_FOOD_MAX/60U,(state.water+59U)/60U,HD_PROVISION_WATER_MAX/60U);
+    print(p->fd,"Buy real supplies at Oceancrest Mountaineer's Supply, Bysantal's General Goods, Angry Camper or Nowhere Fast Traveler's Guild. Eat or drink a carried item.\n");
     return 0;
 }
-static void hpv_consume(creature *p,enum hd_provision_kind kind,int station) {
-    struct hpv_session *s;hd_provision_state state;char old[65];otag *item=NULL;int r;
+static int hpv_amount(object *o,creature *p,enum hd_provision_kind kind,unsigned *amount) {
+    const hd_provision_item *d=hpv_item(o,0);
+    if(d&&d->kind==kind){*amount=d->seconds;return 1;}
+    if(hpv_matches(o,p,kind)){*amount=1800U;return 1;}
+    return 0;
+}
+static void hpv_consume(creature *p,enum hd_provision_kind kind,object *selected,int emergency) {
+    struct hpv_session *s;hd_provision_state state;char old[65];otag *item=NULL;int r;unsigned amount;
     if(hd_provision_tick(p))return;
     if(!hpv_ready(p,&s,old,&state)){hpv_wait(p);return;}
-    if(station){if(!hpv_station(p)){print(p->fd,"A provision station is required.\n");return;}}
-    else if(!(item=hpv_find(p,kind))){print(p->fd,"You have no matching personal provisions.\n");return;}
-    if(!hd_provision_consume(&state,kind,station?3600U:(kind==HD_PROVISION_FOOD?HPV_FOOD:HPV_WATER))){
+    if(emergency){
+        if(!hpv_station(p)){print(p->fd,"An emergency provision station is required.\n");return;}
+        if(kind==HD_PROVISION_FOOD?state.food:state.water){print(p->fd,"Emergency relief is only for an empty reserve. Buy and carry provisions for your journey.\n");return;}
+        amount=900U;
+    } else {
+        if(!selected||!(item=hpv_owned_tag(p,selected))||!hpv_amount(selected,p,kind,&amount)){
+            print(p->fd,kind==HD_PROVISION_FOOD?"You do not have that edible provision.\n":"You do not have that drinkable provision.\n");return;
+        }
+    }
+    if(!hd_provision_consume(&state,kind,amount)){
         print(p->fd,"You do not need that provision yet.\n");return;
     }
-    r=hpv_commit(p,old,&state,item,0,0);
-    if(r==1)print(p->fd,kind==HD_PROVISION_FOOD?"You eat a meal and replenish your food reserve.\n":"You drink fresh water and replenish your water reserve.\n");
+    r=hpv_commit(p,old,&state,item,NULL,0);
+    if(r==1)print(p->fd,kind==HD_PROVISION_FOOD?"You eat the provision and replenish your food reserve.\n":"You drink the provision and replenish your water reserve.\n");
     else if(!r)print(p->fd,"The provision could not be saved. Nothing was consumed.\n");
     else{s->blocked=1;hpv_wait(p);}
 }
 int hd_provision_eat(creature *p,cmd *c) {
-    if(c->num==2&&!strcmp(c->str[1],"ration"))hpv_consume(p,HD_PROVISION_FOOD,0);
-    else if(c->num==2&&!strcmp(c->str[1],"meal"))hpv_consume(p,HD_PROVISION_FOOD,1);
-    else print(p->fd,"Usage: eat ration | eat meal (at a provision station)\n");
+    object *o=NULL;
+    if(!p||!c)return 0;
+    if(c->num==2&&c->val[1]>0)o=hpv_select(p,c);
+    if(o)hpv_consume(p,HD_PROVISION_FOOD,o,0);
+    else if(c->num==2&&!strcmp(c->str[1],"meal"))hpv_consume(p,HD_PROVISION_FOOD,NULL,1);
+    else print(p->fd,"Eat what? Carry an edible item, or seek emergency relief at a provision station.\n");
     return 0;
 }
 int hd_provision_drink(creature *p,cmd *c) {
-    /* The reserved waterskin and station water spellings are explicit.
-     * Every other drink request uses the original potion dispatcher. */
-    if(c->num==2&&!strcmp(c->str[1],"waterskin")&&hpv_find(p,HD_PROVISION_WATER)){hpv_consume(p,HD_PROVISION_WATER,0);return 1;}
-    if(c->num==2&&!strcmp(c->str[1],"fountain")&&hpv_station(p)){
-        hpv_consume(p,HD_PROVISION_WATER,1);return 1;
+    object *o=NULL;unsigned amount;
+    if(!p||!c||c->num!=2||c->val[1]<=0)return 0;
+    o=hpv_select(p,c);
+    if(o&&(hpv_marker(o)||hpv_amount(o,p,HD_PROVISION_WATER,&amount))){
+        hpv_consume(p,HD_PROVISION_WATER,o,0);return 1;
+    }
+    if(!o&&!strcmp(c->str[1],"fountain")&&hpv_station(p)){
+        hpv_consume(p,HD_PROVISION_WATER,NULL,1);return 1;
     }
     return 0;
+}
+int hd_provision_buy(creature *p,const object *stock) {
+    struct hpv_session *s;hd_provision_state state;char old[65];const hd_provision_item *d;
+    int r,weight,limit,count,i;
+    if(!hpv_marker(stock))return 0; /* ordinary shop items unchanged */
+    if(!p||!(d=hpv_item(stock,1))||!hpv_shop(p)){
+        if(p)print(p->fd,"This provision stock is unavailable.\n");
+        return 1;
+    }
+    if(hd_provision_tick(p))return 1;
+    if(!hpv_ready(p,&s,old,&state)){hpv_wait(p);return 1;}
+    if(p->gold<(long)d->gold){print(p->fd,"You don't have enough gold.\n");return 1;}
+    count=count_inv(p,0);weight=weight_ply(p);limit=max_weight(p);
+    for(i=0;i<MAXWEAR;++i)if(p->ready[i])++count;
+    if(count<0||count>=80||weight<0||limit<weight||limit-weight<(int)d->weight){
+        print(p->fd,"You can't carry anymore.\n");return 1;
+    }
+    if(!hd_provision_pack(&state)){hpv_wait(p);return 1;}
+    r=hpv_commit(p,old,&state,NULL,stock,0);
+    if(r==1){print(p->fd,"Bought %s for %u gold.\n",d->name,d->gold);}
+    else if(!r)print(p->fd,"Purchase not saved. Your gold and inventory are unchanged.\n");
+    else{s->blocked=1;hpv_wait(p);}
+    return 1;
 }
