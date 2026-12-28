@@ -21,8 +21,13 @@ def password_hash(password, salt):
     return hashlib.scrypt(password.encode("utf-8"), salt=salt,
                           n=32768, r=8, p=3, maxmem=64*1024*1024, dklen=32)
 
-def valid_password(password):
-    return isinstance(password, str) and 12 <= len(password) <= 128 and len(password.encode("utf-8")) <= 256 and "\x00" not in password
+def valid_login_password(password):
+    # Existing accounts may use the previous 12–128 character policy.
+    # Never truncate or rehash a password merely because registration changed.
+    return isinstance(password, str) and 3 <= len(password) <= 128 and len(password.encode("utf-8")) <= 256 and "\x00" not in password
+
+def valid_new_password(password):
+    return valid_login_password(password) and len(password) <= 16
 
 class Store:
     def __init__(self, path, clock=time.time):
@@ -62,14 +67,14 @@ class Store:
         return True
     def register(self,name,password):
         name=name.lower()
-        if not NAME.fullmatch(name) or not valid_password(password):return None
+        if not NAME.fullmatch(name) or not valid_new_password(password):return None
         if self.db.execute("SELECT COUNT(*) FROM users").fetchone()[0]>=CAP:return None
         salt=secrets.token_bytes(16); hashed=password_hash(password,salt)
         try:return self.db.execute("INSERT INTO users(name,salt,password) VALUES(?,?,?)",(name,salt,hashed)).lastrowid
         except sqlite3.IntegrityError:return None
     def authenticate(self,name,password):
         name=name.lower()
-        if not NAME.fullmatch(name) or not valid_password(password):return None
+        if not NAME.fullmatch(name) or not valid_login_password(password):return None
         row=self.db.execute("SELECT id,salt,password FROM users WHERE name=?",(name,)).fetchone()
         actual=password_hash(password,row[1] if row else self.fake_salt)
         return row[0] if row and hmac.compare_digest(actual,row[2]) else None
