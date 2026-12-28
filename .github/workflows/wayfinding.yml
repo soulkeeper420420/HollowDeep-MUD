@@ -1,0 +1,20 @@
+name: Wayfinding and fountain healer policy
+on:
+  pull_request:
+    paths:
+      - 'deploy/wayfinding/**'
+      - '.github/workflows/wayfinding.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'deploy/wayfinding/**'
+      - '.github/workflows/wayfinding.yml'
+permissions:
+  contents: read
+jobs:
+  wayfinding-policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test portable policy and guarded room/source transforms
+        run: sh deploy/wayfinding/test.sh
