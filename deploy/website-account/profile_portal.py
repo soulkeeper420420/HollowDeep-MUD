@@ -4,6 +4,7 @@ import html
 from map_portal import active_identity
 from profile_snapshot import SLOTS, WEAPONS, REALMS, validate_profile
 from bounty_snapshot import validate_bounty
+from survival_snapshot import validate_survival, reserve_text
 
 PREFIX = "/website-account/"
 
@@ -21,7 +22,7 @@ def render(character, profile):
     s = p["stats"]
     # Arithmetic from epoch also works on a 32-bit platform.
     timestamp = (datetime(1970, 1, 1, tzinfo=timezone.utc) +
-                 timedelta(seconds=p["recorded"])).strftime("%Y-%m-%d %H:%M UTC")
+                 timedelta(seconds=p["recorded"])).strftime("%Y-%m-%d %H:%M:%S UTC")
     body = (f'<p>Linked character: <strong>{esc(character)}</strong></p>'
             f'<p class="muted">Last recorded: <time>{esc(timestamp)}</time>. '
             'This is a private snapshot, not a real-time combat display. Visit a visible room '
@@ -54,18 +55,38 @@ def bounty_card(result):
                 pass
             else:
                 stamp = (datetime(1970, 1, 1, tzinfo=timezone.utc) +
-                         timedelta(seconds=b["recorded"])).strftime("%Y-%m-%d %H:%M UTC")
-                body = header + f'<p class="muted">Last recorded: <time>{esc(stamp)}</time>.</p>'
+                         timedelta(seconds=b["recorded"])).strftime("%Y-%m-%d %H:%M:%S UTC")
+                body = header + f'<p class="muted">Last recorded: <time>{esc(stamp)}</time>. This is a saved snapshot; a website refresh does not record new game progress.</p>'
                 body += rows([("Guild rank", b["rank"]), ("Reputation", f'{b["reputation"]:,}'),
                               ("Contracts claimed", f'{b["completed"]:,}')])
                 if b["active_id"]:
-                    state = "Ready to claim" if b["progress"] == b["required"] else "In progress"
+                    state = "Ready to claim at last sync" if b["progress"] == b["required"] else "In progress at last sync"
                     body += rows([("Active contract", b["title"]), ("Progress", f'{b["progress"]} / {b["required"]}'),
                                   ("Status", state)])
                 else:
                     body += '<p>No active contract.</p>'
                 return body + '<p>Use <strong>bounty active</strong> or <strong>bounty guild</strong> in the game. Accept and claim contracts there, not here.</p></section>'
     return header + '<p>Bounty progress is temporarily unavailable.</p></section>'
+
+def survival_card(result):
+    header='<section class="card"><h2>Survival and gathering</h2>'
+    text="Survival progress is temporarily unavailable."
+    if isinstance(result,dict) and result.get("status")=="not-recorded":
+        text="No survival snapshot has been recorded yet."
+    if isinstance(result,dict) and result.get("status")=="ok":
+        try:s=validate_survival(result["survival"])
+        except (KeyError,ValueError,TypeError):pass
+        else:
+            stamp=(datetime(1970,1,1,tzinfo=timezone.utc)+timedelta(seconds=s["recorded"])).strftime("%Y-%m-%d %H:%M:%S UTC")
+            header+=f'<p class="muted">Last recorded: <time>{esc(stamp)}</time>. Reserves and gathering recovery advance only in the game; this page is a snapshot.</p>'
+            if s["state"]==1:
+                wait=s["gather_wait"]
+                recovery=f"{wait//60}m {wait%60:02d}s online remaining" if wait else "Cooldown ready"
+                return header+rows([("Hunger (food)",reserve_text(s["food"],3600,s["food_empty"])),
+                    ("Thirst (water)",reserve_text(s["water"],2700,s["water_empty"])),
+                    ("Gathering recovery at last sync",recovery)])+'<p>Use <strong>provisions</strong> or <strong>crafts</strong> in the game for current status and available actions.</p></section>'
+            text={2:"Survival reserves have not been recorded yet.",3:"Survival is paused or unavailable.",4:"This character is exempt from survival needs."}[s["state"]]
+    return header+f"<p>{esc(text)}</p></section>"
 
 def get(handler, token, session, page):
     server = handler.server
@@ -95,5 +116,10 @@ def get(handler, token, session, page):
                     if isinstance(bounty, dict) and bounty.get("status") == "not-current":
                         return handler.reply(409, page("Character dashboard", back + "<p>This character link is no longer current.</p>"))
                     content += bounty_card(bounty)
+                if server.survival_fetcher:
+                    survival = server.survival_fetcher(*identity)
+                    if isinstance(survival,dict) and survival.get("status")=="not-current":
+                        return handler.reply(409,page("Character dashboard",back+"<p>This character link is no longer current.</p>"))
+                    content += survival_card(survival)
                 return handler.reply(200, page("Character dashboard", back + content))
     return handler.reply(503, page("Character dashboard", back + "<p>Character data is temporarily unavailable.</p>"))
