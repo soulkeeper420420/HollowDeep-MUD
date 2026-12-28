@@ -4,15 +4,17 @@ DRINKABLE PROVISIONS
 Usage: drink water | drink cordial | drink tea | drink waterjug
        drink waterskin (previously issued sealed waterskins)
 
-Purchased springwater flask restores 15 minutes; berry cordial 30;
-mint infusion 45; springwater jug 60. Water cannot exceed 90 minutes.
-A full water reserve rejects consumption without losing the item.
+Purchased springwater flask restores +2 water points; berry cordial +3;
+mint infusion +5; springwater jug +7. Legacy sealed waterskins restore +3.
+Water is capped at 10 points (45 online minutes).
+A full water reserve rejects consumption without losing the item. The game
+reports the actual increase after capping.
 Drinking these provisions does not replenish food or cast a spell.
 
-At a provision station, drink fountain provides 15 minutes of emergency
+At a provision station, drink fountain provides 7m 30s (+1.66 displayed points) of emergency
 relief only if the water reserve is empty. Original potion usage is unchanged.
 
 See also: provisions, eat, list, buy.
 
-Cooked dune berry infusion (drink wildbrew) restores 30 minutes.
+Cooked dune berry infusion (drink wildbrew) restores +3 water points.
 See crafts and cook for gathering and recipe details.

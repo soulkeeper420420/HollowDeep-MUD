@@ -11,7 +11,7 @@ int main(void) {
     assert(hd_provision_clock_resolve(&c,0)); /* failed durable write: retry */
     assert(hd_provision_clock_prepare(&c,163)==60);
     assert(hd_provision_advance(&s,60)&&hd_provision_clock_resolve(&c,1));
-    assert(s.food==7140&&s.water==5340);
+    assert(s.food==3540&&s.water==2640);
     assert(!hd_provision_clock_prepare(&c,219));
     assert(hd_provision_clock_prepare(&c,220)==60);
     assert(hd_provision_clock_resolve(&c,-1));
@@ -21,7 +21,7 @@ int main(void) {
     assert(!hd_provision_clock_prepare(&c,1000059));
     assert(hd_provision_clock_prepare(&c,1000060)==60);
     assert(hd_provision_advance(&s,60)&&hd_provision_clock_resolve(&c,1));
-    assert(s.food==7080&&s.water==5280);
+    assert(s.food==3480&&s.water==2580);
     assert(hd_provision_clock_prepare(&c,1000059)==-1); /* backward clock */
     hd_provision_clock_start(&c,1000);assert(hd_provision_clock_prepare(&c,1301)==-1);
     assert(hd_provision_clock_prepare(&c,1302)==-1);

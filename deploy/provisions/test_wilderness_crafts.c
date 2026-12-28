@@ -3,16 +3,16 @@
 #include <stdio.h>
 int main(void) {
     hd_provision_state s,t;char legacy[65],wire[65];size_t i;
-    hd_provision_init(&s);assert(hd_provision_encode(&s,legacy)&&legacy[1]=='1');
+    hd_provision_init(&s);assert(hd_provision_encode(&s,legacy)&&legacy[1]=='3');
     assert(hd_provision_decode(legacy,&t)&&!t.gather_wait);
     assert(hd_provision_gather(&s)&&s.gather_wait==180&&!hd_provision_gather(&s));
-    assert(hd_provision_encode(&s,wire)&&wire[1]=='2'&&hd_provision_decode(wire,&t)&&t.gather_wait==180);
-    wire[1]='1';assert(!hd_provision_decode(wire,&t));wire[1]='2';wire[63]='1';assert(!hd_provision_decode(wire,&t));
+    assert(hd_provision_encode(&s,wire)&&wire[1]=='4'&&hd_provision_decode(wire,&t)&&t.gather_wait==180);
+    wire[1]='3';assert(!hd_provision_decode(wire,&t));wire[1]='4';wire[63]='1';assert(!hd_provision_decode(wire,&t));
     assert(hd_provision_pack(&s)&&s.gather_wait==180);
     assert(hd_provision_advance(&s,60)&&s.gather_wait==120);
     assert(hd_provision_consume(&s,HD_PROVISION_FOOD,900)&&s.gather_wait==120);
     assert(hd_provision_advance(&s,120)&&!s.gather_wait);
-    assert(hd_provision_encode(&s,wire)&&wire[1]=='1'&&hd_provision_decode(wire,&t)&&!t.gather_wait);
+    assert(hd_provision_encode(&s,wire)&&wire[1]=='3'&&hd_provision_decode(wire,&t)&&!t.gather_wait);
     assert(hd_craft_site(8920)==HD_FISH_SITE&&hd_craft_site(8924)==(HD_BERRY_SITE|HD_HERB_SITE));
     assert(!hd_craft_site(50)&&!hd_craft_site(9999)&&hd_craft_site(1005)==HD_COOK_SITE);
     assert(!hd_forage_kind("rawfish")&&!hd_craft_recipe_for("water")&&!hd_craft_recipe_for(NULL));
