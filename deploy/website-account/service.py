@@ -14,7 +14,8 @@ import struct
 from urllib.parse import parse_qs
 from store import Store
 import map_portal
-from map_fetch import fetch_map
+import profile_portal
+from map_fetch import fetch_map, fetch_profile
 
 PREFIX="/website-account/"
 COOKIE="__Secure-hollowdeep-web"
@@ -25,19 +26,22 @@ label{display:block;margin-bottom:16px}input{box-sizing:border-box;width:100%;ba
 button,.button{box-sizing:border-box;display:inline-block;border:1px solid #ae9b65;background:#d2bd82;color:#1c2219;padding:12px 18px;border-radius:6px;font:600 16px system-ui;text-decoration:none;cursor:pointer}
 small,.muted{color:#becbb8}code{overflow-wrap:anywhere;display:block;padding:14px;background:#101913;color:#f7df9b}
 .notice{border-left:4px solid #d2bd82;padding:12px;background:#30382b}.error{border-color:#ec947b}
+.profile-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.profile-grid .card{margin:0;min-width:0}.profile-grid h2{margin-top:0}.profile-grid dl{margin:0}.profile-grid dl div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #465244;padding:8px 0}.profile-grid dt{color:#becbb8}.profile-grid dd{margin:0;text-align:right;overflow-wrap:anywhere}.profile-grid dt,.profile-grid dd{min-width:0}
+@media(max-width:650px){.profile-grid{grid-template-columns:1fr}}
 @media(max-width:560px){main{margin:0;padding:16px}.card{padding:18px}}"""
 def esc(value):return html.escape(str(value),quote=True)
 def form(action,csrf,body,label):
     return f'<form method="post" action="{PREFIX}{action}"><input type="hidden" name="csrf" value="{esc(csrf)}">{body}<button>{esc(label)}</button></form>'
 def page(title,body):
     return f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{esc(title)} | HollowDeep</title><style>{CSS}</style><main><nav><a href="/hollowdeep-site/">HollowDeep website</a><a href="/hollowdeep-site/game-account.php">Browser game login / signup</a></nav><h1>{esc(title)}</h1>{body}</main></html>"""
-def dashboard(store,owner,token,csrf,code=None,notice="",map_enabled=False):
+def dashboard(store,owner,token,csrf,code=None,notice="",map_enabled=False,profile_enabled=False):
     name=esc(store.name(owner)); linked=store.link(owner); candidate=store.candidate(owner,token)
     body=f'<p>Signed in to the website as <strong>{name}</strong>. This does not connect you to the MUD.</p>'
     if notice:body+=f'<p class="notice">{esc(notice)}</p>'
     body+='<section class="card"><h2>Linked MUD character</h2>'
     if linked:
         body+=f'<p>Linked: <strong>{esc(linked)}</strong>. Play or sign up using your character credentials separately.</p>'
+        if profile_enabled:body+=f'<p><a class="button" href="{PREFIX}profile">Open your character dashboard</a></p>'
         if map_enabled:body+=f'<p><a class="button" href="{PREFIX}map">Open your character atlas</a></p>' 
     elif candidate:
         body+=f'<p>Character confirmed in-game: <strong>{esc(candidate)}</strong>. Link this character to your website account?</p>'
@@ -94,18 +98,20 @@ class Handler(http.server.BaseHTTPRequestHandler):
         except ValueError:return None
     def do_GET(self):
         is_map=self.path in (PREFIX+"map",PREFIX+"map-data",*map_portal.ASSETS)
-        if self.path not in (PREFIX,PREFIX+"login",PREFIX+"register") and not is_map:return self.reply(404)
+        is_profile=self.path==PREFIX+"profile"
+        if self.path not in (PREFIX,PREFIX+"login",PREFIX+"register") and not is_map and not is_profile:return self.reply(404)
         ip=self.source()
         if ip is None:return self.reply(403)
         store=self.server.store;token=self.get_token();session=store.session(token);new=None
         if is_map:return map_portal.get(self,token,session)
+        if is_profile:return profile_portal.get(self,token,session,page)
         if not session:
             if not store.rate("session:"+ip,30):return self.reply(429)
             try:token=store.create_session()
             except ValueError:return self.reply(503)
             new=token;session=store.session(token)
         owner,csrf,_=session
-        body=dashboard(store,owner,token,csrf,map_enabled=bool(self.server.map_fetcher)) if owner is not None else login(csrf,self.path.endswith("/register"))
+        body=dashboard(store,owner,token,csrf,map_enabled=bool(self.server.map_fetcher),profile_enabled=bool(self.server.profile_fetcher)) if owner is not None else login(csrf,self.path.endswith("/register"))
         self.reply(200,body,new)
     def do_POST(self):
         if self.path not in tuple(PREFIX+x for x in ("register","login","logout","pair","confirm","cancel","map-marker","map-route","map-delete")):return self.reply(404)
@@ -142,22 +148,22 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if action=="pair":
             if not store.rate("pair:"+str(owner),6):return self.reply(429)
             code=store.start_pair(owner,token)
-            return self.reply(200,dashboard(store,owner,token,csrf,code,map_enabled=bool(self.server.map_fetcher)))
+            return self.reply(200,dashboard(store,owner,token,csrf,code,map_enabled=bool(self.server.map_fetcher),profile_enabled=bool(self.server.profile_fetcher)))
         if action=="confirm":
             ok=store.confirm(owner,token)
-            return self.reply(200,dashboard(store,owner,token,csrf,notice="Character linked." if ok else "Link unavailable. Generate a new code.",map_enabled=bool(self.server.map_fetcher)))
+            return self.reply(200,dashboard(store,owner,token,csrf,notice="Character linked." if ok else "Link unavailable. Generate a new code.",map_enabled=bool(self.server.map_fetcher),profile_enabled=bool(self.server.profile_fetcher)))
         store.cancel(owner,token);return self.reply(303,redirect=PREFIX)
 
-def make_server(store,origin,port=0,map_fetcher=None):
+def make_server(store,origin,port=0,map_fetcher=None,profile_fetcher=None):
     server=http.server.HTTPServer(("127.0.0.1",port),Handler)
-    server.store=store;server.origin=origin;server.timeout=.2;server.map_fetcher=map_fetcher
+    server.store=store;server.origin=origin;server.timeout=.2;server.map_fetcher=map_fetcher;server.profile_fetcher=profile_fetcher
     return server
 
 def main():
     ap=argparse.ArgumentParser();ap.add_argument("--data",type=Path,required=True);ap.add_argument("--socket",type=Path,required=True)
     ap.add_argument("--native-uid",type=int,required=True);ap.add_argument("--socket-gid",type=int,required=True)
     ap.add_argument("--port",type=int,default=8792);ap.add_argument("--origin",default="https://www.hollowdeepmud.com")
-    ap.add_argument("--map-socket",type=Path);a=ap.parse_args();os.umask(0o077)
+    ap.add_argument("--map-socket",type=Path);ap.add_argument("--profile-dashboard",action="store_true");a=ap.parse_args();os.umask(0o077)
     if not a.data.is_absolute() or not a.socket.is_absolute():raise SystemExit("Use absolute private paths")
     if a.native_uid<=0 or a.native_uid==os.geteuid():raise SystemExit("Require a distinct non-root native service UID")
     info=a.data.lstat()
@@ -168,7 +174,9 @@ def main():
         if not stat.S_ISREG(info.st_mode) or info.st_uid!=os.geteuid() or info.st_nlink!=1 or info.st_mode&0o077:raise SystemExit("Invalid database file")
     if a.map_socket is not None and not a.map_socket.is_absolute():raise SystemExit("Use an absolute map broker socket")
     fetcher=(lambda character,generation:fetch_map(a.map_socket,a.native_uid,a.socket_gid,character,generation)) if a.map_socket else None
-    store=Store(db);server=make_server(store,a.origin,a.port,fetcher)
+    if a.profile_dashboard and not a.map_socket:raise SystemExit("Profile requires the confined broker socket")
+    profile_fetcher=(lambda character,generation:fetch_profile(a.map_socket,a.native_uid,a.socket_gid,character,generation)) if a.profile_dashboard else None
+    store=Store(db);server=make_server(store,a.origin,a.port,fetcher,profile_fetcher)
     sock=socket.socket(socket.AF_UNIX,socket.SOCK_DGRAM|socket.SOCK_NONBLOCK)
     sock.setsockopt(socket.SOL_SOCKET,socket.SO_PASSCRED,1)
     # Do not unlink an existing socket or arbitrary file.
