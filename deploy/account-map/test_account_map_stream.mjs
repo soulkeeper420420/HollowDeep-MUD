@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import {createAccountMapFramer,createAccountMapSync} from './account-map-stream.mjs';
 const nonce='1'.repeat(32);
 const frame=`HDEXP1 ${nonce} BEGIN 1 0 1 1 0 2\nR 2 466f756e7461696e\nHDEXP1 ${nonce} END 1\n`;
-for(let split=0;split<=frame.length;split++){
+for(const wire of [frame,frame.replaceAll('\n','\r\n'),frame.replaceAll('\n','\n\r')])for(let split=0;split<=wire.length;split++){
   const framer=createAccountMapFramer();assert.equal(framer.expect(nonce),true);
-  const a=framer.receive('HP 22/22: '+frame.slice(0,split));
-  const b=framer.receive(frame.slice(split)+'Normal output\n');
+  const a=framer.receive('HP 22/22: '+wire.slice(0,split));
+  const b=framer.receive(wire.slice(split)+'Normal output\n');
   assert.equal(a.text+b.text,'HP 22/22: Normal output\n');
   assert.equal((a.page??b.page).rows[0].name,'Fountain');
   assert.equal(framer.busy(),false);
