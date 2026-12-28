@@ -35,7 +35,7 @@ No game-server restart or modification is necessary.
 The Chromium browser journey uses Playwright and a small loopback preview
 server with the same script/style CSP restrictions as the community site.
 
-    npm install --no-save playwright@1.51.1
+    npm install --no-save playwright@1.62.1
     npx playwright install chromium
     node --test tests/browser.test.cjs
 
