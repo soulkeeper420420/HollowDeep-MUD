@@ -1,0 +1,9 @@
+{
+  "name": "hollowdeep-explorer-workbench",
+  "version": "1.0.0",
+  "private": true,
+  "type": "commonjs",
+  "devDependencies": {
+    "playwright": "1.62.1"
+  }
+}

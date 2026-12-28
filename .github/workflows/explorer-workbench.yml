@@ -1,0 +1,31 @@
+name: Explorer Workbench
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  explorer:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: deploy/explorer-workbench
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify core, injection-safe import and exact integration
+        run: |
+          node --test tests/core.test.cjs
+          node --check assets/explorer-core.js
+          node --check assets/explorer.js
+          python3 -B tests/test_integration.py
+          php -l explorer.php
+      - name: Install browser test dependency
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.62.1
+          npx playwright install --with-deps chromium
+      - name: Replay actual player tool interactions under CSP
+        run: node --test tests/browser.test.cjs
