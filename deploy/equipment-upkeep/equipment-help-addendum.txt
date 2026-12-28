@@ -1,0 +1,6 @@
+
+EQUIPMENT CONDITION
+  equipment condition (or eq condition) lists the current and maximum
+  condition of visible worn weapons and armor. Broken and heavily worn
+  equipment and non-repairable pieces are labeled. Remove gear before
+  requesting a repair quote or safe maintenance.
