@@ -9,6 +9,7 @@ from playwright.sync_api import sync_playwright, expect
 from service import make_server, COOKIE
 from store import Store
 from test_linked_map import A,B,GRAPH,OTHER
+from test_character_profile import PROFILE
 
 def main():
     with tempfile.TemporaryDirectory(prefix="hd-linked-map-browser-") as td:
@@ -25,7 +26,11 @@ def main():
             def fetch(name,gen):
                 if gen!=state["current"]:return {"status":"not-current"}
                 return {"status":"ok","graph":state["graph"] if gen==A else OTHER}
-            server=make_server(store,"https://localhost",map_fetcher=fetch)
+            def fetch_profile(name,gen):
+                if gen!=state["current"]:return {"status":"not-current"}
+                if gen==B:return {"status":"not-recorded"}
+                return {"status":"ok","profile":PROFILE}
+            server=make_server(store,"https://localhost",map_fetcher=fetch,profile_fetcher=fetch_profile)
             origin=f"https://127.0.0.1:{server.server_port}";server.origin=origin
             context=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);context.load_cert_chain(cert,key)
             server.socket=context.wrap_socket(server.socket,server_side=True)
@@ -75,6 +80,13 @@ def main():
                 sign_in(ctx2,0);mobile=ctx2.new_page();open_map(mobile)
                 expect(mobile.locator("#saved-count")).to_have_text("2")
                 assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                mobile.goto(state["origin"]+"/website-account/")
+                mobile.get_by_role("link",name="Open your character dashboard").click()
+                expect(mobile.get_by_role("heading",name="Character dashboard")).to_be_visible()
+                expect(mobile.get_by_role("heading",name="Equipped items")).to_be_visible()
+                expect(mobile.locator("main")).to_contain_text("a <script> test blade")
+                assert mobile.locator("script").count()==0
+                assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth")
                 ctx2.close()
                 page.bring_to_front()
                 # Native graph changes without any browser local storage or MUD login.
@@ -97,6 +109,16 @@ def main():
                 expect(page.locator("#search-results")).to_contain_text("Private other character")
                 expect(page.locator("#saved-count")).to_have_text("0")
                 assert "Oceancrest Fountain" not in page.locator("#workspace").inner_text()
+                page.goto(state["origin"]+"/website-account/profile")
+                expect(page.locator("main")).to_contain_text("No profile has been recorded yet")
+                assert "test blade" not in page.locator("main").inner_text()
+                state["current"]=A
+                sign_in(ctx,0)
+                page.goto(state["origin"]+"/website-account/profile")
+                expect(page.get_by_role("heading",name="Combat training")).to_be_visible()
+                expect(page.locator("main")).to_contain_text("123,456")
+                expect(page.locator("main")).to_contain_text("Void")
+                assert page.locator("script").count()==0
                 assert not errors,errors
                 assert page.evaluate("localStorage.length===0 && sessionStorage.length===0")
                 ctx.close();browser.close()
