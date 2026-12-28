@@ -17,3 +17,5 @@ The atlas itself does not export undiscovered room data, staff maps, current cha
 ## Website password policy
 
 New website registrations accept 3–16 characters at the owner's request. Sign-in accepts 3–128 characters to preserve accounts created under the prior policy, with the existing byte bound; passwords are never truncated. Scrypt hashing, secure cookies, CSRF/origin checking and the existing rate limits remain unchanged. Three-character passwords are weak; recommend using a unique 16-character password. A feature rollback must keep login compatible with new short passwords and old long passwords, and must never restore an older account database over current writes.
+
+See [Linked Hunter’s Guild progress](bounty-dashboard.md) for the independent optional protocol-v3 dashboard candidate.

@@ -6,9 +6,10 @@ import struct
 from pathlib import Path
 from map_snapshot import identity_valid, validate_graph
 from profile_snapshot import validate_profile, MAX_PROFILE
+from bounty_snapshot import validate_bounty, MAX_BOUNTY
 from map_wire import MAX_REQUEST, MAX_REPLY, send_frame, read_frame
 
-def _fetch(path, native_uid, group_gid, character, generation, profile):
+def _fetch(path, native_uid, group_gid, character, generation, version):
     if not identity_valid(character, generation) or native_uid <= 0 or native_uid == os.geteuid():
         return {"status": "unavailable"}
     try:
@@ -27,12 +28,12 @@ def _fetch(path, native_uid, group_gid, character, generation, profile):
             # is also permitted for a privately controlled replay fixture.
             if uid not in (0, native_uid):
                 raise ValueError("Unexpected socket peer")
-            send_frame(conn, {"v": 2 if profile else 1, "character": character, "generation": generation}, MAX_REQUEST)
-            result = read_frame(conn, MAX_PROFILE if profile else MAX_REPLY)
-        key = "profile" if profile else "graph"
+            send_frame(conn, {"v": version, "character": character, "generation": generation}, MAX_REQUEST)
+            result = read_frame(conn, {1: MAX_REPLY, 2: MAX_PROFILE, 3: MAX_BOUNTY}[version])
+        key = {1: "graph", 2: "profile", 3: "bounty"}[version]
         if isinstance(result, dict) and set(result) == {"status", key} and result["status"] == "ok":
-            return {"status": "ok", key: (validate_profile if profile else validate_graph)(result[key])}
-        if isinstance(result, dict) and set(result) == {"status"} and result["status"] in (("not-current", "unavailable", "not-recorded") if profile else ("not-current", "unavailable")):
+            return {"status": "ok", key: {1: validate_graph, 2: validate_profile, 3: validate_bounty}[version](result[key])}
+        if isinstance(result, dict) and set(result) == {"status"} and result["status"] in (("not-current", "unavailable", "not-recorded") if version != 1 else ("not-current", "unavailable")):
             return result
     except (OSError, ValueError, RecursionError):
         pass
@@ -40,8 +41,12 @@ def _fetch(path, native_uid, group_gid, character, generation, profile):
 
 
 def fetch_map(path, native_uid, group_gid, character, generation):
-    return _fetch(path, native_uid, group_gid, character, generation, False)
+    return _fetch(path, native_uid, group_gid, character, generation, 1)
 
 
 def fetch_profile(path, native_uid, group_gid, character, generation):
-    return _fetch(path, native_uid, group_gid, character, generation, True)
+    return _fetch(path, native_uid, group_gid, character, generation, 2)
+
+
+def fetch_bounty(path, native_uid, group_gid, character, generation):
+    return _fetch(path, native_uid, group_gid, character, generation, 3)
