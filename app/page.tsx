@@ -13,7 +13,7 @@ import { WebsiteAccountForm, type CharacterCredentials } from './components/Webs
 import './components/RealmLogin.css';
 import { createAnsiParser } from '../lib/ansi-parser.mjs';
 import { asciiTerminalText } from '../lib/ascii-terminal.mjs';
-import { startCharacterLogin } from '../lib/character-login.mjs';
+import { startCharacterLogin, isWebsitePairCommand } from '../lib/character-login.mjs';
 import { validateCommand } from '../lib/client-utils.mjs';
 import { getWorkshopProfile, resolveAlias } from '../lib/command-workshop.mjs';
 import { transcriptText, searchTranscript } from '../lib/transcript.mjs';
@@ -215,9 +215,10 @@ export default function Game() {
     const valid = validateCommand(line);
     if (!valid.ok) { setError(valid.error ?? 'Enter one command, up to 256 bytes.'); return; }
     browserLogin.current?.cancel();
-    explorationRef.current?.sent(line, !echoEnabled.current || manualHidden);
+    const pairing = isWebsitePairCommand(line);
+    explorationRef.current?.sent(line, !echoEnabled.current || manualHidden || pairing);
     socket.current.send(JSON.stringify({ type: 'input', data: line }));
-    if (echoEnabled.current && !manualHidden && line) { add(`› ${line}\n`, 'input'); setHistory(old => [line, ...old.filter(c => c !== line)].slice(0, 40)); }
+    if (echoEnabled.current && !manualHidden && line && !pairing) { add(`› ${line}\n`, 'input'); setHistory(old => [line, ...old.filter(c => c !== line)].slice(0, 40)); }
     setInput(''); historyIndex.current = -1; inputRef.current?.focus();
   }
   function exportLog() {

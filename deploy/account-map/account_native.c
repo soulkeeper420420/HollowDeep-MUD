@@ -86,3 +86,24 @@ int hd_map_native_command(creature *p,cmd *c){
         print(p->fd,"Exploration export unavailable or changed; refresh the map.\n");
     return 0;
 }
+
+#ifdef HD_WEB_ACCOUNT_PAIRING
+#include "native_pair.h"
+#ifndef HD_WEB_PAIR_SOCKET
+#define HD_WEB_PAIR_SOCKET "/run/hollowdeep-web/pair.sock"
+#endif
+/* Register only for the authenticated native command table after a review
+   of login, alias and password/command audit paths. No client-supplied name. */
+int hd_map_native_web_link(creature *p,cmd *c){
+    hd_map_session *s=own(p);char prefix[8],code[33],extra;
+    if(!s||F_ISSET(p,PALIAS)||!memchr(p->name,0,sizeof p->name))return 0;
+    if(!c||!memchr(c->fullstr,0,sizeof c->fullstr)||
+       sscanf(c->fullstr,"%7s %32s %c",prefix,code,&extra)!=2||strcmp(prefix,"weblink")||!hd_map_key_valid(code)){
+        print(p->fd,"Usage: weblink <code from your own website account>.\n");return 0;
+    }
+    if(hd_web_native_pair(code,s->key,p->name,HD_WEB_PAIR_SOCKET))
+        print(p->fd,"Link request submitted. Return to your website account to confirm.\n");
+    else print(p->fd,"Website linking is unavailable. Try again later.\n");
+    return 0;
+}
+#endif
