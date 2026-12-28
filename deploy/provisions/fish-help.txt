@@ -1,0 +1,13 @@
+FISH
+
+Usage: fish
+
+Buy a shoreline fishing rod for 25 gold (buy rod) at a provision
+merchant, carry it in inventory, then fish at Oceancrest Wharfside
+Walk, Sandy Cove or Reef Approach. A successful cast catches one
+fresh coastal fish (rawfish). No bait is needed in this first release.
+Raw fish must be cooked before eating. Fishing and foraging share
+a three-minute online cooldown, preserved across reconnects.
+No gold, XP or rare treasure is generated.
+
+See also: crafts, forage, cook.
