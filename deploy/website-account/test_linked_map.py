@@ -99,7 +99,7 @@ class HttpMap(unittest.TestCase):
         self.temp=tempfile.TemporaryDirectory();self.ready=threading.Event();self.state={};self.calls=[];self.current=A
         def serve():
             store=Store(Path(self.temp.name)/"website.sqlite3")
-            ids=[store.register(n,"test-password-long") for n in ("websitea","websiteb","websitec")]
+            ids=[store.register(n,"test-password") for n in ("websitea","websiteb","websitec")]
             tokens=[store.create_session(i) for i in ids]
             # Same visible native name, two generations, third unlinked.
             for owner,token,gen in zip(ids,tokens,(A,B)):
