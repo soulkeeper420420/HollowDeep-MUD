@@ -12,3 +12,6 @@ ${CC:-cc} -std=c11 -Wall -Wextra -Werror -pedantic -O2 provisions.c provision_cl
 ${CC:-cc} -std=c11 -Wall -Wextra -Werror -pedantic -O2 provisions.c test_provision_items.c -o "$tmp/test-provision-items"
 "$tmp/test-provision-items"
 python3 test_merchant_stock.py
+${CC:-cc} -std=c11 -Wall -Wextra -Werror -pedantic -O2 provisions.c test_wilderness_crafts.c -o "$tmp/test-wilderness-crafts"
+"$tmp/test-wilderness-crafts"
+python3 test_craft_stock.py
