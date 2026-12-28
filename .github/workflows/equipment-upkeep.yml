@@ -1,0 +1,20 @@
+name: Equipment upkeep policy
+on:
+  pull_request:
+    paths:
+      - 'deploy/equipment-upkeep/**'
+      - '.github/workflows/equipment-upkeep.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'deploy/equipment-upkeep/**'
+      - '.github/workflows/equipment-upkeep.yml'
+permissions:
+  contents: read
+jobs:
+  equipment-upkeep-policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test pricing, transactional adapter and integration guards
+        run: sh deploy/equipment-upkeep/test.sh
