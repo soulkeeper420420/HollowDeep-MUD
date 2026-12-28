@@ -7,7 +7,7 @@ merchandise, using the native list, buy, eat and drink workflow.
 AtlasMUD's [public help library](https://www.atlasmud.com/) is a gameplay
 reference for food, drink and shops, not a source of copied game content.
 
-## Eight original consumables
+## Eight original consumables (unchanged predecessor stock)
 
 | Item | Command key | Points restored | Gold | Weight |
 |---|---|---:|---:|---:|
@@ -218,12 +218,53 @@ HDP2 object serialization does not include restoration seconds. New semantics
 therefore apply to already-held provisions; no depot or bulk account rewrite.
 Legacy receipts migrate individually through the existing native atomic store.
 
-The user-proposed beef jerky (+1 food) and turkey sandwich (+3 food) do not appear
-in the reviewed provision catalogue or original disposable native template
-assets. They are proposed follow-on real food stock; do not invent native item
-IDs or assume the current private world's item keys. A separately reviewed stock
-update should confirm exact keys, placement, prices, metadata and collision-free
-existing inventories. This candidate does not create new stock.
+## Additional trail food stock — next release
+
+| Item | Buy/eat key | Food restored | Gold | Weight |
+|---|---|---:|---:|---:|
+| Beef jerky | jerky | +1 (6 online minutes) | 6 | 1 |
+| Turkey sandwich | sandwich | +3 (18 online minutes) | 14 | 1 |
+
+The same four existing supply shops above offer both after activation.
+Use `list`, `buy jerky` / `buy sandwich`, then `eat jerky` /
+`eat sandwich`. Actual reserve gain is capped at 10; already-full
+consumption preserves the item. No free grants, new shop locations, or
+changes to the survival rules, ledger, receipt layout, legacy migration,
+prices or bytes of the nine predecessor stock items.
+
+`trail_food_items.def` adds two inline HDP2 merchandise identities, not
+numeric object-template IDs. No native object ID is allocated: merchant
+depot records contain the full permanent merchandise object; the native
+purchase adapter copies it, removes only the permanent flag and commits
+the gold debit, carried object and provision receipt together. The food
+keys and names did not collide in the four disposable original depots
+after reconstructing the exact eight-provision and rod predecessor.
+The actual live private depots are not verified by this source candidate.
+
+`trail_food_stock.add_trail_food` returns candidate depot bytes only.
+It requires operator-reviewed SHA-256 pins for both shop and depot and
+the exact nine pre-existing provision records, each once; it refuses
+unreviewed HDP2 stock, duplicate or prefix-colliding keys/names, wrong
+room flags/level restrictions, nested or malformed stock, changed
+predecessor, and repeat addition. Only the object count and the two
+appended 356-byte records change. Shop records, existing stock, exits,
+and descriptive tails remain byte-for-byte identical. The reviewed
+shop/depot pairs are 2252/2253, 1888/1889, 1885/1886, and 2316/2317.
+
+The ordinary portable suite covers stock shape, failure and collision
+cases; the native source replay checks the actual purchase and eat
+adapter in all four shops against a synthetic store and checks the
+four pinned original distribution depots reconstructed in memory.
+Private commissioning must independently inspect and pin the actual
+depot pairs, confirm live predecessor and collision-free native selection,
+test `list` / `buy` / `eat` in an isolated native realm against the real
+checkpoint API, verify purchase rollback/retained ownership, and back up
+all changed records before the separate empty-realm installation. If
+the predecessor is not present, stop rather than bypassing the checks.
+A rollback after sale must retain both additional catalog definitions
+so previously bought items stay edible even if the two depot stock
+additions are removed. Do not restore old player files. All source
+and stock changes here are proposed, not live.
 
 Before private installation, review the native store's embedded provision ledger
 implementation alongside all changed provision files. The same receipt length and field layout

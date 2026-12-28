@@ -23,10 +23,10 @@ int main(void) {
         else {++water;assert(n.water==p->seconds&&!n.food);}
         hd_provision_init(&n);assert(!hd_provision_consume(&n,p->kind,p->seconds));
     }
-    assert(food==8&&water==5&&material==4&&stock==9);
+    assert(food==10&&water==5&&material==4&&stock==11);
     assert(!hd_provision_item_for_key(NULL)&&!hd_provision_item_for_key("unknown"));
     assert(!hd_provision_amount_allowed(HD_PROVISION_FOOD,1)&&!hd_provision_amount_allowed(HD_PROVISION_FOOD,7200));
-    {const unsigned points[]={1,3,4,5,2,3,5,7,0,0,1,0,0,4,5,3,2};
+    {const unsigned points[]={1,3,4,5,2,3,5,7,0,0,1,0,0,4,5,3,2,1,3};
      for(i=0;i<HD_PROVISION_ITEM_COUNT;++i){const hd_provision_item *p=&hd_provision_items[i];
        assert(p->seconds==points[i]*(p->kind==HD_PROVISION_FOOD?HD_PROVISION_FOOD_POINT:HD_PROVISION_WATER_POINT));}}
     assert(!hd_provision_amount_allowed(HD_PROVISION_MATERIAL,720));
@@ -34,5 +34,5 @@ int main(void) {
     assert(!hd_provision_amount_allowed(HD_PROVISION_FOOD,540));
     assert(!hd_provision_amount_allowed(HD_PROVISION_FOOD,900));
     assert(!hd_provision_amount_allowed(HD_PROVISION_WATER,900));
-    puts("HOLLOWDEEP_MERCHANT_PROVISION_ITEMS_OK (all 17 catalogue gains checked)");return 0;
+    puts("HOLLOWDEEP_MERCHANT_PROVISION_ITEMS_OK (all 19 catalogue gains checked)");return 0;
 }

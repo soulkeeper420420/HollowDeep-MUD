@@ -1,11 +1,13 @@
 EAT
 
 Usage: eat bread | eat cheese | eat fish | eat stew
+       eat jerky | eat sandwich
        eat ration (previously issued trail rations)
 
 Buy food from a provision merchant, then eat the item from your inventory.
 Oat bread restores +1 food point; trail cheese +3; smoked riverfish +4;
-hearth stew +5. Legacy trail rations restore +2. Food is capped at 10 points
+hearth stew +5. Beef jerky restores +1 food point; turkey sandwich +3.
+Legacy trail rations restore +2. Food is capped at 10 points
 (60 online minutes). A full food reserve rejects
 consumption without losing the item. Food does not replenish water.
 Items are consumed only after the character save is committed. The game

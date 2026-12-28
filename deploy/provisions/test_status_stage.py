@@ -10,11 +10,23 @@ import subprocess
 import tempfile
 import unittest
 from stage_status_display import transform, stage, sha
+from merchant_stock import SHOP_IDS
+from test_trail_food_stock import verify
 
 ROOT=Path(__file__).resolve().parent
 SRC=None
 
 class TransformTests(unittest.TestCase):
+    def test_real_disposable_shop_records(self):
+        rooms=SRC.parent/"rooms"
+        for shop in SHOP_IDS:
+            a=(rooms/f"r{shop:05d}").read_bytes()
+            b=(rooms/f"r{shop+1:05d}").read_bytes()
+            with self.subTest(shop=shop):
+                count,result=verify(shop,a,b)
+                self.assertGreaterEqual(count,9)
+                self.assertEqual(len(result),len(b)+11*356)
+
     def test_original_handlers(self):
         raw=(SRC/"command4.c").read_bytes()
         result=transform(raw)
