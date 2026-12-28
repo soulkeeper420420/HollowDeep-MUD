@@ -152,6 +152,17 @@ class StageTests(unittest.TestCase):
         self.assertIn(b'native_firststeps.inc', result["Makefile"])
         self.reject("global.c", b'{ "hcommands", 84, hcommands },', b'{ "hcommands", 265, hcommands },')
         self.reject("global.c", b'{ "hcommands", 84, hcommands },', b'{ "firststeps", 84, hcommands },')
+    def test_proficiency_command_collision_and_discovery(self):
+        result = transform(self.raw)
+        self.assertIn(b'"proficiencies", 266, hd_proficiencies', result["global.c"])
+        self.assertIn(b'"prof", 266, hd_proficiencies', result["global.c"])
+        self.assertIn(b'#include "native_proficiencies.inc"', result["hollowdeep_help.c"])
+        self.assertIn(b"Combat training: proficiencies", result["hollowdeep_help.c"])
+        self.assertIn(b"native_proficiencies.inc", result["Makefile"])
+        self.reject("global.c", b'{ "hcommands", 84, hcommands },', b'{ "hcommands", 266, hcommands },')
+        self.reject("global.c", b'{ "hcommands", 84, hcommands },', b'{ "prof", 84, hcommands },')
+        self.assertEqual(result["player.c"], self.raw["player.c"])
+
     def test_spy_ignores_unrelated_registry(self):
         changed = dict(self.raw)
         # An independent registry may reuse a command ID without dispatching
