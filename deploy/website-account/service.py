@@ -74,7 +74,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self,*args):pass # Never log credentials, codes or cookie values.
     def reply(self,status,body="",token=None,redirect=None):
         self.send_response(status)
-        for k,v in {"Cache-Control":"no-store","Content-Type":"text/html; charset=utf-8","Referrer-Policy":"no-referrer",
+        for k,v in {"Cache-Control":"no-store","Content-Type":"text/html; charset=utf-8","Referrer-Policy":"same-origin",
             "X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'","X-Frame-Options":"DENY"}.items():self.send_header(k,v)
         if token is not None:self.send_header("Set-Cookie",f"{COOKIE}={token}; Path={PREFIX}; HttpOnly; Secure; SameSite=Strict"+("; Max-Age=0" if not token else ""))
         if redirect:self.send_header("Location",redirect)

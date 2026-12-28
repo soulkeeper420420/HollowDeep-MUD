@@ -108,6 +108,7 @@ class Http(unittest.TestCase):
                     if fields is not None:
                         body=urlencode(fields);headers["Content-Type"]="application/x-www-form-urlencoded"
                     conn.request(method,path,body,headers);r=conn.getresponse();text=r.read().decode()
+                    self.assertEqual(r.getheader("Referrer-Policy"),"same-origin")
                     sc=r.getheader("Set-Cookie")
                     if sc:cookie=sc.split(";",1)[0]
                     result=r.status,text,sc;r.close();conn.close();return result
@@ -117,6 +118,7 @@ class Http(unittest.TestCase):
                 old=cookie;csrf=re.search(r'name="csrf" value="([^"]+)"',body)[1]
                 fields={"csrf":csrf,"name":"newplayer","password":"a-website-password","confirm":"a-website-password"}
                 self.assertEqual(call("POST",PREFIX+"register",fields,"https://evil.example")[0],403)
+                self.assertEqual(call("POST",PREFIX+"register",fields,"null")[0],403)
                 self.assertEqual(call("POST",PREFIX+"register",dict(fields,csrf="bad"))[0],403)
                 self.assertEqual(call("POST",PREFIX+"register",fields)[0],303)
                 self.assertNotEqual(cookie,old)
