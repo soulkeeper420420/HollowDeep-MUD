@@ -13,3 +13,7 @@ The website must not run as the native game user or receive direct access to the
 5. Verify the public account link and private atlas gate without registering or inspecting real users. If activation fails, restore the previous website source and service settings, stop the new broker/socket, and preserve website account writes; do not replace a live database with an older backup except as a separately approved disaster recovery.
 
 The current interface does not export undiscovered room data, staff maps, current character location, stats or other character-save details. The chart displays genuine observed topology and may be incomplete; it is not a complete world map. Saved routes store named endpoints, and directions are recalculated from confirmed exits.
+
+## Website password policy
+
+New website registrations accept 3–16 characters at the owner's request. Sign-in accepts 3–128 characters to preserve accounts created under the prior policy, with the existing byte bound; passwords are never truncated. Scrypt hashing, secure cookies, CSRF/origin checking and the existing rate limits remain unchanged. Three-character passwords are weak; recommend using a unique 16-character password. A feature rollback must keep login compatible with new short passwords and old long passwords, and must never restore an older account database over current writes.
