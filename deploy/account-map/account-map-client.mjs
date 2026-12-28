@@ -14,7 +14,7 @@ export function accountMapChallenge(cryptoProvider=globalThis.crypto){
 }
 export function parseAccountMapPage(text,challenge){
   if(typeof text!=='string'||text.length>8192||!key.test(challenge))throw Error('Invalid page');
-  const lines=text.replace(/\r\n/g,'\n').trimEnd().split('\n');
+  const lines=text.replace(/\r\n|\n\r/g,'\n').trimEnd().split('\n');
   const header=lines.shift()?.split(' '),footer=lines.pop()?.split(' ');
   if(header?.length!==9||header[0]!=='HDEXP1'||header[1]!==challenge||header[2]!=='BEGIN'||
       footer?.length!==4||footer[0]!=='HDEXP1'||footer[1]!==challenge||footer[2]!=='END')throw Error('Unexpected reply');
