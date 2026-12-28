@@ -88,6 +88,8 @@ jobs:
           python3 engine/manage.py build --work "$RUNNER_TEMP/hollowdeep-world"
       - name: Exercise detached temporary artifact save preview with native serializers
         run: CC="$RUNNER_TEMP/gcc32" sh deploy/perm-rewards/test_native_save.sh "$RUNNER_TEMP/hollowdeep-world/src_3.00"
+      - name: Exercise native permanent reward consumable effect preview
+        run: CC="$RUNNER_TEMP/gcc32" sh deploy/perm-rewards/test_native_consumables.sh "$RUNNER_TEMP/hollowdeep-world/src_3.00"
       - name: Verify Party Finder source transform and replay in disposable ELF32 world
         run: |
           python3 -B deploy/party-finder/test_stage.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
