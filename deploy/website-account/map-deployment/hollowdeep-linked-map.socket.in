@@ -1,0 +1,15 @@
+[Unit]
+Description=HollowDeep private character map socket
+
+[Socket]
+ListenStream=/run/hollowdeep-map-reader/map.sock
+SocketUser=@NATIVE_USER@
+SocketGroup=@PAIR_GROUP@
+SocketMode=0660
+DirectoryMode=0755
+RemoveOnStop=yes
+Accept=no
+Service=hollowdeep-linked-map.service
+
+[Install]
+WantedBy=sockets.target
