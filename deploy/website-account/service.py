@@ -15,7 +15,7 @@ from urllib.parse import parse_qs
 from store import Store
 import map_portal
 import profile_portal
-from map_fetch import fetch_map, fetch_profile, fetch_bounty, fetch_survival
+from map_fetch import fetch_map, fetch_profile, fetch_bounty, fetch_survival, fetch_profession
 
 PREFIX="/website-account/"
 COOKIE="__Secure-hollowdeep-web"
@@ -154,16 +154,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.reply(200,dashboard(store,owner,token,csrf,notice="Character linked." if ok else "Link unavailable. Generate a new code.",map_enabled=bool(self.server.map_fetcher),profile_enabled=bool(self.server.profile_fetcher)))
         store.cancel(owner,token);return self.reply(303,redirect=PREFIX)
 
-def make_server(store,origin,port=0,map_fetcher=None,profile_fetcher=None,bounty_fetcher=None,survival_fetcher=None):
+def make_server(store,origin,port=0,map_fetcher=None,profile_fetcher=None,bounty_fetcher=None,survival_fetcher=None,profession_fetcher=None):
     server=http.server.HTTPServer(("127.0.0.1",port),Handler)
-    server.store=store;server.origin=origin;server.timeout=.2;server.map_fetcher=map_fetcher;server.profile_fetcher=profile_fetcher;server.bounty_fetcher=bounty_fetcher;server.survival_fetcher=survival_fetcher
+    server.store=store;server.origin=origin;server.timeout=.2;server.map_fetcher=map_fetcher;server.profile_fetcher=profile_fetcher;server.bounty_fetcher=bounty_fetcher;server.survival_fetcher=survival_fetcher;server.profession_fetcher=profession_fetcher
     return server
 
 def main():
     ap=argparse.ArgumentParser();ap.add_argument("--data",type=Path,required=True);ap.add_argument("--socket",type=Path,required=True)
     ap.add_argument("--native-uid",type=int,required=True);ap.add_argument("--socket-gid",type=int,required=True)
     ap.add_argument("--port",type=int,default=8792);ap.add_argument("--origin",default="https://www.hollowdeepmud.com")
-    ap.add_argument("--map-socket",type=Path);ap.add_argument("--profile-dashboard",action="store_true");ap.add_argument("--bounty-dashboard",action="store_true");ap.add_argument("--survival-dashboard",action="store_true");a=ap.parse_args();os.umask(0o077)
+    ap.add_argument("--map-socket",type=Path);ap.add_argument("--profile-dashboard",action="store_true");ap.add_argument("--bounty-dashboard",action="store_true");ap.add_argument("--survival-dashboard",action="store_true");ap.add_argument("--profession-dashboard",action="store_true");a=ap.parse_args();os.umask(0o077)
     if not a.data.is_absolute() or not a.socket.is_absolute():raise SystemExit("Use absolute private paths")
     if a.native_uid<=0 or a.native_uid==os.geteuid():raise SystemExit("Require a distinct non-root native service UID")
     info=a.data.lstat()
@@ -180,7 +180,9 @@ def main():
     bounty_fetcher=(lambda character,generation:fetch_bounty(a.map_socket,a.native_uid,a.socket_gid,character,generation)) if a.bounty_dashboard else None
     if a.survival_dashboard and not a.profile_dashboard:raise SystemExit("Survival dashboard requires profile dashboard")
     survival_fetcher=(lambda character,generation:fetch_survival(a.map_socket,a.native_uid,a.socket_gid,character,generation)) if a.survival_dashboard else None
-    store=Store(db);server=make_server(store,a.origin,a.port,fetcher,profile_fetcher,bounty_fetcher,survival_fetcher)
+    if a.profession_dashboard and not a.profile_dashboard:raise SystemExit("Profession dashboard requires profile dashboard")
+    profession_fetcher=(lambda character,generation:fetch_profession(a.map_socket,a.native_uid,a.socket_gid,character,generation)) if a.profession_dashboard else None
+    store=Store(db);server=make_server(store,a.origin,a.port,fetcher,profile_fetcher,bounty_fetcher,survival_fetcher,profession_fetcher)
     sock=socket.socket(socket.AF_UNIX,socket.SOCK_DGRAM|socket.SOCK_NONBLOCK)
     sock.setsockopt(socket.SOL_SOCKET,socket.SO_PASSCRED,1)
     # Do not unlink an existing socket or arbitrary file.

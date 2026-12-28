@@ -21,3 +21,5 @@ New website registrations accept 3–16 characters at the owner's request. Sign-
 See [Linked Hunter’s Guild progress](bounty-dashboard.md) for the independent optional protocol-v3 dashboard candidate.
 
 See [Linked survival and gathering dashboard](survival-dashboard.md) for the optional committed reserves snapshot, protocol v4.
+
+See [Native profession progression and dashboard](profession-dashboard.md) for the optional transactional ledger and generation-bound v5 export.

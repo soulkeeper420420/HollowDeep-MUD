@@ -5,6 +5,7 @@ from map_portal import active_identity
 from profile_snapshot import SLOTS, WEAPONS, REALMS, validate_profile
 from bounty_snapshot import validate_bounty
 from survival_snapshot import validate_survival, reserve_text
+from profession_snapshot import validate_profession, progress
 
 PREFIX = "/website-account/"
 
@@ -88,6 +89,21 @@ def survival_card(result):
             text={2:"Survival reserves have not been recorded yet.",3:"Survival is paused or unavailable.",4:"This character is exempt from survival needs."}[s["state"]]
     return header+f"<p>{esc(text)}</p></section>"
 
+def profession_card(result):
+    header='<section class="card"><h2>Profession levels</h2>'
+    text="Profession progress is temporarily unavailable."
+    if isinstance(result,dict) and result.get("status")=="not-recorded":
+        text="No profession snapshot has been recorded yet."
+    if isinstance(result,dict) and result.get("status")=="ok":
+        try:s=validate_profession(result["profession"])
+        except (KeyError,ValueError,TypeError):pass
+        else:
+            stamp=(datetime(1970,1,1,tzinfo=timezone.utc)+timedelta(seconds=s["recorded"])).strftime("%Y-%m-%d %H:%M:%S UTC")
+            header+=f'<p class="muted">Last recorded: <time>{esc(stamp)}</time>. Only successful committed native actions count; this is not a live tracker.</p>'
+            if s["state"] in (1,2):
+                return header+rows([(name.capitalize(),progress(s[name])) for name in ("fishing","foraging","cooking")])+'<p>Use <strong>crafts</strong> in the game to check your training and recipes.</p></section>'
+    return header+f"<p>{esc(text)}</p></section>"
+
 def get(handler, token, session, page):
     server = handler.server
     if not server.profile_fetcher:
@@ -121,5 +137,10 @@ def get(handler, token, session, page):
                     if isinstance(survival,dict) and survival.get("status")=="not-current":
                         return handler.reply(409,page("Character dashboard",back+"<p>This character link is no longer current.</p>"))
                     content += survival_card(survival)
+                if server.profession_fetcher:
+                    profession=server.profession_fetcher(*identity)
+                    if isinstance(profession,dict) and profession.get("status")=="not-current":
+                        return handler.reply(409,page("Character dashboard",back+"<p>This character link is no longer current.</p>"))
+                    content+=profession_card(profession)
                 return handler.reply(200, page("Character dashboard", back + content))
     return handler.reply(503, page("Character dashboard", back + "<p>Character data is temporarily unavailable.</p>"))

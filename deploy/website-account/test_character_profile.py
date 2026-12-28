@@ -122,7 +122,7 @@ class SnapshotProfile(unittest.TestCase):
             graph.assert_called_once()
             profile.reset_mock()
             self.assertIsNone(exchange(2, uid+2))
-            self.assertIsNone(exchange(5, uid))
+            self.assertIsNone(exchange(6, uid))
             self.assertIsNone(exchange(2, uid, "../bad"))
             profile.assert_not_called()
             profile.return_value = None
