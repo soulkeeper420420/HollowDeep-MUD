@@ -59,7 +59,7 @@ activation test. It does not establish private save correctness.
    slots, actual committed bounty catalog/receipt and actual provision state.
 3. Implement and review the real private `hd_store_save_profession` and
    `hd_store_read_profession` contracts before enabling `HD_PROFESSIONS`
-   and `HD_CHARACTER_PROFESSIONS`. Confirm reserved receipt slot availability,
+   and `HD_CHARACTER_PROFESSIONS`. Run the [aggregate capacity audit](profession-capacity.md) against the protected private save snapshot. Confirm reserved receipt slot availability,
    preserve unrelated receipts, hold the real save lock and commit the
    exact inventory delta + provision + profession transition together.
    Extended intents must be reconciled durably; uncertainty fences replay.
