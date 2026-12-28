@@ -5,6 +5,7 @@ import os
 import socket
 import struct
 from map_snapshot import (SnapshotError, RetiredLink, open_map_dir, snapshot, identity_valid)
+from profile_snapshot import profile_snapshot
 from map_wire import MAX_REQUEST, MAX_REPLY, read_frame, send_frame
 
 def serve_connection(conn, dirfd, native_uid, website_uid):
@@ -16,16 +17,20 @@ def serve_connection(conn, dirfd, native_uid, website_uid):
         if uid != website_uid:
             return
         request = read_frame(conn, MAX_REQUEST)
-        if not isinstance(request, dict) or set(request) != {"v", "character", "generation"} or type(request["v"]) is not int or request["v"] != 1 or not identity_valid(request["character"], request["generation"]):
+        if not isinstance(request, dict) or set(request) != {"v", "character", "generation"} or type(request["v"]) is not int or request["v"] not in (1,2) or not identity_valid(request["character"], request["generation"]):
             raise ValueError("Invalid request")
         try:
-            graph = snapshot(dirfd, request["character"], request["generation"], native_uid)
+            reader = snapshot if request["v"] == 1 else profile_snapshot
+            data = reader(dirfd, request["character"], request["generation"], native_uid)
         except RetiredLink:
             result = {"status": "not-current"}
         except (OSError, SnapshotError):
             result = {"status": "unavailable"}
         else:
-            result = {"status": "ok", "graph": graph}
+            if request["v"] == 2:
+                result = {"status": "not-recorded"} if data is None else {"status": "ok", "profile": data}
+            else:
+                result = {"status": "ok", "graph": data}
         send_frame(conn, result, MAX_REPLY)
     except (OSError, ValueError, UnicodeError, RecursionError):
         # Never log or echo supplied character names, opaque generations, or data.
