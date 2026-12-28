@@ -26,6 +26,12 @@ int hd_provision_pack(hd_provision_state *);
 int hd_provision_gather(hd_provision_state *);
 int hd_provision_consume(hd_provision_state *,enum hd_provision_kind,unsigned restore_seconds);
 int hd_provision_effects(const hd_provision_state *,hd_provision_effect *);
+#define HD_PROVISION_STATUS_LINE 80U
+/* Format exact committed reserve and status. Output remains empty when the
+ * supplied values/level are inconsistent with the authoritative policy. */
+int hd_provision_status_text(const char *label,unsigned reserve,unsigned capacity,
+                             unsigned empty,enum hd_provision_level level,
+                             char out[HD_PROVISION_STATUS_LINE]);
 /* Damage after grace: 2% max HP (at least 1) per full online minute.
  * Both empty meters share one penalty, not two. Native death uses engine rules. */
 unsigned hd_provision_damage(const hd_provision_state *,unsigned max_hp,unsigned online_seconds);

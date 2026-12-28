@@ -5,6 +5,8 @@ void hd_provision_session_stop(creature *);
 int hd_provision_tick(creature *);
 unsigned hd_provision_regen_amount(creature *,unsigned);
 int hd_provision_status(creature *,cmd *);
+/* Read-only personal status; reports only verified persistent reserves. */
+void hd_provision_show(creature *);
 int hd_provision_eat(creature *,cmd *);
 /* Return 1 only when a provision-specific drink request was handled. */
 int hd_provision_drink(creature *,cmd *);
