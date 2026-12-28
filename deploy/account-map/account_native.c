@@ -59,6 +59,10 @@ static hd_map_session *own(creature *p){
 }
 #ifdef HD_CHARACTER_PROFILE
 #include "account_profile.inc"
+#ifdef HD_CHARACTER_BOUNTIES
+#include "account_bounty.inc"
+#endif
+
 #ifdef HD_CHARACTER_PROFILE_VOID
 extern long hd_voidrealm_xp(creature *);
 #endif
@@ -106,6 +110,17 @@ void hd_map_native_profile(creature *p){
     memcpy(profile_generation[p->fd],s->key,33);
     profile_last[p->fd]=now;
     (void)hd_profile_write(s->dirfd,p->name,s->key,&data);
+#ifdef HD_CHARACTER_BOUNTIES
+    /* Independent optional record: old profile and map clients keep working. */
+    {
+        struct hd_bounty_profile bounty;
+        if (hd_map_identity_matches(s->dirfd,p->name,s->key) &&
+            hd_bounty_profile_read(p,&bounty))
+            (void)hd_bounty_profile_write(s->dirfd,p->name,s->key,
+                                          (unsigned long)now,&bounty);
+    }
+#endif
+
 }
 #endif
 void hd_map_native_move(creature *p,int from,int to,const char *exit_name){

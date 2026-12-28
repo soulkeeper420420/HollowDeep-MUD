@@ -10,6 +10,7 @@ from service import make_server, COOKIE
 from store import Store
 from test_linked_map import A,B,GRAPH,OTHER
 from test_character_profile import PROFILE
+from test_bounty_dashboard import BOUNTY
 
 def main():
     with tempfile.TemporaryDirectory(prefix="hd-linked-map-browser-") as td:
@@ -30,7 +31,11 @@ def main():
                 if gen!=state["current"]:return {"status":"not-current"}
                 if gen==B:return {"status":"not-recorded"}
                 return {"status":"ok","profile":PROFILE}
-            server=make_server(store,"https://localhost",map_fetcher=fetch,profile_fetcher=fetch_profile)
+            def fetch_bounty(name,gen):
+                if gen!=state["current"]:return {"status":"not-current"}
+                if gen==B:return {"status":"not-recorded"}
+                return {"status":"ok","bounty":BOUNTY}
+            server=make_server(store,"https://localhost",map_fetcher=fetch,profile_fetcher=fetch_profile,bounty_fetcher=fetch_bounty)
             origin=f"https://127.0.0.1:{server.server_port}";server.origin=origin
             context=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);context.load_cert_chain(cert,key)
             server.socket=context.wrap_socket(server.socket,server_side=True)
@@ -84,6 +89,9 @@ def main():
                 mobile.get_by_role("link",name="Open your character dashboard").click()
                 expect(mobile.get_by_role("heading",name="Character dashboard")).to_be_visible()
                 expect(mobile.get_by_role("heading",name="Equipped items")).to_be_visible()
+                expect(mobile.get_by_role("heading",name="Hunter’s Guild and bounties")).to_be_visible()
+                expect(mobile.locator("main")).to_contain_text("Rats in the Ruins")
+                expect(mobile.locator("main")).to_contain_text("Ready to claim")
                 expect(mobile.locator("main")).to_contain_text("a <script> test blade")
                 assert mobile.locator("script").count()==0
                 assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -112,12 +120,14 @@ def main():
                 page.goto(state["origin"]+"/website-account/profile")
                 expect(page.locator("main")).to_contain_text("No profile has been recorded yet")
                 assert "test blade" not in page.locator("main").inner_text()
+                assert "Rats in the Ruins" not in page.locator("main").inner_text()
                 state["current"]=A
                 sign_in(ctx,0)
                 page.goto(state["origin"]+"/website-account/profile")
                 expect(page.get_by_role("heading",name="Combat training")).to_be_visible()
                 expect(page.locator("main")).to_contain_text("123,456")
                 expect(page.locator("main")).to_contain_text("Void")
+                expect(page.locator("main")).to_contain_text("Rats in the Ruins")
                 assert page.locator("script").count()==0
                 assert not errors,errors
                 assert page.evaluate("localStorage.length===0 && sessionStorage.length===0")
