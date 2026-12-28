@@ -1,0 +1,9 @@
+LOOT
+loot corpses                 - inspect the local corpse IDs; read-only.
+loot corpse <id>             - release the contents of one eligible corpse.
+Use look to see the compact corpse summary, or the direct ID for a single
+corpse. Untouched monster corpses release their loot after 60 seconds;
+eligible unclaimed ground loot may expire after 300 seconds from release.
+Looking at a corpse or listing its ID does not reset the timer.
+Player property, protected items and player corpses follow existing rules.
+For a worshipper's sacrifice action, see help sacrifice.

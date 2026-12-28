@@ -1,0 +1,57 @@
+name: Native monster target regression
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'deploy/target-keywords/**'
+      - 'deploy/party-finder/stage_native.py'
+      - 'engine/**'
+      - '.github/workflows/target-keywords.yml'
+  pull_request:
+    paths:
+      - 'deploy/target-keywords/**'
+      - 'deploy/party-finder/stage_native.py'
+      - 'engine/**'
+      - '.github/workflows/target-keywords.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: target-keywords-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native-targets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install exact 32-bit toolchain requirements
+        timeout-minutes: 5
+        run: |
+          cat > "$RUNNER_TEMP/hollowdeep-target-ubuntu.list" <<'APT'
+          deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://archive.ubuntu.com/ubuntu noble main universe restricted multiverse
+          deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://archive.ubuntu.com/ubuntu noble-updates main universe restricted multiverse
+          deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://security.ubuntu.com/ubuntu noble-security main universe restricted multiverse
+          APT
+          apt_options=(-o "Dir::Etc::sourcelist=$RUNNER_TEMP/hollowdeep-target-ubuntu.list" -o Dir::Etc::sourceparts=- -o Acquire::Retries=2 -o Acquire::https::Timeout=30)
+          sudo env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get "${apt_options[@]}" update
+          sudo env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get "${apt_options[@]}" install -y build-essential gcc-multilib libc6-dev-i386
+          cat > "$RUNNER_TEMP/gcc32" <<'CC'
+          #!/bin/sh
+          exec gcc -m32 "$@"
+          CC
+          chmod +x "$RUNNER_TEMP/gcc32"
+      - name: Prepare pinned original archive and verify source guards
+        run: |
+          tar -xzf private/workshop-files/hollowdeep-server-kit.tar.gz -C "$RUNNER_TEMP" hollowdeep-server-kit/Mordor_3.00.tar.gz
+          archive="$RUNNER_TEMP/hollowdeep-server-kit/Mordor_3.00.tar.gz"
+          echo "MORDOR_ARCHIVE=$archive" >> "$GITHUB_ENV"
+          python3 -B engine/manage.py prepare --archive "$archive" --destination "$RUNNER_TEMP/target-world" --admin Realmkeeper
+          python3 -B deploy/target-keywords/test_stage.py --source "$RUNNER_TEMP/target-world/src_3.00"
+          python3 -B deploy/party-finder/stage_native.py --source "$RUNNER_TEMP/target-world/src_3.00" --output "$RUNNER_TEMP/target-predecessor"
+          python3 -B deploy/target-keywords/test_stage.py --source "$RUNNER_TEMP/target-predecessor"
+      - name: Verify actual player lookup and disposable ELF32 gameplay
+        run: python3 -B deploy/target-keywords/replay_native.py --archive "$MORDOR_ARCHIVE" --cc "$RUNNER_TEMP/gcc32"

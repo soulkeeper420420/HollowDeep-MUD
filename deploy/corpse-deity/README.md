@@ -12,7 +12,7 @@ canonical public lore mapping; domains confer no new bonus or favor reward.
 
 ## Scope
 
-- Room look should display multiple corpses in one bounded summary, grouping repeated monster names and retaining the total count. `loot corpses` is an explicit read-only list of every individual corpse ID. A single corpse retains its direct ID display. The list must not consume or touch corpses.
+- Room look should display multiple corpses in one bounded summary, grouping repeated monster names and retaining the total count. `loot corpses` is an explicit read-only list of every individual corpse ID. A single corpse retains its direct ID display. The list must not consume or touch corpses. Keep instruction text out of ordinary room output; document ID lookup in loot and sacrifice help instead.
 - A confirmed **monster corpse** expires after 60 seconds of genuine inactivity.
 - On expiry, call the existing native corpse-loot/release operation; move the
   **already generated** gold and items to the ground exactly once. No reroll,
@@ -106,3 +106,20 @@ Run on a development computer:
 A pass does **not** establish that the actual private-native game uses these
 timers or lists. That requires the real isolated integration and replay above.
 
+
+
+## Abbreviated sacrifice targets and quieter room looks (source stage)
+
+This adds a portable resolver for the reported inability to use one- or two-letter monster target names in sacrifice, plus a tested compact room display helper. The live native corpse/sacrifice implementation is still private; a portable-only result is not proof that the reported live bug is fixed.
+
+For the native adapter, preserve all existing supported selection and exact `sacrifice corpse [id]` behavior. Only use the new one-token shortcut when the original selector would otherwise return no matching valid target, never after a failed/partial native loot or sacrifice mutation. If the legacy grammar rejects name keywords altogether, route a separately parsed single keyword through the resolver **before** any mutation. Do not reinterpret malformed IDs, empty input, invalid deity, already claimed corpse or wrong-room target. Complete current-room visibility and native authoritative corpse id, origin-name, optional original keywords, monster/player classification and eligibility must be derived from native records. No client fields or display-only name may authorize a sacrifice. Include visible player/protected corpses to prevent fallback guessing; exclude unseen corpses from matching. Reject duplicate IDs, incomplete/oversized snapshots, invalid strings and protected targets.
+
+- `sacrifice ba` can select a uniquely matching Barnacle Bill corpse. Match ASCII case-insensitively against whole name words and declared keywords, with exact-word precedence over prefixes.
+- Ambiguous results perform no action; the player may use a longer keyword or the existing explicit `sacrifice corpse <id>` form. Reserve `c` / `co` and other proper abbreviations of `corpse` for a unique visible corpse. Full `corpse` and numeric IDs remain legacy grammar.
+- Re-resolve the selected id under the native room/corpse authority immediately before claiming the existing release transition; revalidate assignment, visibility, generation/identity, eligibility, ownership, room, expiry and claim status. Never add XP, favor, loot or a second claim.
+- For multiple visible monster corpses, produce the bounded `Corpses (3): goblin x2, skeleton.` style summary with **no** repeated "Type loot corpses for IDs" instruction. If too large to fit, show the total-only summary. Remove the old appended prompt at its exact native display anchor even if a legacy fallback renders the summary. Single-corpse direct ID display, visible player corpses, native room output layout and actual timers are preserved. Viewing never touches the corpse.
+- Integrate the prepared [loot help addendum](loot-help-addendum.txt) and [sacrifice help addendum](sacrifice-help-addendum.txt) into the actual registered native help files, preserving their existing syntax, aliases, assignments and safety details. Do not install a separate duplicate help registry. Do not publish the shorthand as live until the private native gameplay tests pass.
+
+The isolated native replay should exercise `sacrifice ba` and `sacrifice b` with unique and ambiguous targets, case, named and numbered legacy selectors, no deity, hidden/player/protected corpse, same-name duplicates, moving rooms, elapsed corpse timer, and simultaneous loot versus sacrifice. Check exact once-only contents and unchanged original fallback timing. Re-run `look` for one corpse and multiple corpses: no prompt in the compact summary, direct single ID unchanged, `help loot` and `help sacrifice` contain the ID instructions, and `loot corpses` remains read-only.
+
+Public source tests build the portable selector and compact summary in the corpse-deity CI step (including ELF32). Private actual command and help binding, native corpse-generation data, exact renderer edit and guarded empty-realm activation remain separate and mandatory.

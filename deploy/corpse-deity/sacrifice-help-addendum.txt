@@ -1,0 +1,12 @@
+SACRIFICE
+Requires a currently assigned deity and an eligible local monster corpse.
+sacrifice corpse <id>       - select one corpse by its displayed ID.
+sacrifice <keyword>        - select a uniquely matching visible corpse by
+                             monster name or keyword; short prefixes work.
+For example, sacrifice ba may select Barnacle Bill if there is no ambiguity.
+If several corpses match, use a longer name or the exact corpse ID.
+sacrifice c or sacrifice co - choose the only visible corpse, if eligible.
+Use loot corpses to list individual corpse IDs without affecting them.
+Player corpses, protected items, inaccessible or hidden remains cannot be
+sacrificed. Sacrifice releases existing corpse loot through the normal
+deity and corpse checks; it does not create extra items or experience.
