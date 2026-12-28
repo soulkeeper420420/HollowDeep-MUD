@@ -1,11 +1,15 @@
 EAT
 
-Usage: eat ration
-       eat meal
+Usage: eat bread | eat cheese | eat fish | eat stew
+       eat ration (previously issued trail rations)
 
-Eat a personal trail ration to replenish 30 minutes of food. A ration
-is used up only when the replenishment is committed. At a provision
-station, eat meal replenishes 60 minutes of food without consuming a
-carried ration. Food reserves cannot exceed 120 minutes.
+Buy food from a provision merchant, then eat the item from your inventory.
+Oat bread restores 15 minutes; trail cheese 30; smoked riverfish 45;
+hearth stew 60. Food cannot exceed 120 minutes. A full food reserve rejects
+consumption without losing the item. Food does not replenish water.
+Items are consumed only after the character save is committed.
 
-See also: provisions, drink.
+At a provision station, eat meal provides 15 minutes of emergency relief
+only if the food reserve is empty. It creates no inventory item.
+
+See also: provisions, drink, list, buy.

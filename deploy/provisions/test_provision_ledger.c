@@ -20,6 +20,10 @@ int main(void){
     for(i=2;i<HDTR4_TREASURE_MAX;++i){snprintf(id,sizeof id,"%032zx",i);snprintf(digest,sizeof digest,"%064zx",i);assert(!hdtr4_add(&b,id,digest));}
     assert(b.count==256);assert(hd_provision_consume(&s,HD_PROVISION_WATER,3600));update(&b,&s,cur);
     assert(b.count==256);
+    /* New audited 15- and 45-minute stock, with the original record format. */
+    assert(hd_provision_consume(&s,HD_PROVISION_FOOD,900));update(&b,&s,cur);
+    assert(hd_provision_consume(&s,HD_PROVISION_WATER,2700));update(&b,&s,cur);
+    assert(s.food==2700&&s.water==5400&&b.count==256);
     assert(hd_hunt_get(&b,text)==1&&!strcmp(hunt,text));
     /* Existing legacy hunts stay readable. New survey checkpoint can coexist
      * with provisions even when no new receipt entries can be allocated. */

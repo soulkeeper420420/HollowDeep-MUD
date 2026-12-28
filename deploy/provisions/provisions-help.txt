@@ -1,17 +1,20 @@
 PROVISIONS
 
 Usage: provisions
-       provisions pack
 
-Food and water reserves run down only while you are playing.
-A full reserve lasts 120 minutes for food and 90 minutes for water.
-At a quarter reserve, normal health and mana regeneration is reduced.
-An empty reserve stops normal regeneration. After 15 more minutes
-without the depleted supply, starvation or dehydration causes gradual
-damage and can kill a character. Both empty reserves share one penalty.
+Food and water reserves run down only while you play. Full reserves last
+120 minutes for food and 90 minutes for water. Low reserves reduce normal
+regeneration; empty reserves stop it. After 15 more online minutes without
+a depleted supply, gradual damage can kill a character.
 
-At a provision station, use provisions pack to stock missing personal
-trail rations and waterskins at no cost. Stations offer meals and fresh
-water at the Tree of Life, Oceancrest Main Street, and the respawn room.
+Stock food and drinks using list and buy at participating supply shops:
+Oceancrest Mountaineer's Supply, Bysantal's General Goods, Angry Camper
+Hunting Supplies, and Nowhere Fast Traveler's Guild. Eat or drink your
+carried item by name. Supply packs are no longer automatically issued.
+Previously owned trail rations and sealed waterskins remain usable.
 
-See also: eat ration, eat meal, drink waterskin, drink fountain.
+Emergency relief: at the Tree of Life, native respawn room and Oceancrest
+Main Street, eat meal and drink fountain restore 15 minutes to an empty
+reserve only. No carried item is created or automatically replenished.
+
+See also: eat, drink, list, buy.

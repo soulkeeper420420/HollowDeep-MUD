@@ -1,12 +1,15 @@
 
-FRESH WATER
+DRINKABLE PROVISIONS
 
-Usage: drink waterskin
-       drink fountain
+Usage: drink water | drink cordial | drink tea | drink waterjug
+       drink waterskin (previously issued sealed waterskins)
 
-Drink your personal sealed waterskin to replenish 30 minutes of water.
-At a provision station, drink fountain replenishes 60 minutes without
-using a carried waterskin. Water reserves cannot exceed 90 minutes.
-The original potion usage of drink is unchanged.
+Purchased springwater flask restores 15 minutes; berry cordial 30;
+mint infusion 45; springwater jug 60. Water cannot exceed 90 minutes.
+A full water reserve rejects consumption without losing the item.
+Drinking these provisions does not replenish food or cast a spell.
 
-See also: provisions, eat.
+At a provision station, drink fountain provides 15 minutes of emergency
+relief only if the water reserve is empty. Original potion usage is unchanged.
+
+See also: provisions, eat, list, buy.

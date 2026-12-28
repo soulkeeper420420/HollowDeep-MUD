@@ -8,4 +8,6 @@ int hd_provision_status(creature *,cmd *);
 int hd_provision_eat(creature *,cmd *);
 /* Return 1 only when a provision-specific drink request was handled. */
 int hd_provision_drink(creature *,cmd *);
+/* Native shop dispatch: return 1 only for marked provision stock. */
+int hd_provision_buy(creature *,const object *);
 #endif
