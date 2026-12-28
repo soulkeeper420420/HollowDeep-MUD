@@ -73,6 +73,8 @@ jobs:
         run: CC="$RUNNER_TEMP/gcc32" sh deploy/party-finder/test.sh
       - name: Test proposed Skillmaster training policy (not private native integration)
         run: CC="$RUNNER_TEMP/gcc32" sh deploy/skillmaster/test.sh
+      - name: Test proposed permanent monster reward and temporary artifact policy
+        run: CC="$RUNNER_TEMP/gcc32" sh deploy/perm-rewards/test.sh
       - name: Extract pinned original distribution
         run: |
           tar -xzf private/workshop-files/hollowdeep-server-kit.tar.gz -C "$RUNNER_TEMP" hollowdeep-server-kit/Mordor_3.00.tar.gz
