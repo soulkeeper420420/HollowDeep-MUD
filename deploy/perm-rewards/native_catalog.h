@@ -1,6 +1,6 @@
 #ifndef HD_PERM_NATIVE_CATALOG_H
 #define HD_PERM_NATIVE_CATALOG_H
-#include "mstruct.h"
+#include "native_types.h"
 /* Detached trial templates, not live item IDs or native markers.
  * Never serialize or issue these until the trusted private factory assigns
  * authoritative metadata and the temporary-artifact lease is reserved. */

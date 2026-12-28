@@ -1,6 +1,6 @@
 #ifndef HD_PERM_NATIVE_CONSUMABLES_H
 #define HD_PERM_NATIVE_CONSUMABLES_H
-#include "mstruct.h"
+#include "native_types.h"
 
 /* Public native preview. No item template, command, hook, or flag assigned.
  * These callbacks are trusted engine adapters; never supplied by a client.

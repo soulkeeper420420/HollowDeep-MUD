@@ -1,6 +1,6 @@
 #ifndef HD_PERM_NATIVE_SAVE_H
 #define HD_PERM_NATIVE_SAVE_H
-#include "mstruct.h"
+#include "native_types.h"
 
 /* Detached native save preview. No writer or live object is changed.
  * The private adapter must supply a trusted classifier (not a name or
