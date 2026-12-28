@@ -31,7 +31,9 @@ jobs:
           npm ci
           npm ci --prefix server
       - name: Test client and bridge
-        run: node --test tests/*.test.mjs server/test/*.test.mjs
+        run: |
+          node --test tests/*.test.mjs server/test/*.test.mjs
+          node deploy/account-map/test_account_map_client.mjs
       - name: Test private world atlas export
         run: python3 deploy/admin-atlas/test_export.py
       - name: Type check
@@ -102,6 +104,11 @@ jobs:
         run: |
           CC="$RUNNER_TEMP/gcc32" sh deploy/perm-rewards/test_native_commission.sh "$RUNNER_TEMP/hollowdeep-world/src_3.00"
           python3 -B deploy/perm-rewards/test_commission_stage.py
+      - name: Exercise physical permanent reward delivery and account map storage
+        run: |
+          CC="$RUNNER_TEMP/gcc32" sh deploy/perm-rewards/test_native_delivery.sh "$RUNNER_TEMP/hollowdeep-world/src_3.00"
+          CC="$RUNNER_TEMP/gcc32" sh deploy/perm-rewards/test_native_host.sh "$RUNNER_TEMP/hollowdeep-world/src_3.00"
+          CC="$RUNNER_TEMP/gcc32" sh deploy/account-map/test_account_map.sh
       - name: Verify Party Finder source transform and replay in disposable ELF32 world
         run: |
           python3 -B deploy/party-finder/test_stage.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
