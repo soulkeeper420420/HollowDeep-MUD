@@ -377,6 +377,32 @@ void hd_provision_show(creature *p) {
     hpv_show_values(p,&state);
 }
 
+#ifdef HD_CHARACTER_SURVIVAL
+#include "survival_profile.h"
+/* Export only the committed authoritative reserves from the authenticated body.
+ * No tick, save, migration, initialization, inventory or gameplay change. */
+int hd_survival_profile_read(creature *p,struct hd_survival_profile *out) {
+    struct hd_survival_profile view={0};
+    struct hpv_session *session;
+    hd_provision_state state,current;
+    char raw[65];int r;
+    if(!out||!hpv_authenticated(p)||F_ISSET(p,PALIAS))return 0;
+    view.status=HD_SURVIVAL_UNAVAILABLE;
+    if(p->class>=CARETAKER)view.status=HD_SURVIVAL_EXEMPT;
+    else if((session=hpv_session(p))&&!session->blocked&&hpv_eligible(p)&&!hpv_paused()){
+        r=hpv_read(p,raw,&state);
+        if(!r)view.status=HD_SURVIVAL_NOT_RECORDED;
+        else if(r==1&&hd_provision_project(&state,&current)){
+            view.status=HD_SURVIVAL_RECORDED;
+            view.food=current.food;view.water=current.water;
+            view.food_empty=current.food_empty;view.water_empty=current.water_empty;
+            view.gather_wait=current.gather_wait;
+        }
+    }
+    *out=view;return 1;
+}
+#endif
+
 int hd_provision_status(creature *p,cmd *c) {
     struct hpv_session *s;hd_provision_state state;char old[65];
     if(hd_provision_tick(p))return 0;

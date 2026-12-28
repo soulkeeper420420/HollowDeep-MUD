@@ -11,8 +11,8 @@ python "$root/deploy/account-map/stage_bounty_projection.py" --source "$root/eng
 cc -std=gnu99 -Wall -Wextra -Werror -DHD_CHARACTER_BOUNTIES -ffunction-sections -fdata-sections -I "$work/projection-src" -I "$root/engine/extensions" -I "$src" -c "$work/projection-src/hollowdeep_bounty.c" -o "$work/bounty.o"
 cc -std=gnu99 -Wall -Wextra -Werror -DHD_CHARACTER_BOUNTIES -Wl,--gc-sections -I "$work/projection-src" -I "$root/engine/extensions" -I "$src" "$root/deploy/account-map/test_native_bounty_projection.c" "$work/bounty.o" -o "$work/projection"
 "$work/projection"
-for flags in '-DHD_CHARACTER_PROFILE -DHD_CHARACTER_BOUNTIES' '-DHD_CHARACTER_PROFILE -DHD_CHARACTER_BOUNTIES -DHD_CHARACTER_PROFILE_VOID' '-DHD_CHARACTER_PROFILE'; do
+for flags in '-DHD_CHARACTER_PROFILE -DHD_CHARACTER_BOUNTIES' '-DHD_CHARACTER_PROFILE -DHD_CHARACTER_BOUNTIES -DHD_CHARACTER_PROFILE_VOID' '-DHD_CHARACTER_PROFILE' '-DHD_CHARACTER_PROFILE -DHD_CHARACTER_BOUNTIES -DHD_CHARACTER_PROFILE_VOID -DHD_CHARACTER_SURVIVAL'; do
     # Intentional word splitting: fixed flags only.
-    cc -std=gnu99 -Wall -Wextra -Werror $flags -DHD_WEB_ACCOUNT_PAIRING -I "$work/projection-src" -I "$root/engine/extensions" -I "$src" -I "$root/deploy/website-account" -c "$root/deploy/account-map/account_native.c" -o "$work/adapter.o"
+    cc -std=gnu99 -Wall -Wextra -Werror $flags -DHD_WEB_ACCOUNT_PAIRING -I "$work/projection-src" -I "$root/engine/extensions" -I "$src" -I "$root/deploy/website-account" -I "$root/deploy/provisions" -I "$root/deploy/provisions/native" -c "$root/deploy/account-map/account_native.c" -o "$work/adapter.o"
 done
 echo 'NATIVE_BOUNTY_PROFILE_PROJECTION_OK'

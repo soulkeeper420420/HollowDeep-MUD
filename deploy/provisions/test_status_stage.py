@@ -77,7 +77,7 @@ def native(cc):
         flags=["-std=gnu99","-ffunction-sections","-fdata-sections","-I",str(w),"-I",str(SRC),"-I",str(ROOT),"-I",str(ROOT/"native")]
         native_source=w/"command4.c"
         subprocess.run([cc,*flags,"-w","-Wno-error=incompatible-pointer-types","-Wno-error=implicit-function-declaration","-c",str(native_source),"-o",str(w/"commands.o")],check=True)
-        strict=[*flags,"-DHD_PROVISIONS_EFFECTS","-Wall","-Wextra","-Werror"]
+        strict=[*flags,"-DHD_PROVISIONS_EFFECTS","-DHD_CHARACTER_SURVIVAL","-Wall","-Wextra","-Werror"]
         subprocess.run([cc,*strict,"-Dclock_gettime=fixture_time","-c",str(ROOT/"native/provision_native.c"),"-o",str(w/"provision.o")],check=True)
         subprocess.run([cc,*strict,str(ROOT/"test_native_status.c"),str(ROOT/"provisions.c"),str(ROOT/"provision_clock.c"),str(w/"commands.o"),str(w/"provision.o"),"-Wl,--gc-sections","-o",str(w/"test")],check=True)
         subprocess.run([str(w/"test")],cwd=w,check=True,timeout=30)

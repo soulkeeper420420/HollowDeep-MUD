@@ -3,6 +3,9 @@
 #include "mstruct.h"
 #include "provision_native.h"
 #include "provisions.h"
+#ifdef HD_CHARACTER_SURVIVAL
+#include "survival_profile.h"
+#endif
 #include "provision_items.h"
 #include <time.h>
 #include <assert.h>
@@ -107,6 +110,33 @@ int main(void) {
         Ply[i].ply=&players[i];Ply[i].io=&io[i];
         hd_provision_session_start(&players[i]);
     }
+#ifdef HD_CHARACTER_SURVIVAL
+    {
+        struct hd_survival_profile view={0},unchanged;
+        char saved[65];int before_reads;
+        reset_output(0);memcpy(saved,records[0],65);before=players[0];
+        CHECK(hd_survival_profile_read(&players[0],&view));
+        CHECK(view.status==HD_SURVIVAL_RECORDED&&view.food==3600&&view.water==2700&&!view.gather_wait);
+        CHECK(reads==1&&!updates&&!saves&&!memcmp(saved,records[0],65));
+        assert_personal_unchanged(&before,&players[0],0);
+        reset_output(1);CHECK(hd_survival_profile_read(&players[1],&view));
+        CHECK(view.food==900&&!view.water&&view.water_empty==1);
+        reset_output(0);hd_provision_init(&s);s.scale=HD_PROVISION_SCALE_LEGACY;s.food=3600;s.water=2700;s.gather_wait=180;
+        CHECK(hd_provision_encode(&s,records[0]));memcpy(saved,records[0],65);
+        CHECK(hd_survival_profile_read(&players[0],&view));
+        CHECK(view.food==1800&&view.water==1350&&view.gather_wait==180);
+        CHECK(!memcmp(saved,records[0],65)&&!saves);
+        reset_output(0);read_status=0;CHECK(hd_survival_profile_read(&players[0],&view));
+        CHECK(view.status==HD_SURVIVAL_NOT_RECORDED&&!view.food&&!view.gather_wait);
+        read_status=-1;CHECK(hd_survival_profile_read(&players[0],&view));CHECK(view.status==HD_SURVIVAL_UNAVAILABLE&&!view.water);
+        read_status=1;players[0].class=CARETAKER;before_reads=reads;
+        CHECK(hd_survival_profile_read(&players[0],&view));CHECK(view.status==HD_SURVIVAL_EXEMPT&&reads==before_reads);
+        players[0].class=1;unchanged=view;F_SET(&players[0],PALIAS);
+        CHECK(!hd_survival_profile_read(&players[0],&view));CHECK(!memcmp(&view,&unchanged,sizeof view));F_CLR(&players[0],PALIAS);
+        hd_provision_init(&s);CHECK(hd_provision_encode(&s,records[0]));
+        CHECK(!saves&&!updates);
+    }
+#endif
     cmnd.num=1;
     reset_output(0);before=players[0];other=players[1];
     CHECK(!health(&players[0],&cmnd));

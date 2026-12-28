@@ -7,6 +7,7 @@ from pathlib import Path
 from map_snapshot import identity_valid, validate_graph
 from profile_snapshot import validate_profile, MAX_PROFILE
 from bounty_snapshot import validate_bounty, MAX_BOUNTY
+from survival_snapshot import validate_survival, MAX_SURVIVAL
 from map_wire import MAX_REQUEST, MAX_REPLY, send_frame, read_frame
 
 def _fetch(path, native_uid, group_gid, character, generation, version):
@@ -29,10 +30,10 @@ def _fetch(path, native_uid, group_gid, character, generation, version):
             if uid not in (0, native_uid):
                 raise ValueError("Unexpected socket peer")
             send_frame(conn, {"v": version, "character": character, "generation": generation}, MAX_REQUEST)
-            result = read_frame(conn, {1: MAX_REPLY, 2: MAX_PROFILE, 3: MAX_BOUNTY}[version])
-        key = {1: "graph", 2: "profile", 3: "bounty"}[version]
+            result = read_frame(conn, {1: MAX_REPLY, 2: MAX_PROFILE, 3: MAX_BOUNTY, 4: MAX_SURVIVAL}[version])
+        key = {1: "graph", 2: "profile", 3: "bounty", 4: "survival"}[version]
         if isinstance(result, dict) and set(result) == {"status", key} and result["status"] == "ok":
-            return {"status": "ok", key: {1: validate_graph, 2: validate_profile, 3: validate_bounty}[version](result[key])}
+            return {"status": "ok", key: {1: validate_graph, 2: validate_profile, 3: validate_bounty, 4: validate_survival}[version](result[key])}
         if isinstance(result, dict) and set(result) == {"status"} and result["status"] in (("not-current", "unavailable", "not-recorded") if version != 1 else ("not-current", "unavailable")):
             return result
     except (OSError, ValueError, RecursionError):
@@ -50,3 +51,7 @@ def fetch_profile(path, native_uid, group_gid, character, generation):
 
 def fetch_bounty(path, native_uid, group_gid, character, generation):
     return _fetch(path, native_uid, group_gid, character, generation, 3)
+
+
+def fetch_survival(path,native_uid,group_gid,character,generation):
+    return _fetch(path,native_uid,group_gid,character,generation,4)

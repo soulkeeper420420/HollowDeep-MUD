@@ -59,6 +59,9 @@ static hd_map_session *own(creature *p){
 }
 #ifdef HD_CHARACTER_PROFILE
 #include "account_profile.inc"
+#ifdef HD_CHARACTER_SURVIVAL
+#include "account_survival.inc"
+#endif
 #ifdef HD_CHARACTER_BOUNTIES
 #include "account_bounty.inc"
 #endif
@@ -110,6 +113,16 @@ void hd_map_native_profile(creature *p){
     memcpy(profile_generation[p->fd],s->key,33);
     profile_last[p->fd]=now;
     (void)hd_profile_write(s->dirfd,p->name,s->key,&data);
+#ifdef HD_CHARACTER_SURVIVAL
+    {
+        struct hd_survival_profile survival;
+        if (hd_map_identity_matches(s->dirfd,p->name,s->key) &&
+            hd_survival_profile_read(p,&survival))
+            (void)hd_survival_profile_write(s->dirfd,p->name,s->key,
+                                           (unsigned long)now,&survival);
+    }
+#endif
+
 #ifdef HD_CHARACTER_BOUNTIES
     /* Independent optional record: old profile and map clients keep working. */
     {

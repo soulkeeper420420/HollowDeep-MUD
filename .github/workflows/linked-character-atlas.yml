@@ -20,7 +20,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: python -m unittest -v test_accounts test_linked_map test_character_profile test_bounty_dashboard
+      - run: python -m unittest -v test_accounts test_linked_map test_character_profile test_bounty_dashboard test_survival_dashboard
       - run: sh ../account-map/test_native_bounty_projection.sh
       - run: node --test test_map_client.cjs
       - run: python -m pip install playwright==1.62.0
