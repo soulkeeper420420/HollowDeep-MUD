@@ -10,7 +10,7 @@ function prefixTail(s,prefix){
 // rows into the terminal or transcript.
 export function createAccountMapFramer(){
   const retired=new Set();
-  let active=null,buffer='',frameNonce=null,overflow=false;
+  let active=null,buffer='',frameNonce=null,overflow=false,possibleTrailingCR=false;
   const prefix=n=>'HDEXP1 '+n+' BEGIN ';
   return {
     expect(challenge){
@@ -23,7 +23,11 @@ export function createAccountMapFramer(){
     busy(){return active!==null},
     receive(chunk){
       if(typeof chunk!=='string')return {text:'',page:null,error:false};
-      let text='',page=null,error=false;buffer+=chunk;
+      let text='',page=null,error=false;
+      // Mordor emits LF-CR. If the final CR of a consumed frame is a
+      // separate transport chunk, consume only that optional delimiter.
+      if(possibleTrailingCR&&chunk.length){if(chunk.startsWith('\r'))chunk=chunk.slice(1);possibleTrailingCR=false}
+      buffer+=chunk;
       while(buffer){
         if(!frameNonce){
           let first=-1,nonce=null,keep=0;
@@ -35,7 +39,7 @@ export function createAccountMapFramer(){
           if(first<0){text+=buffer.slice(0,buffer.length-keep);buffer=buffer.slice(buffer.length-keep);break}
           text+=buffer.slice(0,first);buffer=buffer.slice(first);frameNonce=nonce;overflow=false;
         }
-        const footer=new RegExp('\\nHDEXP1 '+frameNonce+' END [0-9]{1,10}\\r?\\n');
+        const footer=new RegExp('(?:\\r\\n|\\n\\r?)HDEXP1 '+frameNonce+' END [0-9]{1,10}(?:\\r\\n|\\n\\r?)');
         const end=footer.exec(buffer);
         // A cancelled frame may have ended early. A new known header
         // cannot occur in a valid hexadecimal record, so recover without
@@ -49,7 +53,7 @@ export function createAccountMapFramer(){
           break;
         }
         const stop=end.index+end[0].length,frame=buffer.slice(0,stop),nonce=frameNonce;
-        buffer=buffer.slice(stop);frameNonce=null;
+        buffer=buffer.slice(stop);frameNonce=null;possibleTrailingCR=!buffer&&frame.endsWith('\n');
         if(nonce===active){
           active=null;
           if(overflow||frame.length>MAX_FRAME)error=true;
