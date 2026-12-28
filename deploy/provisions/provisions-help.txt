@@ -13,7 +13,7 @@ a depleted supply, gradual damage can kill a character.
 Stock food and drinks using list and buy at participating supply shops:
 Oceancrest Mountaineer's Supply, Bysantal's General Goods, Angry Camper
 Hunting Supplies, and Nowhere Fast Traveler's Guild. Eat or drink your
-carried item by name. Supply packs are no longer automatically issued.
+carried item by name (including eat jerky and eat sandwich). Supply packs are no longer automatically issued.
 Previously owned trail rations and sealed waterskins remain usable.
 
 Emergency relief: at the Tree of Life, native respawn room and Oceancrest

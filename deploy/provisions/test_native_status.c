@@ -25,6 +25,7 @@ static room place;
 static cmd cmnd;
 static int reads,saves,updates,read_status=1,staff_eligible=1,home_pending,remort_pending;
 static int target_fd,store_enabled,store_reject;
+static unsigned purchase_price;static int carry_count,carry_weight;
 static unsigned checks;
 #define CHECK(c) do {++checks;if(!(c)){fprintf(stderr,"line %d: %s\n%s",__LINE__,#c,output);exit(1);}}while(0)
 extern int health(creature *,cmd *),info(creature *,cmd *);
@@ -44,7 +45,7 @@ int hd_store_read_provision(const char *name,char *raw) {
 }
 int hd_store_save_provision(const char *name,creature *p,const char *old,const char *next) {
     ++saves;CHECK(store_enabled);CHECK(!strcmp(name,players[target_fd].name));
-    CHECK(!strcmp(old,records[target_fd]));CHECK(p->gold==players[target_fd].gold&&p->experience==players[target_fd].experience&&p->hpcur==players[target_fd].hpcur);
+    CHECK(!strcmp(old,records[target_fd]));CHECK(p->gold==players[target_fd].gold-(long)purchase_price&&p->experience==players[target_fd].experience&&p->hpcur==players[target_fd].hpcur);
     if(store_reject)return -1;
     memcpy(records[target_fd],next,65);return 0;
 }
@@ -52,8 +53,8 @@ int hd_staff_hunt_eligible(creature *p){(void)p;return staff_eligible;}
 int hd_home_pending_reload(const creature *p){(void)p;return home_pending;}
 int hd_remort_pending_reload(const creature *p){(void)p;return remort_pending;}
 void update_ply(creature *p){CHECK(p==&players[target_fd]);++updates;}
-int count_inv(creature *p,int ignored){(void)p;(void)ignored;return 0;}
-int weight_ply(creature *p){(void)p;return 0;}
+int count_inv(creature *p,int ignored){(void)p;(void)ignored;return carry_count;}
+int weight_ply(creature *p){(void)p;return carry_weight;}
 int profic(creature *p,int realm){(void)p;(void)realm;return 0;}
 int mprofic(creature *p,int realm){(void)p;(void)realm;return 0;}
 char *title_ply(creature *p){(void)p;return "Fighter";}
@@ -217,6 +218,42 @@ int main(void) {
      CHECK(s.food==450&&s.water==450&&!s.food_empty&&!s.water_empty);
      reset_output(0);CHECK(hd_provision_drink(&players[0],&cmnd));expect("Emergency relief is only for an empty reserve");CHECK(saves==saved+2);
     }
-    printf("Native hunger/thirst display and consumption: %u checks passed (actual info, score, provisions, eat and drink handlers)\n",checks);
+    /* Both additional stock identities go through the actual native buy
+       adapter in each approved shop and then the actual eat handler. */
+    {const int shops[]={2252,1888,1885,2316};const char *keys[]={"jerky","sandwich"};int j,k;
+     object offer,unchanged;otag *t;char notice[120];long gold_before;
+     for(j=0;j<4;++j)for(k=0;k<2;++k){
+        const hd_provision_item *d=hd_provision_item_for_key(keys[k]);int saved=saves;
+        hd_provision_init(&s);s.food=0;CHECK(hd_provision_encode(&s,records[0]));
+        place.rom_num=shops[j];F_SET(&place,RSHOPP);players[0].gold=123;gold_before=players[0].gold;
+        stock(&players[0],d);t=players[0].first_obj;offer=*t->obj;stock_clear(&players[0]);
+        offer.parent_crt=NULL;F_SET(&offer,OPERMT);unchanged=offer;
+        purchase_price=d->gold;reset_output(0);CHECK(hd_provision_buy(&players[0],&offer));purchase_price=0;
+        snprintf(notice,sizeof notice,"Bought %s for %u gold.",d->name,d->gold);expect(notice);
+        CHECK(!memcmp(&offer,&unchanged,sizeof offer)&&players[0].gold==gold_before-d->gold&&saves==saved+1);
+        t=players[0].first_obj;CHECK(t&&!t->next_tag&&!F_ISSET(t->obj,OPERMT)&&t->obj!=&offer&&!strcmp(t->obj->key[0],d->key));
+        CHECK(hd_provision_decode(records[0],&s)&&!s.food&&s.revision==2);
+        reset_output(0);consume(&players[0],d,&cmnd);
+        CHECK(!players[0].first_obj&&saves==saved+2&&hd_provision_decode(records[0],&s));
+        CHECK(s.food==d->seconds&&s.revision==3&&players[0].gold==gold_before-d->gold);
+     }
+     /* Wrong place, forged metadata, poor player, full backpack, rejected
+        native save and invalid non-permanent stock do not grant items. */
+     {const hd_provision_item *d=hd_provision_item_for_key("sandwich");int saved=saves;
+      stock(&players[0],d);offer=*players[0].first_obj->obj;stock_clear(&players[0]);offer.parent_crt=NULL;F_SET(&offer,OPERMT);unchanged=offer;
+      place.rom_num=1005;reset_output(0);CHECK(hd_provision_buy(&players[0],&offer));expect("unavailable");
+      place.rom_num=2252;offer.value++;reset_output(0);CHECK(hd_provision_buy(&players[0],&offer));expect("unavailable");offer=unchanged;
+      F_CLR(&offer,OPERMT);reset_output(0);CHECK(hd_provision_buy(&players[0],&offer));expect("unavailable");offer=unchanged;
+      players[0].gold=0;reset_output(0);CHECK(hd_provision_buy(&players[0],&offer));expect("enough gold");
+      players[0].gold=123;carry_count=80;reset_output(0);CHECK(hd_provision_buy(&players[0],&offer));expect("carry anymore");carry_count=0;
+      carry_weight=100;reset_output(0);CHECK(hd_provision_buy(&players[0],&offer));expect("carry anymore");carry_weight=0;
+      CHECK(saves==saved&&!players[0].first_obj&&players[0].gold==123);
+      purchase_price=d->gold;store_reject=1;reset_output(0);CHECK(hd_provision_buy(&players[0],&offer));store_reject=0;purchase_price=0;
+      expect("Purchase not saved");CHECK(saves==saved+1&&!players[0].first_obj&&players[0].gold==123&&!memcmp(&offer,&unchanged,sizeof offer));
+      CHECK(access("hollowdeep-data/provisions.pending",F_OK)!=0);
+     }
+     F_CLR(&place,RSHOPP);
+    }
+    printf("Native hunger/thirst display and consumption: %u checks passed (actual info, score, provisions, eat, drink and purchase handlers)\n",checks);
     return 0;
 }

@@ -1,0 +1,3 @@
+/* Additional merchant food. Inline depot objects; no numeric template allocation. */
+HD_PROVISION_ITEM("jerky","beef jerky","A strip of dried, salted beef wrapped for the road.",HD_PROVISION_FOOD,360,6,1)
+HD_PROVISION_ITEM("sandwich","turkey sandwich","Slices of roast turkey tucked into fresh bread.",HD_PROVISION_FOOD,1080,14,1)
