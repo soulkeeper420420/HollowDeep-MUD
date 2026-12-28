@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BookOpen, Check, ChevronRight, CircleHelp, Compass, Copy, DoorOpen, Flame, Maximize2, Minimize2, ScrollText, Send, Settings2, Shield, Sword, Swords, Terminal, Users, Volume2, VolumeX, X, Backpack, LogOut, Search, NotebookPen, EyeOff, RefreshCw, WandSparkles, Download } from 'lucide-react';
 import { CommandPalette, QuestJournal, HunterServices, AdventureJournal, NativeConnectionTools } from './components/ClientTools';
 import { ExplorerMap, type Exploration } from './components/ExplorerMap';
+import { AccountExplorerMap, type AccountExploration } from './components/AccountExplorerMap';
+import { createAccountMapSync } from '../deploy/account-map/account-map-stream.mjs';
 import { createExplorationTracker } from '../lib/exploration-map.mjs';
 import { CommandWorkshop } from './components/CommandWorkshop';
 import { WebsiteAccountForm, type CharacterCredentials } from './components/WebsiteAccountForm';
@@ -16,7 +18,7 @@ import { validateCommand } from '../lib/client-utils.mjs';
 import { getWorkshopProfile, resolveAlias } from '../lib/command-workshop.mjs';
 import { transcriptText, searchTranscript } from '../lib/transcript.mjs';
 
-type Session = { configured: boolean; bridgeUrl?: string; ticket?: string; native?: {host: string; port: number} | null };
+type Session = { accountMap?: boolean; configured: boolean; bridgeUrl?: string; ticket?: string; native?: {host: string; port: number} | null };
 type TerminalDisplay = 'ansi' | 'ascii';
 const terminalDisplayKey = 'hollowdeep-terminal-display';
 type AnsiToken = { text: string; color?: string; bold?: boolean };
@@ -32,6 +34,9 @@ const COMMANDS = [
 
 export default function Game() {
   const [exploration, setExploration] = useState<Exploration | null>(null);
+  const [accountMap, setAccountMap] = useState<AccountExploration | null>(null);
+  const [mapStatus, setMapStatus] = useState('idle');
+  const accountSyncRef = useRef<ReturnType<typeof createAccountMapSync> | null>(null);
   const explorationRef = useRef<ReturnType<typeof createExplorationTracker> | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [status, setStatus] = useState<'offline' | 'connecting' | 'connected'>('offline');
@@ -48,6 +53,8 @@ export default function Game() {
   const [error, setError] = useState('');
   const [history, setHistory] = useState<string[]>([]);
   const [manualHidden, setManualHidden] = useState(false);
+  const manualHiddenRef = useRef(false);
+  manualHiddenRef.current = manualHidden;
   const [autoScroll, setAutoScroll] = useState(true);
   const [realmHealth, setRealmHealth] = useState<{configured: boolean; online: boolean} | null>(null);
   const [checkingHealth, setCheckingHealth] = useState(false);
@@ -151,9 +158,17 @@ export default function Game() {
       if (fresh.ticket) target.searchParams.set('ticket', fresh.ticket);
       ansi.current.reset();
       const ws = new WebSocket(target); socket.current = ws;
-      const tracker = createExplorationTracker({
+      setAccountMap(null); setMapStatus('idle');
+      const accountSync: ReturnType<typeof createAccountMapSync> | null = fresh.accountMap === true ? createAccountMapSync({
+        send: (data: string) => { tracker.sent(data, false); ws.send(JSON.stringify({ type: 'input', data })); },
+        onMap: (map: AccountExploration | null) => { if (socket.current === ws) setAccountMap(map); },
+        onStatus: (state: string) => { if (socket.current === ws) setMapStatus(state); },
+        canSend: () => socket.current === ws && ws.readyState === WebSocket.OPEN && echoEnabled.current && !manualHiddenRef.current,
+      }) : null;
+      accountSyncRef.current = accountSync;
+      const tracker: ReturnType<typeof createExplorationTracker> = createExplorationTracker({
         storage: (() => { try { return window.localStorage; } catch { return undefined; } })(),
-        onChange: (map: Exploration) => { if (socket.current === ws) setExploration(map); },
+        onChange: (map: Exploration) => { if (socket.current === ws) { setExploration(map); if (map.character) accountSync?.discovery(map.character); } },
       });
       explorationRef.current = tracker;
       const characterLogin = credentials && startCharacterLogin(credentials, data => {
@@ -168,10 +183,16 @@ export default function Game() {
       ws.onmessage = event => {
         try {
           const message = JSON.parse(event.data);
-          if (message.type === 'output') tracker.receive(message.data ?? message.text);
-          characterLogin?.receive(message);
-          if (message.type === 'output') add(message.data ?? message.text ?? '', 'output');
-          else if (message.type === 'echo') { const enabled = message.enabled !== false; echoEnabled.current = enabled; setEcho(enabled); setInput(''); }
+          if (message.type === 'output') {
+            const raw = message.data ?? message.text ?? '';
+            const visible = accountSync ? accountSync.receive(raw) : raw;
+            if (/Please enter name: $/.test(visible)) accountSync?.reset();
+            tracker.receive(visible);
+            characterLogin?.receive({ ...message, data: visible });
+            if (visible) add(visible, 'output');
+          } else characterLogin?.receive(message);
+          if (message.type === 'output') { /* Already routed above. */ }
+          else if (message.type === 'echo') { const enabled = message.enabled !== false; echoEnabled.current = enabled; if (!enabled) accountSync?.reset(); setEcho(enabled); setInput(''); }
           else if (message.type === 'error') { setError(message.message ?? message.text ?? 'The connection was interrupted.'); add(message.message ?? message.text ?? 'The connection was interrupted.', 'error'); }
           else if (message.type === 'status') {
             if (message.message) add(message.message);
@@ -180,7 +201,7 @@ export default function Game() {
         } catch { add(String(event.data), 'output'); }
       };
       ws.onerror = () => setError('Unable to reach the game server. Check the server status and try again.');
-      ws.onclose = () => { clearTimeout(timer); clearTimeout(loginTimer); characterLogin?.cancel(); if (socket.current !== ws) return; browserLogin.current = null; explorationRef.current = null; setExploration(null); setStatus('offline'); connecting.current = false; setEcho(true); echoEnabled.current = true; setInput(''); add('Disconnected from the realm. Sign in to reconnect.'); };
+      ws.onclose = () => { clearTimeout(timer); clearTimeout(loginTimer); characterLogin?.cancel(); accountSync?.close(); if (socket.current !== ws) return; accountSyncRef.current = null; setAccountMap(null); setMapStatus('idle'); browserLogin.current = null; explorationRef.current = null; setExploration(null); setStatus('offline'); connecting.current = false; setEcho(true); echoEnabled.current = true; setInput(''); add('Disconnected from the realm. Sign in to reconnect.'); };
     } catch (err) { setStatus('offline'); connecting.current = false; setError(err instanceof Error ? err.message : 'Connection unavailable.'); }
   }
   function send(command: string, allowHiddenReply = false) {
@@ -285,7 +306,8 @@ export default function Game() {
           <form className="command-line" onSubmit={e => { e.preventDefault(); send(input, true); }}><span className="prompt-mark" aria-hidden="true">{display === 'ascii' ? '>' : '›'}</span><input ref={inputRef} aria-label={hiddenInput ? 'Mordor password' : 'Mordor command'} type={hiddenInput ? 'password' : 'text'} autoComplete="off" autoCapitalize="none" spellCheck={false} value={input} maxLength={256} onChange={e => setInput(e.target.value)} placeholder={online ? hiddenInput ? 'Hidden input — excluded from command history…' : 'What will you do? Enter a command…' : 'Enter the realm to begin your adventure…'} onKeyDown={e => { if (hiddenInput) return; if (e.key === 'ArrowUp' && history.length) { e.preventDefault(); historyIndex.current = Math.min(historyIndex.current + 1, history.length - 1); setInput(history[historyIndex.current]); } else if (e.key === 'ArrowDown') { e.preventDefault(); historyIndex.current = Math.max(historyIndex.current - 1, -1); setInput(historyIndex.current >= 0 ? history[historyIndex.current] : ''); } }}/><span className="enter-key" aria-hidden="true">{display === 'ascii' ? 'Enter' : '↵'}</span><button aria-label={online ? 'Send command' : 'Connect to realm'} disabled={status === 'connecting'}><Send size={17}/></button></form>
           <div className="terminal-footer"><span><span className="footer-dot"/> {online ? 'Original Mordor 3.0 server' : 'Your next adventure is one connection away'}</span><button disabled={!online} onClick={() => socket.current?.close()}><LogOut size={12}/>Disconnect</button></div>
         </section>
-        <ExplorerMap key={exploration?.character ?? "offline"} map={exploration}/>
+        {accountMap ? <AccountExplorerMap key={accountMap.character} map={accountMap}/> : <ExplorerMap key={exploration?.character ?? "offline"} map={exploration}/>}
+        {session?.accountMap && online && exploration?.character && <div className="explorer-orientation"><span>{mapStatus === 'synced' ? 'Account discoveries synced' : mapStatus === 'syncing' ? 'Syncing account discoveries…' : mapStatus === 'unavailable' ? 'Account map unavailable; browser observations remain local' : 'Account map ready to sync'}</span><button type="button" onClick={() => accountSyncRef.current?.refresh()} disabled={mapStatus === 'syncing'}><RefreshCw size={14}/> Refresh account map</button></div>}
         <div className="under-terminal"><span><Shield size={13}/> Characters are saved by the original game engine.</span><span>Built for the journey.</span></div>
       </main>
 
