@@ -5,10 +5,10 @@ Usage: cook roastfish | cook wildstew | cook wildbrew | cook compote
 Cook at Oceancrest Main Street or the Dragon's Claw Tavern and Grill.
 Each recipe uses two carried ingredients to make one carried item.
 
-  roastfish  rawfish + herbs       Food: 45 minutes
-  wildstew   mushrooms + herbs     Food: 60 minutes
-  wildbrew   berries + water       Water: 30 minutes
-  compote    berries + berries     Food: 30 minutes
+  roastfish  rawfish + herbs       Food: +4 points
+  wildstew   mushrooms + herbs     Food: +5 points
+  wildbrew   berries + water       Water: +3 points
+  compote    berries + berries     Food: +2 points
 
 Use eat roastfish, eat wildstew, drink wildbrew or eat compote.
 Cooking grants no XP or gold and cannot be performed while fighting.

@@ -32,7 +32,7 @@ def items(path=CATALOG):
         if not m:raise ValueError("Invalid catalog entry")
         key,name,description,kind,seconds,gold,weight=m.groups()
         row=Item(key,name,description,kind,int(seconds),int(gold),int(weight))
-        if not 0<len(key)<20 or not 0<len(name)<80 or not 0<len(description)<80 or row.seconds not in (900,1800,2700,3600) or not 0<row.gold<60 or not 0<row.weight<=2:
+        if not 0<len(key)<20 or not 0<len(name)<80 or not 0<len(description)<80 or row.seconds not in ((360,720,1080,1440,1800) if row.kind=="FOOD" else (540,810,1350,1890)) or not 0<row.gold<60 or not 0<row.weight<=2:
             raise ValueError("Invalid item bounds")
         out.append(row)
     if len(out)!=8 or len({r.key for r in out})!=len(out) or len({r.name for r in out})!=len(out):raise ValueError("Unexpected catalog")

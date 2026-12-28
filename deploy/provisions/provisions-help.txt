@@ -2,8 +2,11 @@ PROVISIONS
 
 Usage: provisions
 
-Food and water reserves run down only while you play. Full reserves last
-120 minutes for food and 90 minutes for water. Low reserves reduce normal
+Food and water reserves run down only while you play. 10 points is full,
+0 is empty. One food point lasts 6 online minutes (60 when full), and one
+water point lasts 4m 30s online (45 minutes when full). Status displays use
+fractional points without discarding the underlying seconds: 10.00 is only
+full and <0.01 means a tiny remaining supply. Low reserves reduce normal
 regeneration; empty reserves stop it. After 15 more online minutes without
 a depleted supply, gradual damage can kill a character.
 
@@ -14,13 +17,17 @@ carried item by name. Supply packs are no longer automatically issued.
 Previously owned trail rations and sealed waterskins remain usable.
 
 Emergency relief: at the Tree of Life, native respawn room and Oceancrest
-Main Street, eat meal and drink fountain restore 15 minutes to an empty
-reserve only. No carried item is created or automatically replenished.
+Main Street, eat meal and drink fountain restore 7m 30s to an empty
+reserve only (+1.25 food or +1.66 displayed water points). No carried item
+is created or automatically replenished. The empty-reserve damage grace
+remains 15 online minutes.
 
 Information (info) and score/health (sc) display your exact last saved
-food/water reserves, normal/low/empty/critical status, and empty-meter
+food/water points, normal/low/empty/critical status, and empty-meter
 grace time. These personal views do not advance the timer or change saved
-values. Use provisions for supply guidance.
+values. Use provisions for supply guidance. Food and drinks restore varied
+points (see help eat and help drink); a successful use reports the actual
+increase up to the 10-point cap. Already full refuses without losing items.
 
 See also: info, score, eat, drink, list, buy.
 

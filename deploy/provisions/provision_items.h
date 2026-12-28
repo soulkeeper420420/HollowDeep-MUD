@@ -20,8 +20,4 @@ static inline const hd_provision_item *hd_provision_item_for_key(const char *key
     for(i=0;i<HD_PROVISION_ITEM_COUNT;++i)if(!strcmp(key,hd_provision_items[i].key))return &hd_provision_items[i];
     return NULL;
 }
-/* Only audited food/water sizes and non-currency item values. */
-static inline int hd_provision_amount_allowed(unsigned n) {
-    return n==900U||n==1800U||n==2700U||n==3600U;
-}
 #endif

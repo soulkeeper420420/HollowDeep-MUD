@@ -4,16 +4,18 @@ Usage: eat bread | eat cheese | eat fish | eat stew
        eat ration (previously issued trail rations)
 
 Buy food from a provision merchant, then eat the item from your inventory.
-Oat bread restores 15 minutes; trail cheese 30; smoked riverfish 45;
-hearth stew 60. Food cannot exceed 120 minutes. A full food reserve rejects
+Oat bread restores +1 food point; trail cheese +3; smoked riverfish +4;
+hearth stew +5. Legacy trail rations restore +2. Food is capped at 10 points
+(60 online minutes). A full food reserve rejects
 consumption without losing the item. Food does not replenish water.
-Items are consumed only after the character save is committed.
+Items are consumed only after the character save is committed. The game
+reports the actual increase after capping and retains fractional reserves.
 
-At a provision station, eat meal provides 15 minutes of emergency relief
+At a provision station, eat meal provides 7m 30s (+1.25 points) of emergency relief
 only if the food reserve is empty. It creates no inventory item.
 
 See also: provisions, drink, list, buy.
 
-Gathered dune berries restore 15 minutes; cooked roastfish restores
-45, wildstew 60, and compote 30. Raw fish, herbs and mushrooms must be
+Gathered dune berries restore +1 food point; cooked roastfish restores
++4, wildstew +5, and compote +2. Raw fish, herbs and mushrooms must be
 prepared first. See crafts and cook.

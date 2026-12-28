@@ -3,6 +3,8 @@
 #include "mstruct.h"
 #include "provision_native.h"
 #include "provisions.h"
+#include "provision_items.h"
+#include <time.h>
 #include <assert.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -22,7 +24,7 @@ static iobuf io[2];
 static room place;
 static cmd cmnd;
 static int reads,saves,updates,read_status=1,staff_eligible=1,home_pending,remort_pending;
-static int target_fd;
+static int target_fd,store_enabled,store_reject;
 static unsigned checks;
 #define CHECK(c) do {++checks;if(!(c)){fprintf(stderr,"line %d: %s\n%s",__LINE__,#c,output);exit(1);}}while(0)
 extern int health(creature *,cmd *),info(creature *,cmd *);
@@ -41,7 +43,10 @@ int hd_store_read_provision(const char *name,char *raw) {
     memcpy(raw,records[target_fd],65);return 1;
 }
 int hd_store_save_provision(const char *name,creature *p,const char *old,const char *next) {
-    (void)name;(void)p;(void)old;(void)next;++saves;return -1;
+    ++saves;CHECK(store_enabled);CHECK(!strcmp(name,players[target_fd].name));
+    CHECK(!strcmp(old,records[target_fd]));CHECK(p->gold==players[target_fd].gold&&p->experience==players[target_fd].experience&&p->hpcur==players[target_fd].hpcur);
+    if(store_reject)return -1;
+    memcpy(records[target_fd],next,65);return 0;
 }
 int hd_staff_hunt_eligible(creature *p){(void)p;return staff_eligible;}
 int hd_home_pending_reload(const creature *p){(void)p;return home_pending;}
@@ -54,6 +59,30 @@ int mprofic(creature *p,int realm){(void)p;(void)realm;return 0;}
 char *title_ply(creature *p){(void)p;return "Fighter";}
 void output_buf(void){}
 void command(int fd,int param,char *input){(void)fd;(void)param;(void)input;}
+int fixture_time(clockid_t clk,struct timespec *ts){(void)clk;ts->tv_sec=10000;ts->tv_nsec=0;return 0;}
+int max_weight(creature *p){(void)p;return 100;}
+void free_obj(object *o){free(o);}
+void die(creature *p,creature *a){(void)p;(void)a;abort();}
+object *find_obj(creature *p,otag *tag,char *key,long ordinal){
+    (void)p;
+    for(;tag;tag=tag->next_tag)if(!strcmp(tag->obj->key[0],key)&&--ordinal==0)return tag->obj;
+    return NULL;
+}
+static void stock(creature *p,const hd_provision_item *d){
+    otag *tag=calloc(1,sizeof *tag);object *o=calloc(1,sizeof *o);
+    CHECK(tag&&o&&!p->first_obj);
+    strcpy(o->name,d->name);strcpy(o->description,d->description);strcpy(o->key[0],d->key);
+    snprintf(o->use_output,sizeof o->use_output,"HDP2:%s",d->key);o->type=MISC;o->weight=d->weight;o->value=d->gold;
+    o->shotscur=o->shotsmax=1;o->parent_crt=p;tag->obj=o;p->first_obj=tag;
+}
+static void stock_clear(creature *p){
+    otag *t=p->first_obj;CHECK(t&&!t->next_tag);free(t->obj);free(t);p->first_obj=NULL;
+}
+static void consume(creature *p,const hd_provision_item *d,cmd *c){
+    memset(c,0,sizeof *c);c->num=2;c->val[1]=1;strcpy(c->str[1],d->key);
+    if(d->kind==HD_PROVISION_FOOD)CHECK(!hd_provision_eat(p,c));
+    else CHECK(hd_provision_drink(p,c));
+}
 
 static void expect(const char *a){CHECK(strstr(output,a)!=NULL);}
 static void reset_output(int fd) {
@@ -68,7 +97,7 @@ int main(void) {
     int i;hd_provision_state s;creature before,other;
     CHECK(!mkdir("hollowdeep-data",0700));
     hd_provision_init(&s);CHECK(hd_provision_encode(&s,records[0]));
-    s.food=1800;s.water=0;s.water_empty=1;CHECK(hd_provision_encode(&s,records[1]));
+    s.food=900;s.water=0;s.water_empty=1;CHECK(hd_provision_encode(&s,records[1]));
     for(i=0;i<2;++i){
         snprintf(players[i].name,sizeof players[i].name,"Player%c",'A'+i);
         players[i].fd=i;players[i].type=PLAYER;players[i].class=1;players[i].level=1;
@@ -81,25 +110,25 @@ int main(void) {
     reset_output(0);before=players[0];other=players[1];
     CHECK(!health(&players[0],&cmnd));
     expect("Hit Points");expect("Gold Pieces");
-    expect("Hunger (food): 120m 00s / 120m (normal)");
-    expect("Thirst (water): 90m 00s / 90m (normal)");
+    expect("Hunger (food): 10.00/10 (normal)");
+    expect("Thirst (water): 10.00/10 (normal)");
     CHECK(reads==1&&!updates);assert_personal_unchanged(&before,&players[0],0);
     CHECK(!memcmp(&other,&players[1],sizeof other));
     reset_output(1);before=players[1];other=players[0];
     CHECK(info(&players[1],&cmnd)==DOPROMPT);
-    expect("Hunger (food): 30m 00s / 120m (low)");
-    expect("Thirst (water): 0m 00s / 90m (empty; 14m 59s grace)");
+    expect("Hunger (food): 2.50/10 (low)");
+    expect("Thirst (water): 0.00/10 (empty; 14m 59s grace)");
     CHECK(strstr(output,"Hunger (food)")<strstr(output,"Proficiencies:"));
     expect("Hit Return, Q to Quit");CHECK(io[1].fn==info_2&&io[1].fnparam==1&&reads==1&&updates==1);
     assert_personal_unchanged(&before,&players[1],1);CHECK(!memcmp(&other,&players[0],sizeof other));
-    CHECK(!strstr(output,"120m 00s / 120m (normal)"));
+    CHECK(!strstr(output,"10.00/10 (normal)"));
     reset_output(1);s.food=0;s.food_empty=900;s.water=1;s.water_empty=0;
     CHECK(hd_provision_encode(&s,records[1]));before=players[1];
-    CHECK(!health(&players[1],&cmnd));expect("Hunger (food): 0m 00s / 120m (critical)");expect("Thirst (water): 0m 01s / 90m (low)");assert_personal_unchanged(&before,&players[1],0);
+    CHECK(!health(&players[1],&cmnd));expect("Hunger (food): 0.00/10 (critical)");expect("Thirst (water): <0.01/10 (low)");assert_personal_unchanged(&before,&players[1],0);
     reset_output(0);read_status=0;before=players[0];hd_provision_show(&players[0]);expect("not yet recorded");CHECK(reads==1);assert_personal_unchanged(&before,&players[0],0);
     reset_output(0);read_status=-1;hd_provision_show(&players[0]);expect("paused or unavailable");CHECK(reads==1);
     reset_output(0);read_status=1;records[0][0]='z';hd_provision_show(&players[0]);expect("paused or unavailable");CHECK(reads==1);
-    reset_output(0);hd_provision_init(&s);CHECK(hd_provision_encode(&s,records[0]));hd_provision_show(&players[0]);expect("120m 00s");CHECK(reads==1);
+    reset_output(0);hd_provision_init(&s);CHECK(hd_provision_encode(&s,records[0]));hd_provision_show(&players[0]);expect("10.00/10");CHECK(reads==1);
     reset_output(0);players[0].class=CARETAKER;hd_provision_show(&players[0]);expect("staff exemption");CHECK(!reads);
     players[0].class=1;
     reset_output(0);staff_eligible=0;hd_provision_show(&players[0]);expect("paused or unavailable");CHECK(!reads);staff_eligible=1;
@@ -112,6 +141,82 @@ int main(void) {
     Ply[0].ply=&players[0];reset_output(0);F_SET(&players[0],PBLIND);
     CHECK(!health(&players[0],&cmnd));expect("blind");CHECK(!strstr(output,"Hunger")&&!reads);F_CLR(&players[0],PBLIND);
     reset_output(0);players[0].hpcur=0;hd_provision_show(&players[0]);expect("paused or unavailable");CHECK(!reads&&!saves);
-    printf("Native hunger/thirst display: %u checks passed (actual info and score handlers)\n",checks);
+    /* Every physical edible/drinkable item runs through the real native
+       lookup, consumption, transactional receipt commit/readback, and
+       verified successful feedback. No real account store is accessed. */
+    players[0].hpcur=100;players[0].gold=123;players[0].experience=456;store_enabled=1;
+    for(i=0;i<(int)HD_PROVISION_ITEM_COUNT;++i){
+        const hd_provision_item *d=&hd_provision_items[i];hd_provision_state decoded;
+        unsigned prior_saves=saves;char gain[HD_PROVISION_POINTS_TEXT],expected[80];
+        if(d->kind==HD_PROVISION_MATERIAL)continue;
+        hd_provision_init(&s);s.food=s.water=0;CHECK(hd_provision_encode(&s,records[0]));
+        stock(&players[0],d);reset_output(0);consume(&players[0],d,&cmnd);
+        CHECK(!players[0].first_obj&&saves==(int)prior_saves+1);
+        CHECK(hd_provision_decode(records[0],&decoded)&&decoded.revision==2);
+        CHECK(decoded.food==(d->kind==HD_PROVISION_FOOD?d->seconds:0));
+        CHECK(decoded.water==(d->kind==HD_PROVISION_WATER?d->seconds:0));
+        CHECK(hd_provision_points_text(d->seconds,d->kind==HD_PROVISION_FOOD?HD_PROVISION_FOOD_MAX:HD_PROVISION_WATER_MAX,gain));
+        snprintf(expected,sizeof expected,"%s +%s points; %s/10 now.",d->kind==HD_PROVISION_FOOD?"Hunger":"Thirst",gain,gain);expect(expected);
+        CHECK(players[0].gold==123&&players[0].experience==456&&players[0].hpcur==100);
+        CHECK(access("hollowdeep-data/provisions.pending",F_OK)!=0);
+    }
+    /* Partial top-up shows the actual clamped gain; already full refuses
+       without item loss, extra save, or a misleading successful notice. */
+    {const hd_provision_item *bread=hd_provision_item_for_key("bread");int saved=saves;
+     hd_provision_init(&s);s.food=3599;CHECK(hd_provision_encode(&s,records[0]));
+     stock(&players[0],bread);reset_output(0);consume(&players[0],bread,&cmnd);
+     expect("Hunger +<0.01 points; 10.00/10 now.");CHECK(saves==saved+1&&!players[0].first_obj);
+     CHECK(hd_provision_decode(records[0],&s)&&s.food==3600&&s.water==2700);
+     stock(&players[0],bread);reset_output(0);consume(&players[0],bread,&cmnd);
+     expect("You do not need that provision yet");CHECK(saves==saved+1&&players[0].first_obj&&!strstr(output,"+"));stock_clear(&players[0]);
+     s.food=0;CHECK(hd_provision_encode(&s,records[0]));stock(&players[0],bread);
+     store_reject=1;reset_output(0);consume(&players[0],bread,&cmnd);store_reject=0;
+     expect("The provision could not be saved");CHECK(saves==saved+2&&players[0].first_obj&&!strstr(output,"+"));
+     CHECK(hd_provision_decode(records[0],&s)&&!s.food&&s.water==2700);stock_clear(&players[0]);
+     reset_output(0);cmnd.num=1;CHECK(!hd_provision_status(&players[0],&cmnd));
+     expect("Hunger (food): 0.00/10");expect("Thirst (water): 10.00/10");expect("one food point lasts 6 online minutes");
+     CHECK(saves==saved+2);
+    }
+    /* A legacy receipt is projected read-only even before its first
+       authenticated transaction. Migration is its own verified commit. */
+    {hd_provision_state decoded;char oldwire[65];int saved=saves;
+     hd_provision_init(&s);s.scale=HD_PROVISION_SCALE_LEGACY;s.food=7199;s.water=0;
+     s.water_empty=899;s.gather_wait=137;s.revision=17;
+     CHECK(hd_provision_encode(&s,records[0]));memcpy(oldwire,records[0],65);
+     reset_output(0);hd_provision_show(&players[0]);
+     expect("Hunger (food): 9.99/10");expect("Thirst (water): 0.00/10 (empty; 0m 01s grace)");
+     CHECK(saves==saved&&!strcmp(oldwire,records[0]));CHECK(hd_provision_regen_amount(&players[0],4)==0);
+     CHECK(saves==saved&&!strcmp(oldwire,records[0]));
+     reset_output(0);cmnd.num=1;CHECK(!hd_provision_status(&players[0],&cmnd));
+     CHECK(saves==saved+1&&hd_provision_decode(records[0],&decoded)&&decoded.scale==HD_PROVISION_SCALE_CURRENT);
+     CHECK(decoded.food==3599&&!decoded.water&&decoded.water_empty==899&&decoded.gather_wait==137&&decoded.revision==18);
+     CHECK(records[0][1]=='4');
+     reset_output(0);CHECK(!hd_provision_status(&players[0],&cmnd)&&saves==saved+1);
+    }
+    /* A failed migration never consumes the item. A later verified
+       migration followed by the separate consume increments twice. */
+    {const hd_provision_item *bread=hd_provision_item_for_key("bread");int saved=saves;
+     char oldwire[65];
+     hd_provision_init(&s);s.scale=HD_PROVISION_SCALE_LEGACY;s.food=1800;s.water=5400;
+     CHECK(hd_provision_encode(&s,records[0]));memcpy(oldwire,records[0],65);stock(&players[0],bread);
+     store_reject=1;reset_output(0);consume(&players[0],bread,&cmnd);store_reject=0;
+     CHECK(saves==saved+1&&players[0].first_obj&&!strcmp(oldwire,records[0]));CHECK(!strstr(output,"+"));
+     reset_output(0);consume(&players[0],bread,&cmnd);expect("Hunger +1.00 points; 3.50/10 now.");
+     CHECK(!players[0].first_obj&&saves==saved+3&&hd_provision_decode(records[0],&s));
+     CHECK(s.scale==HD_PROVISION_SCALE_CURRENT&&s.food==1260&&s.water==2700&&s.revision==3);
+    }
+    /* Empty-only station retains its proportional restoration and original
+       no-inventory-grant contract; grace counters are cleared on relief. */
+    {int saved=saves;hd_provision_init(&s);s.food=s.water=0;s.food_empty=899;s.water_empty=900;
+     CHECK(hd_provision_encode(&s,records[0]));place.rom_num=1;
+     reset_output(0);memset(&cmnd,0,sizeof cmnd);cmnd.num=2;cmnd.val[1]=1;strcpy(cmnd.str[1],"meal");
+     CHECK(!hd_provision_eat(&players[0],&cmnd));expect("Hunger +1.25 points; 1.25/10 now.");
+     reset_output(0);strcpy(cmnd.str[1],"fountain");CHECK(hd_provision_drink(&players[0],&cmnd));
+     expect("Thirst +1.66 points; 1.66/10 now.");
+     CHECK(saves==saved+2&&!players[0].first_obj&&hd_provision_decode(records[0],&s));
+     CHECK(s.food==450&&s.water==450&&!s.food_empty&&!s.water_empty);
+     reset_output(0);CHECK(hd_provision_drink(&players[0],&cmnd));expect("Emergency relief is only for an empty reserve");CHECK(saves==saved+2);
+    }
+    printf("Native hunger/thirst display and consumption: %u checks passed (actual info, score, provisions, eat and drink handlers)\n",checks);
     return 0;
 }

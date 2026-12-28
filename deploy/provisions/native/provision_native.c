@@ -282,6 +282,13 @@ static int hpv_ready(creature *p,struct hpv_session **out,char old[65],hd_provis
         r=hpv_commit(p,old,state,NULL,NULL,0);
         if(r!=1){if(r<0)s->blocked=1;return 0;}
         if(!hd_provision_encode(state,old))return 0;
+    } else if(state->scale==HD_PROVISION_SCALE_LEGACY) {
+        /* Authenticate and durably migrate exactly once before any native
+         * tick, item action or other provision transaction. */
+        if(!hd_provision_migrate(state)){s->blocked=1;return 0;}
+        r=hpv_commit(p,old,state,NULL,NULL,0);
+        if(r!=1){if(r<0)s->blocked=1;return 0;}
+        if(!hd_provision_encode(state,old))return 0;
     }
     s->initialized=1;*out=s;return 1;
 }
@@ -335,13 +342,23 @@ unsigned hd_provision_regen_amount(creature *p,unsigned amount) {
     return amount;
 }
 static void hpv_wait(creature *p) {print(p->fd,"Provisions are paused or unavailable for this character.\n");}
+/* Shared status text uses the exact persisted counters, not the wall clock. */
+static void hpv_show_values(creature *p,const hd_provision_state *state) {
+    hd_provision_effect effect;hd_provision_state view;
+    char food[HD_PROVISION_STATUS_LINE],water[HD_PROVISION_STATUS_LINE];
+    if(!hd_provision_project(state,&view)||!hd_provision_effects(&view,&effect)||
+       !hd_provision_status_text("Hunger (food)",view.food,HD_PROVISION_FOOD_MAX,view.food_empty,effect.hunger,food)||
+       !hd_provision_status_text("Thirst (water)",view.water,HD_PROVISION_WATER_MAX,view.water_empty,effect.thirst,water)){
+        print(p->fd,"Hunger / thirst: paused or unavailable.\n");return;
+    }
+    print(p->fd,"%s\n",food);
+    print(p->fd,"%s\n",water);
+}
 /* Personal display only. Never start a tick, initialize a receipt, adjust a
- * session clock, or save. Show the latest committed native values; do not
- * predict depletion between verified minute checkpoints. */
+ * session clock, or save. Show the latest committed native values. */
 void hd_provision_show(creature *p) {
-    struct hpv_session *s;hd_provision_state state;hd_provision_effect effect;
-    char raw[65],food[HD_PROVISION_STATUS_LINE],water[HD_PROVISION_STATUS_LINE];
-    int r;
+    struct hpv_session *s;hd_provision_state state;
+    char raw[65];int r;
     if(!hpv_authenticated(p))return;
     if(p->class>=CARETAKER){
         print(p->fd,"Hunger / thirst: staff exemption.\n");return;
@@ -354,13 +371,10 @@ void hd_provision_show(creature *p) {
     if(!r){
         print(p->fd,"Hunger / thirst: not yet recorded. Type provisions.\n");return;
     }
-    if(r<0||!hd_provision_effects(&state,&effect)||
-       !hd_provision_status_text("Hunger (food)",state.food,HD_PROVISION_FOOD_MAX,state.food_empty,effect.hunger,food)||
-       !hd_provision_status_text("Thirst (water)",state.water,HD_PROVISION_WATER_MAX,state.water_empty,effect.thirst,water)){
+    if(r<0){
         print(p->fd,"Hunger / thirst: paused or unavailable.\n");return;
     }
-    print(p->fd,"%s\n",food);
-    print(p->fd,"%s\n",water);
+    hpv_show_values(p,&state);
 }
 
 int hd_provision_status(creature *p,cmd *c) {
@@ -371,35 +385,43 @@ int hd_provision_status(creature *p,cmd *c) {
         print(p->fd,"Supply packs are no longer issued. Visit a provision merchant, then list and buy food or drink.\n");
         return 0;
     }
-    print(p->fd,"Food: %u/%u minutes | Water: %u/%u minutes\n",
-        (state.food+59U)/60U,HD_PROVISION_FOOD_MAX/60U,(state.water+59U)/60U,HD_PROVISION_WATER_MAX/60U);
+    hpv_show_values(p,&state);
+    print(p->fd,"Full reserves are 10 points; one food point lasts 6 online minutes, one water point lasts 4m 30s.\n");
     print(p->fd,"Buy real supplies at Oceancrest Mountaineer's Supply, Bysantal's General Goods, Angry Camper or Nowhere Fast Traveler's Guild. Eat or drink a carried item.\n");
     return 0;
 }
 static int hpv_amount(object *o,creature *p,enum hd_provision_kind kind,unsigned *amount) {
     const hd_provision_item *d=hpv_item(o,0);
-    if(d&&d->kind==kind){*amount=d->seconds;return 1;}
-    if(hpv_matches(o,p,kind)){*amount=1800U;return 1;}
+    if(d&&d->kind==kind&&hd_provision_amount_allowed(kind,d->seconds)){*amount=d->seconds;return 1;}
+    if(hpv_matches(o,p,kind)){*amount=kind==HD_PROVISION_FOOD?2U*HD_PROVISION_FOOD_POINT:3U*HD_PROVISION_WATER_POINT;return 1;}
     return 0;
 }
 static void hpv_consume(creature *p,enum hd_provision_kind kind,object *selected,int emergency) {
-    struct hpv_session *s;hd_provision_state state;char old[65];otag *item=NULL;int r;unsigned amount;
+    struct hpv_session *s;hd_provision_state state;char old[65];otag *item=NULL;int r;unsigned amount,before,after,cap;
     if(hd_provision_tick(p))return;
     if(!hpv_ready(p,&s,old,&state)){hpv_wait(p);return;}
     if(emergency){
         if(!hpv_station(p)){print(p->fd,"An emergency provision station is required.\n");return;}
         if(kind==HD_PROVISION_FOOD?state.food:state.water){print(p->fd,"Emergency relief is only for an empty reserve. Buy and carry provisions for your journey.\n");return;}
-        amount=900U;
+        amount=HD_PROVISION_EMERGENCY_SECONDS;
     } else {
         if(!selected||!(item=hpv_owned_tag(p,selected))||!hpv_amount(selected,p,kind,&amount)){
             print(p->fd,kind==HD_PROVISION_FOOD?"You do not have that edible provision.\n":"You do not have that drinkable provision.\n");return;
         }
     }
+    before=kind==HD_PROVISION_FOOD?state.food:state.water;
+    cap=kind==HD_PROVISION_FOOD?HD_PROVISION_FOOD_MAX:HD_PROVISION_WATER_MAX;
     if(!hd_provision_consume(&state,kind,amount)){
         print(p->fd,"You do not need that provision yet.\n");return;
     }
     r=hpv_commit(p,old,&state,item,NULL,0);
-    if(r==1)print(p->fd,kind==HD_PROVISION_FOOD?"You eat the provision and replenish your food reserve.\n":"You drink the provision and replenish your water reserve.\n");
+    if(r==1){
+        char gain[HD_PROVISION_POINTS_TEXT],total[HD_PROVISION_POINTS_TEXT];
+        print(p->fd,kind==HD_PROVISION_FOOD?"You eat the provision and replenish your food reserve.\n":"You drink the provision and replenish your water reserve.\n");
+        after=kind==HD_PROVISION_FOOD?state.food:state.water;
+        if(after>before&&hd_provision_points_text(after-before,cap,gain)&&hd_provision_points_text(after,cap,total))
+            print(p->fd,"%s +%s points; %s/10 now.\n",kind==HD_PROVISION_FOOD?"Hunger":"Thirst",gain,total);
+    }
     else if(!r)print(p->fd,"The provision could not be saved. Nothing was consumed.\n");
     else{s->blocked=1;hpv_wait(p);}
 }

@@ -9,7 +9,7 @@ int main(void) {
         assert(strlen(p->key)<20&&strlen(p->name)<80&&strlen(p->description)<80);
         assert(p->gold<60&&p->weight>0&&p->weight<=2);
         if(p->gold)++stock;
-        assert(p->kind==HD_PROVISION_MATERIAL?p->seconds==0:hd_provision_amount_allowed(p->seconds));
+        assert(p->kind==HD_PROVISION_MATERIAL?p->seconds==0:hd_provision_amount_allowed(p->kind,p->seconds));
         assert(hd_provision_item_for_key(p->key)==p);
         for(j=i+1;j<HD_PROVISION_ITEM_COUNT;++j) {
             assert(strcmp(p->key,hd_provision_items[j].key));
@@ -25,6 +25,14 @@ int main(void) {
     }
     assert(food==8&&water==5&&material==4&&stock==9);
     assert(!hd_provision_item_for_key(NULL)&&!hd_provision_item_for_key("unknown"));
-    assert(!hd_provision_amount_allowed(1)&&!hd_provision_amount_allowed(7200));
-    puts("HOLLOWDEEP_MERCHANT_PROVISION_ITEMS_OK");return 0;
+    assert(!hd_provision_amount_allowed(HD_PROVISION_FOOD,1)&&!hd_provision_amount_allowed(HD_PROVISION_FOOD,7200));
+    {const unsigned points[]={1,3,4,5,2,3,5,7,0,0,1,0,0,4,5,3,2};
+     for(i=0;i<HD_PROVISION_ITEM_COUNT;++i){const hd_provision_item *p=&hd_provision_items[i];
+       assert(p->seconds==points[i]*(p->kind==HD_PROVISION_FOOD?HD_PROVISION_FOOD_POINT:HD_PROVISION_WATER_POINT));}}
+    assert(!hd_provision_amount_allowed(HD_PROVISION_MATERIAL,720));
+    assert(!hd_provision_amount_allowed(HD_PROVISION_WATER,720));
+    assert(!hd_provision_amount_allowed(HD_PROVISION_FOOD,540));
+    assert(!hd_provision_amount_allowed(HD_PROVISION_FOOD,900));
+    assert(!hd_provision_amount_allowed(HD_PROVISION_WATER,900));
+    puts("HOLLOWDEEP_MERCHANT_PROVISION_ITEMS_OK (all 17 catalogue gains checked)");return 0;
 }

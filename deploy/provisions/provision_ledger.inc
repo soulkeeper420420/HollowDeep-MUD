@@ -2,25 +2,41 @@
 #include <string.h>
 static int same_provision(const hd_provision_state *a,const hd_provision_state *b) {
     return a->revision==b->revision&&a->food==b->food&&a->water==b->water&&
-        a->food_empty==b->food_empty&&a->water_empty==b->water_empty&&a->gather_wait==b->gather_wait;
+        a->food_empty==b->food_empty&&a->water_empty==b->water_empty&&a->gather_wait==b->gather_wait&&a->scale==b->scale;
 }
 static int provision_transition(const hd_provision_state *old,const hd_provision_state *next) {
     hd_provision_state trial;unsigned i;
     /* Only reviewed fixed restorative amounts may be used in a native
      * provisioning transaction. Future consumables require a review. */
-    const unsigned amounts[]={900U,1800U,2700U,3600U};
     if(!hd_provision_valid(next))return 0;
     if(!old){hd_provision_init(&trial);return same_provision(&trial,next);}
     if(!hd_provision_valid(old)||old->revision==UINT64_MAX||next->revision!=old->revision+1U)return 0;
+    /* A legacy receipt can only move through its exact proportional,
+     * revisioned migration. Never combine migration with food, time or gold. */
+    if(old->scale==HD_PROVISION_SCALE_LEGACY){
+        trial=*old;return hd_provision_migrate(&trial)&&same_provision(&trial,next);
+    }
+    if(next->scale!=HD_PROVISION_SCALE_CURRENT)return 0;
     trial=*old;if(hd_provision_pack(&trial)&&same_provision(&trial,next))return 1;
     trial=*old;if(hd_provision_gather(&trial)&&same_provision(&trial,next))return 1;
     for(i=1;i<=HD_PROVISION_TICK_MAX;++i){
         trial=*old;if(hd_provision_advance(&trial,i)&&same_provision(&trial,next))return 1;
     }
-    for(i=0;i<sizeof amounts/sizeof amounts[0];++i){
-        trial=*old;if(hd_provision_consume(&trial,HD_PROVISION_FOOD,amounts[i])&&same_provision(&trial,next))return 1;
-        trial=*old;if(hd_provision_consume(&trial,HD_PROVISION_WATER,amounts[i])&&same_provision(&trial,next))return 1;
+    for(i=1;i<=HD_PROVISION_POINTS_MAX;++i){
+        unsigned food=i*HD_PROVISION_FOOD_POINT,water=i*HD_PROVISION_WATER_POINT;
+        trial=*old;
+        if(hd_provision_amount_allowed(HD_PROVISION_FOOD,food)&&
+           hd_provision_consume(&trial,HD_PROVISION_FOOD,food)&&same_provision(&trial,next))return 1;
+        trial=*old;
+        if(hd_provision_amount_allowed(HD_PROVISION_WATER,water)&&
+           hd_provision_consume(&trial,HD_PROVISION_WATER,water)&&same_provision(&trial,next))return 1;
     }
+    /* Preserve proportional empty-only emergency station relief (7m30s). Not
+     * an item dose and cannot be used to top up nonempty reserves. */
+    trial=*old;
+    if(!old->food&&hd_provision_consume(&trial,HD_PROVISION_FOOD,HD_PROVISION_EMERGENCY_SECONDS)&&same_provision(&trial,next))return 1;
+    trial=*old;
+    if(!old->water&&hd_provision_consume(&trial,HD_PROVISION_WATER,HD_PROVISION_EMERGENCY_SECONDS)&&same_provision(&trial,next))return 1;
     return 0;
 }
 int hd_provision_ledger_get(const hdtr4_book *book,char out[65]){
