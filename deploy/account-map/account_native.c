@@ -52,7 +52,17 @@ void hd_map_native_observe(creature *p,room *r,int visible){
     (void)hd_map_session_observe(s,p,(uint32_t)r->rom_num,r->name,
         p->parent_rom==r&&p->rom_num==r->rom_num,visible);
 }
-static int output(void *ctx,const char *line){creature *p=ctx;print(p->fd,"%s\n",line);return 1;}
+static int output(void *ctx,const char *line){
+    creature *p=ctx;char chunk[65];size_t length=strlen(line);
+    /* Native print() wraps prose at 77 columns. Emit short pieces without
+       newlines to preserve the exact machine-readable row or header. */
+    while(length){
+        size_t n=length>64?64:length;
+        memcpy(chunk,line,n);chunk[n]=0;print(p->fd,"%s",chunk);
+        line+=n;length-=n;
+    }
+    print(p->fd,"\n");return 1;
+}
 static int parse_number(const char *s,uint32_t *out){
     uint32_t value=0;size_t i;if(!s||!s[0])return 0;
     for(i=0;s[i];i++){unsigned d=(unsigned char)s[i]-'0';if(d>9u||i>=10||value>(UINT32_MAX-d)/10u)return 0;value=value*10+d;}
