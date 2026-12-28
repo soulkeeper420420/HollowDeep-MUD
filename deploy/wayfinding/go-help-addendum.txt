@@ -1,0 +1,9 @@
+
+NAMED EXIT SHORTCUTS
+If a visible exit has an exact single-word name, type that name without
+"go" when it does not match an existing command or abbreviation.
+Unknown, concealed and ambiguous exits are not selected automatically.
+Doors, locks, guards, class restrictions and other normal travel rules
+still apply. Explicit "go <exit>" remains available.
+If a help topic is misspelled, help may suggest up to five close matches.
+Suggestions never execute commands or open an unexpected help page.
