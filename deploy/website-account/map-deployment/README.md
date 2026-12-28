@@ -12,7 +12,7 @@ The website must not run as the native game user or receive direct access to the
 4. Back up the exact website source, service units, and SQLite database using a consistent SQLite backup; rehearse the rollback in an isolated staging instance. Run the exact candidate CI. Enable only after an approved fresh empty-realm check and a known-good rollback. The atlas does not need a native engine restart or native data migration; it is disabled by default until the website service receives `--map-socket /run/hollowdeep-map-reader/map.sock` and the broker socket has been activated.
 5. Verify the public account link and private atlas gate without registering or inspecting real users. If activation fails, restore the previous website source and service settings, stop the new broker/socket, and preserve website account writes; do not replace a live database with an older backup except as a separately approved disaster recovery.
 
-The current interface does not export undiscovered room data, staff maps, current character location, stats or other character-save details. The chart displays genuine observed topology and may be incomplete; it is not a complete world map. Saved routes store named endpoints, and directions are recalculated from confirmed exits.
+The atlas itself does not export undiscovered room data, staff maps, current character location, stats or other character-save details. The separate, opt-in character dashboard is documented in [Character profile](character-profile.md). The chart displays genuine observed topology and may be incomplete; it is not a complete world map. Saved routes store named endpoints, and directions are recalculated from confirmed exits.
 
 ## Website password policy
 
