@@ -22,6 +22,8 @@ jobs:
           node-version: '22'
       - run: python -m unittest -v test_accounts test_linked_map test_character_profile test_bounty_dashboard test_survival_dashboard test_profession_dashboard
       - run: sh ../account-map/test_native_bounty_projection.sh
+      - run: python -B test_dashboard_bundle.py
+      - run: sudo "$(command -v python)" -B test_dashboard_bundle.py --distinct-uids
       - run: node --test test_map_client.cjs
       - run: python -m pip install playwright==1.62.0
       - run: python -m playwright install --with-deps chromium

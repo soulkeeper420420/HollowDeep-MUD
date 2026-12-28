@@ -68,5 +68,6 @@ tests do not substitute for the private activation gates above.
 
 Chronicle and bestiary files in the reviewed public source are name-keyed.
 Do not export them to a new character generation until their actual lifecycle
-and ownership are verified. Profession levels are not present in the reviewed
-provision ledger; do not invent or display them as if recorded.
+and ownership are verified. Profession progression now has a separate gated ledger candidate; see
+[profession dashboard](profession-dashboard.md). Do not invent progress from
+old provision-only records.

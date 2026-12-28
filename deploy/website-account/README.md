@@ -6,7 +6,8 @@ site and not a live installation.
 ## Player experience
 - **Website Account** at `/hollowdeep-site/account.php`: choose website
   login or signup. `/website-account/` is the website-only account dashboard.
-  Website username/password (12–128 characters) are independent of the
+  Website username/password (3–16 characters for new passwords; existing
+  longer passwords remain valid at sign-in) are independent of the
   original MUD credentials. No game connection is opened on website login.
 - **Game Login / Signup** at `/hollowdeep-site/game-account.php`: choose
   existing character login or native character creation. Both lead to the
@@ -108,3 +109,6 @@ HD_WEB_SKIP_SOCKET_TEST=1 only for a clearly reported local restriction.
 `python3 -B test_pages.py` checks source-only PHP staging and navigation.
 The normal account-map C suite compiles the optional native adapter as well.
 CI additionally lints PHP and builds/tests the existing browser client.
+
+For the combined profile, bounty, survival and profession commissioning gates,
+see [combined dashboard commissioning](map-deployment/combined-dashboard.md).
