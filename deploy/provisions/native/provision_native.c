@@ -15,6 +15,10 @@
 #include <time.h>
 #include <stdint.h>
 #include "provision_fence.inc"
+#ifdef HD_PROFESSIONS
+#include "profession_native.h"
+#include "profession_profile.h"
+#endif
 
 #define HPV_DATA "hollowdeep-data"
 #define HPV_TAGS 256
@@ -179,7 +183,11 @@ static int hpv_commit_ex(creature *p,const char *old,const hd_provision_state *n
                       otag *consume,otag *consume2,const object *purchase,const hd_provision_item *produce,unsigned damage) {
     creature snapshot=*p;otag copied[HPV_TAGS],worn[MAXWEAR],*tag,*head=NULL,**tail=&head;
     otag *grant=NULL;object *item=NULL;unsigned i,n=0,walked=0,removed=0,removed2=0,prior_qty=0;
-    int r,rd,known,result=0,weight,limit,count;char proposed[65],seen[65],intent[384];
+    int r,rd,known,result=0,weight,limit,count;char proposed[65],seen[65],intent[512];
+#ifdef HD_PROFESSIONS
+    char old_profession[65]="",next_profession[65]="",seen_profession[65]="";
+    unsigned action=0;int profession_read=0;
+#endif
     struct hpv_fence fence;const hd_provision_item *sku=NULL,*in1=NULL,*in2=NULL;
     if(hpv_paused()||!hd_provision_encode(next,proposed))return -1;
     if((purchase&&(consume||consume2||produce))||(consume2&&(!consume||consume==consume2||!produce))||
@@ -234,9 +242,34 @@ static int hpv_commit_ex(creature *p,const char *old,const hd_provision_state *n
             in2?in2->key:"-",b,in2?b-(in1==in2?2U:1U):0U);
     } else r=snprintf(intent,sizeof intent,"HDPROV-PENDING1\n%s\n%s\n%s\n%s\n",
         p->name,old,proposed,consume?"consume":"timer-or-station");
+#ifdef HD_PROFESSIONS
+    if(produce){
+        /* Only exact accepted recipe/gather paths can reach this producer.
+         * Purchase, eat/drink, initialization, tick and damage never award XP. */
+        action=consume2?HD_PROFESSION_COOK:!strcmp(sku->key,"rawfish")?HD_PROFESSION_FISH:HD_PROFESSION_FORAGE;
+        if(action==HD_PROFESSION_FORAGE&&strcmp(sku->key,"berries")&&strcmp(sku->key,"herbs")&&strcmp(sku->key,"mushrooms"))goto done;
+        profession_read=hd_store_read_profession(p->name,old_profession);
+        if(profession_read<0||profession_read>1||(!profession_read&&old_profession[0])||
+           (profession_read==1&&!old_profession[0])||
+           !hd_profession_next(old,proposed,old_profession,action,next_profession)){
+            result=-1;goto done;
+        }
+        if(r<0||r>=(int)sizeof intent){result=-1;goto done;}
+        {
+            int extra=snprintf(intent+r,sizeof intent-(size_t)r,"profession:%u:%s:%s\n",
+                action,old_profession[0]?old_profession:"-",next_profession);
+            if(extra<0||(size_t)extra>=sizeof intent-(size_t)r){result=-1;goto done;}
+            r+=extra;
+        }
+    }
+#endif
     if(r<0||r>=(int)sizeof intent||hpv_begin(HPV_DATA,intent,&fence)){
         hpv_process_fenced=1;result=-1;goto done;
     }
+#ifdef HD_PROFESSIONS
+    if(action)r=hd_store_save_profession(p->name,&snapshot,old,proposed,old_profession,next_profession,action);
+    else
+#endif
     r=hd_store_save_provision(p->name,&snapshot,old,proposed);
     known=r==HD_STORE_OK||r==HD_STORE_UNCERTAIN;
     if(known) {
@@ -257,6 +290,18 @@ static int hpv_commit_ex(creature *p,const char *old,const hd_provision_state *n
         }
     }
     rd=hd_store_read_provision(p->name,seen);
+#ifdef HD_PROFESSIONS
+    /* Both receipts must agree on a known result; missing/corrupt/partial
+     * readback leaves the durable fence and is not reported as a success. */
+    if(action){
+        profession_read=hd_store_read_profession(p->name,seen_profession);
+        if((r==HD_STORE_OK&&(profession_read!=1||strcmp(seen_profession,next_profession)))||
+           (r==HD_STORE_FAILURE&&(profession_read<0||profession_read>1||
+             (profession_read==0&&old_profession[0])||(profession_read==1&&!old_profession[0])||
+             strcmp(seen_profession,old_profession))))rd=-1;
+    }
+#endif
+
     if(r==HD_STORE_OK&&rd==1&&!strcmp(seen,proposed)) {
         if(hpv_finish(&fence,1)){hpv_process_fenced=1;result=-1;}else result=1;
     } else if(r==HD_STORE_FAILURE&&rd>=0&&!strcmp(seen,old)) {
@@ -403,6 +448,24 @@ int hd_survival_profile_read(creature *p,struct hd_survival_profile *out) {
 }
 #endif
 
+#ifdef HD_PROFESSIONS
+int hd_profession_profile_read(creature *p,struct hd_profession_profile *out){
+    struct hd_profession_profile view={0};hd_profession_state skills;
+    struct hpv_session *session;hd_provision_state state;
+    char provision[65],receipt[65]="";int r;
+    if(!out||!hpv_authenticated(p)||F_ISSET(p,PALIAS))return 0;
+    view.status=HD_PROFESSION_UNAVAILABLE;
+    if((session=hpv_session(p))&&!session->blocked&&hpv_eligible(p)&&!hpv_paused()&&hpv_read(p,provision,&state)==1){
+        r=hd_store_read_profession(p->name,receipt);
+        if(r==0&&!receipt[0])view.status=HD_PROFESSION_UNTRAINED;
+        else if(r==1&&hd_profession_decode(receipt,&skills)&&skills.provision_revision<=state.revision){
+            view.status=HD_PROFESSION_RECORDED;memcpy(view.count,skills.count,sizeof view.count);
+        }
+    }
+    *out=view;return 1;
+}
+#endif
+
 int hd_provision_status(creature *p,cmd *c) {
     struct hpv_session *s;hd_provision_state state;char old[65];
     if(hd_provision_tick(p))return 0;
@@ -517,6 +580,21 @@ int hd_craft_info(creature *p,cmd *c) {
     if(!hpv_ready(p,&s,old,&state)){hpv_wait(p);return 0;}
     if(c->num!=1){print(p->fd,"Usage: crafts\n");return 0;}
     print(p->fd,"Wilderness crafts | Gathering cooldown: %u online minute(s).\n",(state.gather_wait+59U)/60U);
+#ifdef HD_PROFESSIONS
+    {
+        hd_profession_state skills={0};char receipt[65]="";
+        const char *names[]={"Fishing","Foraging","Cooking"};unsigned j;
+        int read=hd_store_read_profession(p->name,receipt);
+        if((read==0&&!receipt[0])||(read==1&&hd_profession_decode(receipt,&skills)&&skills.provision_revision<=state.revision)){
+            for(j=0;j<3;++j){
+                unsigned level=hd_profession_level(skills.count[j]),next=hd_profession_next_threshold(level);
+                if(next)print(p->fd,"%s: level %u | %u/%u successful actions\n",names[j],level,skills.count[j],next);
+                else print(p->fd,"%s: level %u (mastery) | %u successful actions\n",names[j],level,skills.count[j]);
+            }
+        }else print(p->fd,"Profession progress unavailable.\n");
+    }
+#endif
+
     print(p->fd,"Fish with a carried fishing rod; buy rod at a provision merchant.\n");
     print(p->fd,"Forage berries, herbs or mushrooms. Cook at a designated cooking site.\n");
     for(i=0;i<sizeof hd_craft_locations/sizeof hd_craft_locations[0];++i) {

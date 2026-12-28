@@ -12,6 +12,7 @@ from test_linked_map import A,B,GRAPH,OTHER
 from test_character_profile import PROFILE
 from test_bounty_dashboard import BOUNTY
 from test_survival_dashboard import SURVIVAL
+from test_profession_dashboard import PROFESSION
 
 def main():
     with tempfile.TemporaryDirectory(prefix="hd-linked-map-browser-") as td:
@@ -39,7 +40,10 @@ def main():
             def fetch_survival(name,gen):
                 if gen!=state["current"]:return {"status":"not-current"}
                 return {"status":"ok","survival":SURVIVAL}
-            server=make_server(store,"https://localhost",map_fetcher=fetch,profile_fetcher=fetch_profile,bounty_fetcher=fetch_bounty,survival_fetcher=fetch_survival)
+            def fetch_profession(name,gen):
+                if gen!=state["current"]:return {"status":"not-current"}
+                return {"status":"ok","profession":PROFESSION}
+            server=make_server(store,"https://localhost",map_fetcher=fetch,profile_fetcher=fetch_profile,bounty_fetcher=fetch_bounty,survival_fetcher=fetch_survival,profession_fetcher=fetch_profession)
             origin=f"https://127.0.0.1:{server.server_port}";server.origin=origin
             context=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);context.load_cert_chain(cert,key)
             server.socket=context.wrap_socket(server.socket,server_side=True)
@@ -99,6 +103,8 @@ def main():
                 expect(mobile.get_by_role("heading",name="Survival and gathering")).to_be_visible()
                 expect(mobile.locator("main")).to_contain_text("5.00/10 (normal)")
                 expect(mobile.locator("main")).to_contain_text("2m 59s online remaining")
+                expect(mobile.get_by_role("heading",name="Profession levels")).to_be_visible()
+                expect(mobile.locator("main")).to_contain_text("Level 10 (mastery)")
                 expect(mobile.locator("main")).to_contain_text("a <script> test blade")
                 assert mobile.locator("script").count()==0
                 assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -129,6 +135,7 @@ def main():
                 assert "test blade" not in page.locator("main").inner_text()
                 assert "Rats in the Ruins" not in page.locator("main").inner_text()
                 assert "5.00/10 (normal)" not in page.locator("main").inner_text()
+                assert "Level 10 (mastery)" not in page.locator("main").inner_text()
                 state["current"]=A
                 sign_in(ctx,0)
                 page.goto(state["origin"]+"/website-account/profile")

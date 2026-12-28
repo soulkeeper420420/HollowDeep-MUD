@@ -59,6 +59,9 @@ static hd_map_session *own(creature *p){
 }
 #ifdef HD_CHARACTER_PROFILE
 #include "account_profile.inc"
+#ifdef HD_CHARACTER_PROFESSIONS
+#include "account_profession.inc"
+#endif
 #ifdef HD_CHARACTER_SURVIVAL
 #include "account_survival.inc"
 #endif
@@ -113,6 +116,14 @@ void hd_map_native_profile(creature *p){
     memcpy(profile_generation[p->fd],s->key,33);
     profile_last[p->fd]=now;
     (void)hd_profile_write(s->dirfd,p->name,s->key,&data);
+#ifdef HD_CHARACTER_PROFESSIONS
+    {
+        struct hd_profession_profile skills;
+        if(hd_map_identity_matches(s->dirfd,p->name,s->key)&&hd_profession_profile_read(p,&skills))
+            (void)hd_profession_profile_write(s->dirfd,p->name,s->key,(unsigned long)now,&skills);
+    }
+#endif
+
 #ifdef HD_CHARACTER_SURVIVAL
     {
         struct hd_survival_profile survival;

@@ -8,6 +8,7 @@ from map_snapshot import (SnapshotError, RetiredLink, open_map_dir, snapshot, id
 from profile_snapshot import profile_snapshot
 from bounty_snapshot import bounty_snapshot
 from survival_snapshot import survival_snapshot
+from profession_snapshot import profession_snapshot
 from map_wire import MAX_REQUEST, MAX_REPLY, read_frame, send_frame
 
 def serve_connection(conn, dirfd, native_uid, website_uid):
@@ -19,18 +20,18 @@ def serve_connection(conn, dirfd, native_uid, website_uid):
         if uid != website_uid:
             return
         request = read_frame(conn, MAX_REQUEST)
-        if not isinstance(request, dict) or set(request) != {"v", "character", "generation"} or type(request["v"]) is not int or request["v"] not in (1,2,3,4) or not identity_valid(request["character"], request["generation"]):
+        if not isinstance(request, dict) or set(request) != {"v", "character", "generation"} or type(request["v"]) is not int or request["v"] not in (1,2,3,4,5) or not identity_valid(request["character"], request["generation"]):
             raise ValueError("Invalid request")
         try:
-            reader = {1: snapshot, 2: profile_snapshot, 3: bounty_snapshot, 4: survival_snapshot}[request["v"]]
+            reader = {1: snapshot, 2: profile_snapshot, 3: bounty_snapshot, 4: survival_snapshot, 5: profession_snapshot}[request["v"]]
             data = reader(dirfd, request["character"], request["generation"], native_uid)
         except RetiredLink:
             result = {"status": "not-current"}
         except (OSError, SnapshotError):
             result = {"status": "unavailable"}
         else:
-            if request["v"] in (2,3,4):
-                key = {2: "profile", 3: "bounty", 4: "survival"}[request["v"]]
+            if request["v"] in (2,3,4,5):
+                key = {2: "profile", 3: "bounty", 4: "survival", 5: "profession"}[request["v"]]
                 result = {"status": "not-recorded"} if data is None else {"status": "ok", key: data}
             else:
                 result = {"status": "ok", "graph": data}

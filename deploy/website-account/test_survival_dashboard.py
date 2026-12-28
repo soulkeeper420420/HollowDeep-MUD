@@ -63,7 +63,7 @@ class Snapshot(unittest.TestCase):
         with patch("map_broker.survival_snapshot",return_value=SURVIVAL) as reader:
             self.assertEqual(exchange(4,uid),{"status":"ok","survival":SURVIVAL})
             reader.assert_called_once_with(self.fd,"Explorer",A,uid+1)
-            reader.reset_mock();self.assertIsNone(exchange(4,uid+2));self.assertIsNone(exchange(5,uid));reader.assert_not_called()
+            reader.reset_mock();self.assertIsNone(exchange(4,uid+2));self.assertIsNone(exchange(6,uid));reader.assert_not_called()
     def test_c_writer_and_decoder(self):
         root=Path(__file__).resolve().parents[2];source=root/"deploy/account-map"
         with tempfile.TemporaryDirectory() as d:

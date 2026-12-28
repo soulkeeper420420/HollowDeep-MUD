@@ -91,7 +91,7 @@ class BountySnapshot(unittest.TestCase):
             reader.assert_called_once_with(self.fd,"Explorer",A,uid+1)
             reader.reset_mock()
             self.assertIsNone(exchange(3,uid+2))
-            self.assertIsNone(exchange(5,uid))
+            self.assertIsNone(exchange(6,uid))
             self.assertIsNone(exchange(3,uid,"../escape"))
             reader.assert_not_called()
             reader.return_value=None
