@@ -11,18 +11,23 @@
 #define HOLLOWDEEP_DATA_DIR "hollowdeep-data"
 #endif
 static hd_map_session sessions[PMAX];
-static int directory_ok(int fd){
-    struct stat st;return fd>=0&&fstat(fd,&st)==0&&S_ISDIR(st.st_mode)&&st.st_uid==geteuid()&&(st.st_mode&077)==0;
+static int directory_ok(int fd,int private_child){
+    struct stat st;
+    /* The established game-data root can be group-readable/traversable
+       (0750), but never group-writable or open to other users. Account
+       maps themselves must remain owner-only (0700). */
+    return fd>=0&&fstat(fd,&st)==0&&S_ISDIR(st.st_mode)&&st.st_uid==geteuid()&&
+           (st.st_mode&(private_child?077:027))==0;
 }
 static int directory(void){
     int root,child;
     if(mkdir(HOLLOWDEEP_DATA_DIR,0700)<0&&errno!=EEXIST)return -1;
     root=open(HOLLOWDEEP_DATA_DIR,O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC);
-    if(!directory_ok(root)){if(root>=0)close(root);return -1;}
+    if(!directory_ok(root,0)){if(root>=0)close(root);return -1;}
     if(mkdirat(root,"account-maps",0700)<0&&errno!=EEXIST){close(root);return -1;}
     if(fsync(root)){close(root);return -1;}
     child=openat(root,"account-maps",O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC);
-    close(root);if(!directory_ok(child)){if(child>=0)close(child);return -1;}return child;
+    close(root);if(!directory_ok(child,1)){if(child>=0)close(child);return -1;}return child;
 }
 void hd_map_native_end(int fd){
     hd_map_session *s;if(fd<0||fd>=PMAX)return;
