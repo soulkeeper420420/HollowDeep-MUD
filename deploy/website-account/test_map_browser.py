@@ -1,0 +1,107 @@
+"""Real Chromium HTTPS replay of the private atlas; synthetic accounts only."""
+import os
+from pathlib import Path
+import ssl
+import subprocess
+import tempfile
+import threading
+from playwright.sync_api import sync_playwright, expect
+from service import make_server, COOKIE
+from store import Store
+from test_linked_map import A,B,GRAPH,OTHER
+
+def main():
+    with tempfile.TemporaryDirectory(prefix="hd-linked-map-browser-") as td:
+        d=Path(td);cert=d/"cert.pem";key=d/"key.pem"
+        subprocess.run(["openssl","req","-x509","-newkey","rsa:2048","-nodes","-days","1","-subj","/CN=localhost","-keyout",str(key),"-out",str(cert)],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        ready=threading.Event();state={"graph":GRAPH,"current":A}
+        def serve():
+            store=Store(d/"website.sqlite3")
+            users=[store.register(n,"fixture-password") for n in ("explorerweb","rangerweb")]
+            tokens=[store.create_session(u) for u in users]
+            for user,token,gen in zip(users,tokens,(A,B)):
+                assert store.native_proof(store.start_pair(user,token),gen,"Explorer")
+                assert store.confirm(user,token)
+            def fetch(name,gen):
+                if gen!=state["current"]:return {"status":"not-current"}
+                return {"status":"ok","graph":state["graph"] if gen==A else OTHER}
+            server=make_server(store,"https://localhost",map_fetcher=fetch)
+            origin=f"https://127.0.0.1:{server.server_port}";server.origin=origin
+            context=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);context.load_cert_chain(cert,key)
+            server.socket=context.wrap_socket(server.socket,server_side=True)
+            state.update(server=server,origin=origin,tokens=tokens)
+            ready.set();server.serve_forever();server.server_close();store.db.close()
+        thread=threading.Thread(target=serve);thread.start();assert ready.wait(10)
+        try:
+            with sync_playwright() as p:
+                executable=os.environ.get("CHROMIUM_PATH")
+                browser=p.chromium.launch(headless=True,executable_path=executable,args=["--no-sandbox"])
+                ctx=browser.new_context(ignore_https_errors=True,extra_http_headers={"X-Real-IP":"127.0.0.1"},viewport={"width":1240,"height":900})
+                def sign_in(context,index):
+                    context.add_cookies([{"name":COOKIE,"value":state["tokens"][index],"domain":"127.0.0.1","path":"/website-account/","secure":True,"httpOnly":True,"sameSite":"Strict"}])
+                sign_in(ctx,0);page=ctx.new_page();errors=[]
+                page.on("pageerror",lambda err:errors.append(str(err)))
+                def open_map(page):
+                    page.goto(state["origin"]+"/website-account/map")
+                    expect(page.get_by_role("heading",name="Character atlas")).to_be_visible()
+                    expect(page.locator("#room-count")).to_have_text(str(len(state["graph"]["rooms"])),timeout=10000)
+                    expect(page.locator("#workspace")).to_be_visible()
+                open_map(page)
+                expect(page.get_by_role("button",name="Oceancrest Fountain",exact=True).first).to_be_visible()
+                page.locator("#search").fill("Main")
+                expect(page.locator("#search-results").get_by_role("button",name="Main Street")).to_be_visible()
+                page.locator("#search-results").get_by_role("button",name="Main Street").click()
+                expect(page.locator("#selected-name")).to_have_text("Main Street")
+                page.locator("#marker-label").fill("<img src=x onerror=alert(1)>")
+                page.locator("#marker-note").fill("Safe text")
+                page.get_by_role("button",name="Save marker").click()
+                expect(page.locator("#saved-count")).to_have_text("1")
+                expect(page.locator("#bookmarks")).to_contain_text("<img src=x onerror=alert(1)>")
+                assert page.locator("#bookmarks img").count()==0
+                page.locator("#route-from").select_option("1001")
+                page.locator("#route-to").select_option("1002")
+                page.get_by_role("button",name="Find directions").click()
+                expect(page.locator("#directions")).to_contain_text("east")
+                page.locator("#route-label").fill("Fountain to street")
+                page.get_by_role("button",name="Save route").click()
+                expect(page.locator("#saved-count")).to_have_text("2")
+                page.locator("#route-from").select_option("1002")
+                page.locator("#route-to").select_option("1001")
+                page.get_by_role("button",name="Find directions").click()
+                expect(page.locator("#route-status")).to_have_text("No confirmed route connects these rooms.")
+                expect(page.get_by_role("button",name="Save route")).to_be_disabled()
+                # Same linked identity in a different browser context gets durable saved items.
+                ctx2=browser.new_context(ignore_https_errors=True,extra_http_headers={"X-Real-IP":"127.0.0.1"},viewport={"width":390,"height":844})
+                sign_in(ctx2,0);mobile=ctx2.new_page();open_map(mobile)
+                expect(mobile.locator("#saved-count")).to_have_text("2")
+                assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                ctx2.close()
+                page.bring_to_front()
+                # Native graph changes without any browser local storage or MUD login.
+                state["graph"]={"revision":5,"rooms":[*GRAPH["rooms"],{"id":1003,"name":"Oceancrest Gate"}],"links":[*GRAPH["links"],{"from":1002,"to":1003,"direction":"north"}]}
+                page.get_by_role("button",name="Refresh map").click()
+                expect(page.locator("#room-count")).to_have_text("3")
+                expect(page.locator("#link-count")).to_have_text("2")
+                if os.environ.get("MAP_SCREENSHOT"):
+                    page.locator("#search").fill("")
+                    page.screenshot(path=os.environ["MAP_SCREENSHOT"],full_page=True)
+                # Switch cookie to another account without reloading the old page:
+                # the page-specific binding denies it instead of mixing generations.
+                sign_in(ctx,1);page.get_by_role("button",name="Refresh map").click()
+                expect(page.locator("#workspace")).to_be_hidden()
+                expect(page.locator("#status")).to_contain_text("session or character link changed")
+                assert page.locator("#graph").inner_text()==""
+                state["current"]=B
+                page.goto(state["origin"]+"/website-account/map")
+                expect(page.locator("#room-count")).to_have_text("1")
+                expect(page.locator("#search-results")).to_contain_text("Private other character")
+                expect(page.locator("#saved-count")).to_have_text("0")
+                assert "Oceancrest Fountain" not in page.locator("#workspace").inner_text()
+                assert not errors,errors
+                assert page.evaluate("localStorage.length===0 && sessionStorage.length===0")
+                ctx.close();browser.close()
+                print("LINKED_MAP_BROWSER_HTTPS_OK private atlas, safe labels, directed routes, saved items, refresh, mobile, session switching",flush=True)
+        finally:
+            state["server"].shutdown();thread.join(5)
+
+if __name__=="__main__":main()

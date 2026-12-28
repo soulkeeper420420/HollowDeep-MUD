@@ -1,0 +1,37 @@
+"""Website-only connection to the confined native map broker."""
+import os
+import socket
+import stat
+import struct
+from pathlib import Path
+from map_snapshot import identity_valid, validate_graph
+from map_wire import MAX_REQUEST, MAX_REPLY, send_frame, read_frame
+
+def fetch_map(path, native_uid, group_gid, character, generation):
+    if not identity_valid(character, generation) or native_uid <= 0 or native_uid == os.geteuid():
+        return {"status": "unavailable"}
+    try:
+        path = Path(path)
+        parent = path.parent.lstat()
+        info = path.lstat()
+        if not path.is_absolute() or not stat.S_ISDIR(parent.st_mode) or parent.st_uid != 0 or parent.st_mode & 0o022:
+            raise ValueError("Unsafe socket directory")
+        if not stat.S_ISSOCK(info.st_mode) or (info.st_uid, info.st_gid, stat.S_IMODE(info.st_mode)) != (native_uid, group_gid, 0o660):
+            raise ValueError("Unsafe socket")
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as conn:
+            conn.settimeout(2.5)
+            conn.connect(str(path))
+            _, uid, _ = struct.unpack("3i", conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i")))
+            # The listening socket is created by root systemd; the native UID
+            # is also permitted for a privately controlled replay fixture.
+            if uid not in (0, native_uid):
+                raise ValueError("Unexpected socket peer")
+            send_frame(conn, {"v": 1, "character": character, "generation": generation}, MAX_REQUEST)
+            result = read_frame(conn, MAX_REPLY)
+        if isinstance(result, dict) and set(result) == {"status", "graph"} and result["status"] == "ok":
+            return {"status": "ok", "graph": validate_graph(result["graph"])}
+        if isinstance(result, dict) and set(result) == {"status"} and result["status"] in ("not-current", "unavailable"):
+            return result
+    except (OSError, ValueError, RecursionError):
+        pass
+    return {"status": "unavailable"}
