@@ -94,6 +94,8 @@ jobs:
         run: CC="$RUNNER_TEMP/gcc32" sh deploy/perm-rewards/test_native_origin.sh "$RUNNER_TEMP/hollowdeep-world/src_3.00"
       - name: Exercise temporary artifact lifecycle and save classifier preview
         run: CC="$RUNNER_TEMP/gcc32" sh deploy/perm-rewards/test_native_artifact.sh "$RUNNER_TEMP/hollowdeep-world/src_3.00"
+      - name: Exercise temporary reward catalog and native derived stats
+        run: CC="$RUNNER_TEMP/gcc32" sh deploy/perm-rewards/test_native_catalog.sh "$RUNNER_TEMP/hollowdeep-world/src_3.00"
       - name: Verify Party Finder source transform and replay in disposable ELF32 world
         run: |
           python3 -B deploy/party-finder/test_stage.py --source "$RUNNER_TEMP/hollowdeep-world/src_3.00"
