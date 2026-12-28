@@ -50,10 +50,11 @@ def dashboard(store,owner,token,csrf,code=None,notice="",map_enabled=False):
     return page("Your website account",body+form("logout",csrf,"","Sign out of website"))
 def login(csrf,register=False,error=""):
     body='<p>Website accounts are separate from game characters. Use a different password from your MUD password.</p>'
+    if register:body+='<p>Choose a password from 3 to 16 characters. We recommend using all 16 characters and a unique password.</p>'
     if error:body+=f'<p class="notice error" role="alert">{esc(error)}</p>'
     fields='<label>Website username<input name="name" autocomplete="username" required minlength="3" maxlength="24" pattern="[A-Za-z0-9_]+"></label>'
-    fields+=f'<label>Website password<input type="password" name="password" autocomplete="{"new-password" if register else "current-password"}" required minlength="12" maxlength="128"></label>'
-    if register: fields+='<label>Confirm website password<input type="password" name="confirm" autocomplete="new-password" required maxlength="128"></label>'
+    fields+=f'<label>Website password<input type="password" name="password" autocomplete="{"new-password" if register else "current-password"}" required minlength="3" maxlength="{16 if register else 128}"></label>'
+    if register: fields+='<label>Confirm website password<input type="password" name="confirm" autocomplete="new-password" required minlength="3" maxlength="16"></label>'
     body+='<section class="card">'+form("register" if register else "login",csrf,fields,"Create website account" if register else "Sign in to website")+'</section>'
     body+=f'<p><a href="{PREFIX}{"login" if register else "register"}">{"Already registered? Website sign in" if register else "New? Create a website account"}</a></p><p>Want to play instead? <a href="/hollowdeep-site/game-account.php">Character login and signup</a>.</p>'
     return page("Create website account" if register else "Website sign in",body)
