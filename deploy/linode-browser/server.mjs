@@ -7,7 +7,7 @@ import { browserBridgeSession } from '../../lib/browser-bridge.mjs';
 const hosts = new Set(['hollowdeepmud.com', 'www.hollowdeepmud.com']);
 const pages = new Set(['/codex', '/guides']);
 
-export async function createOfficialBrowser({ staticRoot, publicKey, privateKey, port = 8788, mordorPort = 4040 }) {
+export async function createOfficialBrowser({ staticRoot, publicKey, privateKey, port = 8788, mordorPort = 4040, accountMapEnabled = false }) {
   if (!publicKey || !privateKey) throw new Error('Browser play needs its bridge key pair.');
   const index = new URL('index.html', pathToFileURL(staticRoot + '/'));
   return createBridge({
@@ -46,6 +46,7 @@ export async function createOfficialBrowser({ staticRoot, publicKey, privateKey,
         {
           MUD_PUBLIC_HOST: 'hollowdeepmud.com', MUD_PUBLIC_PORT: String(mordorPort),
           BRIDGE_URL: `wss://${host}/browser-play/socket`, BRIDGE_SIGNING_KEY_PKCS8: privateKey,
+          ACCOUNT_MAP_ENABLED: accountMapEnabled === true ? '1' : undefined,
         },
         false, '/browser-play/socket',
       );
@@ -61,6 +62,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     staticRoot: fileURLToPath(new URL('../../dist/linode-browser', import.meta.url)),
     publicKey: process.env.BRIDGE_PUBLIC_KEY_SPKI,
     privateKey: process.env.BRIDGE_SIGNING_KEY_PKCS8,
+    accountMapEnabled: process.env.HOLLOWDEEP_ACCOUNT_MAP === '1',
   });
   await bridge.listen();
   console.log('HollowDeep browser play is listening on localhost.');
