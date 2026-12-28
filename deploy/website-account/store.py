@@ -40,6 +40,10 @@ class Store:
         CREATE TABLE IF NOT EXISTS links(owner INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
           generation TEXT NOT NULL UNIQUE, character TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS rates(bucket TEXT PRIMARY KEY, start INTEGER NOT NULL, count INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS map_bookmarks(id INTEGER PRIMARY KEY, owner INTEGER NOT NULL REFERENCES links(owner) ON DELETE CASCADE,
+          generation TEXT NOT NULL, kind TEXT NOT NULL CHECK(kind IN ('marker','route')),
+          label TEXT NOT NULL, room INTEGER NOT NULL, destination INTEGER, note TEXT NOT NULL);
+        CREATE INDEX IF NOT EXISTS map_bookmark_owner_generation ON map_bookmarks(owner,generation);
         """)
         self.clock = clock
         self.fake_salt = secrets.token_bytes(16)
@@ -128,3 +132,33 @@ class Store:
             self.db.execute("ROLLBACK");return False
     def cancel(self,owner,token):
         if TOKEN.fullmatch(token):self.db.execute("DELETE FROM pairing WHERE owner=? AND session=?",(owner,digest(token)))
+
+    def linked_identity(self,owner,token):
+        """Only recover a confirmed generation through the current website session."""
+        session=self.session(token)
+        if session is None or owner is None or session[0]!=owner:return None
+        row=self.db.execute("SELECT character,generation FROM links WHERE owner=?",(owner,)).fetchone()
+        if not row or not CHAR.fullmatch(row[0]) or not HEX.fullmatch(row[1]):return None
+        return row
+    def map_bookmarks(self,owner,token):
+        identity=self.linked_identity(owner,token)
+        if identity is None:return []
+        rows=self.db.execute("SELECT id,kind,label,room,destination,note FROM map_bookmarks WHERE owner=? AND generation=? ORDER BY id",(owner,identity[1])).fetchall()
+        return [dict(zip(("id","kind","label","room","destination","note"),row)) for row in rows]
+    def save_map_bookmark(self,owner,token,kind,label,room,destination,note):
+        identity=self.linked_identity(owner,token)
+        if identity is None:return False
+        if kind not in ("marker","route") or not isinstance(label,str) or not isinstance(note,str):return False
+        label=label.strip();note=note.strip()
+        if not 1<=len(label)<=80 or len(note)>240 or any(ord(c)<32 or ord(c)==127 for c in label+note):return False
+        if type(room) is not int or not 1<=room<=32767:return False
+        if kind=="route":
+            if type(destination) is not int or not 1<=destination<=32767 or room==destination:return False
+        elif destination is not None:return False
+        if self.db.execute("SELECT COUNT(*) FROM map_bookmarks WHERE owner=? AND generation=?",(owner,identity[1])).fetchone()[0]>=80:return False
+        self.db.execute("INSERT INTO map_bookmarks(owner,generation,kind,label,room,destination,note) VALUES(?,?,?,?,?,?,?)",(owner,identity[1],kind,label,room,destination,note))
+        return True
+    def delete_map_bookmark(self,owner,token,bookmark):
+        identity=self.linked_identity(owner,token)
+        if identity is None or type(bookmark) is not int or not 1<=bookmark<=0x7fffffff:return False
+        return self.db.execute("DELETE FROM map_bookmarks WHERE id=? AND owner=? AND generation=?",(bookmark,owner,identity[1])).rowcount==1
