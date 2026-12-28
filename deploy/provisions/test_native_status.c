@@ -230,12 +230,12 @@ int main(void) {
         offer.parent_crt=NULL;F_SET(&offer,OPERMT);unchanged=offer;
         purchase_price=d->gold;reset_output(0);CHECK(hd_provision_buy(&players[0],&offer));purchase_price=0;
         snprintf(notice,sizeof notice,"Bought %s for %u gold.",d->name,d->gold);expect(notice);
-        CHECK(!memcmp(&offer,&unchanged,sizeof offer)&&players[0].gold==gold_before-d->gold&&saves==saved+1);
+        CHECK(!memcmp(&offer,&unchanged,sizeof offer)&&players[0].gold==gold_before-(long)d->gold&&saves==saved+1);
         t=players[0].first_obj;CHECK(t&&!t->next_tag&&!F_ISSET(t->obj,OPERMT)&&t->obj!=&offer&&!strcmp(t->obj->key[0],d->key));
         CHECK(hd_provision_decode(records[0],&s)&&!s.food&&s.revision==2);
         reset_output(0);consume(&players[0],d,&cmnd);
         CHECK(!players[0].first_obj&&saves==saved+2&&hd_provision_decode(records[0],&s));
-        CHECK(s.food==d->seconds&&s.revision==3&&players[0].gold==gold_before-d->gold);
+        CHECK(s.food==d->seconds&&s.revision==3&&players[0].gold==gold_before-(long)d->gold);
      }
      /* Wrong place, forged metadata, poor player, full backpack, rejected
         native save and invalid non-permanent stock do not grant items. */
