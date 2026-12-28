@@ -105,7 +105,7 @@ static int linkrow(const char *s,hd_map_link *l){
     s+=2;return u32(&s,&l->from)&&space(&s)&&u32(&s,&l->to)&&space(&s)&&decode(l->exit,sizeof l->exit,s);
 }
 static int safe_file(int fd){
-    struct stat st;return fstat(fd,&st)==0&&S_ISREG(st.st_mode)&&st.st_nlink==1&&st.st_uid==geteuid()&&(st.st_mode&077)==0&&st.st_size>=0&&st.st_size<HD_MAP_FILE_MAX;
+    struct stat st;return fstat(fd,&st)==0&&S_ISREG(st.st_mode)&&st.st_nlink==1&&st.st_uid==geteuid()&&(st.st_mode&077)==0&&st.st_size>=0&&(uintmax_t)st.st_size<HD_MAP_FILE_MAX;
 }
 int hd_map_load(int dirfd,const char *key,hd_account_map *m){
     char name[40],line[256];int fd,ok=0;FILE *f;uint32_t i;
