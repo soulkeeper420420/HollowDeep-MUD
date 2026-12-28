@@ -11,6 +11,12 @@
 #define HOLLOWDEEP_DATA_DIR "hollowdeep-data"
 #endif
 static hd_map_session sessions[PMAX];
+#ifdef HD_CHARACTER_PROFILE
+#include <time.h>
+static time_t profile_last[PMAX];
+static const void *profile_owner[PMAX];
+static char profile_generation[PMAX][33];
+#endif
 static int directory_ok(int fd,int private_child){
     struct stat st;
     /* The established game-data root can be group-readable/traversable
@@ -33,6 +39,10 @@ void hd_map_native_end(int fd){
     hd_map_session *s;if(fd<0||fd>=PMAX)return;
     s=&sessions[fd];if(s->owner&&s->dirfd>=0)close(s->dirfd);
     hd_map_session_end(s);
+#ifdef HD_CHARACTER_PROFILE
+    profile_last[fd]=0;profile_owner[fd]=NULL;
+    memset(profile_generation[fd],0,33);
+#endif
 }
 int hd_map_native_prepare(int fd,int new_character){
     creature *p;int dir;char key[33];
@@ -47,6 +57,57 @@ static hd_map_session *own(creature *p){
        sessions[p->fd].owner!=p)return NULL;
     return &sessions[p->fd];
 }
+#ifdef HD_CHARACTER_PROFILE
+#include "account_profile.inc"
+#ifdef HD_CHARACTER_PROFILE_VOID
+extern long hd_voidrealm_xp(creature *);
+#endif
+/* Only called on the authenticated player's real body. Native saves may
+   call this after successful persistence; an ordinary visible room render
+   also supplies a periodically refreshed, explicitly recorded snapshot. */
+void hd_map_native_profile(creature *p){
+    hd_map_session *s=own(p);
+    hd_profile_record data;
+    time_t now=time(NULL);
+    unsigned i;
+    if(!s||F_ISSET(p,PALIAS)||!memchr(p->name,0,sizeof p->name)||now<=0)return;
+    if(profile_owner[p->fd]==p&&!strcmp(profile_generation[p->fd],s->key)&&
+       now>=profile_last[p->fd]&&now-profile_last[p->fd]<30)return;
+    memset(&data,0,sizeof data);data.timestamp=(unsigned long)now;
+    data.level=(unsigned char)p->level;
+    data.health=p->hpcur<0?0:(unsigned long)p->hpcur;data.health_max=p->hpmax;
+    data.mana=p->mpcur<0?0:(unsigned long)p->mpcur;data.mana_max=p->mpmax;
+    data.attribute[0]=(unsigned char)p->strength;
+    data.attribute[1]=(unsigned char)p->dexterity;
+    data.attribute[2]=(unsigned char)p->constitution;
+    data.attribute[3]=(unsigned char)p->intelligence;
+    data.attribute[4]=(unsigned char)p->piety;
+    data.experience=p->experience;data.gold=p->gold;
+    for(i=0;i<5;i++)data.weapon[i]=p->proficiency[i];
+    for(i=0;i<4;i++)data.realm[i]=p->realm[i];
+#ifdef HD_CHARACTER_PROFILE_VOID
+    data.has_void=1;data.void_points=hd_voidrealm_xp(p);
+#endif
+    /* The legacy ready[] array is the actual worn/readied inventory.
+       Never traverse bags, inventories, other characters or item flags. */
+    if(MAXWEAR!=HD_PROFILE_SLOTS)return;
+    for(i=0;i<HD_PROFILE_SLOTS;i++)if(p->ready[i]){
+        const char *name=p->ready[i]->name;
+        size_t len=strnlen(name,sizeof p->ready[i]->name),j;
+        if(!len||len>=HD_PROFILE_NAME)return;
+        for(j=0;j<len;j++){
+            unsigned char c=(unsigned char)name[j];
+            data.equipment[i][j]=(c>=32&&c<127)?(char)c:'?';
+        }
+    }
+    /* Rate-limit unsuccessful writes too, avoiding repeated storage
+       failures blocking native movement. New generations retry immediately. */
+    profile_owner[p->fd]=p;
+    memcpy(profile_generation[p->fd],s->key,33);
+    profile_last[p->fd]=now;
+    (void)hd_profile_write(s->dirfd,p->name,s->key,&data);
+}
+#endif
 void hd_map_native_move(creature *p,int from,int to,const char *exit_name){
     hd_map_session *s=own(p);if(!s)return;
     if(!p->parent_rom||p->parent_rom->rom_num!=from){hd_map_session_cancel(s,p);return;}
@@ -56,6 +117,10 @@ void hd_map_native_observe(creature *p,room *r,int visible){
     hd_map_session *s=own(p);if(!s||!r)return;
     (void)hd_map_session_observe(s,p,(uint32_t)r->rom_num,r->name,
         p->parent_rom==r&&p->rom_num==r->rom_num,visible);
+#ifdef HD_CHARACTER_PROFILE
+    if(visible&&p->parent_rom==r&&p->rom_num==r->rom_num)
+        hd_map_native_profile(p);
+#endif
 }
 static int output(void *ctx,const char *line){
     creature *p=ctx;char chunk[65];size_t length=strlen(line);
@@ -101,9 +166,12 @@ int hd_map_native_web_link(creature *p,cmd *c){
        sscanf(c->fullstr,"%7s %32s %c",prefix,code,&extra)!=2||strcmp(prefix,"weblink")||!hd_map_key_valid(code)){
         print(p->fd,"Usage: weblink <code from your own website account>.\n");return 0;
     }
-    if(hd_web_native_pair(code,s->key,p->name,HD_WEB_PAIR_SOCKET))
+    if(hd_web_native_pair(code,s->key,p->name,HD_WEB_PAIR_SOCKET)){
+#ifdef HD_CHARACTER_PROFILE
+        hd_map_native_profile(p);
+#endif
         print(p->fd,"Link request submitted. Return to your website account to confirm.\n");
-    else print(p->fd,"Website linking is unavailable. Try again later.\n");
+    } else print(p->fd,"Website linking is unavailable. Try again later.\n");
     return 0;
 }
 #endif
