@@ -1,0 +1,12 @@
+FORAGE
+
+Usage: forage berries | forage herbs | forage mushrooms
+
+Gather one material at an appropriate site. See crafts for the
+reviewed locations. Dune berries restore 15 minutes of food when
+eaten; saltleaf herbs and driftcap mushrooms are cooking ingredients
+and cannot be consumed raw. Fishing and foraging share a three-minute
+online cooldown, paused while offline. Gathering cannot be performed
+in combat and grants no gold or XP.
+
+See also: crafts, fish, cook.
