@@ -13,3 +13,7 @@ At a provision station, eat meal provides 15 minutes of emergency relief
 only if the food reserve is empty. It creates no inventory item.
 
 See also: provisions, drink, list, buy.
+
+Gathered dune berries restore 15 minutes; cooked roastfish restores
+45, wildstew 60, and compote 30. Raw fish, herbs and mushrooms must be
+prepared first. See crafts and cook.
