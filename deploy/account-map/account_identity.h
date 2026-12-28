@@ -10,4 +10,5 @@ int hd_map_identity_new(int dirfd,const char *canonical,char key[33]);
 /* Called only after authoritative deletion; no map data is returned.
    Retiring a generation keeps old graph private until operator cleanup. */
 int hd_map_identity_retire(int dirfd,const char *canonical);
+int hd_map_identity_matches(int dirfd,const char *canonical,const char *key);
 #endif

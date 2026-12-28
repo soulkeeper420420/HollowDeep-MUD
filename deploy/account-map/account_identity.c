@@ -76,3 +76,10 @@ int hd_map_identity_retire(int dirfd,const char *name){
     if(unlinkat(dirfd,file,0)<0&&errno!=ENOENT)return 0;
     return fsync(dirfd)==0;
 }
+
+/* Read-only generation check: never issue a new identity during export. */
+int hd_map_identity_matches(int dirfd,const char *name,const char *key){
+    char file[40],current[33];
+    return hd_map_key_valid(key)&&filename(name,file)&&
+           read_key(dirfd,file,current)==1&&!strcmp(current,key);
+}
