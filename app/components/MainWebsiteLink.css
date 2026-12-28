@@ -1,0 +1,7 @@
+.main-website-bar{display:flex;align-items:center;justify-content:flex-end;padding:0 30px;min-height:36px;background:#182019;border-bottom:1px solid var(--line)}
+.main-website-bar a{display:inline-flex;align-items:center;gap:7px;min-height:36px;color:#d6c28c;font-size:11px;font-weight:600;text-decoration:none}
+.main-website-bar a:hover{color:#f3e2b2;text-decoration:underline}
+.main-website-bar a span{color:#a0aa97;font-size:10px;font-weight:400}
+.main-website-bar + .game-layout,.main-website-bar + .game-layout .left-sidebar{min-height:calc(100vh - 118px)}
+@media(max-width:1180px){.main-website-bar{padding:0 21px}}
+@media(max-width:700px){.main-website-bar{justify-content:flex-start;padding:0 17px}.main-website-bar a{min-height:44px}.main-website-bar + .game-layout{min-height:calc(100vh - 113px)}}
