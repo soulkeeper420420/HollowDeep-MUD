@@ -61,3 +61,9 @@ jobs:
           /tmp/hd-region-loot-test
           cc -m32 -std=c11 -Wall -Wextra -Werror -pedantic -Ideploy/world-expansion/foundation deploy/world-expansion/foundation/region_loot.c deploy/world-expansion/tests/test_region_loot.c -o /tmp/hd-region-loot-test32
           /tmp/hd-region-loot-test32
+      - name: Separate regional player receipt codec fixtures
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -Ideploy/world-expansion/foundation deploy/world-expansion/foundation/region_player_receipt.c deploy/world-expansion/foundation/region_receipt.c deploy/world-expansion/foundation/region_clock_store.c deploy/world-expansion/tests/test_region_player_receipt.c -o /tmp/hd-region-player-receipt-test
+          /tmp/hd-region-player-receipt-test "$(mktemp -d)"
+          cc -m32 -std=c11 -Wall -Wextra -Werror -pedantic -Ideploy/world-expansion/foundation deploy/world-expansion/foundation/region_player_receipt.c deploy/world-expansion/foundation/region_receipt.c deploy/world-expansion/foundation/region_clock_store.c deploy/world-expansion/tests/test_region_player_receipt.c -o /tmp/hd-region-player-receipt-test32
+          /tmp/hd-region-player-receipt-test32 "$(mktemp -d)"
