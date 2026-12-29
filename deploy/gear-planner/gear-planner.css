@@ -1,0 +1,24 @@
+.hdgear{max-width:1100px;margin:0 auto;padding:clamp(18px,4vw,44px)}
+.hdgear-head h1{font-size:clamp(1.8rem,4vw,3rem);margin:.6rem 0}
+.hdgear-head p,.hdgear-note,#gear-result>p{max-width:80ch;line-height:1.6}
+.hdgear-toolbar,.hdgear-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.8rem;margin:1.3rem 0}
+.hdgear-toolbar label{margin-inline-end:auto;display:grid;gap:.4rem}
+.hdgear-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.3rem}
+.hdgear-item{min-width:0;border:1px solid color-mix(in srgb,currentColor 30%,transparent);border-radius:.8rem;background:color-mix(in srgb,currentColor 4%,transparent);padding:1rem;margin:0}
+.hdgear-item legend{font-weight:700;padding:0 .5rem}
+.hdgear-item label{display:grid;gap:.35rem;font-size:.94em;min-width:0}
+.hdgear-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.85rem;margin-top:.9rem}
+.hdgear input,.hdgear select,.hdgear button{box-sizing:border-box;font:inherit;color:inherit;border:1px solid currentColor;background:transparent;padding:.65rem;border-radius:.45rem;min-height:44px;min-width:0}
+.hdgear input,.hdgear select{width:100%}
+.hdgear button{cursor:pointer;font-weight:600}
+.hdgear #gear-run{background:color-mix(in srgb,currentColor 12%,transparent);padding-inline:1.4rem}
+.hdgear [hidden]{display:none!important}
+.hdgear-table-wrap{overflow:auto;max-width:100%}
+.hdgear-table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+.hdgear-table th,.hdgear-table td{border-bottom:1px solid color-mix(in srgb,currentColor 25%,transparent);text-align:right;padding:.65rem .6rem}
+.hdgear-table th:first-child{text-align:left}
+.hdgear-table thead th{font-weight:700}
+.hdgear-note{border-top:1px solid color-mix(in srgb,currentColor 25%,transparent);padding-top:1rem;margin-top:1.5rem}
+.hdgear :focus-visible{outline:2px solid currentColor;outline-offset:3px}
+@media(max-width:700px){.hdgear-grid{grid-template-columns:1fr}.hdgear-table td,.hdgear-table th{padding:.6rem .3rem;font-size:.85em}}
+@media(max-width:360px){.hdgear-fields{grid-template-columns:1fr}}
