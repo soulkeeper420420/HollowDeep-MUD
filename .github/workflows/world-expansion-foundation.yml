@@ -29,3 +29,11 @@ jobs:
         run: |
           cc -std=c99 -Wall -Wextra -Werror -pedantic -fsanitize=undefined deploy/world-expansion/foundation/region_spawn.c deploy/world-expansion/tests/test_spawn.c -o /tmp/hd-region-spawn-test
           /tmp/hd-region-spawn-test
+      - name: Durable independent clock fixtures
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -pedantic -fsanitize=undefined deploy/world-expansion/foundation/region_clock_store.c deploy/world-expansion/tests/test_clock_store.c -o /tmp/hd-region-clock-test
+          /tmp/hd-region-clock-test
+      - name: Atomic population adapter fixtures
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -pedantic -fsanitize=undefined deploy/world-expansion/foundation/region_spawn.c deploy/world-expansion/foundation/region_clock_store.c deploy/world-expansion/foundation/region_population.c deploy/world-expansion/tests/test_population.c -o /tmp/hd-region-population-test
+          /tmp/hd-region-population-test
