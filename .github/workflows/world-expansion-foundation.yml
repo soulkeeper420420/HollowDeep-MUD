@@ -67,3 +67,9 @@ jobs:
           /tmp/hd-region-player-receipt-test "$(mktemp -d)"
           cc -m32 -std=c11 -Wall -Wextra -Werror -pedantic -Ideploy/world-expansion/foundation deploy/world-expansion/foundation/region_player_receipt.c deploy/world-expansion/foundation/region_receipt.c deploy/world-expansion/foundation/region_clock_store.c deploy/world-expansion/tests/test_region_player_receipt.c -o /tmp/hd-region-player-receipt-test32
           /tmp/hd-region-player-receipt-test32 "$(mktemp -d)"
+      - name: Composed treasure and regional receipt restart fixtures
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -Ideploy/world-expansion/foundation deploy/world-expansion/foundation/region_receipt.c deploy/world-expansion/foundation/region_player_receipt.c deploy/world-expansion/foundation/region_clock_store.c deploy/world-expansion/foundation/region_loot.c deploy/world-expansion/tests/test_region_recovery_composed.c -o /tmp/hd-region-composed-test
+          /tmp/hd-region-composed-test "$(mktemp -d)"
+          cc -m32 -std=c11 -Wall -Wextra -Werror -pedantic -Ideploy/world-expansion/foundation deploy/world-expansion/foundation/region_receipt.c deploy/world-expansion/foundation/region_player_receipt.c deploy/world-expansion/foundation/region_clock_store.c deploy/world-expansion/foundation/region_loot.c deploy/world-expansion/tests/test_region_recovery_composed.c -o /tmp/hd-region-composed-test32
+          /tmp/hd-region-composed-test32 "$(mktemp -d)"

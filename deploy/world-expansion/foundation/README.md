@@ -50,3 +50,26 @@ NPC service records are additional to the 464 combat templates. Each region has 
 ### Separate player receipt tail (source-only codec)
 
 `region_player_receipt.[ch]` provides a bounded 128-rule book and a new, explicitly versioned envelope containing the complete previous trailer as opaque bytes. Zero regional entries produce the original bytes unchanged. Each player has at most one retained exact-generation entry per rule; replacement requires exact old manifest membership and a later pending generation, under the exclusive guarded-claim/native owner contract. No silent eviction, repeat payout, or reuse of treasure/progression slots. The new book is only staged in memory here. A native host must verify a stable player identity, compute actual canonical snapshot digests, integrate the codec inside the same authoritative full-save replacement, reconcile uncertain saves before releasing actor fences, and enforce existing native save byte limits. The original legacy decoder must validate the opaque trailer; reader-only rollback and rejection by older native readers must be proven before enabling production delivery. The test vectors are synthetic and not proof of native format compatibility.
+
+### Composed receipt interruption fixture
+
+`tests/test_region_recovery_composed.c` composes the actual public HDTR4
+treasure and HDRP1 regional codecs inside **synthetic** actor snapshots.
+Two actors receive exact XP/gold and one actor receives the selected
+signature (or explicit no-drop). Six disposable process-exit replays
+interrupt after the immutable plan, after the first actor save, or after
+both saves but before confirmation, for both hit and miss. Reopen and
+recover twice, verify the existing treasure receipt and exact actor
+receipts, no duplicate credits or items, and the original due time.
+The test's absence and item-custody authorities are intentionally fixtures,
+not real native corpse or player-store hooks. It does not simulate physical
+power loss. A native adapter must also reconcile actual corpse pickup,
+inventory, durable item identity and native creature absence.
+
+The independently bounded 256-entry HDTR4 and 128-entry HDRP1 maximum
+requires 44,579 bytes for the combined envelopes alone, excluding the
+native prefix and original HDTR1/2/3 trailer. The composed test proves
+byte-exact nested receipt decoding, one-byte-short capacity refusal,
+and HDTR4-only decoder rejection, not production reader capacity. Audit
+all native raw/compressed reader/writer limits, all ordinary and special
+save paths and reader-compatible rollback before enabling new receipts.
