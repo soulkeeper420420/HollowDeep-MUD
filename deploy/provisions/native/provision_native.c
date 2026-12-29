@@ -62,6 +62,12 @@ static int hpv_eligible(creature *p) {
     return hpv_authenticated(p)&&p->hpcur>0&&p->level>0&&p->class<CARETAKER&&
       !hd_remort_pending_reload(p)&&!hd_home_pending_reload(p)&&hd_staff_hunt_eligible(p);
 }
+#ifdef HD_PROFESSIONS
+int hd_profession_session_owns(creature *p) {
+    struct hpv_session *s=hpv_session(p);
+    return s&&!s->blocked&&p->hpcur>0&&p->level>0&&p->class<CARETAKER&&!F_ISSET(p,PALIAS);
+}
+#endif
 static int hpv_read(creature *p,char raw[65],hd_provision_state *s) {
     int r=hd_store_read_provision(p->name,raw);
     return r==1&&!hd_provision_decode(raw,s)?-1:r;
@@ -187,6 +193,7 @@ static int hpv_commit_ex(creature *p,const char *old,const hd_provision_state *n
 #ifdef HD_PROFESSIONS
     char old_profession[65]="",next_profession[65]="",seen_profession[65]="";
     unsigned action=0;int profession_read=0;
+    struct hd_profession_context *profession_context=NULL;
 #endif
     struct hpv_fence fence;const hd_provision_item *sku=NULL,*in1=NULL,*in2=NULL;
     if(hpv_paused()||!hd_provision_encode(next,proposed))return -1;
@@ -248,7 +255,7 @@ static int hpv_commit_ex(creature *p,const char *old,const hd_provision_state *n
          * Purchase, eat/drink, initialization, tick and damage never award XP. */
         action=consume2?HD_PROFESSION_COOK:!strcmp(sku->key,"rawfish")?HD_PROFESSION_FISH:HD_PROFESSION_FORAGE;
         if(action==HD_PROFESSION_FORAGE&&strcmp(sku->key,"berries")&&strcmp(sku->key,"herbs")&&strcmp(sku->key,"mushrooms"))goto done;
-        profession_read=hd_store_read_profession(p->name,old_profession);
+        profession_read=hd_store_prepare_profession(p->name,old,&profession_context,old_profession);
         if(profession_read<0||profession_read>1||(!profession_read&&old_profession[0])||
            (profession_read==1&&!old_profession[0])||
            !hd_profession_next(old,proposed,old_profession,action,next_profession)){
@@ -267,7 +274,7 @@ static int hpv_commit_ex(creature *p,const char *old,const hd_provision_state *n
         hpv_process_fenced=1;result=-1;goto done;
     }
 #ifdef HD_PROFESSIONS
-    if(action)r=hd_store_save_profession(p->name,&snapshot,old,proposed,old_profession,next_profession,action);
+    if(action)r=hd_store_save_profession_checked(p->name,p,&snapshot,old,proposed,old_profession,next_profession,action,profession_context);
     else
 #endif
     r=hd_store_save_provision(p->name,&snapshot,old,proposed);
@@ -311,6 +318,9 @@ static int hpv_commit_ex(creature *p,const char *old,const hd_provision_state *n
         fprintf(stderr,"[provisions] checkpoint transition uncertain; persistent intent retained\n");
     }
 done:
+#ifdef HD_PROFESSIONS
+    hd_store_dispose_profession(profession_context);
+#endif
     free(item);free(grant);return result;
 }
 static int hpv_commit(creature *p,const char *old,const hd_provision_state *next,
