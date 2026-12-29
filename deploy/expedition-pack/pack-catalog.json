@@ -1,0 +1,154 @@
+[
+  {
+    "key": "bread",
+    "name": "oat bread",
+    "kind": "food",
+    "seconds": 360,
+    "gold": 5,
+    "weight": 1
+  },
+  {
+    "key": "cheese",
+    "name": "trail cheese",
+    "kind": "food",
+    "seconds": 1080,
+    "gold": 12,
+    "weight": 1
+  },
+  {
+    "key": "fish",
+    "name": "smoked riverfish",
+    "kind": "food",
+    "seconds": 1440,
+    "gold": 20,
+    "weight": 2
+  },
+  {
+    "key": "stew",
+    "name": "hearth stew",
+    "kind": "food",
+    "seconds": 1800,
+    "gold": 28,
+    "weight": 2
+  },
+  {
+    "key": "water",
+    "name": "springwater flask",
+    "kind": "drink",
+    "seconds": 540,
+    "gold": 3,
+    "weight": 1
+  },
+  {
+    "key": "cordial",
+    "name": "berry cordial",
+    "kind": "drink",
+    "seconds": 810,
+    "gold": 9,
+    "weight": 1
+  },
+  {
+    "key": "tea",
+    "name": "mint infusion",
+    "kind": "drink",
+    "seconds": 1350,
+    "gold": 15,
+    "weight": 2
+  },
+  {
+    "key": "waterjug",
+    "name": "springwater jug",
+    "kind": "drink",
+    "seconds": 1890,
+    "gold": 21,
+    "weight": 2
+  },
+  {
+    "key": "rod",
+    "name": "shoreline fishing rod",
+    "kind": "material",
+    "seconds": 0,
+    "gold": 25,
+    "weight": 2
+  },
+  {
+    "key": "rawfish",
+    "name": "fresh coastal fish",
+    "kind": "material",
+    "seconds": 0,
+    "gold": 0,
+    "weight": 1
+  },
+  {
+    "key": "berries",
+    "name": "dune berries",
+    "kind": "food",
+    "seconds": 360,
+    "gold": 0,
+    "weight": 1
+  },
+  {
+    "key": "herbs",
+    "name": "saltleaf herbs",
+    "kind": "material",
+    "seconds": 0,
+    "gold": 0,
+    "weight": 1
+  },
+  {
+    "key": "mushrooms",
+    "name": "driftcap mushrooms",
+    "kind": "material",
+    "seconds": 0,
+    "gold": 0,
+    "weight": 1
+  },
+  {
+    "key": "roastfish",
+    "name": "saltleaf roasted fish",
+    "kind": "food",
+    "seconds": 1440,
+    "gold": 0,
+    "weight": 1
+  },
+  {
+    "key": "wildstew",
+    "name": "driftcap wilderness stew",
+    "kind": "food",
+    "seconds": 1800,
+    "gold": 0,
+    "weight": 1
+  },
+  {
+    "key": "wildbrew",
+    "name": "dune berry infusion",
+    "kind": "drink",
+    "seconds": 810,
+    "gold": 0,
+    "weight": 1
+  },
+  {
+    "key": "compote",
+    "name": "dune berry compote",
+    "kind": "food",
+    "seconds": 720,
+    "gold": 0,
+    "weight": 1
+  },
+  {
+    "key": "jerky",
+    "name": "beef jerky",
+    "kind": "food",
+    "seconds": 360,
+    "gold": 6,
+    "weight": 1
+  },
+  {
+    "key": "sandwich",
+    "name": "turkey sandwich",
+    "kind": "food",
+    "seconds": 1080,
+    "gold": 14,
+    "weight": 1
+  }
+]
