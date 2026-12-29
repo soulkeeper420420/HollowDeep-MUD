@@ -31,6 +31,7 @@ hd_header('Adventurer’s Field Guide','field-guide');
     <a href="explorer.php">Explorer’s Workbench</a>
     <a href="gear-planner.php">Equipment Planner</a>
     <a href="pack-planner.php">Expedition Pack Planner</a>
+    <a href="spell-planner.php">Spellcraft Planner</a>
   </nav>
   <p class="hdf-count" role="status"><?php if($q===null): ?>Enter up to 64 letters, numbers or spaces to search.<?php elseif(count($matches)===0): ?>No close topics found. Try a different term or clear filters.<?php else: ?><?=count($matches)?> <?=count($matches)===1?'topic':'topics'?><?=($q!=='')?' matching “'.hd_field_e($q).'”':''?><?php endif; ?></p>
   <div class="hdf-grid">
