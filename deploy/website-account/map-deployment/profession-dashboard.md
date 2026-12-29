@@ -23,8 +23,11 @@ and ingredient/grant transaction; the helper alone cannot distinguish ordinary
 pack/purchase from a real cooking action, or fish from forage.
 
 The optional HD_PROFESSIONS native hook calls the private store's new
-hd_store_save_profession contract **only** for real accepted gather/cook paths
-after all existing checks. Its persistent intent includes both profession
+hd_store_save_profession_checked contract **only** for real accepted gather/cook paths
+after all existing checks. The store first prepares an opaque immutable preimage
+with the same old provision and profession receipts; the hook releases it on
+every outcome. The checked writer receives the authenticated pre-action
+creature and staged native delta. Its persistent intent includes both profession
 receipts and the action classification, with the exact pre/post provision and
 inventory context already stored. The existing outcome policy adopts known
 committed native inventory, verifies both receipts and only reports success
