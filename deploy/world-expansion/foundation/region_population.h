@@ -35,11 +35,24 @@ enum hd_population_result hd_population_tick(
     const hd_population_binding *b,hd_population_state *s,
     const hd_population_host *host,int dirfd,int enabled,uint64_t now,
     uint32_t pack_roll,uint32_t rare_roll,uint32_t interval_roll);
-/* Permanent/apex death gate; the host owns authoritative native identity and
+/* Legacy timer-only permanent/apex death gate; NEW reward-bearing regional
+ * events must use prepare/confirm below. The host owns authoritative native identity and
  * the rest of the canonical death/reward transaction. This function commits
  * only the timer and returns 1 exactly once for a given generation.
  * It does not itself issue rewards and cannot recover a crash after commit. */
 int hd_population_death_gate(const hd_population_binding *b,
     hd_population_state *s,int dirfd,uint64_t generation,uint64_t now,
     uint32_t interval_roll,int native_death_verified);
+/* Prepare only on an authoritative new lethal event. On success, return
+ * the exact persisted due value. Call the existing native reward authority
+ * at most once; if the engine crashes or delivery is uncertain, PENDING
+ * prevents a new spawn and retry/reroll is forbidden. */
+int hd_population_death_prepare(const hd_population_binding *,hd_population_state *,
+    int dirfd,uint64_t generation,uint64_t now,uint32_t interval_roll,
+    int native_death_verified,uint64_t *due);
+/* Receipt and absence must be established by native canonical recovery, not
+ * a browser or guessed player data. No reward or save write in this function. */
+int hd_population_death_confirm(const hd_population_binding *,hd_population_state *,
+    int dirfd,uint64_t generation,uint64_t due,int exact_receipt_verified,
+    int native_absence_verified);
 #endif

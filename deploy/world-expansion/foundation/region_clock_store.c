@@ -66,8 +66,9 @@ static int read_table(int dir,table *t) {
         }
         if(j!=4||s||!value[0]||value[0]>UINT32_MAX||
            (i&&value[0]<=t->e[i-1].rule_id)||
-           (value[2]!=HD_CLOCK_WAIT&&value[2]!=HD_CLOCK_ACTIVE)||
-           (value[2]==HD_CLOCK_ACTIVE&&(!value[1]||value[3])))goto end;
+           (value[2]!=HD_CLOCK_WAIT&&value[2]!=HD_CLOCK_ACTIVE&&value[2]!=HD_CLOCK_DEATH_PENDING)||
+           (value[2]==HD_CLOCK_ACTIVE&&(!value[1]||value[3]))||
+           (value[2]==HD_CLOCK_DEATH_PENDING&&(!value[1]||value[3]<90)))goto end;
         t->e[i]=(hd_clock_entry){(uint32_t)value[0],value[1],value[3],(unsigned)value[2]};
     }
     if(fgetc(f)!=EOF||ferror(f))goto end;
@@ -158,4 +159,29 @@ int hd_clock_cancel_absent(int dir,uint32_t id,uint64_t gen,uint64_t now,uint32_
 }
 int hd_clock_death(int dir,uint32_t id,uint64_t gen,uint64_t now,uint32_t interval){
     return finish(dir,id,gen,now,interval,1);
+}
+
+int hd_clock_death_prepare(int dir,uint32_t id,uint64_t gen,uint64_t now,uint32_t interval) {
+    table t;hd_clock_entry *e;int lk,st;
+    if(!id||!gen||interval<90||interval>30u*86400u||now>UINT64_MAX-interval)return HD_CLOCK_BLOCKED;
+    lk=lockdir(dir);if(lk<0)return HD_CLOCK_IO;
+    st=read_table(dir,&t);
+    if(st==HD_CLOCK_OK){
+        e=find(&t,id);
+        if(!e||e->state!=HD_CLOCK_ACTIVE||e->generation!=gen)st=HD_CLOCK_BLOCKED;
+        else {e->state=HD_CLOCK_DEATH_PENDING;e->due=now+interval;st=commit(dir,&t);}
+    }
+    close(lk);return st;
+}
+int hd_clock_death_confirm(int dir,uint32_t id,uint64_t gen,uint64_t due) {
+    table t;hd_clock_entry *e;int lk,st;
+    if(!id||!gen||!due)return HD_CLOCK_BLOCKED;
+    lk=lockdir(dir);if(lk<0)return HD_CLOCK_IO;
+    st=read_table(dir,&t);
+    if(st==HD_CLOCK_OK){
+        e=find(&t,id);
+        if(!e||e->state!=HD_CLOCK_DEATH_PENDING||e->generation!=gen||e->due!=due)st=HD_CLOCK_BLOCKED;
+        else {e->state=HD_CLOCK_WAIT;st=commit(dir,&t);}
+    }
+    close(lk);return st;
 }

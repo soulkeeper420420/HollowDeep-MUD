@@ -37,7 +37,7 @@ enum hd_population_result hd_population_tick(
         st=hd_clock_read(dirfd,b->policy.rule_id,&e);
         if(st!=HD_CLOCK_OK)return freeze(s);
         /* ACTIVE remains blocked after a restart: no blind resurrection. */
-        if(e.state==HD_CLOCK_ACTIVE)return HD_POP_IDLE;
+        if(e.state==HD_CLOCK_ACTIVE||e.state==HD_CLOCK_DEATH_PENDING)return HD_POP_IDLE;
         if(p.rule_live)return freeze(s); /* unowned persistent entity */
         next.not_before=e.due;
     }
@@ -84,6 +84,33 @@ int hd_population_death_gate(const hd_population_binding *b,
     st=hd_clock_death(dirfd,b->policy.rule_id,generation,now,interval);
     if(st==HD_CLOCK_OK)return 1;
     /* Duplicate/stale generation is denied; IO/corruption requires recovery. */
+    if(st!=HD_CLOCK_BLOCKED)freeze(s);
+    return 0;
+}
+
+int hd_population_death_prepare(const hd_population_binding *b,hd_population_state *s,
+    int dirfd,uint64_t generation,uint64_t now,uint32_t interval_roll,
+    int native_death_verified,uint64_t *due) {
+    hd_spawn_clock next;uint32_t interval;int st;
+    if(!s||s->frozen||!due||native_death_verified!=1||!hd_population_binding_valid(b)||
+       !persistent(b)||!generation||s->clock.rule_id!=b->policy.rule_id)return 0;
+    next=(hd_spawn_clock){b->policy.rule_id,0};
+    if(!hd_spawn_advance(&b->policy,&next,now,interval_roll)){freeze(s);return 0;}
+    interval=(uint32_t)(next.not_before-now);
+    st=hd_clock_death_prepare(dirfd,b->policy.rule_id,generation,now,interval);
+    if(st==HD_CLOCK_OK){*due=next.not_before;return 1;}
+    if(st!=HD_CLOCK_BLOCKED)freeze(s);
+    return 0;
+}
+int hd_population_death_confirm(const hd_population_binding *b,hd_population_state *s,
+    int dirfd,uint64_t generation,uint64_t due,int exact_receipt_verified,
+    int native_absence_verified) {
+    int st;
+    if(!s||s->frozen||exact_receipt_verified!=1||native_absence_verified!=1||
+       !hd_population_binding_valid(b)||!persistent(b)||!generation||!due||
+       s->clock.rule_id!=b->policy.rule_id)return 0;
+    st=hd_clock_death_confirm(dirfd,b->policy.rule_id,generation,due);
+    if(st==HD_CLOCK_OK)return 1;
     if(st!=HD_CLOCK_BLOCKED)freeze(s);
     return 0;
 }
