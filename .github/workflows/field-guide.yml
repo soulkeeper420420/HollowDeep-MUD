@@ -1,0 +1,22 @@
+name: Adventurer Field Guide
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  guide:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate native matching, source anchors and public PHP search
+        run: sh deploy/help-guide/test.sh
+      - run: python -m pip install playwright==1.62.0
+      - run: python -m playwright install --with-deps chromium
+      - name: Replay real PHP site at desktop and mobile sizes
+        run: python deploy/help-guide/test_website_browser.py

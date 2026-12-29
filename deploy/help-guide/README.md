@@ -1,0 +1,12 @@
+# Adventurer's Field Guide
+Original HollowDeep player-help milestone: eight practical guide topics in native help and on the public site. AtlasMUD's public description of typo-tolerant help is broad inspiration only; the code and guide text are original and tied to HollowDeep's registered player commands.
+
+- `help guide` lists the topics; `help guide survival` opens one.
+- `help suggest <word>` ranks up to six possible documented public commands, spell names and field-guide topics. The normal help handler adds suggestions when an exact/prefix lookup is ambiguous or fails. Exact lookup, role gates and commands remain unchanged.
+- A finite public-command allowlist is intersected with the actual registered command table and readable installed help files. Staff-only command numbers, staff names and native starred commands are excluded from suggestions. No command is automatically executed or help opened based on a misspelling.
+- `field-guide.php` offers public server-side typo search, category filter and responsive topic cards. It reads only the original checked-in JSON, never private character files, staff logs, or account state. No room spoilers or hidden content. Navigation links use the existing shared website appearance header.
+
+## Tests and commissioning
+Run `sh deploy/help-guide/test.sh` for C ranking, bounded inputs, privacy, duplicates, original source staging, exact website anchor and PHP checks; run `python deploy/help-guide/test_website_browser.py` after installing PHP and Chromium Playwright. CI uses a synthetic public shared layout. Actual private native and site integration must be commissioned separately against the exact sealed live predecessor.
+
+Use `stage_native.py --source <pinned help source> --sha <reviewed SHA256> --out <new file>` and `stage_site.py --source <pinned shared header> --sha <reviewed SHA256> --out <new file>`. These are staging-only operations, refuse drift and existing targets, and keep original source untouched. Install field-guide.php and field-guide-search.php in the shared public site, topics.json as field-guide-topics.json and field-guide.css under assets. Validate exact native build, isolated synthetic login and help transcripts, PHP against exact staged layout, rollback and empty-realm admission fencing before deployment. Preserve all account/player records, progression, artifact retention and reward tables. Source merge alone does not activate the feature.
