@@ -49,7 +49,7 @@ def check_native(path, old, second, new=None):
             a=[read(r,"Explorer",old) for r in READERS]
             assert a[0]["links"][0]["direction"]=="east"
             assert a[1]["stats"]["experience"]==123456
-            assert a[2]["title"]=="Rats in the Ruins"
+            assert a[2]["title"]=="Rats in the Ruins" and a[2]["standing"]==[10,0,20] and a[2]["redeemed"]==33
             assert a[3]["food"]==1800
             assert a[4]["cooking"]==225
         else:
@@ -61,7 +61,7 @@ def check_native(path, old, second, new=None):
             assert all(read(r,"Explorer",new) is None for r in READERS[1:])
         b=[read(r,"Ranger",second) for r in READERS]
         assert b[0]["rooms"][0]["name"]=="Private ranger room"
-        assert b[1]["stats"]["level"]==3 and b[2]["completed"]==0
+        assert b[1]["stats"]["level"]==3 and b[2]["completed"]==0 and b[2]["standing"]==[0,0,0] and b[2]["redeemed"]==0
         assert b[3]["food"]==3600 and b[4]["state"]==2
     finally:os.close(fd)
 
@@ -143,11 +143,11 @@ def website(directory,sock,old,second,new,faults=False):
             if faults:
                 labels+=("No bounty summary recorded yet","Survival progress is temporarily unavailable")
                 assert "Rats in the Ruins" not in body and "5.00/10 (normal)" not in body
-            else:labels+=("Rats in the Ruins","5.00/10 (normal)")
+            else:labels+=("Rats in the Ruins","5.00/10 (normal)","Brownhaven Ward","Trusted","Honored","Redeemed")
             for label in labels:assert label in body,label
         status,body=profile(1)
         assert status==200 and "ranger staff" in body and "10.00/10 (normal)" in body
-        assert all(label not in body for label in ("123,456","test blade","Rats in the Ruins","Level 10 (mastery)"))
+        assert all(label not in body for label in ("123,456","test blade","Rats in the Ruins","Level 10 (mastery)","Trusted","Honored","Redeemed"))
     finally:state["server"].shutdown();thread.join(5)
     print("DASHBOARD_HTTP_OK", "retired" if new else ("faults" if faults else "current"),flush=True)
 

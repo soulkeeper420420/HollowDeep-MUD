@@ -16,6 +16,8 @@ import test_character_profile as profile_fixture
 BOUNTY = dict(recorded=1798488000, completed=5, reputation=30, active_id=1, progress=6,
               required=6, rank="Hunter", title="Rats in the Ruins")
 RAW = b"HDBOUNTY1 1798488000 5 30 1 6 6 48756e746572 5261747320696e20746865205275696e73\n"
+BOUNTY_V2 = dict(BOUNTY, standing=[10,0,20], redeemed=33)
+RAW_V2 = RAW[:-1].replace(b"HDBOUNTY1",b"HDBOUNTY2") + b" 10 0 20 33\n"
 
 class BountySnapshot(unittest.TestCase):
     def setUp(self):
@@ -46,6 +48,29 @@ class BountySnapshot(unittest.TestCase):
                 validate_bounty(dict(BOUNTY, **{extra: "forbidden"}))
         with self.assertRaises(SnapshotError):
             validate_bounty(dict(BOUNTY, completed=True))
+    def test_faction_snapshot(self):
+        from bounty_snapshot import faction_rank
+        self.assertEqual(decode_bounty(RAW_V2), BOUNTY_V2)
+        private(self.path, RAW_V2)
+        self.assertEqual(bounty_snapshot(self.fd,"Explorer",A,os.geteuid()),BOUNTY_V2)
+        for points, rank, next_rank in ((0,"Visitor",1),(1,"Recognized",10),(9,"Recognized",10),
+            (10,"Trusted",20),(19,"Trusted",20),(20,"Honored",50),(49,"Honored",50),
+            (50,"Venerated",100),(99,"Venerated",100),(100,"Paragon",None),(0xffffffff,"Paragon",None)):
+            self.assertEqual(faction_rank(points),(rank,next_rank))
+        for bad in (RAW_V2.replace(b"10 0 20 33",b"10 1 20 33"),
+                    RAW_V2.replace(b"10 0 20 33",b"10 0 20 35"),
+                    RAW_V2.replace(b"10 0 20 33",b"10 0 20 64"),
+                    RAW_V2.replace(b"10 0 20 33",b"10 0 20"),
+                    RAW_V2.replace(b"10 0 20 33",b"10 0 20 -1"),
+                    RAW_V2.replace(b"10 0 20 33",b"4294967296 0 0 0"),
+                    RAW_V2.replace(b"HDBOUNTY2",b"HDBOUNTY1")):
+            with self.assertRaises(SnapshotError):decode_bounty(bad)
+        for bad in (dict(BOUNTY_V2,standing=[True,0,20]),dict(BOUNTY_V2,standing=[10,0]),
+                    dict(BOUNTY_V2,redeemed=True),dict(BOUNTY_V2,standing={"Brownhaven":10}),
+                    dict(BOUNTY,standing=[10,0,20])):
+            with self.assertRaises(SnapshotError):validate_bounty(bad)
+        self.assertNotIn("standing",decode_bounty(RAW))
+
     def test_generation_and_unsafe_files(self):
         self.path.chmod(0o644)
         with self.assertRaises(SnapshotError):
@@ -101,7 +126,7 @@ class BountySnapshot(unittest.TestCase):
         root=Path(__file__).resolve().parents[2]
         sys.path.insert(0,str(root/"deploy/account-map"))
         try:
-            from stage_bounty_projection import stage, PINS, HOOK
+            from stage_bounty_projection import stage, PINS, transform
         finally:
             sys.path.pop(0)
         with tempfile.TemporaryDirectory() as d:
@@ -110,7 +135,7 @@ class BountySnapshot(unittest.TestCase):
                 (source/name).write_bytes((root/"engine/extensions"/name).read_bytes())
             self.assertEqual(len(stage(source,output)),4)
             core=(source/"hollowdeep_bounty.c").read_bytes()
-            self.assertEqual((output/"hollowdeep_bounty.c").read_bytes(),core+HOOK)
+            self.assertEqual((output/"hollowdeep_bounty.c").read_bytes(),transform(core))
             (source/"hollowdeep_bounty.c").write_bytes(core+b"/* different */")
             with self.assertRaises(ValueError):stage(source,base/"refused")
             self.assertFalse((base/"refused").exists())
@@ -125,7 +150,7 @@ class BountySnapshot(unittest.TestCase):
                             str(source/"account_map.c"),"-o",str(binary)],check=True)
             key=subprocess.check_output([str(binary),str(maps)],text=True).strip()
             fd=open_map_dir(maps,os.geteuid())
-            try:self.assertEqual(bounty_snapshot(fd,"Explorer",key,os.geteuid()),BOUNTY)
+            try:self.assertEqual(bounty_snapshot(fd,"Explorer",key,os.geteuid()),BOUNTY_V2)
             finally:os.close(fd)
 
 class BountyHTTP(unittest.TestCase):
@@ -157,6 +182,22 @@ class BountyHTTP(unittest.TestCase):
         status,body,_=self.call("profile",1)
         self.assertEqual(status,200)
         self.assertNotIn("native contract",body)
+    def test_faction_dashboard_linked_only(self):
+        self.state["server"].bounty_fetcher=lambda *_:{"status":"ok","bounty":BOUNTY_V2}
+        self.assertEqual(self.call("profile",None)[0],403)
+        self.assertEqual(self.call("profile",2)[0],403)
+        status,body,_=self.call("profile")
+        self.assertEqual(status,200)
+        for label in ("Brownhaven Ward","Oceancrest Tidewatch","Kista Trailwardens",
+                      "Trusted","Visitor","Honored","Redeemed","Eligible at last sync",
+                      "20 more standing","Weekly elite hunts grant global reputation only"):
+            self.assertIn(label,body)
+        self.assertNotIn(A,body)
+        self.state["server"].bounty_fetcher=lambda *_:{"status":"ok","bounty":BOUNTY}
+        status,body,_=self.call("profile")
+        self.assertEqual(status,200)
+        self.assertIn("Regional standing has not been recorded",body)
+        self.assertNotIn("Brownhaven Ward",body)
     def test_missing_bad_disabled_and_retired(self):
         for data,needle in (({"status":"not-recorded"},"No bounty summary recorded"),
                             ({"status":"unavailable"},"Bounty progress is temporarily unavailable"),
