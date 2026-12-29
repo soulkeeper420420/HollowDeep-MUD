@@ -33,7 +33,8 @@ def run(site):
                 page.get_by_label("Find a topic").fill("fihsing")
                 page.get_by_role("button",name="Search",exact=True).click()
                 assert page.get_by_role("heading",name="Gathering and cooking").is_visible()
-                assert page.locator(".hdf-card").count()==1
+                assert page.locator(".hdf-card").first.get_attribute("id")=="topic-crafts"
+                assert page.locator(".hdf-card").count()==2
                 page.get_by_role("link",name="Clear",exact=True).click()
                 page.get_by_label("Category").select_option("Exploration")
                 page.get_by_role("button",name="Search",exact=True).click()
