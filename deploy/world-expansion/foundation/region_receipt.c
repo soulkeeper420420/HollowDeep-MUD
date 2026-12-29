@@ -77,8 +77,8 @@ static int read_plan(int dir,const char *file,hd_death_plan *p){
 }
 static int writeall(int f,const unsigned char *p,size_t n){ssize_t z;while(n){z=write(f,p,n);if(z<0){if(errno==EINTR)continue;return 0;}if(!z)return 0;p+=z;n-=(size_t)z;}return 1;}
 /* All callers hold lock. The name was proven absent; never replace a manifest. */
-static int commit(int dir,const char *file,const hd_death_plan *p){
-    unsigned char raw[MAX_WIRE];size_t n=encode(p,raw);char tmp[96];int f=-1,i,ok;
+static int commit_bytes(int dir,const char *file,const unsigned char *raw,size_t n){
+    char tmp[96];int f=-1,i,ok;
     for(i=0;i<64;i++){snprintf(tmp,sizeof tmp,".hd-death.%ld.%d.tmp",(long)getpid(),i);
         f=openat(dir,tmp,O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC|O_NOFOLLOW,0600);if(f>=0||errno!=EEXIST)break;}
     if(f<0)return HD_DEATH_IO;
@@ -90,6 +90,57 @@ static int commit(int dir,const char *file,const hd_death_plan *p){
     if(unlinkat(dir,tmp,0)||fsync(dir))return HD_DEATH_UNCERTAIN;
     return HD_DEATH_OK;
 }
+static int commit(int dir,const char *file,const hd_death_plan *p){
+    unsigned char raw[MAX_WIRE];size_t n=encode(p,raw);return commit_bytes(dir,file,raw,n);
+}
+#define NOATTACH_WIRE 76u
+static int noattach_name(char *dest,size_t n,uint32_t id,uint64_t gen){
+    int r=snprintf(dest,n,"hd-noattach-%" PRIu32 "-%" PRIu64 ".v1",id,gen);
+    return id&&gen&&r>0&&(size_t)r<n;
+}
+static int noattach_valid(const hd_noattach_certificate *c){
+    return c&&c->rule_id&&c->template_id&&c->room_id&&c->generation&&c->observed_at&&
+        c->retry_seconds>=13&&c->retry_seconds<=300&&c->observed_at<=UINT64_MAX-c->retry_seconds&&nonzero(c->evidence,32);
+}
+static uint64_t noattach_due(const hd_noattach_certificate *c){return c->observed_at+c->retry_seconds;}
+static void noattach_encode(unsigned char b[NOATTACH_WIRE],const hd_noattach_certificate *c){
+    memset(b,0,NOATTACH_WIRE);memcpy(b,"HDNA1",5);put32(b+8,c->rule_id);put32(b+12,c->template_id);put32(b+16,c->room_id);
+    put64(b+20,c->generation);put64(b+28,c->observed_at);put32(b+36,c->retry_seconds);memcpy(b+40,c->evidence,32);
+    put32(b+72,crc32(b,72));
+}
+static int noattach_read_locked(int dir,uint32_t id,uint64_t gen,hd_noattach_certificate *out){
+    char file[96];unsigned char raw[NOATTACH_WIRE+1],exact[NOATTACH_WIRE];size_t n;
+    hd_noattach_certificate c;int f,s;
+    if(!noattach_name(file,sizeof file,id,gen))return HD_DEATH_BLOCKED;
+    f=openat(dir,file,O_RDONLY|O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC);
+    if(f<0)return errno==ENOENT?HD_DEATH_NOT_READY:errno==ELOOP?HD_DEATH_CORRUPT:HD_DEATH_IO;
+    if(!private_file(f))s=HD_DEATH_CORRUPT;
+    else if(!readall(f,raw,sizeof raw,&n))s=HD_DEATH_IO;
+    else if(n!=NOATTACH_WIRE)s=HD_DEATH_CORRUPT;
+    else{
+        memset(&c,0,sizeof c);c.rule_id=get32(raw+8);c.template_id=get32(raw+12);c.room_id=get32(raw+16);
+        c.generation=get64(raw+20);c.observed_at=get64(raw+28);c.retry_seconds=get32(raw+36);memcpy(c.evidence,raw+40,32);
+        noattach_encode(exact,&c);
+        s=noattach_valid(&c)&&c.rule_id==id&&c.generation==gen&&!memcmp(raw,exact,NOATTACH_WIRE)?HD_DEATH_OK:HD_DEATH_CORRUPT;
+    }
+    if(close(f)&&s==HD_DEATH_OK)s=HD_DEATH_IO;
+    if(s==HD_DEATH_OK)*out=c;
+    return s;
+}
+static int noattach_must_be_absent(int dir,uint32_t id,uint64_t gen){
+    hd_noattach_certificate c;int s=noattach_read_locked(dir,id,gen,&c);
+    return s==HD_DEATH_NOT_READY?HD_DEATH_OK:s==HD_DEATH_OK?HD_DEATH_CONFLICT:s;
+}
+int hd_noattach_read(int dir,uint32_t id,uint64_t gen,hd_noattach_certificate *out){
+    int lk,s;char death[96];hd_death_plan p;hd_noattach_certificate c;
+    if(!out||!id||!gen||!name(death,sizeof death,id,gen))return HD_DEATH_BLOCKED;
+    lk=lockdir(dir);if(lk<0)return HD_DEATH_IO;
+    s=noattach_read_locked(dir,id,gen,&c);
+    if(s==HD_DEATH_OK){s=read_plan(dir,death,&p);s=s==HD_DEATH_NOT_READY?HD_DEATH_OK:s==HD_DEATH_OK?HD_DEATH_CONFLICT:s;}
+    if(s==HD_DEATH_OK&&fsync(dir))s=HD_DEATH_UNCERTAIN;
+    if(s==HD_DEATH_OK)*out=c;
+    close(lk);return s;
+}
 static int clock_status(int s){switch(s){case HD_CLOCK_OK:return HD_DEATH_OK;case HD_CLOCK_BLOCKED:return HD_DEATH_BLOCKED;case HD_CLOCK_CORRUPT:return HD_DEATH_CORRUPT;case HD_CLOCK_UNCERTAIN:return HD_DEATH_UNCERTAIN;default:return HD_DEATH_IO;}}
 static int exact_pending(int dir,const hd_death_plan *p){hd_clock_entry e;int s=hd_clock_read(dir,p->rule_id,&e);if(s!=HD_CLOCK_OK)return clock_status(s);return e.state==HD_CLOCK_DEATH_PENDING&&e.generation==p->generation&&e.due==p->due?HD_DEATH_OK:HD_DEATH_BLOCKED;}
 int hd_death_plan_prepare(int dir,const hd_death_plan *p){
@@ -97,6 +148,7 @@ int hd_death_plan_prepare(int dir,const hd_death_plan *p){
     if(!hd_death_plan_valid(p)||!name(file,sizeof file,p->rule_id,p->generation))return HD_DEATH_BLOCKED;
     lk=lockdir(dir);if(lk<0)return HD_DEATH_IO;
     s=exact_pending(dir,p);
+    if(s==HD_DEATH_OK)s=noattach_must_be_absent(dir,p->rule_id,p->generation);
     if(s==HD_DEATH_OK){s=read_plan(dir,file,&old);
         if(s==HD_DEATH_NOT_READY)s=commit(dir,file,p);
         else if(s==HD_DEATH_OK){an=encode(p,a);bn=encode(&old,b);s=an==bn&&!memcmp(a,b,an)?HD_DEATH_EXISTS:HD_DEATH_CONFLICT;}}
@@ -104,7 +156,8 @@ int hd_death_plan_prepare(int dir,const hd_death_plan *p){
 }
 int hd_death_plan_read(int dir,uint32_t id,uint64_t gen,hd_death_plan *p){char file[96];hd_death_plan t;int lk,s;if(!id||!gen||!p||!name(file,sizeof file,id,gen))return HD_DEATH_BLOCKED;
     lk=lockdir(dir);if(lk<0)return HD_DEATH_IO;s=read_plan(dir,file,&t);
-    if(s==HD_DEATH_OK){if(t.rule_id!=id||t.generation!=gen)s=HD_DEATH_CORRUPT;else *p=t;}
+    if(s==HD_DEATH_OK){if(t.rule_id!=id||t.generation!=gen)s=HD_DEATH_CORRUPT;else s=noattach_must_be_absent(dir,id,gen);}
+    if(s==HD_DEATH_OK)*p=t;
     close(lk);return s;}
 static int proof(int s){switch(s){case HD_DEATH_PROOF_EXACT:return HD_DEATH_OK;case HD_DEATH_PROOF_ABSENT:return HD_DEATH_NOT_READY;case HD_DEATH_PROOF_CONFLICT:return HD_DEATH_CONFLICT;default:return HD_DEATH_UNCERTAIN;}}
 static int check_proofs(const hd_death_authority *a,const hd_death_plan *p){
@@ -122,6 +175,7 @@ int hd_death_plan_confirm(int dir,uint32_t id,uint64_t gen,const hd_death_author
     s=read_plan(dir,file,&p);
     if(s==HD_DEATH_OK&&(p.rule_id!=id||p.generation!=gen))s=HD_DEATH_CORRUPT;
     if(s==HD_DEATH_OK)s=exact_pending(dir,&p);
+    if(s==HD_DEATH_OK)s=noattach_must_be_absent(dir,id,gen);
     /* A visible manifest after a directory-fsync fault is not by itself durable.
      * Resync directory before trusting it; file contents were fsynced before link. */
     if(s==HD_DEATH_OK&&fsync(dir))s=HD_DEATH_UNCERTAIN;
@@ -130,21 +184,58 @@ int hd_death_plan_confirm(int dir,uint32_t id,uint64_t gen,const hd_death_author
     if(s==HD_DEATH_OK)s=clock_status(hd_clock_death_confirm(dir,id,gen,p.due));
     close(lk);return s;
 }
-int hd_death_guarded_claim(int dir,uint32_t id,uint64_t now,const hd_death_authority *a,hd_clock_entry *out){
-    char file[96];hd_death_plan p;hd_clock_entry e;int lk,s;
+int hd_noattach_cancel(int dir,const hd_noattach_certificate *c,const hd_noattach_authority *a){
+    char file[96],death[96];hd_noattach_certificate old;hd_death_plan p;hd_clock_entry e;
+    unsigned char raw[NOATTACH_WIRE],previous[NOATTACH_WIRE];int lk,s,existing=0;
+    if(!noattach_valid(c)||!a||!a->never_attached||!noattach_name(file,sizeof file,c->rule_id,c->generation)||
+       !name(death,sizeof death,c->rule_id,c->generation))return HD_DEATH_BLOCKED;
+    lk=lockdir(dir);if(lk<0)return HD_DEATH_IO;
+    s=clock_status(hd_clock_read(dir,c->rule_id,&e));
+    if(s==HD_DEATH_OK&&(e.generation!=c->generation||
+       (e.state!=HD_CLOCK_ACTIVE&&(e.state!=HD_CLOCK_WAIT||e.due!=noattach_due(c)))))s=HD_DEATH_BLOCKED;
+    if(s==HD_DEATH_OK){
+        s=read_plan(dir,death,&p);
+        s=s==HD_DEATH_NOT_READY?HD_DEATH_OK:s==HD_DEATH_OK?HD_DEATH_CONFLICT:s;
+    }
+    if(s==HD_DEATH_OK){
+        s=noattach_read_locked(dir,c->rule_id,c->generation,&old);
+        noattach_encode(raw,c);
+        if(s==HD_DEATH_OK){noattach_encode(previous,&old);existing=1;s=!memcmp(raw,previous,NOATTACH_WIRE)?HD_DEATH_OK:HD_DEATH_CONFLICT;}
+        else if(s==HD_DEATH_NOT_READY)s=e.state==HD_CLOCK_ACTIVE?HD_DEATH_OK:HD_DEATH_BLOCKED;
+    }
+    if(s==HD_DEATH_OK)s=proof(a->never_attached(a->ctx,c));
+    if(s==HD_DEATH_OK){if(existing){if(fsync(dir))s=HD_DEATH_UNCERTAIN;}
+        else s=commit_bytes(dir,file,raw,NOATTACH_WIRE);}
+    if(s==HD_DEATH_OK)s=e.state==HD_CLOCK_WAIT?HD_DEATH_EXISTS:
+        clock_status(hd_clock_cancel_absent(dir,c->rule_id,c->generation,c->observed_at,c->retry_seconds));
+    close(lk);return s;
+}
+int hd_death_guarded_claim_recoverable(int dir,uint32_t id,uint64_t now,const hd_death_authority *a,
+    const hd_noattach_authority *na,hd_clock_entry *out){
+    char file[96];hd_death_plan p;hd_noattach_certificate c;hd_clock_entry e;int lk,s,ns;
     if(!id||!out||!authority_valid(a))return HD_DEATH_BLOCKED;
     lk=lockdir(dir);if(lk<0)return HD_DEATH_IO;
     s=clock_status(hd_clock_read(dir,id,&e));
     if(s==HD_DEATH_OK&&(e.state!=HD_CLOCK_WAIT||now<e.due||e.generation==UINT64_MAX))s=HD_DEATH_BLOCKED;
-    /* Re-establish directory durability for a previously uncertain clock commit.
-     * Later WAIT cannot be confused with an initial or cancelled generation. */
     if(s==HD_DEATH_OK&&fsync(dir))s=HD_DEATH_UNCERTAIN;
     if(s==HD_DEATH_OK&&e.generation){
         if(!name(file,sizeof file,id,e.generation))s=HD_DEATH_BLOCKED;
-        else s=read_plan(dir,file,&p);
-        if(s==HD_DEATH_OK&&(p.rule_id!=id||p.generation!=e.generation||p.due!=e.due))s=HD_DEATH_CONFLICT;
-        if(s==HD_DEATH_OK)s=check_proofs(a,&p);
+        else{
+            s=read_plan(dir,file,&p);ns=noattach_read_locked(dir,id,e.generation,&c);
+            if(s==HD_DEATH_OK){
+                if(p.rule_id!=id||p.generation!=e.generation||p.due!=e.due||ns==HD_DEATH_OK)s=HD_DEATH_CONFLICT;
+                else if(ns!=HD_DEATH_NOT_READY)s=ns;
+                else s=check_proofs(a,&p);
+            }else if(s==HD_DEATH_NOT_READY&&ns==HD_DEATH_OK){
+                if(noattach_due(&c)!=e.due)s=HD_DEATH_CONFLICT;
+                else if(!na||!na->never_attached)s=HD_DEATH_NOT_READY;
+                else s=proof(na->never_attached(na->ctx,&c));
+            }else if(s==HD_DEATH_NOT_READY&&ns!=HD_DEATH_NOT_READY)s=ns;
+        }
     }
     if(s==HD_DEATH_OK)s=clock_status(hd_clock_claim(dir,id,now,out));
     close(lk);return s;
+}
+int hd_death_guarded_claim(int dir,uint32_t id,uint64_t now,const hd_death_authority *a,hd_clock_entry *out){
+    return hd_death_guarded_claim_recoverable(dir,id,now,a,NULL,out);
 }

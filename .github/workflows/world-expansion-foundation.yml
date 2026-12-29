@@ -85,3 +85,15 @@ jobs:
           timeout 30 /tmp/hd-region-custody-test "$(mktemp -d)"
           cc -m32 -std=c11 -Wall -Wextra -Werror -pedantic -Ideploy/world-expansion/foundation deploy/world-expansion/foundation/region_custody.c deploy/world-expansion/foundation/region_escrow.c deploy/world-expansion/foundation/region_receipt.c deploy/world-expansion/foundation/region_clock_store.c deploy/world-expansion/tests/test_region_custody.c -Wl,--wrap=fsync -Wl,--wrap=linkat -o /tmp/hd-region-custody-test32
           timeout 30 /tmp/hd-region-custody-test32 "$(mktemp -d)"
+      - name: Certified failed-attachment recovery fixtures
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -Ideploy/world-expansion/foundation deploy/world-expansion/foundation/region_receipt.c deploy/world-expansion/foundation/region_clock_store.c deploy/world-expansion/tests/test_region_noattach.c -Wl,--wrap=fsync -Wl,--wrap=linkat -o /tmp/hd-region-noattach-test
+          timeout 30 /tmp/hd-region-noattach-test "$(mktemp -d)"
+          cc -m32 -std=c11 -Wall -Wextra -Werror -pedantic -Ideploy/world-expansion/foundation deploy/world-expansion/foundation/region_receipt.c deploy/world-expansion/foundation/region_clock_store.c deploy/world-expansion/tests/test_region_noattach.c -Wl,--wrap=fsync -Wl,--wrap=linkat -o /tmp/hd-region-noattach-test32
+          timeout 30 /tmp/hd-region-noattach-test32 "$(mktemp -d)"
+      - name: Recoverable fixed population adapter fixtures
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -Ideploy/world-expansion/foundation deploy/world-expansion/foundation/region_population_recoverable.c deploy/world-expansion/foundation/region_population.c deploy/world-expansion/foundation/region_spawn.c deploy/world-expansion/foundation/region_receipt.c deploy/world-expansion/foundation/region_clock_store.c deploy/world-expansion/tests/test_population_recoverable.c -o /tmp/hd-region-pop-recoverable-test
+          timeout 30 /tmp/hd-region-pop-recoverable-test "$(mktemp -d)"
+          cc -m32 -std=c11 -Wall -Wextra -Werror -pedantic -Ideploy/world-expansion/foundation deploy/world-expansion/foundation/region_population_recoverable.c deploy/world-expansion/foundation/region_population.c deploy/world-expansion/foundation/region_spawn.c deploy/world-expansion/foundation/region_receipt.c deploy/world-expansion/foundation/region_clock_store.c deploy/world-expansion/tests/test_population_recoverable.c -o /tmp/hd-region-pop-recoverable-test32
+          timeout 30 /tmp/hd-region-pop-recoverable-test32 "$(mktemp -d)"
