@@ -341,5 +341,35 @@
         "Choose a theme, colors, font, panels and map options. Resetting appearance does not delete saved routes or markers."
       ]
     ]
+  },
+  {
+    "id": "regional-factions",
+    "title": "Regional factions",
+    "category": "Progression",
+    "keywords": [
+      "faction",
+      "factions",
+      "standing",
+      "reputation",
+      "rank",
+      "bounty",
+      "outfitters",
+      "redeem"
+    ],
+    "summary": "Build independent standing at three Hunter’s Guild regional desks. Earn rank titles and redeem existing standing-gated gear.",
+    "steps": [
+      [
+        "bounty factions",
+        "Compare all three regional standings, ranks and next milestones."
+      ],
+      [
+        "bounty faction brownhaven",
+        "See the local contracts, ranks, desk and equipment requirements. Use oceancrest or kista for the other regions."
+      ],
+      [
+        "bounty redeem <key>",
+        "Redeem eligible gear once at its issuing desk. Standing is not consumed."
+      ]
+    ]
   }
 ]

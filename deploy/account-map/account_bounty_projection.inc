@@ -17,6 +17,9 @@ int hd_bounty_profile_read(creature *player, struct hd_bounty_profile *out)
     memset(&view, 0, sizeof view);
     view.completed = state.completed;
     view.reputation = state.reputation;
+    memcpy(view.standing, state.local.earned, sizeof view.standing);
+    view.redeemed = state.redeemed;
+    if (!hd_faction_valid(view.reputation, view.standing, view.redeemed)) return 0;
     rank = state.completed ? rank_name(state.reputation) : "Applicant";
     if (strlen(rank) >= sizeof view.rank) return 0;
     strcpy(view.rank, rank);

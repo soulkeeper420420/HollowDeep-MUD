@@ -29,7 +29,12 @@ def run(site):
                 page=browser.new_page(viewport={"width":1280,"height":850})
                 page.goto(base)
                 assert page.get_by_role("heading",name="Adventurer’s Field Guide").is_visible()
-                assert page.locator(".hdf-card").count()==8
+                assert page.locator(".hdf-card").count()==9
+                page.get_by_label("Find a topic").fill("faction")
+                page.get_by_role("button",name="Search",exact=True).click()
+                assert page.get_by_role("heading",name="Regional factions").is_visible()
+                assert page.locator(".hdf-card").first.get_attribute("id")=="topic-regional-factions"
+                page.get_by_role("link",name="Clear",exact=True).click()
                 page.get_by_label("Find a topic").fill("fihsing")
                 page.get_by_role("button",name="Search",exact=True).click()
                 assert page.get_by_role("heading",name="Gathering and cooking").is_visible()
@@ -46,7 +51,7 @@ def run(site):
                 page.goto(base+"?q[]=fish")
                 assert page.locator(".hdf-card").count()==0
                 page.set_viewport_size({"width":390,"height":844});page.goto(base)
-                assert page.locator(".hdf-card").count()==8
+                assert page.locator(".hdf-card").count()==9
                 assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
                 assert page.get_by_role("link",name="Character atlas").get_attribute("href")=="/website-account/map"
                 print("FIELD_GUIDE_PHP_CHROMIUM_DESKTOP_MOBILE_OK")

@@ -33,6 +33,7 @@ static void publish(int dir, const char *name, const char *key, int alternate)
         f.status=2;memset(f.count,0,sizeof f.count);
     } else {
         b.completed=5;b.reputation=30;b.active_id=1;b.progress=6;b.required=6;
+        b.standing[0]=10;b.standing[2]=20;b.redeemed=33;
         strcpy(b.rank,"Hunter");strcpy(b.title,"Rats in the Ruins");
     }
     assert(hd_bounty_profile_write(dir,name,key,p.timestamp,&b));

@@ -25,14 +25,18 @@ int main(void)
     p.type=PLAYER;p.fd=3;strcpy(p.name,"Explorer");Ply[3].ply=&p;
     assert(hd_bounty_profile_read(&p,&view));
     assert(!view.completed&&!view.active_id&&!strcmp(view.rank,"Applicant"));
+    record.local.earned[0]=10;record.local.earned[2]=20;record.redeemed=33;
     record.completed=5;record.reputation=30;record.active_id=1;record.progress=6;
     assert(hd_bounty_profile_read(&p,&view));
     assert(view.completed==5&&view.reputation==30&&view.required==6&&view.progress==6);
+    assert(view.standing[0]==10&&view.standing[1]==0&&view.standing[2]==20&&view.redeemed==33);
     assert(!strcmp(view.rank,"Hunter")&&!strcmp(view.title,"Rats in the Ruins"));
     record.active_id=8;record.progress=1;
     assert(hd_bounty_profile_read(&p,&view)&&view.required==1);
     assert(!strcmp(view.title,"The Widow Maker's Captain"));
     unchanged=view;
+    record.local.earned[1]=1;assert(!hd_bounty_profile_read(&p,&view));assert(!memcmp(&view,&unchanged,sizeof view));record.local.earned[1]=0;
+    record.redeemed=35;assert(!hd_bounty_profile_read(&p,&view));assert(!memcmp(&view,&unchanged,sizeof view));record.redeemed=33;
     record.progress=2;assert(!hd_bounty_profile_read(&p,&view));
     assert(!memcmp(&view,&unchanged,sizeof view));
     record.progress=1;available=0;assert(!hd_bounty_profile_read(&p,&view));

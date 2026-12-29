@@ -20,6 +20,7 @@ static int hd_bounty_profile_valid(const struct hd_bounty_profile *p,unsigned lo
 {
     if(!p||!now||now>4102444800UL||p->active_id>HD_BOUNTY_CONTRACTS||
        p->reputation<p->completed||(!p->completed&&p->reputation)||
+       !hd_faction_valid(p->reputation,p->standing,p->redeemed)||
        !hd_bounty_profile_label(p->rank,sizeof p->rank,0)||
        !hd_bounty_profile_label(p->title,sizeof p->title,!p->active_id)) return 0;
     if(!p->active_id) return !p->progress&&!p->required&&!p->title[0];
@@ -50,11 +51,14 @@ static int hd_bounty_profile_write(int dirfd,const char *name,const char *key,
     if(fd<0)return 0;
     stream=fdopen(fd,"w");
     if(!stream){close(fd);unlinkat(dirfd,temp,0);return 0;}
-    ok=fprintf(stream,"HDBOUNTY1 %lu %lu %lu %lu %lu %lu ",now,
+    ok=fprintf(stream,"HDBOUNTY2 %lu %lu %lu %lu %lu %lu ",now,
         (unsigned long)p->completed,(unsigned long)p->reputation,(unsigned long)p->active_id,
         (unsigned long)p->progress,(unsigned long)p->required)>0;
     if(ok)ok=hd_bounty_profile_hex(stream,p->rank)&&fputc(' ',stream)!=EOF&&
-        hd_bounty_profile_hex(stream,p->title)&&fputc('\n',stream)!=EOF;
+        hd_bounty_profile_hex(stream,p->title)&&
+        fprintf(stream," %lu %lu %lu %lu\n",(unsigned long)p->standing[0],
+                (unsigned long)p->standing[1],(unsigned long)p->standing[2],
+                (unsigned long)p->redeemed)>0;
     if(ferror(stream)||fflush(stream)||fsync(fd))ok=0;
     if(fclose(stream))ok=0;
     if(!ok||!hd_map_identity_matches(dirfd,name,key)||renameat(dirfd,temp,dirfd,target)){

@@ -4,7 +4,7 @@ import html
 import appearance
 from map_portal import active_identity
 from profile_snapshot import SLOTS, WEAPONS, REALMS, validate_profile
-from bounty_snapshot import validate_bounty
+from bounty_snapshot import validate_bounty, FACTIONS, REWARD_THRESHOLDS, faction_rank
 from survival_snapshot import validate_survival, reserve_text
 from profession_snapshot import validate_profession, progress
 
@@ -45,6 +45,31 @@ def render(character, profile, preferences=None, extra=None):
     return body+'<div class="profile-grid">'+''.join(cards[k] for k in prefs["order"].split(",") if k in shown and k in cards)+'</div>'
 
 
+def faction_section(b):
+    if "standing" not in b:
+        return ('<h3>Regional factions</h3><p>Regional standing has not been recorded in this older snapshot. '
+                'Visit a visible room in the game to refresh it.</p>')
+    body = '<h3>Regional factions</h3><p>Each region advances independently. Standing is not spent when redeeming gear.</p>'
+    for i, (town, name, desk, key, rewards) in enumerate(FACTIONS):
+        points = b["standing"][i]
+        rank, target = faction_rank(points)
+        next_rank = (f"{target-points:,} more to {faction_rank(target)[0]}" if target is not None
+                     else "Highest rank reached")
+        body += f'<h4>{esc(name)}</h4>' + rows([("Standing", f"{points:,}"), ("Rank", rank),
+                                                  ("Next rank", next_rank), ("Guild desk", desk)])
+        body += '<ul>'
+        for j, (reward_key, reward_name) in enumerate(rewards):
+            threshold = REWARD_THRESHOLDS[j]
+            if b["redeemed"] & (1 << (2*i+j)):
+                status = "Redeemed"
+            elif points >= threshold:
+                status = f"Eligible at last sync — bounty redeem {reward_key}"
+            else:
+                status = f"{threshold-points:,} more standing"
+            body += f'<li>{esc(reward_name)} ({threshold} standing) — {esc(status)}</li>'
+        body += f'</ul><p>In game: <code>bounty faction {esc(key)}</code></p>'
+    return body + '<p>Daily regional claims build standing. Weekly elite hunts grant global reputation only. Redemption takes place in the game, subject to inventory and eligibility checks.</p>'
+
 def bounty_card(result):
     header = '<section class="card"><h2>Hunter’s Guild and bounties</h2>'
     if isinstance(result, dict):
@@ -67,6 +92,7 @@ def bounty_card(result):
                                   ("Status", state)])
                 else:
                     body += '<p>No active contract.</p>'
+                body += faction_section(b)
                 return body + '<p>Use <strong>bounty active</strong> or <strong>bounty guild</strong> in the game. Accept and claim contracts there, not here.</p></section>'
     return header + '<p>Bounty progress is temporarily unavailable.</p></section>'
 
