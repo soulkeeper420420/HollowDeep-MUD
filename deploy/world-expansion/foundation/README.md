@@ -104,3 +104,32 @@ player and escrow saves, and old-reader rollback. The disposable
 callbacks; it checks no-drop, maximum payload, duplicate preparation,
 SHA corruption, unsafe files, process exit before/after create-only
 link, directory-sync failure, generation and original deadline.
+
+### Immutable custody transfer intent and terminal receipt fence
+
+`region_custody.[ch]` provides one immutable pickup-or-discard intent
+per canonical generation/escrow slot (up to 64). It binds generation,
+plan and exact payload digest, slot, item-instance digest, target actor
+and canonical before/after player snapshot digests. A trusted native
+adapter interprets the payload and confirms canonical membership and
+source custody, player eligibility/capacity or actual native expiry
+before intent creation. No client-provided identities, fallback expiry,
+or replacement claimant. The module does not simulate actual item
+movement.
+
+The host must fence source and bounded actor across uncertain writes,
+use the same authoritative atomic native player save and an exact
+transfer receipt (or native discard authority), and independently prove
+source absence. Only then can the identical intent be marked settled.
+Recovery after the player save but before source reconciliation remains
+pending; no second pickup, reroll, delivery or destructive expiry is
+authorized by an existing intent. A settled marker alone is not proof;
+terminal confirmation rechecks the actual authority. The wire is a
+fixed-endian, CRC-protected, private create-only record. Unsafe files,
+partial publishes and uncertain sync fail closed. No physical power
+loss, native full-save or native custody proof is established by the
+fixture. No automatic garbage collection of unresolved or referenced
+records. The native adapter must eventually implement all ordinary
+corpse-to-ground, partial coin/stack, timed decay and persistent save
+ownership transitions; existing lifetime rules and unique odds are
+unchanged.
