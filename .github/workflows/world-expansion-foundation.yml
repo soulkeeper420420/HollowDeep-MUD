@@ -17,7 +17,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Read-only audit and capacity fixtures
-        run: python3 deploy/world-expansion/tests/test_public.py
+        run: |
+          python3 deploy/world-expansion/tests/test_public.py
+          python3 deploy/world-expansion/tests/test_reservations.py
+          python3 deploy/world-expansion/tests/test_legacy_review.py
       - name: Native population decision fixtures
         run: |
           cc -std=c99 -Wall -Wextra -Werror -pedantic -fsanitize=undefined deploy/world-expansion/foundation/region_spawn.c deploy/world-expansion/tests/test_spawn.c -o /tmp/hd-region-spawn-test

@@ -14,7 +14,7 @@ from validate_region import validate,TARGETS
 ABI={"room":480,"monster":1184,"item":352,"exit":44,
 "room_id":0,"random":192,"perm_mon":216,"perm_obj":336,"timer":12,"timer_id":8,
 "exit_room":20,"carry":438,"level":318,"xp":344,"gold":348,"spells":396,
-"item_key":160,"monster_key":255,"RMAX":16000,"CMAX":1000,"OMAX":1000,"MFILESIZE":100,"OFILESIZE":100,"MAXALVL":25}
+"item_key":160,"monster_key":255,"room_trap_exit":102,"monster_room":458,"RMAX":16000,"CMAX":1000,"OMAX":1000,"MFILESIZE":100,"OFILESIZE":100,"MAXALVL":25}
 class PublicFoundationTests(unittest.TestCase):
     def test_totals(self):
         self.assertEqual(sum(x[0] for x in TARGETS.values()),425)
