@@ -1,0 +1,22 @@
+.hdf-guide{max-width:1150px;margin:0 auto;padding:clamp(18px,4vw,48px)}
+.hdf-head h1{font-size:clamp(1.8rem,4vw,3rem);margin:0 0 .65rem}
+.hdf-head>p{max-width:76ch;line-height:1.65}
+.hdf-filters{display:flex;gap:1rem;flex-wrap:wrap;align-items:end;margin:1.5rem 0}
+.hdf-filters label{flex:1 1 12rem;display:flex;flex-direction:column;gap:.4rem;font-weight:600}
+.hdf-filters input,.hdf-filters select,.hdf-filters button{font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:.45rem;padding:.65rem;min-height:44px;box-sizing:border-box;width:100%}
+.hdf-filters button{width:auto;cursor:pointer;font-weight:bold;padding:.65rem 1.4rem}
+.hdf-quick{display:flex;gap:.8rem 1.5rem;flex-wrap:wrap;padding:.8rem 0;border-block:1px solid color-mix(in srgb,currentColor 28%,transparent)}
+.hdf-count{margin:1.25rem 0;font-size:.92em}
+.hdf-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:1.25rem;align-items:start}
+.hdf-card{border:1px solid color-mix(in srgb,currentColor 30%,transparent);border-radius:.85rem;padding:1.25rem;background:color-mix(in srgb,currentColor 4%,transparent);min-width:0}
+.hdf-category{text-transform:uppercase;letter-spacing:.08em;font-size:.75em;font-weight:600}
+.hdf-card h2{margin:.4rem 0 .65rem;font-size:1.35em}
+.hdf-card p,.hdf-card dd{line-height:1.55}
+.hdf-card dl{margin:1rem 0}
+.hdf-card dl>div{padding:.7rem 0;border-top:1px solid color-mix(in srgb,currentColor 20%,transparent)}
+.hdf-card dt{margin-bottom:.25rem;overflow-wrap:anywhere}
+.hdf-card dd{margin:0;font-size:.92em}
+.hdf-card code,.hdf-head code{font-family:ui-monospace,monospace;font-size:.9em;padding:.15em .3em;border-radius:.25em;background:color-mix(in srgb,currentColor 9%,transparent)}
+.hdf-in-game{font-size:.86em;border-top:1px solid color-mix(in srgb,currentColor 20%,transparent);padding-top:.75rem}
+.hdf-guide :focus-visible{outline:2px solid currentColor;outline-offset:3px}
+@media(max-width:560px){.hdf-filters{display:grid;grid-template-columns:1fr}.hdf-filters button{width:100%}.hdf-grid{grid-template-columns:1fr}}
