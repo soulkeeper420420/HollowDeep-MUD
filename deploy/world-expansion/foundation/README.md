@@ -73,3 +73,34 @@ byte-exact nested receipt decoding, one-byte-short capacity refusal,
 and HDTR4-only decoder rejection, not production reader capacity. Audit
 all native raw/compressed reader/writer limits, all ordinary and special
 save paths and reader-compatible rollback before enabling new receipts.
+
+### Immutable corpse disposition payload
+
+`region_escrow.[ch]` stores the actual bounded, canonical disposition bytes,
+not merely the hash in the death plan. A private, serialized host first
+persists the exact PENDING plan and then the SHA-256-matching payload,
+before any observable reward. Payload must include canonical event identity,
+corpses, coins, item identities/flags, timers and the explicit no-drop
+case as appropriate for the reviewed native ABI. The module never
+interprets or creates native objects. Limit is 65,536 bytes; a larger
+native disposition must remain fenced, not truncated. The trusted
+native SHA-256 implementation is provided by the adapter; the fixture
+uses the existing Treasure SHA-256 routine.
+
+Create-only link publication, file and directory sync, private ownership,
+single-link checks, exact digest, size and path guard against partial,
+overwritten, or substituted payload. Missing/uncertain/conflicting
+payload stays blocked; an exact existing payload is not new payout
+authority. The proof callback receives the already-read canonical plan
+and reads the escrow without reentering the receipt lock. Do not
+reconstruct corpse payload from a digest or repeat an RNG draw on recovery.
+
+This only supplies durable immutable payload bytes. It is **not** a
+corpse custody/transfer ledger, nor proof of actual native save or
+creature absence. Pending native custody must still be reconciled
+before confirming death, including item pickup/decay, crash between
+player and escrow saves, and old-reader rollback. The disposable
+64/32-bit fixture deliberately uses stand-in custody and absence
+callbacks; it checks no-drop, maximum payload, duplicate preparation,
+SHA corruption, unsafe files, process exit before/after create-only
+link, directory-sync failure, generation and original deadline.
