@@ -1,0 +1,17 @@
+.hdspell{max-width:1080px;margin:0 auto;padding:clamp(1rem,3vw,2.5rem);color:inherit}
+.hdspell header p,.hdspell>p{max-width:82ch}.hdspell h1{margin:.6rem 0}
+.hdspell-stats,.hdspell-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:1rem;margin:1.25rem 0}
+.hdspell-stats div{border:1px solid #9d794b;border-radius:.5rem;background:rgba(33,29,39,.84);color:#f4e9db;padding:1rem}
+.hdspell-stats span,.hdspell-stats strong,.hdspell-controls label{display:block}
+.hdspell-stats strong{font-size:1.4rem;margin-top:.35rem}
+.hdspell-controls input,.hdspell-controls select{width:100%;display:block;box-sizing:border-box;margin-top:.35rem}
+.hdspell-table{overflow-x:auto;border:1px solid #9d794b;border-radius:.5rem}
+.hdspell table{width:100%;min-width:500px;text-align:left;border-collapse:collapse}
+.hdspell th,.hdspell td{padding:.65rem;border-bottom:1px solid #8b75544d}
+.hdspell tr[hidden]{display:none}
+.hdspell input,.hdspell button,.hdspell select{font:inherit;padding:.55rem;border:1px solid #9b8259;border-radius:.3rem}
+.hdspell .spell-count{width:4.5rem;box-sizing:border-box}
+.hdspell-actions{display:flex;gap:.6rem;flex-wrap:wrap;margin:1rem 0}
+.hdspell #spell-status,.hdspell #spell-message{min-height:1.5em}
+.hdspell .spell-realm{display:inline-block;padding:.25rem .55rem;border-radius:.3rem;color:#fff;font-size:.9rem;background:#53485a}
+.hdspell .spell-earth{background:#5e4a31}.hdspell .spell-wind{background:#46555e}.hdspell .spell-fire{background:#85392d}.hdspell .spell-water{background:#2e597d}.hdspell .spell-void{background:#533870}

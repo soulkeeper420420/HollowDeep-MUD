@@ -1,0 +1,157 @@
+[
+  {
+    "name": "rumble",
+    "realm": "earth",
+    "mana": 3
+  },
+  {
+    "name": "crush",
+    "realm": "earth",
+    "mana": 7
+  },
+  {
+    "name": "shatterstone",
+    "realm": "earth",
+    "mana": 10
+  },
+  {
+    "name": "engulf",
+    "realm": "earth",
+    "mana": 15
+  },
+  {
+    "name": "earthquake",
+    "realm": "earth",
+    "mana": 25
+  },
+  {
+    "name": "basalt-crash",
+    "realm": "earth",
+    "mana": 32
+  },
+  {
+    "name": "burn",
+    "realm": "fire",
+    "mana": 3
+  },
+  {
+    "name": "fireball",
+    "realm": "fire",
+    "mana": 7
+  },
+  {
+    "name": "burstflame",
+    "realm": "fire",
+    "mana": 10
+  },
+  {
+    "name": "immolate",
+    "realm": "fire",
+    "mana": 15
+  },
+  {
+    "name": "flamefill",
+    "realm": "fire",
+    "mana": 25
+  },
+  {
+    "name": "ashen-surge",
+    "realm": "fire",
+    "mana": 32
+  },
+  {
+    "name": "drain-mana",
+    "realm": "void",
+    "mana": 8
+  },
+  {
+    "name": "shadowbolt",
+    "realm": "void",
+    "mana": 12
+  },
+  {
+    "name": "mindflare",
+    "realm": "void",
+    "mana": 18
+  },
+  {
+    "name": "drain-soul",
+    "realm": "void",
+    "mana": 22
+  },
+  {
+    "name": "harm",
+    "realm": "void",
+    "mana": 24
+  },
+  {
+    "name": "voidburn",
+    "realm": "void",
+    "mana": 28
+  },
+  {
+    "name": "annihilate",
+    "realm": "void",
+    "mana": 32
+  },
+  {
+    "name": "blister",
+    "realm": "water",
+    "mana": 3
+  },
+  {
+    "name": "waterbolt",
+    "realm": "water",
+    "mana": 7
+  },
+  {
+    "name": "steamblast",
+    "realm": "water",
+    "mana": 10
+  },
+  {
+    "name": "bloodboil",
+    "realm": "water",
+    "mana": 15
+  },
+  {
+    "name": "iceblade",
+    "realm": "water",
+    "mana": 25
+  },
+  {
+    "name": "rimefall",
+    "realm": "water",
+    "mana": 32
+  },
+  {
+    "name": "hurt",
+    "realm": "wind",
+    "mana": 3
+  },
+  {
+    "name": "dustgust",
+    "realm": "wind",
+    "mana": 7
+  },
+  {
+    "name": "shockbolt",
+    "realm": "wind",
+    "mana": 10
+  },
+  {
+    "name": "lightning",
+    "realm": "wind",
+    "mana": 15
+  },
+  {
+    "name": "thunderbolt",
+    "realm": "wind",
+    "mana": 25
+  },
+  {
+    "name": "tempest-lance",
+    "realm": "wind",
+    "mana": 32
+  }
+]
