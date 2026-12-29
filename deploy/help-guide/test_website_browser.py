@@ -33,7 +33,7 @@ def run(site):
                 page.get_by_label("Find a topic").fill("faction")
                 page.get_by_role("button",name="Search",exact=True).click()
                 assert page.get_by_role("heading",name="Regional factions").is_visible()
-                assert page.locator(".hdf-card").first.get_attribute("id")=="topic-regional-factions"
+                assert page.locator(".hdf-card").first.get_attribute("id")=="topic-factions"
                 page.get_by_role("link",name="Clear",exact=True).click()
                 page.get_by_label("Find a topic").fill("fihsing")
                 page.get_by_role("button",name="Search",exact=True).click()

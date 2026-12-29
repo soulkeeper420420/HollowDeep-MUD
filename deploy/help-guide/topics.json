@@ -343,7 +343,7 @@
     ]
   },
   {
-    "id": "regional-factions",
+    "id": "factions",
     "title": "Regional factions",
     "category": "Progression",
     "keywords": [
@@ -356,7 +356,7 @@
       "outfitters",
       "redeem"
     ],
-    "summary": "Build independent standing at three Hunter’s Guild regional desks. Earn rank titles and redeem existing standing-gated gear.",
+    "summary": "Build independent standing at three Hunter's Guild regional desks. Earn rank titles and redeem existing standing-gated gear.",
     "steps": [
       [
         "bounty factions",
