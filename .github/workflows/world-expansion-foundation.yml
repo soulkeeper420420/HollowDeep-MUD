@@ -21,6 +21,10 @@ jobs:
           python3 deploy/world-expansion/tests/test_public.py
           python3 deploy/world-expansion/tests/test_reservations.py
           python3 deploy/world-expansion/tests/test_legacy_review.py
+      - name: Install 32-bit native loader build tools
+        run: sudo apt-get update && sudo apt-get install -y gcc-multilib libc6-dev-i386
+      - name: Native navigation record and stock loader replay
+        run: python3 deploy/world-expansion/tests/test_navigation.py --native-loader
       - name: Native population decision fixtures
         run: |
           cc -std=c99 -Wall -Wextra -Werror -pedantic -fsanitize=undefined deploy/world-expansion/foundation/region_spawn.c deploy/world-expansion/tests/test_spawn.c -o /tmp/hd-region-spawn-test
