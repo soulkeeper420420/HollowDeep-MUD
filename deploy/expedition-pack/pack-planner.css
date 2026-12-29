@@ -1,0 +1,14 @@
+.hdpack{max-width:1120px;margin:0 auto;padding:clamp(1rem,3vw,2.5rem);color:inherit}
+.hdpack header p{max-width:76ch}.hdpack h1{margin:.6rem 0}
+.hdpack-totals,.hdpack-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:1rem;margin:1.25rem 0}
+.hdpack-totals div{border:1px solid #9d794b;border-radius:.5rem;background:rgba(44,33,21,.75);color:#f8ead4;padding:1rem}
+.hdpack-totals span,.hdpack-totals strong,.hdpack-controls label,.hdpack table small{display:block}
+.hdpack-totals strong{font-size:1.35rem;margin-top:.35rem}
+.hdpack-controls input{display:block;width:100%;box-sizing:border-box;margin-top:.35rem}
+.hdpack-table{overflow-x:auto;border:1px solid #9d794b;border-radius:.5rem}
+.hdpack table{width:100%;border-collapse:collapse;text-align:left;min-width:560px}
+.hdpack th,.hdpack td{padding:.65rem;border-bottom:1px solid #8b75544d}
+.hdpack table small{font-weight:normal;opacity:.85}.hdpack tr[hidden]{display:none}
+.hdpack input,.hdpack button{font:inherit;padding:.55rem;border:1px solid #9b8259;border-radius:.3rem}
+.hdpack .pack-qty{width:4.5rem;box-sizing:border-box}.hdpack-actions{display:flex;gap:.6rem;flex-wrap:wrap}
+.hdpack #pack-limits,.hdpack #pack-status{min-height:1.5em}

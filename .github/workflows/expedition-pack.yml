@@ -1,0 +1,31 @@
+name: Expedition Pack
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  expedition-pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python deploy/expedition-pack/test_stage.py
+      - run: node --test deploy/expedition-pack/test_core.cjs
+      - name: Compile against original native engine structures
+        run: |
+          tar -xzf private/workshop-files/hollowdeep-server-kit.tar.gz -C "$RUNNER_TEMP" hollowdeep-server-kit/Mordor_3.00.tar.gz
+          python3 engine/manage.py prepare --archive "$RUNNER_TEMP/hollowdeep-server-kit/Mordor_3.00.tar.gz" --destination "$RUNNER_TEMP/hollowdeep-pack-world" --admin Realmkeeper
+          cc -D_GNU_SOURCE -std=gnu99 -Wall -Wextra -Werror -I "$RUNNER_TEMP/hollowdeep-pack-world/src_3.00" deploy/expedition-pack/test_native_pack.c -o "$RUNNER_TEMP/pack-fixture"
+          "$RUNNER_TEMP/pack-fixture"
+      - run: php -l deploy/expedition-pack/pack-planner.php
+      - run: python -m pip install playwright==1.62.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python deploy/expedition-pack/test_browser.py
