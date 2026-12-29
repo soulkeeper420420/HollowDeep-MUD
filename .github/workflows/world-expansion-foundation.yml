@@ -37,3 +37,9 @@ jobs:
         run: |
           cc -std=c11 -Wall -Wextra -Werror -pedantic -fsanitize=undefined deploy/world-expansion/foundation/region_spawn.c deploy/world-expansion/foundation/region_clock_store.c deploy/world-expansion/foundation/region_population.c deploy/world-expansion/tests/test_population.c -o /tmp/hd-region-population-test
           /tmp/hd-region-population-test
+      - name: Bounded roaming policy fixtures
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -pedantic -fsanitize=undefined deploy/world-expansion/foundation/region_roam.c deploy/world-expansion/tests/test_region_roam.c -o /tmp/hd-region-roam-test
+          /tmp/hd-region-roam-test
+          cc -m32 -std=c11 -Wall -Wextra -Werror -pedantic deploy/world-expansion/foundation/region_roam.c deploy/world-expansion/tests/test_region_roam.c -o /tmp/hd-region-roam-test32
+          /tmp/hd-region-roam-test32
