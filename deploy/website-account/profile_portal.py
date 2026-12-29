@@ -1,6 +1,7 @@
 """Self-only, read-only native character dashboard; no client identifiers."""
 from datetime import datetime, timezone, timedelta
 import html
+import appearance
 from map_portal import active_identity
 from profile_snapshot import SLOTS, WEAPONS, REALMS, validate_profile
 from bounty_snapshot import validate_bounty
@@ -18,30 +19,30 @@ def rows(items):
     return "<dl>" + "".join(f"<div><dt>{esc(k)}</dt><dd>{esc(v)}</dd></div>" for k, v in items) + "</dl>"
 
 
-def render(character, profile):
-    p = validate_profile(profile)
-    s = p["stats"]
-    # Arithmetic from epoch also works on a 32-bit platform.
+def render(character, profile, preferences=None, extra=None):
+    p = validate_profile(profile);s = p["stats"]
+    prefs=appearance.resolved(preferences)
     timestamp = (datetime(1970, 1, 1, tzinfo=timezone.utc) +
                  timedelta(seconds=p["recorded"])).strftime("%Y-%m-%d %H:%M:%S UTC")
     body = (f'<p>Linked character: <strong>{esc(character)}</strong></p>'
             f'<p class="muted">Last recorded: <time>{esc(timestamp)}</time>. '
             'This is a private snapshot, not a real-time combat display. Visit a visible room '
             'in the game and refresh this page for newer information.</p>')
-    body += '<div class="profile-grid"><section class="card"><h2>Character statistics</h2>'
-    body += rows([("Level", s["level"]), ("Health", f'{s["health"]:,} / {s["health_max"]:,}'),
+    if prefs["title"]:body+=f'<h2>{esc(prefs["title"])}</h2>'
+    if prefs["bio"]:body+=f'<p class="notice">{esc(prefs["bio"])}</p>'
+    cards={}
+    def card(title,content):return '<section class="card"><h2>'+esc(title)+'</h2>'+content+'</section>'
+    cards["stats"]=card("Character statistics",rows([("Level", s["level"]), ("Health", f'{s["health"]:,} / {s["health_max"]:,}'),
                   ("Mana", f'{s["mana"]:,} / {s["mana_max"]:,}'),
-                  ("Experience", f'{s["experience"]:,}'), ("Gold carried", f'{s["gold"]:,}')])
-    body += '</section><section class="card"><h2>Attributes</h2>'
-    body += rows((key.capitalize(), s[key]) for key in ("strength", "dexterity", "constitution", "intelligence", "piety"))
-    body += '</section><section class="card"><h2>Equipped items</h2>'
-    worn = {item["slot"]: item["name"] for item in p["equipment"]}
-    body += rows((label, worn.get(slot, "Empty")) for slot, label in enumerate(SLOTS, 1))
-    body += '</section><section class="card"><h2>Combat training</h2><h3>Weapons</h3>'
-    body += rows((name, f"{points:,} pts") for name, points in zip(WEAPONS, p["weapons"]))
-    body += '<h3>Magic realms</h3>' + rows((name, f"{points:,} pts") for name, points in zip(REALMS, p["realms"]))
-    body += '</section></div>'
-    return body
+                  ("Experience", f'{s["experience"]:,}'), ("Gold carried", f'{s["gold"]:,}')]))
+    cards["attributes"]=card("Attributes",rows((key.capitalize(),s[key]) for key in ("strength","dexterity","constitution","intelligence","piety")))
+    worn={item["slot"]:item["name"] for item in p["equipment"]}
+    cards["equipment"]=card("Equipped items",rows((label,worn.get(slot,"Empty")) for slot,label in enumerate(SLOTS,1)))
+    cards["training"]=card("Combat training","<h3>Weapons</h3>"+rows((name,f"{points:,} pts") for name,points in zip(WEAPONS,p["weapons"]))+
+        "<h3>Magic realms</h3>"+rows((name,f"{points:,} pts") for name,points in zip(REALMS,p["realms"])))
+    if extra:cards.update(extra)
+    shown=set(prefs["visible"].split(","))
+    return body+'<div class="profile-grid">'+''.join(cards[k] for k in prefs["order"].split(",") if k in shown and k in cards)+'</div>'
 
 
 def bounty_card(result):
@@ -109,7 +110,7 @@ def get(handler, token, session, page):
     if not server.profile_fetcher:
         return handler.reply(404)
     identity = active_identity(server.store, token, session)
-    back = f'<p><a href="{PREFIX}">Return to your account</a> · <a href="{PREFIX}map">Character atlas</a></p>'
+    back = f'<p><a href="{PREFIX}">Return to your account</a> · <a href="{PREFIX}map">Character atlas</a> · <a href="/website-account/appearance">Customize</a></p>'
     if identity is None:
         return handler.reply(403, page("Character dashboard", back + "<p>Sign in and confirm your own character link to view your dashboard.</p>"))
     if not server.store.rate("profile:" + str(session[0]), 30):
@@ -123,24 +124,26 @@ def get(handler, token, session, page):
             return handler.reply(200, page("Character dashboard", back + "<p>No profile has been recorded yet. Enter the realm with the linked character, look at a visible room and refresh.</p>"))
         if status == "ok":
             try:
-                content = render(identity[0], result["profile"])
+                validate_profile(result["profile"])
             except (KeyError, ValueError, TypeError):
                 pass
             else:
+                extra={}
                 if server.bounty_fetcher:
                     bounty = server.bounty_fetcher(*identity)
                     if isinstance(bounty, dict) and bounty.get("status") == "not-current":
                         return handler.reply(409, page("Character dashboard", back + "<p>This character link is no longer current.</p>"))
-                    content += bounty_card(bounty)
+                    extra["bounty"]=bounty_card(bounty)
                 if server.survival_fetcher:
                     survival = server.survival_fetcher(*identity)
                     if isinstance(survival,dict) and survival.get("status")=="not-current":
                         return handler.reply(409,page("Character dashboard",back+"<p>This character link is no longer current.</p>"))
-                    content += survival_card(survival)
+                    extra["survival"]=survival_card(survival)
                 if server.profession_fetcher:
                     profession=server.profession_fetcher(*identity)
                     if isinstance(profession,dict) and profession.get("status")=="not-current":
                         return handler.reply(409,page("Character dashboard",back+"<p>This character link is no longer current.</p>"))
-                    content+=profession_card(profession)
-                return handler.reply(200, page("Character dashboard", back + content))
+                    extra["professions"]=profession_card(profession)
+                prefs=server.store.get_appearance(session[0],token)
+                return handler.reply(200,page("Character dashboard",back+render(identity[0],result["profile"],prefs,extra)))
     return handler.reply(503, page("Character dashboard", back + "<p>Character data is temporarily unavailable.</p>"))

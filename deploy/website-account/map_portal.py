@@ -1,5 +1,6 @@
 """Authenticated, generation-bound map view, read-only game data."""
 import html
+import appearance
 import json
 import hmac
 import re
@@ -13,13 +14,14 @@ ASSETS = {PREFIX+"map.js": ("map.js", "text/javascript; charset=utf-8"),
 def esc(value):
     return html.escape(str(value), quote=True)
 
-def map_page(character, csrf):
+def map_page(character, csrf, prefs=None):
+    p=appearance.resolved(prefs)
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="hd-map-session" content="{esc(csrf)}"><title>Character atlas | HollowDeep</title>
-<link rel="stylesheet" href="{PREFIX}map.css"><script defer src="{PREFIX}map.js"></script></head>
-<body><main class="shell">
-<nav><a href="{PREFIX}">← Your account</a><a href="/hollowdeep-site/explorer.php">Explorer's Workbench</a></nav>
+<link rel="stylesheet" href="{PREFIX}map.css"><link rel="stylesheet" href="{PREFIX}appearance.css"><script defer src="{PREFIX}map.js"></script></head>
+<body data-depth="{esc(p["map_depth"])}" data-labels="{esc(p["map_labels"])}" data-directions="{esc(p["map_directions"])}"><main class="shell">
+<nav><a href="{PREFIX}">← Your account</a><a href="/hollowdeep-site/explorer.php">Explorer's Workbench</a><a href="{PREFIX}appearance">Customize atlas</a></nav>
 <header class="hero"><div><p class="eyebrow">HollowDeep</p><h1>Character atlas</h1><p>Discover the realm with {esc(character)}. Only rooms you have seen and paths you have travelled are shown.</p></div><button id="refresh" type="button">Refresh map</button></header>
 <p id="status" class="status" role="status" aria-live="polite">Loading your discoveries…</p>
 <div id="workspace" hidden>
@@ -63,7 +65,7 @@ def get(handler, token, session):
     if handler.path == PREFIX+"map":
         if identity is None:
             return handler.reply(403, '<p>Sign in and confirm your character link to open the atlas. <a href="/website-account/">Return to your account</a>.</p>')
-        return handler.reply(200, map_page(identity[0],session[1]), csp=MAP_CSP)
+        return handler.reply(200, map_page(identity[0],session[1],server.store.get_appearance(session[0],token)), csp=MAP_CSP)
     if session is None or session[0] is None:
         return json_reply(handler,401,{"status":"sign-in-required"})
     if identity is None:

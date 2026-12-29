@@ -8,6 +8,9 @@
   const csrf=document.querySelector('meta[name="hd-map-session"]')?.content;
   if(!csrf)return;
   const prefix="/website-account/", svgNS="http://www.w3.org/2000/svg";
+  const depth=[1,2,3,4].includes(Number(document.body.dataset.depth))?Number(document.body.dataset.depth):2;
+  const labels=["names","ids","both"].includes(document.body.dataset.labels)?document.body.dataset.labels:"names";
+  const directions=document.body.dataset.directions!=="off";
   let graph=null,bookmarks=[],focus=null,path=null,busy=false,editBusy=false,epoch=0,closed=false,timer=null,pendingRefresh=false;
   const el=(tag,text,cls)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node};
   const svg=(tag,attrs={})=>{const node=document.createElementNS(svgNS,tag);for(const [k,v] of Object.entries(attrs))node.setAttribute(k,String(v));return node};
@@ -70,7 +73,7 @@
   function draw(){
     const container=$("graph");container.replaceChildren();
     if(!graph?.rooms.length){container.append(el("p","No visible rooms recorded yet. Explore in any MUD client to begin your atlas.","empty"));return}
-    const scene=core.neighborhood(graph,focus,45,2),depths=new Map();
+    const scene=core.neighborhood(graph,focus,45,depth),depths=new Map();
     for(const node of scene.nodes){const arr=depths.get(node.depth)||[];arr.push(node);depths.set(node.depth,arr)}
     const cols=Math.max(...depths.keys())+1, rows=Math.max(...Array.from(depths.values(),x=>x.length));
     const width=Math.max(650, cols*235+45),height=Math.max(270,Math.min(1400, rows*69+65));
@@ -93,7 +96,7 @@
       const offset=(count?18*Math.ceil(count/2)*(count%2?1:-1):0),mx=(sx+ex)/2-uy*offset,my=(sy+ey)/2+ux*offset;
       const line=svg("path",{d:"M "+sx+" "+sy+" Q "+mx+" "+my+" "+ex+" "+ey,class:planned.has(core.edgeKey(link))?"map-edge route-edge":"map-edge","marker-end":"url(#arrow)"});
       const title=svg("title");title.textContent=room(link.from)?.name+" → "+room(link.to)?.name+" ("+link.direction+")";line.append(title);drawing.append(line);
-      if(scene.links.length<=40){const label=svg("text",{x:mx,y:my-5,class:"edge-label","text-anchor":"middle"});label.textContent=link.direction.slice(0,18);drawing.append(label)}
+      if(directions&&scene.links.length<=40){const label=svg("text",{x:mx,y:my-5,class:"edge-label","text-anchor":"middle"});label.textContent=link.direction.slice(0,18);drawing.append(label)}
     }
     const marked=new Set(bookmarks.filter(x=>x.kind==="marker").map(x=>x.room));
     for(const node of scene.nodes){
@@ -101,7 +104,8 @@
       const group=svg("g",{class:"room-node"+(active?" selected":"")+(marked.has(node.id)?" marked":""),role:"button",tabindex:"0","aria-label":data.name+(marked.has(node.id)?", saved marker":""),"aria-pressed":active});
       group.append(svg("rect",{x:p.x-82,y:p.y-21,width:164,height:42,rx:8}));
       const label=svg("text",{x:p.x,y:p.y+4,"text-anchor":"middle"});
-      label.textContent=(marked.has(node.id)?"◆ ":"")+data.name.slice(0,19)+(data.name.length>19?"…":"");group.append(label);
+      const labelText=labels==="ids"?String(data.id):labels==="both"?data.id+" "+data.name:data.name;
+      label.textContent=(marked.has(node.id)?"◆ ":"")+labelText.slice(0,19)+(labelText.length>19?"…":"");group.append(label);
       const title=svg("title");title.textContent=data.name;group.append(title);
       const select=()=>{setFocus(node.id);const next=Array.from(container.querySelectorAll("[role=button]")).find(n=>n.getAttribute("aria-pressed")==="true");next?.focus()};
       group.addEventListener("click",select);group.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();select()}});drawing.append(group);
