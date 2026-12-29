@@ -20,7 +20,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: python -m unittest -v test_accounts test_linked_map test_character_profile test_bounty_dashboard test_survival_dashboard test_profession_dashboard
+      - run: python -m unittest -v test_accounts test_linked_map test_character_profile test_bounty_dashboard test_survival_dashboard test_profession_dashboard test_appearance
       - run: sh ../account-map/test_native_bounty_projection.sh
       - run: python -B test_dashboard_bundle.py
       - run: sudo "$(command -v python)" -B test_dashboard_bundle.py --distinct-uids
@@ -28,3 +28,9 @@ jobs:
       - run: python -m pip install playwright==1.62.0
       - run: python -m playwright install --with-deps chromium
       - run: python test_map_browser.py
+      - name: Shared website appearance PHP checks
+        run: |
+          for file in ../site-appearance/*.php; do php -l "$file"; done
+          fixture=$(mktemp -d /tmp/hd-appearance-test.XXXXXXXX)
+          trap 'rm -rf "$fixture"' EXIT
+          php ../site-appearance/test-appearance.php "$fixture"

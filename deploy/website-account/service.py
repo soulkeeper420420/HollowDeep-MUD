@@ -15,6 +15,7 @@ from urllib.parse import parse_qs
 from store import Store
 import map_portal
 import profile_portal
+import appearance
 from map_fetch import fetch_map, fetch_profile, fetch_bounty, fetch_survival, fetch_profession
 
 PREFIX="/website-account/"
@@ -33,7 +34,7 @@ def esc(value):return html.escape(str(value),quote=True)
 def form(action,csrf,body,label):
     return f'<form method="post" action="{PREFIX}{action}"><input type="hidden" name="csrf" value="{esc(csrf)}">{body}<button>{esc(label)}</button></form>'
 def page(title,body):
-    return f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{esc(title)} | HollowDeep</title><style>{CSS}</style><main><nav><a href="/hollowdeep-site/">HollowDeep website</a><a href="/hollowdeep-site/game-account.php">Browser game login / signup</a></nav><h1>{esc(title)}</h1>{body}</main></html>"""
+    return f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{esc(title)} | HollowDeep</title><style>{CSS}</style><link rel="stylesheet" href="{PREFIX}appearance.css"><main class="account-wide"><nav><a href="/hollowdeep-site/">HollowDeep website</a><a href="/hollowdeep-site/game-account.php">Browser game login / signup</a></nav><h1>{esc(title)}</h1>{body}</main></html>"""
 def dashboard(store,owner,token,csrf,code=None,notice="",map_enabled=False,profile_enabled=False):
     name=esc(store.name(owner)); linked=store.link(owner); candidate=store.candidate(owner,token)
     body=f'<p>Signed in to the website as <strong>{name}</strong>. This does not connect you to the MUD.</p>'
@@ -50,7 +51,7 @@ def dashboard(store,owner,token,csrf,code=None,notice="",map_enabled=False,profi
         body+=f'<p>Open the MUD with your character, then type this command within 10 minutes:</p><code>weblink {esc(code)}</code><p>Never enter a code from someone else. Return here after submitting the command and refresh this page.</p><a class="button" href="{PREFIX}">Check link status</a>'
     else:
         body+='<p>Link your own character by proving ownership in the game. Your MUD password is never sent to the website account service.</p>'+form("pair",csrf,"","Generate link code")
-    body+='</section><section class="card"><h2>Enter the realm</h2><p>Game signup and login are independent of website accounts.</p><a class="button" href="/hollowdeep-site/game-account.php">Browser game accounts</a></section>'
+    body+='</section><section class="card"><h2>Website customization</h2><p>Choose your own colors, profile layout and atlas preferences.</p><a class="button" href="/website-account/appearance">Customize your website</a></section><section class="card"><h2>Enter the realm</h2><p>Game signup and login are independent of website accounts.</p><a class="button" href="/hollowdeep-site/game-account.php">Browser game accounts</a></section>'
     return page("Your website account",body+form("logout",csrf,"","Sign out of website"))
 def login(csrf,register=False,error=""):
     body='<p>Website accounts are separate from game characters. Use a different password from your MUD password.</p>'
@@ -83,7 +84,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def reply(self,status,body="",token=None,redirect=None,content_type="text/html; charset=utf-8",csp=None):
         self.send_response(status)
         for k,v in {"Cache-Control":"no-store","Content-Type":content_type,"Referrer-Policy":"same-origin",
-            "X-Content-Type-Options":"nosniff","Content-Security-Policy":csp or "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'","X-Frame-Options":"DENY"}.items():self.send_header(k,v)
+            "X-Content-Type-Options":"nosniff","Content-Security-Policy":csp or "default-src 'none'; style-src 'self' 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'","X-Frame-Options":"DENY"}.items():self.send_header(k,v)
         if token is not None:self.send_header("Set-Cookie",f"{COOKIE}={token}; Path={PREFIX}; HttpOnly; Secure; SameSite=Strict"+("; Max-Age=0" if not token else ""))
         if redirect:self.send_header("Location",redirect)
         data=body if isinstance(body,bytes) else body.encode();self.send_header("Content-Length",str(len(data)));self.end_headers()
@@ -99,10 +100,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         is_map=self.path in (PREFIX+"map",PREFIX+"map-data",*map_portal.ASSETS)
         is_profile=self.path==PREFIX+"profile"
-        if self.path not in (PREFIX,PREFIX+"login",PREFIX+"register") and not is_map and not is_profile:return self.reply(404)
+        is_appearance=self.path in (PREFIX+"appearance",PREFIX+"appearance.css")
+        if self.path not in (PREFIX,PREFIX+"login",PREFIX+"register") and not is_map and not is_profile and not is_appearance:return self.reply(404)
         ip=self.source()
         if ip is None:return self.reply(403)
         store=self.server.store;token=self.get_token();session=store.session(token);new=None
+        if is_appearance:
+            prefs=store.get_appearance(session[0],token) if session and session[0] is not None else None
+            if self.path.endswith(".css"):return self.reply(200,appearance.css(prefs),content_type="text/css; charset=utf-8")
+            if session is None or session[0] is None:return self.reply(403,page("Website customization","<p>Sign in to change your own website preferences.</p>"))
+            return self.reply(200,page("Website customization",appearance.editor(prefs,session[1])))
         if is_map:return map_portal.get(self,token,session)
         if is_profile:return profile_portal.get(self,token,session,page)
         if not session:
@@ -114,7 +121,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         body=dashboard(store,owner,token,csrf,map_enabled=bool(self.server.map_fetcher),profile_enabled=bool(self.server.profile_fetcher)) if owner is not None else login(csrf,self.path.endswith("/register"))
         self.reply(200,body,new)
     def do_POST(self):
-        if self.path not in tuple(PREFIX+x for x in ("register","login","logout","pair","confirm","cancel","map-marker","map-route","map-delete")):return self.reply(404)
+        if self.path not in tuple(PREFIX+x for x in ("register","login","logout","pair","confirm","cancel","map-marker","map-route","map-delete","appearance","appearance-reset")):return self.reply(404)
         if self.headers.get("Origin")!=self.server.origin or self.headers.get("Content-Type","").split(";")[0]!="application/x-www-form-urlencoded":return self.reply(403)
         ip=self.source()
         if ip is None:return self.reply(403)
@@ -123,7 +130,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if not 0<length<=4096:raise ValueError
             raw=self.rfile.read(length)
             if len(raw)!=length:raise ValueError
-            fields=parse_qs(raw.decode("utf-8"),keep_blank_values=True,strict_parsing=True,max_num_fields=5)
+            fields=parse_qs(raw.decode("utf-8"),keep_blank_values=True,strict_parsing=True,max_num_fields=40 if self.path==PREFIX+"appearance" else 5)
             if any(len(v)!=1 for v in fields.values()):raise ValueError
             fields={k:v[0] for k,v in fields.items()}
         except (ValueError,UnicodeError):return self.reply(400)
@@ -142,6 +149,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
             except ValueError:return self.reply(503)
             return self.reply(303,token=new,redirect=PREFIX)
         if owner is None:return self.reply(403)
+        if action in ("appearance","appearance-reset"):
+            if not store.rate("appearance:"+str(owner),30):return self.reply(429)
+            try:
+                if action=="appearance":
+                    ok=store.save_appearance(owner,token,appearance.form_values(fields))
+                else:
+                    ok=set(fields)=={"csrf"} and store.reset_appearance(owner,token)
+            except ValueError:ok=False
+            if not ok:return self.reply(400,page("Website customization","<p role=alert>Choose valid colors and a unique order for the visible panels.</p>"+appearance.editor(store.get_appearance(owner,token),csrf)))
+            return self.reply(303,redirect=PREFIX+"appearance")
         if action in ("map-marker","map-route","map-delete"):return map_portal.post(self,owner,token,action,fields)
         if action=="logout":
             store.logout(token);return self.reply(303,token="",redirect=PREFIX)

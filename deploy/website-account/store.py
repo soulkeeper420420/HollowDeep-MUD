@@ -1,5 +1,7 @@
 """Independent website identities. No native passwords or player records read."""
 import hashlib
+import json
+from appearance import validate
 import hmac
 import re
 import secrets
@@ -49,6 +51,8 @@ class Store:
           generation TEXT NOT NULL, kind TEXT NOT NULL CHECK(kind IN ('marker','route')),
           label TEXT NOT NULL, room INTEGER NOT NULL, destination INTEGER, note TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS map_bookmark_owner_generation ON map_bookmarks(owner,generation);
+        CREATE TABLE IF NOT EXISTS website_appearance(owner INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+          preferences TEXT NOT NULL CHECK(length(preferences)<=4096));
         """)
         self.clock = clock
         self.fake_salt = secrets.token_bytes(16)
@@ -167,3 +171,24 @@ class Store:
         identity=self.linked_identity(owner,token)
         if identity is None or type(bookmark) is not int or not 1<=bookmark<=0x7fffffff:return False
         return self.db.execute("DELETE FROM map_bookmarks WHERE id=? AND owner=? AND generation=?",(bookmark,owner,identity[1])).rowcount==1
+
+    def get_appearance(self,owner,token):
+        session=self.session(token)
+        if session is None or owner is None or session[0]!=owner:return None
+        row=self.db.execute("SELECT preferences FROM website_appearance WHERE owner=?",(owner,)).fetchone()
+        if not row:return None
+        try:return validate(json.loads(row[0]))
+        except (ValueError,TypeError):return None
+    def save_appearance(self,owner,token,preferences):
+        session=self.session(token)
+        if session is None or owner is None or session[0]!=owner:return False
+        try:encoded=json.dumps(validate(preferences),ensure_ascii=True,separators=(",",":"))
+        except (ValueError,TypeError):return False
+        if len(encoded)>4096:return False
+        self.db.execute("INSERT INTO website_appearance(owner,preferences) VALUES(?,?) ON CONFLICT(owner) DO UPDATE SET preferences=excluded.preferences",(owner,encoded))
+        return True
+    def reset_appearance(self,owner,token):
+        session=self.session(token)
+        if session is None or owner is None or session[0]!=owner:return False
+        self.db.execute("DELETE FROM website_appearance WHERE owner=?",(owner,))
+        return True
