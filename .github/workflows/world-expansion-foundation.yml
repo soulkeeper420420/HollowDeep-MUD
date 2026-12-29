@@ -73,3 +73,9 @@ jobs:
           /tmp/hd-region-composed-test "$(mktemp -d)"
           cc -m32 -std=c11 -Wall -Wextra -Werror -pedantic -Ideploy/world-expansion/foundation deploy/world-expansion/foundation/region_receipt.c deploy/world-expansion/foundation/region_player_receipt.c deploy/world-expansion/foundation/region_clock_store.c deploy/world-expansion/foundation/region_loot.c deploy/world-expansion/tests/test_region_recovery_composed.c -o /tmp/hd-region-composed-test32
           /tmp/hd-region-composed-test32 "$(mktemp -d)"
+      - name: Immutable canonical corpse disposition payload fixtures
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -Ideploy/world-expansion/foundation deploy/world-expansion/foundation/region_escrow.c deploy/world-expansion/foundation/region_receipt.c deploy/world-expansion/foundation/region_clock_store.c deploy/world-expansion/tests/test_region_escrow.c -Wl,--wrap=fsync -Wl,--wrap=linkat -o /tmp/hd-region-escrow-test
+          timeout 30 /tmp/hd-region-escrow-test "$(mktemp -d)"
+          cc -m32 -std=c11 -Wall -Wextra -Werror -pedantic -Ideploy/world-expansion/foundation deploy/world-expansion/foundation/region_escrow.c deploy/world-expansion/foundation/region_receipt.c deploy/world-expansion/foundation/region_clock_store.c deploy/world-expansion/tests/test_region_escrow.c -Wl,--wrap=fsync -Wl,--wrap=linkat -o /tmp/hd-region-escrow-test32
+          timeout 30 /tmp/hd-region-escrow-test32 "$(mktemp -d)"
