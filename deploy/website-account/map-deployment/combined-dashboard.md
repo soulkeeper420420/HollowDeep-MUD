@@ -57,7 +57,7 @@ activation test. It does not establish private save correctness.
    Void reader), then `HD_CHARACTER_BOUNTIES` and `HD_CHARACTER_SURVIVAL`.
    Verify the reader runs outside the native writer lock. Use actual ready
    slots, actual committed bounty catalog/receipt and actual provision state.
-3. Implement and review the real private `hd_store_save_profession` and
+3. Implement and review the real private `hd_store_prepare_profession`, `hd_store_save_profession_checked` and
    `hd_store_read_profession` contracts before enabling `HD_PROFESSIONS`
    and `HD_CHARACTER_PROFESSIONS`. Run the [aggregate capacity audit](profession-capacity.md) against the protected private save snapshot. Confirm reserved receipt slot availability,
    preserve unrelated receipts, hold the real save lock and commit the
