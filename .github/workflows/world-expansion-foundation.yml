@@ -1,0 +1,24 @@
+name: World expansion foundation
+on:
+  pull_request:
+    paths:
+      - 'deploy/world-expansion/**'
+      - '.github/workflows/world-expansion-foundation.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'deploy/world-expansion/**'
+      - '.github/workflows/world-expansion-foundation.yml'
+permissions:
+  contents: read
+jobs:
+  commissioning-fixtures:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read-only audit and capacity fixtures
+        run: python3 deploy/world-expansion/tests/test_public.py
+      - name: Native population decision fixtures
+        run: |
+          cc -std=c99 -Wall -Wextra -Werror -pedantic -fsanitize=undefined deploy/world-expansion/foundation/region_spawn.c deploy/world-expansion/tests/test_spawn.c -o /tmp/hd-region-spawn-test
+          /tmp/hd-region-spawn-test
