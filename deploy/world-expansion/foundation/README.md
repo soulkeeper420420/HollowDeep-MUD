@@ -133,3 +133,35 @@ records. The native adapter must eventually implement all ordinary
 corpse-to-ground, partial coin/stack, timed decay and persistent save
 ownership transitions; existing lifetime rules and unique odds are
 unchanged.
+
+### Certified never-attached cancellation and retry
+
+A failure before a creature has **ever** attached is not a killed
+creature with a signature miss. In the reward-bearing fixed scheduler,
+the old timer-only cancellation cannot establish proof of death.
+`hd_noattach_cancel` records a distinct immutable HDNA1 certificate
+binding the exact rule, template, room, generation, original observation,
+bounded 13–300-second retry and native attempt evidence digest. The
+serialized native authority must verify independently durable evidence
+that this generation never became visible or attached and never
+executed rewards/corpse/loot. A current empty room alone is insufficient.
+Certificate/clock commit uncertainty stays fenced until exact recovery;
+a resumed cancellation keeps the original due. No raw legacy WAIT is
+adopted as proof and contradictory death/cancellation records fail
+closed. `hd_death_guarded_claim_recoverable` rechecks the correct proof
+before claiming the next generation. It never invokes death receipt
+callbacks for a certified failed attachment. The old guarded entry
+point remains fail-closed for cancellation.
+
+`region_population_recoverable.[ch]` connects this to the fixed/apex
+claim/attach interface without publishing anything itself. A successful
+attach is handled normally; a failed, definitely absent attachment
+with no durable evidence freezes rather than creating a certificate.
+Partial or uncertain attachment stays ACTIVE/fenced even after restart.
+Tests prove one authorized retry, no early or duplicate spawn and no
+reward calls, real signature-miss death as distinct control, exact
+process-exit and directory-sync recovery, concurrent attempts,
+corruption and conflicting legacy state. Actual native attachment
+journal, authoritative evidence and full gameplay replay remain
+mandatory. Do not downgrade to an old binary that cannot interpret
+these records, or use the timer-only API for a reward-bearing rule.

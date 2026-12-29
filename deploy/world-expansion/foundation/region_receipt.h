@@ -58,9 +58,34 @@ int hd_death_plan_confirm(int dirfd,uint32_t rule_id,uint64_t generation,const h
  * Generation zero is an explicitly commissioned initial claim. Every later
  * WAIT generation must have its exact manifest and all durable proof, even
  * if a previous confirm returned uncertain after replacing the clock file.
- * Missing/cancelled generations remain blocked pending a separate authoritative
- * no-attachment recovery protocol. Native snapshot/cap/absence preflight and
+ * Missing/cancelled generations remain blocked in this legacy entry point.
+ * Use the separate no-attachment-aware entry point below where commissioned.
+ * Native snapshot/cap/absence preflight and
  * single-owner serialization must still surround this call. */
 int hd_death_guarded_claim(int dirfd,uint32_t rule_id,uint64_t now,
     const hd_death_authority *,hd_clock_entry *);
+/* A failed attachment is NOT a death or a signature miss. The native authority
+ * must prove the exact generation never became visible/attached and never
+ * executed XP, gold, loot, corpse or terminal callbacks. Snapshot absence
+ * alone after a restart cannot prove this. No client-supplied evidence. */
+typedef struct {
+    uint32_t rule_id,template_id,room_id,retry_seconds;
+    uint64_t generation,observed_at;
+    unsigned char evidence[32]; /* immutable native attempt evidence digest */
+} hd_noattach_certificate;
+typedef struct {
+    void *ctx;
+    int (*never_attached)(void *,const hd_noattach_certificate *);
+} hd_noattach_authority;
+/* Create exact certificate before clearing ACTIVE, under native single-owner
+ * serialization. Existing exact certificate can complete previously interrupted
+ * cancellation only after fresh authoritative proof; preserve original due.
+ * Partial/uncertain attachment stays fenced, never treated as a no-drop kill. */
+int hd_noattach_cancel(int dirfd,const hd_noattach_certificate *,const hd_noattach_authority *);
+int hd_noattach_read(int dirfd,uint32_t rule_id,uint64_t generation,hd_noattach_certificate *);
+/* Recheck either real death receipts OR exact no-attachment certificate/proof,
+ * never both. No death/loot callbacks are invoked for a certified failure.
+ * Native host must use this for reward-bearing rules with cancellation support. */
+int hd_death_guarded_claim_recoverable(int dirfd,uint32_t rule_id,uint64_t now,
+    const hd_death_authority *,const hd_noattach_authority *,hd_clock_entry *);
 #endif
