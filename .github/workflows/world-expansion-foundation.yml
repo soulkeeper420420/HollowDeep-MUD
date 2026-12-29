@@ -49,3 +49,15 @@ jobs:
           /tmp/hd-region-death-pending-test
           cc -m32 -std=c11 -Wall -Wextra -Werror -pedantic deploy/world-expansion/foundation/region_spawn.c deploy/world-expansion/foundation/region_clock_store.c deploy/world-expansion/foundation/region_population.c deploy/world-expansion/tests/test_region_death_pending.c -o /tmp/hd-region-death-pending-test32
           /tmp/hd-region-death-pending-test32
+      - name: Immutable regional reward plan and guarded claim fixtures
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -Ideploy/world-expansion/foundation deploy/world-expansion/foundation/region_receipt.c deploy/world-expansion/foundation/region_clock_store.c deploy/world-expansion/tests/test_region_receipt.c -Wl,--wrap=fsync -Wl,--wrap=linkat -o /tmp/hd-region-receipt-test
+          /tmp/hd-region-receipt-test "$(mktemp -d)"
+          cc -m32 -std=c11 -Wall -Wextra -Werror -pedantic -Ideploy/world-expansion/foundation deploy/world-expansion/foundation/region_receipt.c deploy/world-expansion/foundation/region_clock_store.c deploy/world-expansion/tests/test_region_receipt.c -Wl,--wrap=fsync -Wl,--wrap=linkat -o /tmp/hd-region-receipt-test32
+          /tmp/hd-region-receipt-test32 "$(mktemp -d)"
+      - name: Exhaustive low signature loot policy fixtures
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -Ideploy/world-expansion/foundation deploy/world-expansion/foundation/region_loot.c deploy/world-expansion/tests/test_region_loot.c -o /tmp/hd-region-loot-test
+          /tmp/hd-region-loot-test
+          cc -m32 -std=c11 -Wall -Wextra -Werror -pedantic -Ideploy/world-expansion/foundation deploy/world-expansion/foundation/region_loot.c deploy/world-expansion/tests/test_region_loot.c -o /tmp/hd-region-loot-test32
+          /tmp/hd-region-loot-test32
