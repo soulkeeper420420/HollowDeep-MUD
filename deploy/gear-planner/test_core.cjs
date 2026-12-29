@@ -1,6 +1,10 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const {hdGearInteger,hdGearRead,hdGearRows}=require('./gear-planner.js');
+// Evaluate the exact classic browser script independent of the repository's module type.
+const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const sandbox={module:{exports:{}}};
+vm.runInNewContext(fs.readFileSync(path.join(__dirname,'gear-planner.js'),'utf8'),sandbox,{filename:'gear-planner.js',timeout:1000});
+const {hdGearInteger,hdGearRead,hdGearRows}=sandbox.module.exports;
 const ref={protection:'0',adjustment:'0',weight:'5',value:'100',current:'10',maximum:'20',dice:'1',sides:'8',bonus:'0'},candidate={...ref,adjustment:'1',weight:'3',value:'250',current:'15',dice:'2',sides:'6',bonus:'1'};
 test('raw weapon and condition differences match native arithmetic',()=>{
  const result=hdGearRows(ref,candidate,'weapon'),map=Object.fromEntries(result.map(r=>[r.label,r]));
