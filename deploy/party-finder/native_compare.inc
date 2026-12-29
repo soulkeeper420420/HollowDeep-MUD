@@ -34,7 +34,37 @@ static int hd_compare_condition(const object *o)
 
 static int hd_compare_visible(const creature *p, const object *o)
 {
-    return o && (!F_ISSET(o,OINVIS) || F_ISSET(p,PDINVI));
+    return o && !F_ISSET(o,OHIDDN) && !F_ISSET(o,OSCENE) &&
+        (!F_ISSET(o,OINVIS) || F_ISSET(p,PDINVI));
+}
+
+/* Match only directly owned visible items, preserving the id ordering.
+ * Bounded traversal never follows containers, rooms or other characters. */
+static object *hd_compare_owned(creature *p,const char *keyword,long selection)
+{
+    otag *entry;int slot;unsigned count=0;
+    for(entry=p->first_obj;entry;entry=entry->next_tag)if(++count>4096 || !entry->obj)return NULL;
+    for(entry=p->first_obj;entry;entry=entry->next_tag)
+        if(hd_compare_visible(p,entry->obj) && EQUAL(entry->obj,keyword) && --selection==0)return entry->obj;
+    for(slot=0;slot<MAXWEAR;slot++)
+        if(hd_compare_visible(p,p->ready[slot]) && EQUAL(p->ready[slot],keyword) && --selection==0)return p->ready[slot];
+    return NULL;
+}
+
+static int hd_compare_pct(const object *o)
+{
+    if(!hd_compare_condition(o)||o->shotsmax<=0||o->shotscur<0||o->shotscur>o->shotsmax)return -1;
+    return (int)o->shotscur*100/o->shotsmax;
+}
+static int hd_compare_value(const object *o)
+{
+    return o->value>=0 && o->value<=2147483647L;
+}
+/* Exact arithmetic in half-points. Native dice may contain a signed bonus. */
+static void hd_compare_half(creature *p,const char *label,int twice,int change)
+{
+    int magnitude=twice<0?-twice:twice;
+    print(p->fd,"  %s: %s%d.%d\n",label,twice<0?"-":change?"+":"",magnitude/2,(magnitude%2)*5);
 }
 
 static void hd_compare_summary(creature *p, const object *o)
@@ -42,15 +72,21 @@ static void hd_compare_summary(creature *p, const object *o)
     int lo,hi;
     print(p->fd,"  Protection: %d | Modifier: %+d | Weight: %d lb\n",
           (int)o->armor,(int)o->adjustment,(int)o->weight);
+    if (hd_compare_value(o))print(p->fd,"  Base value: %ld gold\n",o->value);
+    else print(p->fd,"  Base value unavailable.\n");
     if (hd_compare_condition(o))
         print(p->fd,"  Condition: %d/%d%s\n",(int)o->shotscur,(int)o->shotsmax,
               o->shotscur <= 0 ? " (broken)" : "");
     else if (o->type == WAND || o->type == LIGHTSOURCE || o->type == KEY)
         print(p->fd,"  Uses: %d/%d\n",(int)o->shotscur,(int)o->shotsmax);
+    if (hd_compare_condition(o)&&hd_compare_pct(o)>=0)
+        print(p->fd,"  Condition percentage: %d%%\n",hd_compare_pct(o));
     if (hd_compare_weapon(o)) {
         print(p->fd,"  Damage dice: %dd%d%+d\n",(int)o->ndice,(int)o->sdice,(int)o->pdice);
-        if (hd_compare_roll(o,&lo,&hi))
+        if (hd_compare_roll(o,&lo,&hi)) {
             print(p->fd,"  Base dice roll: %d to %d (before combat modifiers)\n",lo,hi);
+            hd_compare_half(p,"Base roll average",lo+hi,0);
+        }
         else print(p->fd,"  Base dice roll unavailable.\n");
     }
 }
@@ -64,41 +100,95 @@ static void hd_compare_delta(creature *p, const object *old, const object *item)
     if (hd_compare_condition(old) && hd_compare_condition(item))
         print(p->fd,"  Condition change: current %+d | maximum %+d\n",
               (int)item->shotscur-(int)old->shotscur,(int)item->shotsmax-(int)old->shotsmax);
-    if (hd_compare_roll(old,&old_lo,&old_hi) && hd_compare_roll(item,&new_lo,&new_hi))
+    if(hd_compare_pct(old)>=0 && hd_compare_pct(item)>=0)
+        print(p->fd,"  Condition percentage change: %+d points\n",hd_compare_pct(item)-hd_compare_pct(old));
+    if(hd_compare_value(old)&&hd_compare_value(item))
+        print(p->fd,"  Base value change: %+ld gold\n",item->value-old->value);
+    if (hd_compare_roll(old,&old_lo,&old_hi) && hd_compare_roll(item,&new_lo,&new_hi)) {
         print(p->fd,"  Base roll change: minimum %+d | maximum %+d\n",new_lo-old_lo,new_hi-old_hi);
+        hd_compare_half(p,"Base roll average change",(new_lo+new_hi)-(old_lo+old_hi),1);
+    }
     /* Show raw dice, not estimated DPS/THAC0; stats, proficiency, stance,
      * curses, set bonuses and combat circumstances are not simulated. */
-    if (F_ISSET(old,OCURSE)) print(p->fd,"  Equipped item is cursed; removal may be blocked.\n");
+    if (F_ISSET(old,OCURSE)) {
+        int i;for(i=0;i<MAXWEAR;i++)if(p->ready[i]==old)break;
+        print(p->fd,i<MAXWEAR?"  Equipped item is cursed; removal may be blocked.\n":"  Reference item is cursed; use id privately.\n");
+    }
 }
 
+/* A literal separator extends the legacy syntax without reinterpreting
+ * invalid old selectors. Each keyword and numeric selection is bounded. */
+static int hd_compare_selector(const char *text,long *selection)
+{
+    char *end;long n;
+    if(!*text||strlen(text)>5||strspn(text,"0123456789")!=strlen(text))return 0;
+    errno=0;n=strtol(text,&end,10);
+    if(errno||*end||n<1||n>10000)return 0;
+    *selection=n;return 1;
+}
+static int hd_compare_keyword(char *keyword)
+{
+    char *p;
+    if(!*keyword||strlen(keyword)>=sizeof(((object *)0)->key[0]))return 0;
+    for(p=keyword;*p;p++) {
+        if((unsigned char)*p<33||(unsigned char)*p>126)return 0;
+        *p=(char)tolower((unsigned char)*p);
+    }
+    return 1;
+}
 int hd_compare(creature *p, cmd *command)
 {
-    char verb[25], keyword[25], selection_text[25], extra, *end;
+    char line[sizeof(command->fullstr)],*words[6],*cursor,*save=NULL;
     char name[sizeof(((object *)0)->name)+1], current_name[sizeof name];
-    long selection=1;
-    int count, slot, first, last, vacant=0, already=0;
-    object *item, *current;
+    long selection=1,reference_selection=1;
+    int count=0,at=2,slot,first,last,ref_first,ref_last,vacant=0,already=0;
+    char *keyword,*reference=NULL;
+    object *item,*current;
     if (!p || !command || p->type != PLAYER || p->fd < 0 || p->fd >= PMAX ||
         !p->parent_rom || F_ISSET(p,PALIAS)) return 0;
-    if (strnlen(command->fullstr,sizeof command->fullstr) == sizeof command->fullstr) goto usage;
-    count=sscanf(command->fullstr,"%24s %24s %24s %c",verb,keyword,selection_text,&extra);
-    if (count != 2 && count != 3) goto usage;
-    if (!*keyword || strlen(keyword) >= sizeof(((object *)0)->key[0])) goto usage;
-    if (count==3) {
-        if (strspn(selection_text,"0123456789") != strlen(selection_text)) goto usage;
-        errno=0;
-        selection=strtol(selection_text,&end,10);
-        if (errno || *end || selection < 1 || selection > 10000) goto usage;
+    if(strnlen(command->fullstr,sizeof command->fullstr)==sizeof command->fullstr)goto usage;
+    memcpy(line,command->fullstr,strlen(command->fullstr)+1);
+    for(cursor=strtok_r(line," \t",&save);cursor;cursor=strtok_r(NULL," \t",&save)) {
+        if(count==6||strlen(cursor)>24)goto usage;
+        words[count++]=cursor;
     }
-    for (end=keyword; *end; ++end) *end=(char)tolower((unsigned char)*end);
+    if(count<2)goto usage;
+    keyword=words[1];
+    if(!hd_compare_keyword(keyword))goto usage;
+    if(at<count && strcasecmp(words[at],"with")) {
+        if(!hd_compare_selector(words[at++],&selection))goto usage;
+    }
+    if(at<count) {
+        if(strcasecmp(words[at++],"with")||at>=count)goto usage;
+        reference=words[at++];
+        if(!hd_compare_keyword(reference))goto usage;
+        if(at<count && !hd_compare_selector(words[at++],&reference_selection))goto usage;
+        if(at!=count)goto usage;
+    }
     if (F_ISSET(p,PBLIND)) { print(p->fd,"You're blind!\n"); return 0; }
-    item=owned_item(p,keyword,selection);
+    item=hd_compare_owned(p,keyword,selection);
     if (!item) {
         print(p->fd,"You aren't carrying or wearing a visible item by that name.\n"); return 0;
     }
     if ((unsigned char)item->type > MISC || !showid_name(name,item) ||
         !hd_compare_range((unsigned char)item->wearflag,&first,&last)) {
         print(p->fd,"That item has no supported equipment slot to compare. Use id privately.\n"); return 0;
+    }
+    if(reference) {
+        current=hd_compare_owned(p,reference,reference_selection);
+        if(!current) {print(p->fd,"You aren't carrying or wearing a visible reference item by that name.\n");return 0;}
+        if(current==item) {print(p->fd,"Choose two different owned items to compare.\n");return 0;}
+        if((unsigned char)current->type>MISC||!showid_name(current_name,current)||
+            !hd_compare_range((unsigned char)current->wearflag,&ref_first,&ref_last)||
+            ref_first!=first||ref_last!=last) {
+            print(p->fd,"Choose two visible owned items with the same equipment slot.\n");return 0;
+        }
+        print(p->fd,"EQUIPMENT COMPARISON (read-only)\n");
+        print(p->fd,"Candidate: %s [%s]\n",name,wear_slot(first));hd_compare_summary(p,item);
+        print(p->fd,"Reference: %s [%s]\n",current_name,wear_slot(ref_first));hd_compare_summary(p,current);
+        hd_compare_delta(p,current,item);
+        print(p->fd,"Raw item stats only: no final AC, DPS, set bonus or eligibility prediction.\n");
+        print(p->fd,"No equipment was changed. Use id for restrictions.\n");return 0;
     }
     print(p->fd,"EQUIPMENT COMPARISON (read-only)\n");
     print(p->fd,"Candidate: %s [%s]\n",name,wear_slot(first));
@@ -123,6 +213,6 @@ int hd_compare(creature *p, cmd *command)
     print(p->fd,"Use id for item restrictions; wear, wield or hold only when ready.\n");
     return 0;
 usage:
-    print(p->fd,"Use compare <item keyword> [number] (your own equipment only).\n");
+    print(p->fd,"Use compare <item keyword> [number] or compare <item> [number] with <reference> [number] (own gear only).\n");
     return 0;
 }
