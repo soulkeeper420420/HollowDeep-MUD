@@ -79,3 +79,9 @@ jobs:
           timeout 30 /tmp/hd-region-escrow-test "$(mktemp -d)"
           cc -m32 -std=c11 -Wall -Wextra -Werror -pedantic -Ideploy/world-expansion/foundation deploy/world-expansion/foundation/region_escrow.c deploy/world-expansion/foundation/region_receipt.c deploy/world-expansion/foundation/region_clock_store.c deploy/world-expansion/tests/test_region_escrow.c -Wl,--wrap=fsync -Wl,--wrap=linkat -o /tmp/hd-region-escrow-test32
           timeout 30 /tmp/hd-region-escrow-test32 "$(mktemp -d)"
+      - name: Immutable regional custody transfer fixtures
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -Ideploy/world-expansion/foundation deploy/world-expansion/foundation/region_custody.c deploy/world-expansion/foundation/region_escrow.c deploy/world-expansion/foundation/region_receipt.c deploy/world-expansion/foundation/region_clock_store.c deploy/world-expansion/tests/test_region_custody.c -Wl,--wrap=fsync -Wl,--wrap=linkat -o /tmp/hd-region-custody-test
+          timeout 30 /tmp/hd-region-custody-test "$(mktemp -d)"
+          cc -m32 -std=c11 -Wall -Wextra -Werror -pedantic -Ideploy/world-expansion/foundation deploy/world-expansion/foundation/region_custody.c deploy/world-expansion/foundation/region_escrow.c deploy/world-expansion/foundation/region_receipt.c deploy/world-expansion/foundation/region_clock_store.c deploy/world-expansion/tests/test_region_custody.c -Wl,--wrap=fsync -Wl,--wrap=linkat -o /tmp/hd-region-custody-test32
+          timeout 30 /tmp/hd-region-custody-test32 "$(mktemp -d)"
