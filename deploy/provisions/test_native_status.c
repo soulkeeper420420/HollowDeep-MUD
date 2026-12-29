@@ -59,7 +59,23 @@ int hd_store_save_provision(const char *name,creature *p,const char *old,const c
 }
 #ifdef HD_PROFESSIONS
 static char profession_records[2][65];
-static int profession_saves,profession_skew;
+static int profession_saves,profession_skew,profession_contexts;
+struct hd_profession_context { creature *owner; char provision[65],profession[65]; };
+int hd_store_prepare_profession(const char *name,const char *old,
+                                struct hd_profession_context **out,char prior[65]){
+    struct hd_profession_context *ctx;
+    CHECK(out&&!*out&&!strcmp(name,players[target_fd].name));
+    CHECK(!strcmp(old,records[target_fd]));
+    CHECK(hd_profession_session_owns(&players[target_fd]));
+    ctx=calloc(1,sizeof *ctx);CHECK(ctx);
+    ctx->owner=&players[target_fd];memcpy(ctx->provision,old,65);
+    memcpy(ctx->profession,profession_records[target_fd],65);
+    memcpy(prior,ctx->profession,65);*out=ctx;++profession_contexts;
+    return !!prior[0];
+}
+void hd_store_dispose_profession(struct hd_profession_context *ctx){
+    if(ctx){CHECK(profession_contexts==1);--profession_contexts;free(ctx);}
+}
 int hd_store_read_profession(const char *name,char out[65]){
     CHECK(!strcmp(name,players[target_fd].name));
     memcpy(out,profession_records[target_fd],65);
@@ -70,9 +86,13 @@ static unsigned profession_fixture_quantity(const creature *p,const char *key){
     for(tag=p->first_obj;tag;tag=tag->next_tag)if(!strcmp(tag->obj->key[0],key))++n;
     return n;
 }
-int hd_store_save_profession(const char *name,creature *p,const char *old,const char *next,
-                            const char *prior,const char *proposed,unsigned action){
-    char derived[65];int r;hdtr4_book book={0};const creature *before=&players[target_fd];
+int hd_store_save_profession_checked(const char *name,creature *before,creature *p,
+                            const char *old,const char *next,const char *prior,
+                            const char *proposed,unsigned action,const struct hd_profession_context *ctx){
+    char derived[65];int r;hdtr4_book book={0};
+    CHECK(ctx&&profession_contexts==1&&ctx->owner==before&&before==&players[target_fd]);
+    CHECK(hd_profession_session_owns(before));
+    CHECK(!strcmp(old,ctx->provision)&&!strcmp(prior,ctx->profession));
     CHECK(!strcmp(prior,profession_records[target_fd]));
     CHECK(hd_profession_next(old,next,prior,action,derived)&&!strcmp(derived,proposed));
     CHECK(!hdtr4_add(&book,HD_PROVISION_RECEIPT,old));
@@ -390,5 +410,8 @@ int main(void) {
     }
 #endif
     printf("Native hunger/thirst display and consumption: %u checks passed (actual info, score, provisions, eat, drink and purchase handlers)\n",checks);
+#ifdef HD_PROFESSIONS
+    CHECK(!profession_contexts);
+#endif
     return 0;
 }
