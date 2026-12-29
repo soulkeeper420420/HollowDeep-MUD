@@ -43,3 +43,9 @@ jobs:
           /tmp/hd-region-roam-test
           cc -m32 -std=c11 -Wall -Wextra -Werror -pedantic deploy/world-expansion/foundation/region_roam.c deploy/world-expansion/tests/test_region_roam.c -o /tmp/hd-region-roam-test32
           /tmp/hd-region-roam-test32
+      - name: Durable pending-death and receipt fence fixtures
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -pedantic -fsanitize=undefined deploy/world-expansion/foundation/region_spawn.c deploy/world-expansion/foundation/region_clock_store.c deploy/world-expansion/foundation/region_population.c deploy/world-expansion/tests/test_region_death_pending.c -o /tmp/hd-region-death-pending-test
+          /tmp/hd-region-death-pending-test
+          cc -m32 -std=c11 -Wall -Wextra -Werror -pedantic deploy/world-expansion/foundation/region_spawn.c deploy/world-expansion/foundation/region_clock_store.c deploy/world-expansion/foundation/region_population.c deploy/world-expansion/tests/test_region_death_pending.c -o /tmp/hd-region-death-pending-test32
+          /tmp/hd-region-death-pending-test32
